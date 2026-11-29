@@ -32,7 +32,7 @@
       "id": "034-session-hybrid",
       "path": "platforms/beta11/patches/034-session-hybrid.patch",
       "status": "prepared",
-      "sha256": "57e5eefbc971b4b6314e49943b74d7d1f29c1a31ee9da91fcc12d011406c2ef2",
+      "sha256": "cc1ddc56e0d3d1c331322711d755053de8d9c02a5a483527116feaa5a6c4aba8",
       "scope": "Session/resource cache lifecycle, initial FB2 Hybrid and observation/replay/cancellation/note/image tests.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },

@@ -32,7 +32,7 @@ index b38a6b74..3a1fd824 100644
      saved["dark_mode"] = dark;
      saved["hide_nonlinear_fragments"] = hideNonlinear;
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 0adea6d9..02e27ce2 100644
+index 0adea6d9..0ce722ee 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
 @@ -119,6 +119,24 @@ QVector<double> wholeBookTicks(Engine &engine, const QString &first, const QStri
@@ -60,12 +60,13 @@ index 0adea6d9..02e27ce2 100644
  void captureChapters(ReaderFrame &result, Engine &engine, const std::function<bool()> &current)
  {
      const auto chapter = engine.chapterProgress();
-@@ -241,19 +259,8 @@ void captureChapters(ReaderFrame &result, Engine &engine, const std::function<bo
+@@ -241,19 +259,9 @@ void captureChapters(ReaderFrame &result, Engine &engine, const std::function<bo
      result.state["main_text_first"] = firstPage;
      result.state["main_text_last"] = lastPage;
      result.chapterTicks = wholeBookTicks(engine, first, after, deferred, current);
 -    if (fraction >= 0) {
--        result.chapterPageCount = engine.chapterPageCount(current);
++    if (fraction >= 0)
+         result.chapterPageCount = engine.chapterPageCount(current);
 -        result.state["book_fraction"] = fraction;
 -        result.state["whole_book_failed"] = engine.fullDocumentFailed();
 -        result.state["whole_book_ready"] = wholeBookReady;
@@ -77,12 +78,11 @@ index 0adea6d9..02e27ce2 100644
 -        result.state["rough_pages_estimated"] = rough.pagesEstimated;
 -        result.state["rough_item_pages_estimated"] = rough.itemPagesEstimated;
 -    }
-+    result.chapterPageCount = engine.chapterPageCount(current);
 +    captureBookCoordinates(result.state, engine);
  }
  
  namespace {
-@@ -348,6 +355,7 @@ void prepareNeighbours(Engine &engine, int direction, const std::function<bool()
+@@ -348,6 +356,7 @@ void prepareNeighbours(Engine &engine, int direction, const std::function<bool()
  
  void capturePageCoordinates(QJsonObject &state, Engine &engine)
  {
@@ -90,7 +90,7 @@ index 0adea6d9..02e27ce2 100644
      state["page"] = engine.page();
      state["pages"] = engine.pages();
      state["next_page"] = engine.turnTarget(engine.page(), 1);
-@@ -754,7 +762,7 @@ ReaderFrame capture(Engine &engine, const PositionCodec &positions, bool neighbo
+@@ -754,7 +763,7 @@ ReaderFrame capture(Engine &engine, const PositionCodec &positions, bool neighbo
          step.start();
      };
      ReaderFrame result;

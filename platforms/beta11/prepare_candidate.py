@@ -35,7 +35,7 @@ def prepare(root, output):
                           + os.environ.get('GITHUB_REPOSITORY', 'Mutaracha/kobalt_ru')
                           + '/actions/runs/' + os.environ.get('GITHUB_RUN_ID', 'local'))
         (source / 'series-provenance.json').write_text(json.dumps(provenance, indent=2) + '\n')
-        (source / 'source-info.json').write_text(json.dumps(dict(commit=commit,
+        (source / 'source-info.json').write_text(json.dumps(dict(commit=commit, version="v1.0-beta.11",
                     buildNumber=100000 + int(os.environ.get('GITHUB_RUN_NUMBER', '1')))) + '\n')
         source.rename(output)
     print('Exported COMPLETE beta11 candidate; hardware UNVERIFIED')

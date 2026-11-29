@@ -96,7 +96,7 @@ jobs:
               Path('build/beta11-candidate/build/preview-input.fb2').write_bytes(archive.read('034-2-ACCURATE.fb2'))
           PYCODE
           fi
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" \
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" -e SOURCE_BUILD_NUMBER="$((100000 + GITHUB_RUN_NUMBER))" \
             -v "$root:/work" -v "$RUNNER_TEMP/beta11-dependencies:/dependency-cache" -w /work "$image" bash -euc '
               if [[ "$SDK" == linux ]]; then
                 cd platforms/desktop
@@ -107,7 +107,7 @@ jobs:
                 KOBALT_PREVIEW_REPLAY_SOURCE=/work/build/preview-input.fb2 QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error -R "^(lifecycle\.(closedReaderSavesOnlyCoverBackdrop|usbDoesNotSaveSleepScreen|fb2ComicsPreviewRoundTrip|readingMenuStatusToggle|readingTimeStatsVisibility|readingTimeStatus|sleepLetterPreservesLiteralPlaceholders)|platform\.kobo-power-screen|model\.(strings-locale|fb2-cache-session|font-sources|appearance-settings)|component\.(ru-control-ui|comics-ui)|engine\.comics)$"
               else
                 cd platforms/kobo
-                cmake --preset qt5 -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_VERBOSE_DIAGNOSTICS=OFF -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+                cmake --preset qt5 -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_NUMBER="$SOURCE_BUILD_NUMBER" -DKOBALT_VERBOSE_DIAGNOSTICS=OFF -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
                 cmake --build --preset qt5 --parallel 4
                 cmake --build --preset qt5 --target check-package kobalt-qt5-refresh-tests
                 ctest --test-dir /work/build/kobo-qt5 --output-on-failure --no-tests=error -R "^pewter[.]qt5-refresh$"
@@ -121,19 +121,20 @@ jobs:
           import os, re
           path = Path(os.environ['RUNNER_TEMP']) / 'beta11-build.log'
           lines = path.read_text(errors='replace').splitlines() if path.exists() else []
-          matches = [i for i, line in enumerate(lines) if re.search(r'error:|CMake Error|FAILED:|FAIL!|not found|checksum mismatch', line)]
+          matches = [i for i, line in enumerate(lines) if re.search(r'error:|CMake Error|FAILED:|FAIL!|checksum mismatch', line)]
           for i in matches[-25:]:
               message = '\n'.join(lines[max(0, i-1):i+4])
               message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
               print('::error::' + message)
           PYCODE
+      - name: Validate complete beta11 installer and collect device package
+        if: matrix.sdk == 'qt5'
+        run: python3 platforms/beta11/collect_candidate.py build/beta11-candidate build/beta11-device-package
       - name: Upload beta11 Qt5 candidate (device unverified)
         if: matrix.sdk == 'qt5'
         uses: actions/upload-artifact@v7
         with:
           name: Kobalt-ru-beta11-candidate-qt5-UNVERIFIED
-          path: |
-            build/beta11-candidate/build/kobo-qt5/Kobalt-qt5.zip
-            build/beta11-candidate/series-provenance.json
+          path: build/beta11-device-package/
           if-no-files-found: error
           retention-days: 30
