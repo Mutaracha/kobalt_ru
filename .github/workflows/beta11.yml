@@ -1,0 +1,42 @@
+name: Beta11 migration (audit only)
+on:
+  push:
+    paths:
+      - 'platforms/beta11/**'
+      - '.github/workflows/beta11.yml'
+  pull_request:
+    paths:
+      - 'platforms/beta11/**'
+      - '.github/workflows/beta11.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: beta11-migration-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    name: Pinned beta10 to beta11 compatibility audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch pinned upstream and accepted fork objects
+        run: |
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 1796a32559dbb2912bd565990d1c7a0ca7ac4e52 9f74370fb41571bc3a338cf979699077067d9c0d
+          git fetch --no-tags origin 65d656cb5058d3af2a905b99823e84083392e92e
+      - name: Test migration classifier
+        run: python3 -m unittest discover -s platforms/beta11 -p 'test_*.py' -v
+      - name: Audit complete pinned beta10 stack against beta11
+        run: python3 platforms/beta11/audit.py --output build/beta11-audit
+      - name: Verify reproducible initial inventory
+        run: diff -u platforms/beta11/initial-audit.json build/beta11-audit/report.json
+      - name: Publish migration status (not a device build)
+        run: cat build/beta11-audit/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload compatibility report and unresolved diff3 files
+        uses: actions/upload-artifact@v7
+        with:
+          name: beta11-migration-audit-NOT-INSTALLABLE
+          path: build/beta11-audit/
+          if-no-files-found: error
+          retention-days: 30

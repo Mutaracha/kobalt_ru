@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "status": "audit-only-not-installable",
+  "beta10_fork": "65d656cb5058d3af2a905b99823e84083392e92e",
+  "beta10_upstream": "1796a32559dbb2912bd565990d1c7a0ca7ac4e52",
+  "beta11_upstream": "9f74370fb41571bc3a338cf979699077067d9c0d",
+  "series": "platforms/patch-series/series.json"
+}
