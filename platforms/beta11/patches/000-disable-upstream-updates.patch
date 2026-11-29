@@ -1,0 +1,152 @@
+diff --git a/platforms/kobo/update/CMakeLists.txt b/platforms/kobo/update/CMakeLists.txt
+index 80c1f411..acf62080 100644
+--- a/platforms/kobo/update/CMakeLists.txt
++++ b/platforms/kobo/update/CMakeLists.txt
+@@ -22,6 +22,9 @@ function(kobalt_update_library target)
+     set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+ endfunction()
+ kobalt_update_library(kobalt-update)
++# kobalt_ru packages must not discover or install the upstream release stream.
++# Apply to the production library regardless of environment/API URL settings.
++target_compile_definitions(kobalt-update PRIVATE KOBALT_FORK_DISABLE_UPSTREAM_UPDATES)
+ add_executable(kobalt-update-transaction transaction_main.cpp)
+ target_compile_features(kobalt-update-transaction PRIVATE cxx_std_17)
+ option(KOBALT_UPDATE_TEST_SERVER "Use the loopback release fixture for device validation" OFF)
+@@ -30,6 +33,11 @@ if(KOBALT_UPDATE_TEST_SERVER)
+ endif()
+ target_link_libraries(kobalt-update-transaction PRIVATE kobalt-update)
+ if(BUILD_TESTING AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
++    add_executable(kobalt-fork-update-guard-tests "${root}/tests/fork_update_guard.cpp")
++    target_include_directories(kobalt-fork-update-guard-tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
++    target_link_libraries(kobalt-fork-update-guard-tests PRIVATE kobalt-update)
++    add_test(NAME kobo.fork-update-guard COMMAND kobalt-fork-update-guard-tests)
++    set_tests_properties(kobo.fork-update-guard PROPERTIES TIMEOUT 10)
+     kobalt_update_library(kobalt-update-fixture)
+     target_compile_definitions(kobalt-update-fixture PUBLIC KOBALT_OTA_FIXTURE)
+     add_executable(kobalt-update-probe "${root}/tests/kobo_update.cpp")
+diff --git a/platforms/kobo/update/download.cpp b/platforms/kobo/update/download.cpp
+index 0a700d41..a7451ac9 100644
+--- a/platforms/kobo/update/download.cpp
++++ b/platforms/kobo/update/download.cpp
+@@ -13,7 +13,11 @@
+ namespace kobalt::update {
+ bool hasUpdateApi()
+ {
++#ifdef KOBALT_FORK_DISABLE_UPSTREAM_UPDATES
++    return false;
++#else
+     return sizeof(KOBALT_UPDATE_API_URL) > 1;
++#endif
+ }
+ 
+ Download::Download(int major, std::function<bool()> permit)
+@@ -50,6 +54,14 @@ bool Download::get(QUrl url, QIODevice &sink, qint64 limit, QString &error,
+                    const Progress &progress)
+ {
+     networkFailure = false;
++#ifdef KOBALT_FORK_DISABLE_UPSTREAM_UPDATES
++    Q_UNUSED(url);
++    Q_UNUSED(sink);
++    Q_UNUSED(limit);
++    Q_UNUSED(progress);
++    error = QStringLiteral("Upstream updates are disabled in kobalt_ru");
++    return false;
++#endif
+     // Keep redirect policy identical on Qt 5.2 and Qt 6. Never downgrade TLS.
+     for (int hop = 0; hop <= 5; ++hop) {
+         if (url.scheme() != "https"
+@@ -141,6 +153,11 @@ bool Download::get(QUrl url, QIODevice &sink, qint64 limit, QString &error,
+ bool Download::check(const QString &installed, Package &release, QString &error,
+                      UpdateChannel channel, int installedBuild)
+ {
++#ifdef KOBALT_FORK_DISABLE_UPSTREAM_UPDATES
++    networkFailure = false;
++    error = QStringLiteral("Upstream updates are disabled in kobalt_ru");
++    return false;
++#endif
+     release = {};
+     verified = {};
+     selectedAsset = QUrl();
+@@ -260,6 +277,11 @@ bool Download::check(const QString &installed, Package &release, QString &error,
+ 
+ bool Download::fetch(QIODevice &destination, QString &error, const Progress &progress)
+ {
++#ifdef KOBALT_FORK_DISABLE_UPSTREAM_UPDATES
++    networkFailure = false;
++    error = QStringLiteral("Upstream updates are disabled in kobalt_ru");
++    return false;
++#endif
+     error.clear();
+     if (verified.tag.isEmpty()) {
+         error = QStringLiteral("No verified update selected");
+diff --git a/platforms/kobo/update/transaction.cpp b/platforms/kobo/update/transaction.cpp
+index be512004..6126f07b 100644
+--- a/platforms/kobo/update/transaction.cpp
++++ b/platforms/kobo/update/transaction.cpp
+@@ -485,6 +485,12 @@ Result transact(const QString &root, Operation operation, const QString &confirm
+                 const std::function<bool()> &storageAvailable, const Progress &progress,
+                 UpdateChannel channel)
+ {
++#ifdef KOBALT_FORK_DISABLE_UPSTREAM_UPDATES
++    // Refuse both manual and scheduled updates before taking a lock or touching
++    // the profile. Keep prepare/start/recover/accept for normal package startup.
++    if (operation == Operation::Check || operation == Operation::Update)
++        return { State::Failed, QStringLiteral("Upstream updates are disabled in kobalt_ru") };
++#endif
+     const auto base = QFile::encodeName(QDir(root).absolutePath());
+     Transaction tx(base, progress);
+     if (kind(base) != Kind::Directory || kind(tx.releases) != Kind::Directory)
+diff --git a/tests/fork_update_guard.cpp b/tests/fork_update_guard.cpp
+new file mode 100644
+index e69de29b..deadb40d 100644
+--- /dev/null
++++ b/tests/fork_update_guard.cpp
+@@ -0,0 +1,48 @@
++#include "download.h"
++#include "transaction.h"
++#include <QBuffer>
++#include <QCoreApplication>
++#include <QDir>
++#include <QTemporaryDir>
++
++int main(int argc, char **argv)
++{
++    QCoreApplication app(argc, argv);
++    using namespace kobalt;
++    if (update::hasUpdateApi())
++        return 1;
++    QTemporaryDir profile;
++    if (!profile.isValid())
++        return 2;
++    const QString disabled = QStringLiteral("Upstream updates are disabled in kobalt_ru");
++    for (const auto channel : {UpdateChannel::Stable, UpdateChannel::Beta, UpdateChannel::Nightly}) {
++        for (const auto operation : {update::Operation::Check, update::Operation::Update}) {
++            const auto result = update::transact(profile.path(), operation, {}, {}, {}, channel);
++            if (result.state != update::State::Failed || result.detail != disabled)
++                return 3;
++        }
++        update::Download client(5);
++        update::Package release;
++        QString error;
++        if (client.check(QStringLiteral("v1.0-beta.10"), release, error, channel)
++            || error != disabled || client.transferFailed())
++            return 4;
++    }
++    update::Download downloader(6);
++    QBuffer sink;
++    sink.open(QIODevice::ReadWrite);
++    QString fetchError;
++    if (downloader.fetch(sink, fetchError) || fetchError != disabled || !sink.data().isEmpty())
++        return 7;
++    if (!QDir(profile.path()).entryList(QDir::NoDotAndDotDot | QDir::AllEntries).isEmpty())
++        return 5;
++    // Local startup/recovery must not be routed through the update prohibition.
++    for (const auto operation : {update::Operation::Prepare, update::Operation::Start,
++                                  update::Operation::Recover, update::Operation::Accept,
++                                  update::Operation::FinishMigration}) {
++        const auto result = update::transact(profile.path(), operation, {});
++        if (result.detail == disabled)
++            return 6;
++    }
++    return 0;
++}

@@ -1,4 +1,4 @@
-name: Beta11 migration (audit only)
+name: Beta11 migration (audit and safety gates)
 on:
   push:
     paths:
@@ -40,3 +40,26 @@ jobs:
           path: build/beta11-audit/
           if-no-files-found: error
           retention-days: 30
+  updater-safety:
+    name: Fork updater disabled (not a full beta11 build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch pinned beta11
+        run: git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 9f74370fb41571bc3a338cf979699077067d9c0d
+      - name: Prepare isolated updater safety source
+        run: python3 platforms/beta11/prepare_safety.py --output build/beta11-safety
+      - name: Install standalone updater build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build qt6-base-dev zlib1g-dev sqlite3
+      - name: Compile production guard and upstream fixture tests
+        env:
+          # A configured API must not silently re-enable the fork updater.
+          KOBALT_UPDATE_API_URL: https://example.invalid/kobalt
+        run: |
+          cmake -S build/beta11-safety/platforms/kobo/update -B build/beta11-safety-build -G Ninja -DBUILD_TESTING=ON
+          cmake --build build/beta11-safety-build --parallel 4
+      - name: Run fork guard and upstream recovery/manifest regressions
+        run: ctest --test-dir build/beta11-safety-build --output-on-failure --no-tests=error

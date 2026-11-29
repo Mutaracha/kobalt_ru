@@ -72,3 +72,31 @@ Output должен быть новым каталогом. Скрипт вос�
    Не превращать ожидаемое первое перестроение кэша в возобновление старого дефекта.
 8. Device acceptance FB2/EPUB/Hybrid, сохранённая середина, RU/EN, сон/off, USB,
    настройки и новые beta11 функции. Лишь затем объявлять обновление завершённым.
+
+## Updater safety gate — реализация
+
+Выяснено по beta11: ручная настройка About + ежедневная auto-check при открытии
+книги с Wi-Fi; это отдельный OTA downloader/transaction, не синхронизация книг
+и не KOSync. Пользователь разрешил отключать функцию при наличии автоматики.
+
+`patches/000-disable-upstream-updates.patch` отключает production update library
+на уровне compile definition, независимо от `KOBALT_UPDATE_API_URL`:
+
+- `hasUpdateApi=false`: coordinator не передаёт update service, About не показывает
+  Manage updates, Reader не запускает automatic check даже со старым saved=true;
+- Download check/fetch/get отказывают до сетевых запросов;
+- transaction Check/Update отказывают до файловых операций и блокировок;
+- Prepare/Start/Recover/Accept/FinishMigration остаются доступными: это загрузка
+  установленного пакета, rollback и миграция профиля, а не поиск новых версий;
+- fixture library без production definition сохраняет upstream OTA regressions.
+
+`prepare_safety.py` проверяет SHA256 патча и применимость к pinned beta11, выдаёт
+отдельный source **только для проверки updater guard**, не полный fork и не installer.
+Workflow добавляет native compile + fork guard и upstream manifest/recovery/profile
+regressions. Guard проверяет все три канала, отказ Download/transaction, неизменность
+профиля, отсутствие запрета local startup. API URL в CI намеренно непустой.
+
+Остальные 27 конфликтов начального аудита ещё не объявлены разрешёнными. Правка
+updater не заменяет full port и Qt5/device acceptance. На этом этапе решений
+пользователя по конфликтам больше не требуется: новые upstream API сохраняем,
+принятые возможности форка переносим, а не заменяем старой beta10 целиком.
