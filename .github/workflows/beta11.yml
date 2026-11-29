@@ -112,7 +112,21 @@ jobs:
                 cmake --build --preset qt5 --target check-package kobalt-qt5-refresh-tests
                 ctest --test-dir /work/build/kobo-qt5 --output-on-failure --no-tests=error -R "^pewter[.]qt5-refresh$"
               fi
-            '
+            ' 2>&1 | tee "$RUNNER_TEMP/beta11-build.log"
+      - name: Report candidate failure details
+        if: failure()
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import os, re
+          path = Path(os.environ['RUNNER_TEMP']) / 'beta11-build.log'
+          lines = path.read_text(errors='replace').splitlines() if path.exists() else []
+          matches = [i for i, line in enumerate(lines) if re.search(r'error:|CMake Error|FAILED:|FAIL!|not found|checksum mismatch', line)]
+          for i in matches[-25:]:
+              message = '\n'.join(lines[max(0, i-1):i+4])
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
+          PYCODE
       - name: Upload beta11 Qt5 candidate (device unverified)
         if: matrix.sdk == 'qt5'
         uses: actions/upload-artifact@v7
