@@ -1,0 +1,64 @@
+import hashlib
+import io
+import json
+from pathlib import Path
+import tarfile
+import tempfile
+import unittest
+import zipfile
+
+from collect_candidate import validate
+
+
+class PackageTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / 'package.zip'
+        elf = bytearray(64)
+        elf[:6] = b'\x7fELF\x01\x01'
+        elf[18:20] = b'\x28\x00'
+        self.elf = bytes(elf)
+
+    def package(self, *, corrupt=False, extra=False):
+        payload = self.elf
+        files = {'libraries/kobalt.so': {'size': len(payload), 'sha256': hashlib.sha256(payload).hexdigest()}}
+        manifest = {'tag': 'v1.0-beta.11', 'target': 'qt5', 'buildNumber': 100001, 'files': files}
+        archive = io.BytesIO()
+        with tarfile.open(fileobj=archive, mode='w:gz') as tar:
+            entry = tarfile.TarInfo('usr/local/Kobo/imageformats/libkobalt.so')
+            entry.mode = 0o755
+            entry.size = len(self.elf)
+            tar.addfile(entry, io.BytesIO(self.elf))
+        prefix = '.adds/kobalt/releases/current/'
+        with zipfile.ZipFile(self.path, 'w') as output:
+            output.writestr('.adds/kobalt/series-provenance.json', b'provenance')
+            output.writestr('.kobo/KoboRoot.tgz', archive.getvalue())
+            output.writestr(prefix + 'version', 'v1.0-beta.11')
+            output.writestr(prefix + 'manifest.json', json.dumps(manifest))
+            output.writestr(prefix + 'package/libraries/kobalt.so', payload + (b'x' if corrupt else b''))
+            if extra:
+                output.writestr(prefix + 'package/unlisted', b'unknown')
+
+    def test_complete_new_layout(self):
+        self.package()
+        validate(self.path, b'provenance')
+
+    def test_payload_drift(self):
+        self.package(corrupt=True)
+        with self.assertRaisesRegex(ValueError, 'checksum'):
+            validate(self.path, b'provenance')
+
+    def test_unlisted_payload(self):
+        self.package(extra=True)
+        with self.assertRaisesRegex(ValueError, 'manifest'):
+            validate(self.path, b'provenance')
+
+    def test_lost_provenance(self):
+        self.package()
+        with self.assertRaisesRegex(ValueError, 'provenance'):
+            validate(self.path, b'other')
+
+
+if __name__ == '__main__':
+    unittest.main()
