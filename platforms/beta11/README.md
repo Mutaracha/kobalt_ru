@@ -100,3 +100,11 @@ regressions. Guard проверяет все три канала, отказ Dow
 updater не заменяет full port и Qt5/device acceptance. На этом этапе решений
 пользователя по конфликтам больше не требуется: новые upstream API сохраняем,
 принятые возможности форка переносим, а не заменяем старой beta10 целиком.
+
+### Результат CI updater gate
+
+Runtime safety patch:3d1fa660353814ed3526b4a7f3f52e042d403d33.
+https://github.com/Mutaracha/kobalt_ru/actions/runs/46303420510 — оба jobs PASS:
+полный воспроизводимый аудит; native compile production guard + fixture tests,
+`kobo.fork-update-guard`, `kobo.update-recovery`, `kobo.profile-migration`,
+`kobo.manifest-update`. Это не full beta11/Qt5 build и не device acceptance.
