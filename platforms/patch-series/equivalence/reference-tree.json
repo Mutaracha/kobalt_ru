@@ -6482,8 +6482,8 @@
     },
     "src/ui/controls/panels.cpp": {
       "mode": "100644",
-      "sha256": "95f959e6384c5abe9aa4c1957a9400d20044b1d5a49e39eeb7d6c6a4e8b0e6e0",
-      "size": 20071
+      "size": 20313,
+      "sha256": "f92c1d63fa9a9e52874e3f5d274b1d070781e78b4becb4b1f61fbe0911851e16"
     },
     "src/ui/controls/panels.h": {
       "mode": "100644",
@@ -8205,6 +8205,20 @@
       },
       "basis": "User requested narrower Settings rail: keep horizontal label padding but reduce it from 80% to 50% of railInset, consistently in styling and measured width.",
       "review": "doc/reports/patch-series/071-settings-rail-padding.md"
+    },
+    {
+      "paths": [
+        "src/ui/controls/panels.cpp"
+      ],
+      "previous": {
+        "src/ui/controls/panels.cpp": {
+          "mode": "100644",
+          "sha256": "95f959e6384c5abe9aa4c1957a9400d20044b1d5a49e39eeb7d6c6a4e8b0e6e0",
+          "size": 20071
+        }
+      },
+      "basis": "User requested horizontal reflection of battery icon in headers and menus. Mirror shared painter glyph inside unchanged occupied bounds; preserve labels and painter state.",
+      "review": "doc/reports/patch-series/073-battery-icon-mirror.md"
     }
   ]
 }

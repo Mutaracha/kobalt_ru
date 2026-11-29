@@ -2782,3 +2782,18 @@ index 00000000..c7454976
 +    return result;
 +}
 +} // namespace kobalt::reader::sleeptext
+diff --git a/src/ui/controls/panels.cpp b/src/ui/controls/panels.cpp
+index a968eee2..76982eba 100644
+--- a/src/ui/controls/panels.cpp
++++ b/src/ui/controls/panels.cpp
+@@ -386,6 +386,10 @@ void paintBattery(QPainter &painter, const QRectF &body, int percent, bool charg
+     const qreal scale = body.height() / int(metrics::panel::batteryBodyHeight);
+     const auto part = [scale](int pixels) { return px(pixels) * scale; };
+     painter.save();
++    // Mirror the complete glyph (including the terminal) inside its existing
++    // occupied width. Text and the caller's painter transform stay unchanged.
++    painter.translate(2 * body.center().x() + part(5), 0);
++    painter.scale(-1, 1);
+     painter.setRenderHint(QPainter::Antialiasing);
+     painter.setPen(QPen(ink, metrics::panel::batteryStroke));
+     painter.setBrush(Qt::NoBrush);

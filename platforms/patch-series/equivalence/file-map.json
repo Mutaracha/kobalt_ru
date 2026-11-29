@@ -1319,6 +1319,12 @@
       "action": "modify"
     },
     {
+      "path": "src/ui/controls/panels.cpp",
+      "patch": "050-presentation",
+      "old_patches": [],
+      "action": "modify"
+    },
+    {
       "path": "src/ui/controls/return_title_text.h",
       "patch": "050-presentation",
       "old_patches": [
