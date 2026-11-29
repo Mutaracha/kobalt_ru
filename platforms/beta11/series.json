@@ -40,7 +40,7 @@
       "id": "040-reader-controls-settings",
       "path": "platforms/beta11/patches/040-reader-controls-settings.patch",
       "status": "prepared",
-      "sha256": "0d67f7821f36d0a24499310a2c59096e5fe84083db46e6d976f53af249a0b200",
+      "sha256": "0dc7f0d6f63b8c22372644108e92fe9225c85707cb86cd7a23e635ca220dad4f",
       "scope": "Final reader window/host wiring, swipe/toolbar/settings/menu-status integration and tests.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },

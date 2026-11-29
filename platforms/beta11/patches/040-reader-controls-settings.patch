@@ -1287,7 +1287,7 @@ index 44b579da..d3bb0a24 100644
          choose(sleep::Design::Page);
          QVERIFY(owner.prepareHomeScreen(true));
 diff --git a/tests/model/appearance_settings.cpp b/tests/model/appearance_settings.cpp
-index 6f6cd408..9e26a458 100644
+index 6f6cd408..c6406a2f 100644
 --- a/tests/model/appearance_settings.cpp
 +++ b/tests/model/appearance_settings.cpp
 @@ -7,18 +7,142 @@
@@ -1433,7 +1433,23 @@ index 6f6cd408..9e26a458 100644
      {
          const auto original = qt::object({ { "font_pixels", 40 },
                                             { "line_spacing", 150 },
-@@ -1271,6 +1395,46 @@ int main()
+@@ -563,7 +687,14 @@ int main()
+             "Dictionary UI preferences invalidated the book layout");
+     // Appearance settings decide the layout. The list must stay complete, because a
+     // missing key would let a retained layout survive a changed setting.
+-    require(appearance::keys.size() == 40, "The appearance keys changed without this check");
++    require(appearance::keys.size() == 41, "The appearance keys changed without this check");
++    bool hasComics = false, hasLightWeights = false;
++    for (const auto *key : appearance::keys) {
++        hasComics |= QString::fromLatin1(key) == appearance::comicsModeKey;
++        hasLightWeights |= QString::fromLatin1(key) == "normalize_light_weights";
++    }
++    require(hasComics && hasLightWeights,
++            "Fork comics and beta11 light-weight normalization must both invalidate layout");
+     require(appearance::bookDefaults({}).value("paragraph_indent").toInt() == -1,
+             "Paragraph indentation no longer defaults to Publisher");
+     for (int percent : { -1, 0, 100, 300 }) {
+@@ -1271,6 +1402,46 @@ int main()
                          && !job.saved.contains("imported_native_location"),
                  "A host restart must ignore the host position");
      }
