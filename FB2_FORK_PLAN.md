@@ -16,10 +16,17 @@ PASS: временный cache probe/replay убран, checkout обновлё�
 **Новая активная задача: перенос на релиз beta11 в отдельном GitHub Actions
 workflow.** Upstream9f74370f, сохранённый fork baseline65d656cb.
 [План, ограничения и воспроизводимый аудит](platforms/beta11/README.md).
-8 unit tests аудита PASS локально. 183 fork paths: 88 fork-only, 68 auto-merge
-к семантической проверке, 27 конфликтов. Установочной beta11 сборки пока нет.
-Нельзя включать upstream self-update без fork guard. Beta10 series/workflow
-сохраняются без изменения. Временную cache-probe матрицу не возвращать.
+12 migration/collector unit tests PASS локально. Семь слоёв полностью перенесены,
+27 исходных конфликтов разрешены,104 новых строки переведены. Upstream OTA
+отключена guard-ом без отключения recovery/profile migration и KOSync.
+Qt5 compile/tests + installer validation прошли в CI46306647474; Linux gate
+потребовал обновления полноты regression списка настроек до41 (fork comics +
+beta11 normalize_light_weights). Повторный полный CI46307423661 PASS: Linux/Qt5 compile+tests, audit, OTA safety
+и installer validation. [Пакет](https://github.com/Mutaracha/kobalt_ru/actions/runs/46307423661/artifacts/15329035857)
+для проверки устройства, не hardware-verified release.
+[Отчёт074](doc/reports/patch-series/074-beta11-full-port.md).
+Beta10 series/workflow сохраняются без изменения. Временную cache-probe матрицу
+не возвращать. Приёмка устройства остаётся отдельным обязательным шагом.
 
 
 Текущий цикл исправлений закрыт. Уборка исторической диагностики и актуализация

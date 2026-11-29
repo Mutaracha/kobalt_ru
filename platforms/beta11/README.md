@@ -1,8 +1,9 @@
 # Beta11: отдельный переход, без замены beta10
 
-**Текущий статус: аудит, не готовая сборка.** Workflow `Beta11 migration (audit only)`
-не создаёт установщик. Успех этого workflow означает воспроизводимость анализа,
-а не успешный порт, компиляцию или приёмку beta11.
+**Текущий статус: полный кандидат, CI PASS; устройство не проверено.**
+Workflow `Beta11 migration` содержит audit, updater safety и full Linux/Qt5 gates.
+[Полный перенос и device checklist](../../doc/reports/patch-series/074-beta11-full-port.md).
+Успех одного audit job не означает успех всего переноса. Beta10 сохранена.
 
 ## Зафиксированные источники
 
@@ -108,3 +109,27 @@ https://github.com/Mutaracha/kobalt_ru/actions/runs/46303420510 — оба jobs 
 полный воспроизводимый аудит; native compile production guard + fixture tests,
 `kobo.fork-update-guard`, `kobo.update-recovery`, `kobo.profile-migration`,
 `kobo.manifest-update`. Это не full beta11/Qt5 build и не device acceptance.
+
+## Полный кандидат
+
+`series.json` содержит семь перенесённых слоёв; статусы prepared означают полный
+кандидат, но ещё не приёмку устройства. `prepare_candidate.py` экспортирует все
+семь поверх pristine beta11 и добавляет source/provenance/build identity.
+`collect_candidate.py` проверяет новый bootstrap + reader layout, ARM ABI,
+полноту manifest, размеры и SHA256 всех payload files и fork provenance.
+Выдаётся только полный ZIP с инструкцией установки и SHA256SUMS.
+
+27 текстовых конфликтов исходного аудита разрешены в этой серии. Начальный
+`initial-audit.json` остаётся воспроизводимой фиксацией исходных расхождений,
+не текущим списком блокеров. 104 новых строки переведены на русский; требования
+старых тестов приведены к beta11 API/семантике (новый флаг меню, minimal fallback,
+requestRefresh вместо удалённого pageRefresh) без отключения этих проверок.
+
+## Пакет для проверки устройства
+
+Сборочный commit `1dd1b561320ef5bec05b21832aa5818fe4ca443f`.
+[CI46307423661 PASS](https://github.com/Mutaracha/kobalt_ru/actions/runs/46307423661):
+Linux и Qt5 compile/tests, аудит, OTA safety и проверка установщика.
+[Скачать артефакт Qt5](https://github.com/Mutaracha/kobalt_ru/actions/runs/46307423661/artifacts/15329035857).
+Внутри полный `Kobalt-ru-beta11-qt5.zip`, SHA256SUMS, provenance и INSTALL-RU.txt.
+Не устанавливать audit артефакт. Резервная копия профиля обязательна.
