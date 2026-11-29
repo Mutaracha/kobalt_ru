@@ -4227,7 +4227,7 @@ index 19ef7102..9e94b5ff 100644
      changed.systemFiles.clear();
      expect(!(changed == sources), "prepared font paths participate in source identity");
 diff --git a/tests/pewter/refresh_qt5.cpp b/tests/pewter/refresh_qt5.cpp
-index a330e827..f7a2efb5 100644
+index a330e827..3fd6cc48 100644
 --- a/tests/pewter/refresh_qt5.cpp
 +++ b/tests/pewter/refresh_qt5.cpp
 @@ -126,6 +126,18 @@ int main(int argc, char **argv)
@@ -4238,11 +4238,11 @@ index a330e827..f7a2efb5 100644
 +    for (bool dark : {false, true}) {
 +        reader.setProperty("reader_dark", dark);
 +        reader.setProperty("kobalt_graphics_refresh", true);
-+        pageRefresh(&reader, false, false);
++        requestRefresh(&reader, RefreshIntent::ReadingPage);
 +        require(reader.testAttribute(static_cast<Qt::WidgetAttribute>(131)),
 +                "graphics mode did not select full-quality refresh policy");
 +        reader.setProperty("kobalt_graphics_refresh", false);
-+        pageRefresh(&reader, false, false);
++        requestRefresh(&reader, RefreshIntent::ReadingPage);
 +        require(!reader.testAttribute(static_cast<Qt::WidgetAttribute>(131)),
 +                "graphics policy leaked into ordinary i.MX reading");
 +    }

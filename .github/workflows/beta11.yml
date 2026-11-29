@@ -78,6 +78,12 @@ jobs:
         run: |
           git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 9f74370fb41571bc3a338cf979699077067d9c0d
           python3 platforms/beta11/prepare_candidate.py --output build/beta11-candidate
+      - name: Restore content-addressed build dependencies
+        id: dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/beta11-dependencies
+          key: beta11-dependencies-${{ matrix.sdk }}-v1
       - name: Compile and test full candidate
         env:
           SDK: ${{ matrix.sdk }}
@@ -104,7 +110,7 @@ jobs:
                 cmake --build --preset linux --parallel 4 --target kobalt-fb2-engine-tests kobalt-fb2-cache-session-tests kobalt-reader-lifecycle-tests kobalt-power-screen-tests kobalt-strings-locale-tests kobalt-ru-control-ui-tests kobalt-comics-ui-tests kobalt-comics-tests kobalt-font-sources-tests kobalt-appearance-settings-tests
                 QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-fb2-engine-tests
                 QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-ru-control-ui-tests en
-                KOBALT_PREVIEW_REPLAY_SOURCE=/work/build/preview-input.fb2 QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error -R "^(lifecycle\.(closedReaderSavesOnlyCoverBackdrop|usbDoesNotSaveSleepScreen|fb2ComicsPreviewRoundTrip|readingMenuStatusToggle|readingTimeStatsVisibility|readingTimeStatus|sleepLetterPreservesLiteralPlaceholders)|platform\.kobo-power-screen|model\.(strings-locale|fb2-cache-session|font-sources|appearance-settings)|component\.(ru-control-ui|comics-ui)|engine\.comics)$"
+                KOBALT_PREVIEW_REPLAY_SOURCE=/work/build/preview-input.fb2 QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error -R "^(lifecycle\.(closedReaderSavesOnlyCoverBackdrop|usbDoesNotSaveSleepScreen|fb2ComicsPreviewRoundTrip|readingMenuStatusToggle|readingTimeStatsVisibility|readingTimeStatus|sleepLetterPreservesLiteralPlaceholders)|platform\.(kobo-power-screen|font-sources)|model\.(strings-locale|fb2-cache-session|appearance-settings)|component\.(ru-control-ui|comics-ui)|engine\.comics)$"
               else
                 cd platforms/kobo
                 cmake --preset qt5 -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_NUMBER="$SOURCE_BUILD_NUMBER" -DKOBALT_VERBOSE_DIAGNOSTICS=OFF -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
@@ -138,3 +144,9 @@ jobs:
           path: build/beta11-device-package/
           if-no-files-found: error
           retention-days: 30
+      - name: Save content-addressed dependencies after compilation attempt
+        if: always() && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/beta11-dependencies
+          key: beta11-dependencies-${{ matrix.sdk }}-v1

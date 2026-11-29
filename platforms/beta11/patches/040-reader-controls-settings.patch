@@ -1287,7 +1287,7 @@ index 44b579da..d3bb0a24 100644
          choose(sleep::Design::Page);
          QVERIFY(owner.prepareHomeScreen(true));
 diff --git a/tests/model/appearance_settings.cpp b/tests/model/appearance_settings.cpp
-index 6f6cd408..e5250c52 100644
+index 6f6cd408..9e26a458 100644
 --- a/tests/model/appearance_settings.cpp
 +++ b/tests/model/appearance_settings.cpp
 @@ -7,18 +7,142 @@
@@ -1306,12 +1306,12 @@ index 6f6cd408..e5250c52 100644
  using namespace kobalt;
  
 +namespace {
-+// Frozen pre-R07 behavior, deliberately independent of the new reset-rule table.
++// Independent beta11 reference (including the new menu-progress flag and minimal fallback).
 +void referenceFeatureNormalization(QJsonObject &preferences)
 +{
 +    const char *flags[] = {"disable_navigate", "disable_stats", "disable_annotations",
 +        "disable_bookmarks", "disable_kosync", "disable_words", "disable_highlight_links",
-+        "disable_activity", "disable_dark_mode", "disable_comics"};
++        "disable_activity", "disable_menu_book_progress", "disable_dark_mode", "disable_comics"};
 +    for (const auto *key : flags)
 +        if (preferences.contains(key) && !preferences.value(key).isBool())
 +            preferences.remove(key);
@@ -1319,7 +1319,7 @@ index 6f6cd408..e5250c52 100644
 +    const auto view = preferences.value("default_menu_view").toString();
 +    if ((hidden("disable_navigate") && view == "seek")
 +            || (hidden("disable_stats") && view == "stats"))
-+        preferences["default_menu_view"] = QStringLiteral("none");
++        preferences["default_menu_view"] = QStringLiteral("minimal");
 +    if (hidden("disable_navigate")) preferences.remove("navigation_bar_buttons");
 +    if (hidden("disable_stats")) {
 +        preferences.remove("dense_stats_chart");
@@ -1338,7 +1338,7 @@ index 6f6cd408..e5250c52 100644
 +{
 +    const char *flags[] = {"disable_navigate", "disable_stats", "disable_annotations",
 +        "disable_bookmarks", "disable_kosync", "disable_words", "disable_highlight_links",
-+        "disable_activity", "disable_dark_mode", "disable_comics"};
++        "disable_activity", "disable_menu_book_progress", "disable_dark_mode", "disable_comics"};
 +    static_assert(std::size(flags) == std::size(features::keys), "Review new feature normalization");
 +    for (int i = 0; i < int(std::size(flags)); ++i)
 +        require(QString::fromLatin1(flags[i]) == QString::fromLatin1(features::keys[i]),
@@ -1352,13 +1352,13 @@ index 6f6cd408..e5250c52 100644
 +        referenceFeatureNormalization(expected);
 +        auto actual = input;
 +        features::normalize(actual);
-+        require(actual == expected, "Feature normalization differs from pre-R07 behavior");
++        require(actual == expected, "Feature normalization differs from beta11 reference");
 +        const auto once = actual;
 +        features::normalize(actual);
 +        require(actual == once, "Feature normalization is not idempotent");
 +    };
 +    for (int mask = 0; mask < (1 << int(std::size(flags))); ++mask) {
-+        for (const auto *view : {"none", "seek", "stats"}) {
++        for (const auto *view : {"none", "seek", "stats", "minimal"}) {
 +            auto input = options;
 +            input["default_menu_view"] = QString::fromLatin1(view);
 +            for (int i = 0; i < int(std::size(flags)); ++i)

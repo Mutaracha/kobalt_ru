@@ -24,7 +24,7 @@
       "id": "030-engine-integration",
       "path": "platforms/beta11/patches/030-engine-integration.patch",
       "status": "prepared",
-      "sha256": "e6061f6def133b6ac23c1d0a940e478d07654333c32f3aa46629f5cca1231d4d",
+      "sha256": "5c07255cbc354c9118f6842a242556870db75420bdf4cc7243ed177c2f6e1269",
       "scope": "Final FB2/comics engine, rendering/cache/font identity integration and tests; includes post-R09 zero-fraction startup and anchored-preview fixes.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
@@ -40,7 +40,7 @@
       "id": "040-reader-controls-settings",
       "path": "platforms/beta11/patches/040-reader-controls-settings.patch",
       "status": "prepared",
-      "sha256": "84cd42f15f3db3d1c28f5d2424c64f3f1bb3d0d3c85192add28733fb442b98bd",
+      "sha256": "0d67f7821f36d0a24499310a2c59096e5fe84083db46e6d976f53af249a0b200",
       "scope": "Final reader window/host wiring, swipe/toolbar/settings/menu-status integration and tests.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
