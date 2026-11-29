@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "upstream": "9f74370fb41571bc3a338cf979699077067d9c0d",
+  "fork_source": "65d656cb5058d3af2a905b99823e84083392e92e",
+  "policy": "ordered-full-stack",
+  "patches": [
+    {
+      "id": "010-ru-localization",
+      "path": "platforms/beta11/patches/010-ru-localization.patch",
+      "status": "prepared",
+      "sha256": "7e44b2e2af2c9d17e91433de370b1b6b2006125622c43e63f39955e8fd59be4c",
+      "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests. Standalone historical control overlay remains separate.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
+      "id": "020-publication-resources",
+      "path": "platforms/beta11/patches/020-publication-resources.patch",
+      "status": "prepared",
+      "sha256": "58c78a6e2f4e2bf83f9d1c91a2caf0542933dcc2536126f84fda843d0febea0e",
+      "scope": "FB2 inspection/raw resource and Kobo routing integration, publication tests.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
+      "id": "030-engine-integration",
+      "path": "platforms/beta11/patches/030-engine-integration.patch",
+      "status": "prepared",
+      "sha256": "e6061f6def133b6ac23c1d0a940e478d07654333c32f3aa46629f5cca1231d4d",
+      "scope": "Final FB2/comics engine, rendering/cache/font identity integration and tests; includes post-R09 zero-fraction startup and anchored-preview fixes.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
+      "id": "034-session-hybrid",
+      "path": "platforms/beta11/patches/034-session-hybrid.patch",
+      "status": "prepared",
+      "sha256": "57e5eefbc971b4b6314e49943b74d7d1f29c1a31ee9da91fcc12d011406c2ef2",
+      "scope": "Session/resource cache lifecycle, initial FB2 Hybrid and observation/replay/cancellation/note/image tests.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
+      "id": "040-reader-controls-settings",
+      "path": "platforms/beta11/patches/040-reader-controls-settings.patch",
+      "status": "prepared",
+      "sha256": "df195e4b7e6ddd99a4f43e47c9f8b4699c91bfb0054bd6e208a0e856765d0b79",
+      "scope": "Final reader window/host wiring, swipe/toolbar/settings/menu-status integration and tests.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
+      "id": "050-presentation",
+      "path": "platforms/beta11/patches/050-presentation.patch",
+      "status": "prepared",
+      "sha256": "b0c28313d2c1be6437666cf55b81c700f81da25f1a6832706c128a8f9c3ab6a2",
+      "scope": "Shared UI/brand/sleep/annotation presentation and tests; no superseded intermediate fonts.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
+      "id": "060-build-integration",
+      "path": "platforms/beta11/patches/060-build-integration.patch",
+      "status": "prepared",
+      "sha256": "76037399837d1cdbf098e90b4ded408964c3e9e9ea32a42174b144eb5ede1247",
+      "scope": "Final CMake/packaging/CI source integration and validation support.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    }
+  ]
+}
