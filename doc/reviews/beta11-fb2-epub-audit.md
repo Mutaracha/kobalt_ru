@@ -2,7 +2,7 @@
 
 ## Статус и рамки
 
-Первичный статический аудит экспортированной beta11 серии. Это не завершённая
+Статический аудит экспортированной beta11 серии, этап2: UI → session → engine. Это не завершённая
 регрессионная приёмка и не основание автоматически удалять опции. Цель — выявить
 неприменимые функции и лишние изменения форка, сохранив общие функции EPUB.
 Переводы вынесены отдельно в `beta11-translation-review.md`.
@@ -45,7 +45,7 @@
 | Страницы издателя | Только при наличии document-provided page map | В текущем FB2 пути такой EPUB page map не предоставляется | Не синтезировать «издательские» страницы для FB2; кандидат на capability-based UI |
 | Список страниц издателя в оглавлении | При непустом printedPages | Обычно пуст | Уже проверяется непустой список перед добавлением пункта |
 | Страницы рендера, прогресс книги/главы, статус меню | Да | Да | Не смешивать с номерами издателя и не удалять для FB2 |
-| Скрытие nonlinear fragments | EPUB spine может содержать linear=no | FB2 не имеет EPUB spine | Кандидат на недоступность для FB2; проверить отдельно FB2 notes sections, это не EPUB nonlinear spine |
+| Скрытие nonlinear fragments | EPUB spine может содержать linear=no | Второй и последующие body также могут быть non-linear flows | **Применимо к FB2. Не скрывать по формату.** Первоначальная гипотеза об EPUB-only опции опровергнута проверкой renderer |
 | Авторские/встроенные шрифты | EPUB может содержать CSS @font-face | Обычный FB2 не содержит EPUB font resources | Проверять реально доступные embedded families, не только расширение файла |
 | Publisher CSS / авторское оформление | CSS и структура EPUB | Собственная структура FB2 + readerFb2Css и возможное оформление документа | Не убирать весь блок «авторское»: сначала разделить внешние ресурсы EPUB и базовый стиль FB2 |
 | Нормализация светлых начертаний/цвета/размера | Может менять publisher CSS | Зависит от реально применённых стилей FB2 | Не объявлять неработающей по одному формату; нужны сравнимые fixtures |
@@ -79,7 +79,7 @@
 1. Добавить/проверить per-book capability «есть реальные publisher pages» вместо
    грубой проверки расширения. В общих настройках оставить preference как выбор
    для поддерживаемых книг; для неподдерживаемой книги показать причину и fallback.
-2. Проверить gating nonlinear и embedded-font UI по возможностям документа.
+2. Не ограничивать nonlinear по формату: FB2 secondary bodies поддерживаются renderer. Проверить подпись/описание и embedded-font fallback вместо удаления controls.
 3. Матрица fixtures: EPUB с page-list/без page-list; FB2 text/notes/images;
    FB2.zip; image-heavy EPUB; тот же профиль EPUB→FB2→EPUB с включённой глобальной
    настройкой. Проверить labels, jumps, bookmarks, search, KOSync и позиции.
@@ -101,3 +101,100 @@ Collector дополнительно экспортирует reader `kobalt.so`
 автономный установщик. Замена без ресурсов допустима только при точном совпадении
 всех asset hashes установленного пакета; переход Sable требует полного пакета.
 CI новой серии необходимо проверить отдельно.
+
+## Этап 2: подтверждённые выводы и исправление первоначальных гипотез
+
+### A. Nonlinear — НЕ EPUB-only
+
+В `src/engine/blaze/crengine/src/lvrend.cpp`, перед `newSequence(true, ...)`,
+прямо описаны оба источника: EPUB `<DocFragment NonLinear>` **и второй/последующие
+`<body>` FB2**. Общий renderer читает CSS hint `NON_LINEAR`, а не расширение книги.
+`reader_source.cpp::nonLinearSpineItems()` действительно работает со spine для
+оптимизации EPUB windows, но это не весь механизм скрытия nonlinear flows.
+
+**Решение аудита:** не добавлять FB2 gating и не удалять этот control. Это
+исправление предыдущей гипотезы в отчёте, а не новая правка runtime. Нужна отдельная
+регрессия навигации к notes body и возврата, а не только факт успешного открытия.
+
+### B. Publisher pages: поведение глобальной опции и fallback
+
+Прослежена цепочка:
+
+1. `settings_panel.cpp`: control в общих системных настройках.
+2. `reader_settings.cpp`: сохранение глобального `publisher_page_numbers`;
+   `syncLocationUnits()` задаёт `useScreens` спискам закладок, поиска, слов и scrubber.
+3. `reader_p.h::publisherPagesEnabled()`: глобальный выбор, не признак наличия map.
+4. `ReaderSession::setPublisherPageNumbers()` вызывает дополнительный `request()`
+   только если layout готов и `frame.printedPages` не пуст.
+5. `EngineDocument::printedPages()` возвращает только document-provided map;
+   `Reader::showChapters` не показывает пустой список издательских страниц.
+6. `header_footer.cpp` содержит различение printed page и экранов; отсутствие map
+   само по себе не означает, что переключатель обязательно сломан или лишний.
+
+**Уточнение к предыдущей рекомендации:** не отключать глобальную настройку при
+открытии FB2 и не затирать пользовательский выбор для EPUB. Это общий выбор единиц
+с предусмотренным fallback на экраны. Возможный per-book capability нужен для
+объяснения текущего режима, а не для удаления опции. Пока нет доказательства,
+что требуется функциональная правка. Проверка UI labels после смены книг ещё нужна.
+Особенно нельзя принимать пустой map до окончания Hybrid loading за окончательное
+отсутствие capability и переключать режим на каждом промежуточном frame.
+
+### C. Встроенные шрифты: fallback уже предусмотрен
+
+`reader_source.cpp` устанавливает `source_->embeddedFonts = 0` для FB2.
+`reader_build.cpp::showSettingsFonts` читает `embedded_font_count`: при нуле
+показывает `reader.no_embedded_fonts` + `reader.uses_default_font` вместо счётчика.
+Значит, отсутствие embedded font у FB2 **не делает весь пункт авторского шрифта
+бесполезным**: он описывает fallback и позволяет сохранить общий выбор.
+
+**Решение:** не добавлять ещё один форматный control и не убирать весь пункт.
+Кандидат на проверку: EPUB с embedded fonts → FB2 → EPUB на одном движке и профиле,
+чтобы FB2 не наследовал чужие font resources/count. Для FB2 уже есть engine assert
+`embeddedFontCount() == 0`; новый набор проверок сохраняет его для обеих nonlinear
+настроек. Это не тест всех custom FB2 stylesheets и не гарантия корректности любого файла.
+
+### D. Сноски: не создавать второй FB2 переключатель
+
+`reader_fb2.h` прямо задаёт границу: canonical upstream `inpage_footnotes` владеет
+политикой notes. В `appearance_settings.h::migrateLegacyNotes` старый
+`fb2_inpage_footnotes` переносится однократно, только если canonical значение
+невалидно/отсутствует, после чего legacy key удаляется. В `engine_document.cpp`
+чтение и изменение идут через canonical key.
+
+**Решение:** оставить миграцию старых профилей, не возрождать legacy setting и не
+добавлять FB2-only UI дубль. Специфичными остаются распознавание FB2 note links,
+числовых заголовков и semantic exclusions — это не дублирование самой настройки.
+
+## Регрессии и фактический объём проверки этапа 2
+
+В `tests/model/fb2_engine.cpp` добавлены проверки:
+
+- raw FB2 не получает publisher page map/label;
+- FB2 открывается с `hide_nonlinear_fragments` и false, и true, при этом не
+  приобретает embedded fonts или publisher markers;
+- EPUB без page-list после повторного использования движка с FB2 не приобретает
+  мнимые publisher markers.
+
+Upstream `tests/model/epub_compatibility.cpp` уже проверяет положительный NCX
+page target `xiv`, переход к нему и пустой результат без page-list. Новые FB2
+assertions дополняют, а не заменяют эти EPUB проверки. Новые C++ assertions ждут CI;
+здесь нет утверждения, что выполнена вся UI/device матрица.
+
+Следующий этап аудита: navigation/notes возвращение и позиции в FB2 nonlinear;
+EPUB с реальными fonts/page map → FB2 на одном reader/profile; таблица каждого
+FB2/comics fork hunk с решением keep/drop и upstream эквивалентом. Удалённых runtime
+функций по этому аудиту пока нет: две ранние идеи для gating оказались лишними.
+
+## Исправление сборки и малый пакет
+
+CI46396512054 остановился при configure: после удаления KF Sable не обновили
+хеш `fonts/ebook-supplemental.json` в runtime asset manifest. Хеш и размер исправлены;
+локально проверены size/SHA25669 доступных исходных assets,13 Python tests и применение
+всех семи патчей. Архивные upstream fonts и новые C++ regression проверяет новый CI.
+
+Малый артефакт теперь содержит внутренний `Kobalt-ru-beta11-reader-update-qt5.zip`
+с полными путями `.adds/kobalt/releases/current/...` и provenance. Это позволяет
+распаковать ZIP в корень устройства с объединением папок **после проверки
+совместимости ресурсов и bootstrap**. Внутренний ZIP сохраняет скрытую `.adds`
+при загрузке артефакта. Это не универсальный patcher и не проверка совместимости
+на устройстве; при переходе KF→NV Sable нужен полный пакет.

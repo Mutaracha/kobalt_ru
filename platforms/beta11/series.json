@@ -8,7 +8,7 @@
       "id": "010-ru-localization",
       "path": "platforms/beta11/patches/010-ru-localization.patch",
       "status": "prepared",
-      "sha256": "06391c8372753f8e6535c3c444fbd3dccdb74a126e428f74d1cf274cf46c2a48",
+      "sha256": "536ac299008472ee6b2aca83bdfe5b4ca5029d7fed4e59e888a0546a37c9a37d",
       "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests. Standalone historical control overlay remains separate.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
@@ -24,7 +24,7 @@
       "id": "030-engine-integration",
       "path": "platforms/beta11/patches/030-engine-integration.patch",
       "status": "prepared",
-      "sha256": "5c07255cbc354c9118f6842a242556870db75420bdf4cc7243ed177c2f6e1269",
+      "sha256": "ca0f912e5120a8ac475947ea151500e4bb63007977be34899a80ff1258e020c8",
       "scope": "Final FB2/comics engine, rendering/cache/font identity integration and tests; includes post-R09 zero-fraction startup and anchored-preview fixes.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },

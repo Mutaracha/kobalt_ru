@@ -48,7 +48,15 @@ class PackageTests(unittest.TestCase):
         self.package()
         destination = Path(self.tmp.name) / 'reader'
         collect_library(self.path, destination)
-        self.assertEqual((destination / 'kobalt.so').read_bytes(), self.elf)
+        with zipfile.ZipFile(destination / 'Kobalt-ru-beta11-reader-update-qt5.zip') as overlay:
+            prefix = '.adds/kobalt/releases/current/'
+            self.assertEqual(overlay.read(prefix + 'package/libraries/kobalt.so'), self.elf)
+            self.assertEqual(set(overlay.namelist()), {
+                prefix + 'package/libraries/kobalt.so', prefix + 'manifest.json',
+                prefix + 'version', '.adds/kobalt/series-provenance.json'})
+            with zipfile.ZipFile(self.path) as full:
+                for path in overlay.namelist():
+                    self.assertEqual(overlay.read(path), full.read(path))
         self.assertIn('libraries/kobalt.so', json.loads((destination / 'manifest.json').read_text())['files'])
         self.assertIn(hashlib.sha256(self.elf).hexdigest(), (destination / 'SHA256SUMS').read_text())
         self.assertFalse((destination / 'libkobalt.so').exists())

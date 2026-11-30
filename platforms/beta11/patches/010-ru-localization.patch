@@ -16816,7 +16816,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/assets/manifest.json b/assets/manifest.json
-index 8a783fca..fb61a940 100644
+index 8a783fca..881590dd 100644
 --- a/assets/manifest.json
 +++ b/assets/manifest.json
 @@ -115,6 +115,16 @@
@@ -16853,17 +16853,6 @@ index 8a783fca..fb61a940 100644
      {
        "path": "fonts/ebook-core.json",
        "sha256": "893dcd514c3e2bff17bb4e317cf8dbc8edc43ad07e2eefbbc61f71ff47b44419",
-@@ -377,8 +397,8 @@
-     },
-     {
-       "path": "fonts/ebook-supplemental.json",
--      "sha256": "1b5474596b4b7bd18008aeda4ed54ea30264592c83de26ba1069a2c6c5ab7228",
--      "size": 14577
-+      "sha256": "d1a718694b1d52947839d9fb174679f8b8d59e87bdf938ef66599e66096a4792",
-+      "size": 15308
-     },
-     {
-       "path": "fonts/ebook-supplemental/Cartisse-Bold.ttf",
 diff --git a/assets/notices/Fluent-MIT b/assets/notices/Fluent-MIT
 new file mode 100644
 index 00000000..48bc6bb4

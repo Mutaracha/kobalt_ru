@@ -51,28 +51,36 @@ def validate(package, expected_provenance):
 
 
 def collect_library(package, destination):
-    """Diagnostic reader artifact, never the system bootstrap or a standalone installer."""
+    """Small overlay ZIP: preserves device paths, omits assets and system bootstrap."""
     destination.mkdir(parents=True, exist_ok=False)
     prefix = '.adds/kobalt/releases/current/'
+    name = 'Kobalt-ru-beta11-reader-update-qt5.zip'
     with zipfile.ZipFile(package) as archive:
         library = archive.read(prefix + 'package/libraries/kobalt.so')
         arm_library(library)
-        (destination / 'kobalt.so').write_bytes(library)
-        (destination / 'manifest.json').write_bytes(archive.read(prefix + 'manifest.json'))
-        (destination / 'version').write_bytes(archive.read(prefix + 'version'))
-        (destination / 'series-provenance.json').write_bytes(archive.read('.adds/kobalt/series-provenance.json'))
-    (destination / 'SHA256SUMS').write_text(hashlib.sha256(library).hexdigest() + '  kobalt.so\n')
-    (destination / 'README-RU.txt').write_text("""Это reader kobalt.so, НЕ системный libkobalt.so и НЕ автономный установщик.
-Не копируйте его в /usr/local/Kobo/imageformats и не переименовывайте в libkobalt.so.
-Для обновления без ресурсов сначала проверьте все НЕ libraries/kobalt.so файлы
-установленного releases/current/package: размер и SHA256 должны точно совпадать
-с приложенным manifest.json. Если что-либо отсутствует/отличается — нужен полный ZIP.
-В частности, переход KF Sable -> NV Sable требует обновления ресурсов: используйте ZIP.
-При совместимых ресурсах и bootstrap: закройте Kobalt, сделайте резервную копию,
-замените releases/current/package/libraries/kobalt.so, releases/current/manifest.json,
-releases/current/version и .adds/kobalt/series-provenance.json согласованным комплектом.
-Все пути releases/... указаны относительно .adds/kobalt. Извлеките и перезапустите Kobo.
-Одной замены .so без проверки ресурсов и обновления manifest недостаточно.
+        manifest = archive.read(prefix + 'manifest.json')
+        # The inner ZIP preserves dot-directories even when an artifact uploader
+        # excludes hidden files. All files use their full installer paths.
+        with zipfile.ZipFile(destination / name, 'w', zipfile.ZIP_DEFLATED) as output:
+            for path in (prefix + 'package/libraries/kobalt.so', prefix + 'manifest.json',
+                         prefix + 'version', '.adds/kobalt/series-provenance.json'):
+                output.writestr(path, archive.read(path))
+    (destination / 'manifest.json').write_bytes(manifest)
+    (destination / 'SHA256SUMS').write_text(
+        hashlib.sha256((destination / name).read_bytes()).hexdigest() + '  ' + name + '\n'
+        + hashlib.sha256(library).hexdigest() + '  .adds/kobalt/releases/current/package/libraries/kobalt.so\n')
+    (destination / 'README-RU.txt').write_text("""Малое обновление reader, Qt5. Внутри ZIP те же пути .adds/kobalt/..., что в полном пакете.
+В ZIP нет шрифтов, ресурсов и системного bootstrap / KoboRoot.tgz.
+ПЕРЕД распаковкой: ресурсы установленного releases/current/package должны совпадать
+по размеру и SHA256 со ВСЕМИ записями manifest.json, кроме libraries/kobalt.so.
+Bootstrap должен быть совместим с этой сборкой. При неизвестной совместимости,
+отсутствующих/изменённых ресурсах нужна установка ПОЛНОГО пакета.
+Переход KF Sable -> NV Sable требует полного пакета, этот малый ZIP для него не подходит.
+Если совместимость подтверждена: закройте Kobalt, сохраните резервную копию .adds/kobalt,
+распакуйте Kobalt-ru-beta11-reader-update-qt5.zip в КОРЕНЬ Kobo с объединением папок
+и заменой файлов. Не заменяйте папку .adds/kobalt целиком. Извлеките и перезапустите Kobo.
+ZIP сам разместит reader, manifest, version и provenance по нужным путям.
+Не копируйте reader в /usr/local/Kobo/imageformats и не называйте его libkobalt.so.
 """)
 
 

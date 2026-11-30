@@ -3808,10 +3808,10 @@ index 00000000..69bccbec
 +}
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
-index 00000000..745f9bac
+index 00000000..53401fce
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,352 @@
+@@ -0,0 +1,367 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "check.h"
@@ -3889,6 +3889,19 @@ index 00000000..745f9bac
 +    require(document.open(bytes, {600, 800}, {{"koblaze_first_spine_item", 2},
 +                                           {"koblaze_last_spine_item", 3}}, &error), qPrintable(error));
 +    require(document.pages() > 0 && document.embeddedFontCount() == 0, "FB2 pages/fonts");
++    require(document.printedPages().isEmpty(), "FB2 acquired publisher page markers");
++    require(document.printedPageLabel(document.position()).isEmpty(),
++            "FB2 position was mislabeled as a publisher page");
++    // FB2 secondary bodies may be non-linear, too: this is not EPUB-only UI.
++    // Both settings must still open the same raw format without inventing fonts/pages.
++    for (bool hide : { false, true }) {
++        EngineDocument capability(test::readerFonts());
++        require(capability.open(bytes, {600, 800},
++                                {{"hide_nonlinear_fragments", hide}}, &error), qPrintable(error));
++        require(capability.pages() > 0 && capability.embeddedFontCount() == 0
++                        && capability.printedPages().isEmpty(),
++                "FB2 capability fallback changed with non-linear paging policy");
++    }
 +    require(document.title().contains("Russian Test Book") && !document.author().isEmpty(), "FB2 metadata");
 +    require(document.chapters().size() >= 2, "FB2 section TOC");
 +    require(!document.coverImage({120, 180}).isNull(), "FB2 binary cover");
@@ -3951,6 +3964,8 @@ index 00000000..745f9bac
 +    require(!document.pageExcerpt(0).contains(QChar::ReplacementCharacter), "FB2 windows-1251 text");
 +    require(document.open(epubBytes, {600, 800}, {}, &error), qPrintable(error));
 +    require(document.title() == "Large songbook", "EPUB after reused FB2 source");
++    require(document.printedPages().isEmpty(),
++            "EPUB without a page-list acquired publisher markers after FB2 reuse");
 +}
 +
 +void cachedFictionBook()
