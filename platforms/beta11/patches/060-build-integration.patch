@@ -40,7 +40,7 @@ index 90c14ae6..7cd28490 100644
  
  file(GLOB_RECURSE shared CONFIGURE_DEPENDS "${source}/*.cpp" "${source}/*.h")
 diff --git a/platforms/desktop/CMakeLists.txt b/platforms/desktop/CMakeLists.txt
-index e548a748..8979e8d2 100644
+index e548a748..f9dda8db 100644
 --- a/platforms/desktop/CMakeLists.txt
 +++ b/platforms/desktop/CMakeLists.txt
 @@ -108,7 +108,10 @@ add_library(kobalt-core OBJECT ${shared} display.cpp ../standalone/native_image.
@@ -59,7 +59,7 @@ index e548a748..8979e8d2 100644
          endforeach()
      endfunction()
 -    foreach(check teardownRemovesApplicationFilter settingsTeardownReleasesConfirmation settingsChoiceSheetReusesRows settingsFontSheetReusesRows interfaceFontSections settingsChoiceFitsAfterResize appearancePreviewInterruptsEstimate appearanceTeardownStopsPanelCallbacks shutdownFinalSaveTimesOut
-+    foreach(check teardownRemovesApplicationFilter settingsTeardownReleasesConfirmation settingsChoiceSheetReusesRows settingsFontSheetReusesRows interfaceFontSections settingsChoiceFitsAfterResize appearancePreviewInterruptsEstimate appearanceTeardownStopsPanelCallbacks fb2ComicsPreviewRoundTrip shutdownFinalSaveTimesOut
++    foreach(check teardownRemovesApplicationFilter settingsTeardownReleasesConfirmation settingsChoiceSheetReusesRows settingsFontSheetReusesRows interfaceFontSections settingsChoiceFitsAfterResize appearancePreviewInterruptsEstimate appearanceTeardownStopsPanelCallbacks fb2ComicsPreviewRoundTrip publisherCapabilitiesAcrossFormats shutdownFinalSaveTimesOut
              backgroundWriteFailureRetriesWithoutCountingPause backgroundCheckpointStopsBeforeOtherCallbacks standaloneReadingHistory navigationDismissalWaitsForPanel uneditedPanelTransitions lightReplacesDefaultMenu appearanceApplyOnNavigation appearanceRelayoutPreservesPassage
              overflowClosesCurrentPanel appearanceSettingsRetainsDraft appearanceWriteFailureRetainsDraft
              appearanceSleepRetainsDraft appearanceFailedPreviewDismisses appearanceApplyFailureCanExit

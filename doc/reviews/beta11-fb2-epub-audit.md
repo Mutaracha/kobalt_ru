@@ -212,3 +212,41 @@ refresh regression и installer validation. Это scoped tests workflow, не �
   Для перехода с установленного первого кандидата нужен полный пакет: resources изменились.
 - Runtime переводы в этой сборке прежние: новые формулировки остаются предложениями
   в последней колонке translation-review, ожидают согласования.
+
+## Этап 3: согласованный перевод и переходы EPUB ↔ FB2
+
+Согласованная последняя колонка translation-review применена к runtime RU.
+Во всём ru.strings устранены формы существительного «читалка» (включая старый
+kosync.reader_timeout); глаголы «читали» сохранены. Две длинные строки сокращены,
+heart credit проверяется в locale regression. Таблица сохраняет исходную колонку
+первого кандидата для истории. Для обновления runtime-строк требуются новые assets,
+поэтому reader-only архив не обновит перевод на старых ресурсах.
+
+### Добавленные regression tests, результат пока ожидает CI
+
+- `fb2-engine::noteNavigationRoundTrip`: 4 сочетания hide_nonlinear_fragments ×
+  inpage_footnotes. Настоящая FB2 note link → preview HTML обоих абзацев → явный
+  переход к target → возврат к сохранённому anchor. Проверяются отсутствие сдвига
+  при preview и одинаковый исходный кадр после возврата. Это engine-level roundtrip,
+  не имитация нажатия аппаратной кнопки Back или popup-кнопок интерфейса.
+- `fb2-engine::publisherCapabilitiesRoundTrip`: один EngineDocument повторно
+  открывает EPUB с реальным TTF и NCX page target xiv, затем FB2. Два цикла.
+  Проверяются положительные EPUB font count/page label и их отсутствие у FB2.
+- `lifecycle.publisherCapabilitiesAcrossFormats`: один host и профиль, последовательность
+  EPUB → FB2 → EPUB → FB2 с обычным закрытием, **новыми sessions на открытии**.
+  Две строки данных: глобальная настройка publisher numbers off/on. Проверяются
+  embedded_font_count, page map и сохранение глобального выбора, отдельные позиции
+  обеих книг после повторного открытия. Fixture использует Accurate: Hybrid prefix
+  поведение покрыто ранее существующими отдельными тестами, но не этой новой матрицей.
+
+Положительный EPUB fixture содержит встроенный настоящий Instrument Serif из
+проверяемых runtime assets и NCX page target, а не мнимые metadata counters.
+Новый lifecycle test добавлен в CMake и scoped beta11 workflow; engine тест
+запускается этим workflow напрямую. Ни одна пользовательская функция не удалена.
+
+### Границы аудита
+
+Новые тесты направлены на потенциальное наследование EPUB-only ресурсов/labels,
+а не на запрет общих controls для FB2. После CI нужно отдельно сверить реальные
+popup/back UI и отображаемые подписи «страница/экран» на устройстве. Пока не проверен
+каждый fork hunk на эквивалент новой upstream реализации; blanket cleanup не делаем.

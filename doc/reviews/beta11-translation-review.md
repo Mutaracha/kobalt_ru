@@ -1,12 +1,12 @@
 # Beta11 — перевод на согласование
 
-Источник: точные экспорты принятого beta10 (65d656cb) и beta11 (build 1dd1b561). Это текущие строки кандидата, **не согласованный перевод**. Предлагаемые формулировки добавлены в последнюю колонку. Короткие точные подписи оставлены без изменений. Это предложения: runtime-переводы пока не меняются.
+Источник: точные экспорты принятого beta10 (65d656cb) и beta11 (build 1dd1b561). Исторические колонки сохраняют строки первого кандидата. **Последняя колонка согласована пользователем и применена в runtime**, с заменой «читалка» → «ридер» и сокращением двух указанных строк. Короткие точные подписи оставлены без изменений.
 
 Новых ключей: 104; изменённых RU: 0; удалённых: 7.
 
 ## Новые строки
 
-| Ключ | English beta11 | Текущий русский | Предлагаемый перевод |
+| Ключ | English beta11 | Текущий русский | Согласованный перевод |
 |---|---|---|---|
 | about.android_update_offer | Kobalt build %1 is available. Download the APK and confirm the update in Android. | Доступна сборка Kobalt %1. Скачайте APK и подтвердите обновление в Android. | Доступна сборка Kobalt %1. Скачайте APK и установите обновление в Android. |
 | about.automatic_updates | Automatically check for updates | Автоматически проверять обновления | Проверять обновления автоматически |
@@ -55,7 +55,7 @@
 | about.update_wifi_failed | Couldn’t connect to Wi-Fi. Connect to a network and check again. | Не удалось подключиться к Wi-Fi. Подключитесь к сети и повторите проверку. | Нет подключения к Wi-Fi. Подключитесь к сети и повторите проверку. |
 | about.version_stage | %1 (%2) | %1 (%2) | %1 (%2) |
 | closing.close_now_detail_kobo | Your place in this book is saved. If you close now, Kobo’s reading time and progress might not be updated. | Место в книге сохранено. Если закрыть сейчас, время и прогресс чтения Kobo могут не обновиться. | Место в книге сохранено. Если закрыть Kobalt сейчас, время чтения и прогресс в Kobo могут не обновиться. |
-| closing.close_now_detail_tolino | Your place in this book is saved. If you close now, the built-in reader’s progress might not be updated. | Место в книге сохранено. Если закрыть сейчас, прогресс встроенного ридера может не обновиться. | Место в книге сохранено. Если закрыть Kobalt сейчас, прогресс во встроенной читалке может не обновиться. |
+| closing.close_now_detail_tolino | Your place in this book is saved. If you close now, the built-in reader’s progress might not be updated. | Место в книге сохранено. Если закрыть сейчас, прогресс встроенного ридера может не обновиться. | Место в книге сохранено. Если закрыть Kobalt сейчас, прогресс во встроенном ридере может не обновиться. |
 | closing.sync_title_brand | Your %1 is syncing | %1 выполняет синхронизацию | Синхронизация %1 |
 | features.kosync_native_sync | %1’s own sync is unaffected. | Собственная синхронизация %1 не затрагивается. | Встроенная синхронизация %1 продолжит работать. |
 | features.menu_book_progress | Reading menu progress | Прогресс в меню чтения | Прогресс книги в меню |
@@ -82,9 +82,9 @@
 | kosync.system_koreader | Official KOReader Sync | Официальный сервер KOReader Sync | Официальный сервер KOReader Sync |
 | library.fixed_folder_body | Copy EPUBs to %1, then rescan for books. | Скопируйте EPUB в %1, затем повторите поиск книг. | Скопируйте файлы EPUB в %1 и нажмите «Найти книги заново». |
 | library.rescan_books | Rescan books | Пересканировать книги | Найти книги заново |
-| opening.failed_detail_brand | Kobalt couldn't read this EPUB. You can try opening it in %1's built-in reader. | Kobalt не смог прочитать этот EPUB. Попробуйте открыть его встроенным ридером %1. | Не удалось открыть этот EPUB в Kobalt. Попробуйте встроенную читалку %1. |
-| opening.native_brand | Letting %1 handle this book | Книгу откроет %1 | Открытие во встроенной читалке %1 |
-| opening.remembered_brand | This book uses %1's reader | Для этой книги используется ридер %1 | Эта книга открывается во встроенной читалке %1 |
+| opening.failed_detail_brand | Kobalt couldn't read this EPUB. You can try opening it in %1's built-in reader. | Kobalt не смог прочитать этот EPUB. Попробуйте открыть его встроенным ридером %1. | Не удалось открыть этот EPUB в Kobalt. Попробуйте встроенный ридер %1. |
+| opening.native_brand | Letting %1 handle this book | Книгу откроет %1 | Открытие во встроенном ридере %1 |
+| opening.remembered_brand | This book uses %1's reader | Для этой книги используется ридер %1 | Эта книга открывается во встроенном ридере %1 |
 | reader.edge_brightness_and_warmth | Adjust light with edge swipes | Управление подсветкой жестами у края | Подсветка: жесты у края экрана |
 | reader.highlight_links_short | Highlight | Выделение | Подсветить ссылки |
 | settings.brightness_and_warmth_gesture_feedback | Show light gesture pop-up | Показывать индикатор жестов подсветки | Показывать индикатор при настройке подсветки жестом |
@@ -122,9 +122,9 @@
 
 Требуют дополнительной смысловой сверки.
 
-| Ключ | English beta10 | English beta11 | Текущий русский | Предлагаемый перевод |
+| Ключ | English beta10 | English beta11 | Текущий русский | Согласованный перевод |
 |---|---|---|---|---|
-| benchmark.connect | Connect the Kobo to a computer and open %1 to see the results. | Connect your device to a computer and open %1 to see the results. | Подключите Kobo к компьютеру и откройте %1 для просмотра результатов. | Подключите устройство к компьютеру и откройте %1, чтобы посмотреть результаты. |
+| benchmark.connect | Connect the Kobo to a computer and open %1 to see the results. | Connect your device to a computer and open %1 to see the results. | Подключите Kobo к компьютеру и откройте %1 для просмотра результатов. | Для просмотра результатов подключите устройство к ПК и откройте %1. |
 | closing.close_now_detail | Your place in this book is saved. If you close now, Kobo’s reading time and progress might not be updated. | Your place in this book is saved. | Место в книге сохранено. Если закрыть её сейчас, время чтения и прогресс Kobo могут не обновиться. | Место в книге сохранено. |
 | closing.sync_detail | Kobalt will close when sync finishes. If Kobo has a different reading position, you can choose which one to keep. Tap outside this message to keep reading. | Kobalt will close when sync finishes. If the synced reading position differs from your current position, you can choose which one to keep. Tap outside this message to keep reading. | Kobalt закроется после завершения синхронизации. Если на Kobo сохранена другая позиция чтения, вы сможете выбрать, какую оставить. Нажмите вне сообщения, чтобы продолжить чтение. | Kobalt закроется после синхронизации. Если сохранённое место в книге отличается от текущего, вы сможете выбрать, какое оставить. Коснитесь экрана вне сообщения, чтобы продолжить чтение. |
 | closing.sync_title | Your Kobo is syncing | Your device is syncing | Синхронизация Kobo | Синхронизация устройства |
@@ -140,17 +140,17 @@
 | kosync.description | Sync progress with KOReader and Kobalt. | Sync progress using KOReader's KOSync protocol. | Синхронизация прогресса с KOReader и Kobalt. | Синхронизация места в книге по протоколу KOSync от KOReader. |
 | kosync.learn_more_description | Kobo-managed books use Kobo’s built-in sync, even when the file has no DRM. Kobalt leaves their progress syncing to Kobo.<br><br>KOSync is a separate service for KOReader and Kobalt. To use it for this title, add a DRM-free copy to your device as a separate sideloaded book and open that copy.<br><br>Use the same book file on every device. Only reading progress is synced; books, bookmarks and annotations are not transferred. | If a book uses built-in sync, your device handles its reading progress. This applies to books without DRM too.<br><br>KOSync is a separate service for KOReader and Kobalt. To use it for this title, add a DRM-free copy to your device as a separate sideloaded book and open that copy.<br><br>Use the same book file on every device. Only reading progress is synced; books, bookmarks and annotations are not transferred. | Книги, которыми управляет Kobo, используют встроенную синхронизацию Kobo, даже если файл не защищён DRM. Kobalt оставляет синхронизацию их прогресса Kobo.<br><br>KOSync — отдельный сервис для KOReader и Kobalt. Чтобы использовать его для этой книги, добавьте на устройство копию без DRM как отдельную книгу вручную и откройте эту копию.<br><br>На всех устройствах используйте один и тот же файл книги. Передаётся только прогресс чтения: книги, закладки и аннотации не переносятся. | Если книга использует встроенную синхронизацию, место в ней сохраняет само устройство. Это касается и книг без DRM.<br><br>KOSync — отдельный сервис для KOReader и Kobalt. Чтобы пользоваться им для этой книги, вручную добавьте на устройство отдельную копию без DRM и откройте её.<br><br>На всех устройствах нужен один и тот же файл книги. Синхронизируется только место чтения — сами книги, закладки и аннотации не передаются. |
 | kosync.learn_more_title | Kobo Sync and KOSync | Built-in sync and KOSync | Синхронизация Kobo и KOSync | Встроенная синхронизация и KOSync |
-| kosync.native_sync | This book uses Kobo’s built-in sync system. KOSync is unavailable for this copy. | This book uses your device’s built-in sync. KOSync is unavailable for this copy. | Эта книга использует встроенную синхронизацию Kobo. KOSync для этой копии недоступен. | Эта книга использует встроенную синхронизацию устройства. KOSync для этой копии недоступен. |
+| kosync.native_sync | This book uses Kobo’s built-in sync system. KOSync is unavailable for this copy. | This book uses your device’s built-in sync. KOSync is unavailable for this copy. | Эта книга использует встроенную синхронизацию Kobo. KOSync для этой копии недоступен. | Книга использует встроенную синхронизацию. KOSync недоступен. |
 | kosync.when_open_description | Gets your latest progress. If another device is further along, Kobalt asks before moving. | Gets your latest progress from other devices. | Получать последнюю позицию. Если на другом устройстве вы прочли дальше, Kobalt спросит, перейти ли к ней. | Получать последнее сохранённое место в книге с других устройств. |
 | kosync.wifi_wake_picture | Turn on Wi-Fi, sync, then turn it off again | Turn on Wi-Fi only long enough to sync. | Включить Wi-Fi, выполнить синхронизацию и снова выключить | Включать Wi-Fi только на время синхронизации |
 | light_panel.automatic_warmth | Follow Kobo warmth schedule | Follow the device’s warmth schedule | Следовать расписанию тёплого света Kobo | Тёплый свет по расписанию устройства |
 | light_panel.automatic_warmth_description | Uses the bedtime set in Kobo settings. Manual warmth adjustments turn this off. | Uses the bedtime set in your device settings. Manual warmth adjustments turn this off. | Использует время отхода ко сну, заданное в настройках Kobo. Ручная регулировка тёплого света отключает этот режим. | Использовать время отхода ко сну из настроек устройства. Ручное изменение тёплого света отключает этот режим. |
-| opening.failed_detail | Kobalt couldn't read this EPUB. You can try opening it in Kobo's built-in reader. | Kobalt couldn't read this EPUB. You can try opening it in the built-in reader. | Kobalt не смог прочитать этот EPUB. Можете попробовать открыть его во встроенном ридере Kobo. | Не удалось открыть этот EPUB в Kobalt. Попробуйте встроенную читалку устройства. |
-| opening.native | Letting Kobo handle this book | Opening in the built-in reader | Открытие в ридере Kobo | Открытие во встроенной читалке |
-| opening.remembered | This book uses Kobo's reader | This book uses the built-in reader | Эта книга открывается во встроенном ридере. | Эта книга открывается во встроенной читалке |
+| opening.failed_detail | Kobalt couldn't read this EPUB. You can try opening it in Kobo's built-in reader. | Kobalt couldn't read this EPUB. You can try opening it in the built-in reader. | Kobalt не смог прочитать этот EPUB. Можете попробовать открыть его во встроенном ридере Kobo. | Не удалось открыть этот EPUB в Kobalt. Попробуйте встроенный ридер устройства. |
+| opening.native | Letting Kobo handle this book | Opening in the built-in reader | Открытие в ридере Kobo | Открытие во встроенном ридере |
+| opening.remembered | This book uses Kobo's reader | This book uses the built-in reader | Эта книга открывается во встроенном ридере. | Эта книга открывается во встроенном ридере |
 | settings.automatic_book_opening_description | Use Kobalt when opening supported books from your library. This is the same setting as in Kobo's Reading settings. | Use Kobalt when opening supported books from your library. You can also change this in your device’s Reading settings. | Использовать Kobalt при открытии поддерживаемых книг из библиотеки. Этот параметр также доступен в настройках чтения Kobo. | Открывать поддерживаемые книги из библиотеки в Kobalt. Это также можно изменить в настройках чтения устройства. |
-| settings.automatic_book_opening_off_description | Books from your library will open in Kobo's built-in reader. To open a book in Kobalt, long-press it and choose Read with Kobalt. | Books from your library will open in the built-in reader. To open a book in Kobalt, long-press it and choose Read with Kobalt. | Книги из библиотеки будут открываться в штатном ридере Kobo. Для открытия в Kobalt удерживайте книгу и выберите «Читать в Kobalt». | Книги из библиотеки будут открываться во встроенной читалке. Чтобы открыть книгу в Kobalt, нажмите и удерживайте её, затем выберите «Читать в Kobalt». |
-| settings.automatic_book_opening_off_title | Have Kobo open books by default? | Open books in the built-in reader by default? | Открывать книги в ридере Kobo? | Открывать книги во встроенной читалке по умолчанию? |
+| settings.automatic_book_opening_off_description | Books from your library will open in Kobo's built-in reader. To open a book in Kobalt, long-press it and choose Read with Kobalt. | Books from your library will open in the built-in reader. To open a book in Kobalt, long-press it and choose Read with Kobalt. | Книги из библиотеки будут открываться в штатном ридере Kobo. Для открытия в Kobalt удерживайте книгу и выберите «Читать в Kobalt». | Книги из библиотеки будут открываться во встроенном ридере. Чтобы открыть книгу в Kobalt, нажмите и удерживайте её, затем выберите «Читать в Kobalt». |
+| settings.automatic_book_opening_off_title | Have Kobo open books by default? | Open books in the built-in reader by default? | Открывать книги в ридере Kobo? | Открывать книги во встроенном ридере по умолчанию? |
 | settings.icon_color | Color only | Color Variety | Только цвет | Разноцветные |
 | settings.icon_rings | Color rings | Rings | Цветные кольца | Кольца |
 | settings.icon_theme | Icon theme | Icon Style | Тема значков | Стиль значков |
@@ -199,3 +199,13 @@
   со страницами/экранами собственной вёрстки и «Прогрессом книги в меню».
 - Названия геометрии значков (`inset_badge`, `soft_disc`) предложены как короткие
   подписи. Перед применением нужна визуальная сверка с образцами на устройстве.
+
+## Применение согласованной редакции
+
+Применены все137 строк последней колонки (включая оставленные без изменения).
+`benchmark.connect`: «Для просмотра результатов подключите устройство к ПК и откройте %1.»
+`kosync.native_sync`: «Книга использует встроенную синхронизацию. KOSync недоступен.»
+Вне таблицы исправлен `kosync.reader_timeout`: «ридер был занят» вместо
+«читалка была занята». Проверен весь runtime `ru.strings`: форм «читалка» нет;
+глаголы «читали», «прочитали» не затрагивались. Плейсхолдеры %1/%2 проверены.
+Сердце в AuthorCredit по-прежнему рисуется отдельно: в перевод не добавлено.

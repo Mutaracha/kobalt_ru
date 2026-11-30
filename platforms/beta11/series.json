@@ -8,7 +8,7 @@
       "id": "010-ru-localization",
       "path": "platforms/beta11/patches/010-ru-localization.patch",
       "status": "prepared",
-      "sha256": "536ac299008472ee6b2aca83bdfe5b4ca5029d7fed4e59e888a0546a37c9a37d",
+      "sha256": "f21a8916a935a50dbce1d7582110c7cce31a29fbfcc0f26249cd27d65f3476c8",
       "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests. Standalone historical control overlay remains separate.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
@@ -24,7 +24,7 @@
       "id": "030-engine-integration",
       "path": "platforms/beta11/patches/030-engine-integration.patch",
       "status": "prepared",
-      "sha256": "ca0f912e5120a8ac475947ea151500e4bb63007977be34899a80ff1258e020c8",
+      "sha256": "abb2362a210b0ba9e5ab090e9eba85d69ec3fd12e14092321f3e984a7663b1ce",
       "scope": "Final FB2/comics engine, rendering/cache/font identity integration and tests; includes post-R09 zero-fraction startup and anchored-preview fixes.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
@@ -40,7 +40,7 @@
       "id": "040-reader-controls-settings",
       "path": "platforms/beta11/patches/040-reader-controls-settings.patch",
       "status": "prepared",
-      "sha256": "0dc7f0d6f63b8c22372644108e92fe9225c85707cb86cd7a23e635ca220dad4f",
+      "sha256": "5999d05d8d1c20f5a56b0bae135e0f56c7f5bad7add6313397c8e90174cf0762",
       "scope": "Final reader window/host wiring, swipe/toolbar/settings/menu-status integration and tests.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
@@ -56,7 +56,7 @@
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",
-      "sha256": "76037399837d1cdbf098e90b4ded408964c3e9e9ea32a42174b144eb5ede1247",
+      "sha256": "1fbea7234eab564a009e4b7d529166079d51aed5b3523a4ff45af128363b2a10",
       "scope": "Final CMake/packaging/CI source integration and validation support.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     }

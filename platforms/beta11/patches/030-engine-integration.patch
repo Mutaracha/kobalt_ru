@@ -3808,12 +3808,13 @@ index 00000000..69bccbec
 +}
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
-index 00000000..53401fce
+index 00000000..df80abc0
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,367 @@
+@@ -0,0 +1,441 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
++#include "publisher_capability_fixture.h"
 +#include "check.h"
 +#include "render/page_content.h"
 +#include "reader_inputs.h"
@@ -3835,7 +3836,8 @@ index 00000000..53401fce
 +QByteArray utf8FictionBook() {
 +    QByteArray book;
 +    book += "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
-+    book += "<FictionBook xmlns=\"" + QByteArray(fb2Namespace) + "\">\n";
++    book += "<FictionBook xmlns=\"" + QByteArray(fb2Namespace)
++            + "\" xmlns:l=\"http://www.w3.org/1999/xlink\">\n";
 +    book += "<description><title-info>";
 +    book += "<genre>science_fiction</genre>";
 +    book += "<book-title>Russian Test Book</book-title>";
@@ -3878,6 +3880,76 @@ index 00000000..53401fce
 +    return book;
 +}
 +
++
++// A note preview must not move the main text. An explicit visit and return
++// must resolve in both paging policies, not just the EPUB spine implementation.
++void noteNavigationRoundTrip()
++{
++    for (bool hide : {false, true}) {
++        for (bool inpage : {false, true}) {
++            EngineDocument document(test::readerFonts());
++            QString error;
++            require(document.open(utf8FictionBook(), {900, 1100},
++                                  {{"hide_nonlinear_fragments", hide},
++                                   {"inpage_footnotes", inpage}}, &error), qPrintable(error));
++            const auto found = document.searchText("Regular paragraph", {}, 10);
++            require(!found.hits.isEmpty() && document.goTo(found.hits.first().start),
++                    "Cannot find FB2 note reference");
++            const auto origin = document.position();
++            const auto originalImage = document.image(document.page());
++            LinkDetails note;
++            for (const auto &link : document.pageLinks()) {
++                const auto detail = document.linkDetails(link.source);
++                if (detail.kind == LinkKind::Footnote) {
++                    note = detail;
++                    break;
++                }
++            }
++            require(note.kind == LinkKind::Footnote && note.error.isEmpty()
++                            && note.html.contains("Second note paragraph") && !note.target.isEmpty(),
++                    qPrintable(QString("FB2 note target/preview missing (hide=%1, inpage=%2)")
++                                       .arg(hide).arg(inpage)));
++            require(document.position() == origin, "FB2 note preview moved the main text");
++            require(document.goTo(note.target), "Cannot visit FB2 note target");
++            require(!document.image(document.page()).isNull(), "FB2 note visit is blank");
++            require(document.goTo(origin) && document.position() == origin,
++                    "Returning from FB2 note lost the source anchor");
++            require(document.image(document.page()) == originalImage,
++                    "Returning from FB2 note changed the source frame");
++        }
++    }
++}
++
++// Reuse the very same EngineDocument: old EPUB fonts and publisher labels must
++// not survive in FB2, and must return when that EPUB is opened again.
++void publisherCapabilitiesRoundTrip()
++{
++    QTemporaryDir root;
++    require(root.isValid(), "Capability fixture directory");
++    require(test::writeBook(root.path(), "publisher.epub", test::publisherCapabilityBook()),
++            "Write publisher capabilities fixture");
++    QFile file(root.filePath("publisher.epub"));
++    require(file.open(QIODevice::ReadOnly), "Read publisher capabilities fixture");
++    const auto epub = file.readAll();
++    EngineDocument document(test::readerFonts());
++    QString error;
++    for (int cycle = 0; cycle < 2; ++cycle) {
++        require(document.open(epub, {600, 800}, {}, &error), qPrintable(error));
++        require(document.embeddedFontCount() == 1, "EPUB publisher font not registered");
++        const auto pages = document.printedPages();
++        require(pages.size() == 1 && pages.first().title == "xiv"
++                        && document.goTo(pages.first().position),
++                "EPUB positive publisher page control failed");
++        require(document.printedPageLabel(pages.first().position) == "xiv",
++                "EPUB publisher label not resolved");
++        require(!document.image(document.page()).isNull(), "EPUB publisher frame is blank");
++        require(document.open(utf8FictionBook(), {600, 800}, {}, &error), qPrintable(error));
++        require(document.embeddedFontCount() == 0 && document.printedPages().isEmpty()
++                        && document.printedPageLabel(document.position()).isEmpty(),
++                "FB2 inherited EPUB publisher capabilities");
++        require(!document.image(document.page()).isNull(), "FB2 after EPUB is blank");
++    }
++}
 +
 +void engineAndResources()
 +{
@@ -4172,6 +4244,8 @@ index 00000000..53401fce
 +{
 +    QGuiApplication app(argc, argv);
 +    setChapterModeOverride(1);
++    noteNavigationRoundTrip();
++    publisherCapabilitiesRoundTrip();
 +    engineAndResources();
 +    cachedFictionBook();
 +    coldPrefixExperiment();
@@ -4299,3 +4373,38 @@ index 17292626..3451726e 100644
  
      static lString32 cre(const QString &text) { return Utf8ToUnicode(text.toUtf8().constData()); }
  
+diff --git a/tests/support/publisher_capability_fixture.h b/tests/support/publisher_capability_fixture.h
+new file mode 100644
+index 00000000..4ca73398
+--- /dev/null
++++ b/tests/support/publisher_capability_fixture.h
+@@ -0,0 +1,29 @@
++#pragma once
++#include "book_fixtures.h"
++#include "check.h"
++#include "reader_inputs.h"
++
++namespace kobalt::test {
++// A positive capability control: a real bundled font, a real NCX page target,
++// and enough body text for positions away from the beginning of the book.
++inline QMap<QString, QByteArray> publisherCapabilityBook()
++{
++    auto files = songbook(80);
++    QFile font(readerAssets().file("fonts/InstrumentSerif-Regular.ttf"));
++    require(font.open(QIODevice::ReadOnly), "Open real publisher capability font");
++    files["publisher.ttf"] = font.readAll();
++    require(!files["publisher.ttf"].isEmpty(), "Publisher capability font is empty");
++    files["book.opf"].replace(
++            "</manifest>",
++            "<item id='publisher-font' href='publisher.ttf' media-type='font/ttf'/></manifest>");
++    files["songs.xhtml"].replace(
++            "</head>",
++            "<style>@font-face{font-family:CapabilityFixture;src:url(publisher.ttf)}"
++            "body{font-family:CapabilityFixture}</style></head>");
++    files["toc.ncx"].replace(
++            "</ncx>",
++            "<pageList><pageTarget type='front' value='14'><navLabel><text>xiv</text>"
++            "</navLabel><content src='songs.xhtml#song2'/></pageTarget></pageList></ncx>");
++    return files;
++}
++} // namespace kobalt::test
