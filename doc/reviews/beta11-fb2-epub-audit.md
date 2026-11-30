@@ -361,3 +361,67 @@ Runtime изменение этапа4 — только4 RU значения п�
 же ресурсами; для первого старого KF Sable кандидата нужен полный. Новая проверка
 устройства ещё не подтверждена. Статический срез blocks выше остаётся частичным:
 парные EPUB/FB2 semantic fixtures alignment/beautifier — следующий участок.
+
+## Этап 5: парные semantic fixtures для alignment / beautifier
+
+Пользователь подтвердил перевод поиска. Его device acceptance относится к
+переводу; не расширяем подтверждение на всю матрицу FB2/EPUB.
+
+Добавлен `engine.format-semantics` с настоящими отдельными FB2 и EPUB документами,
+не сравнением только расширений и не подстановкой EPUB XML под FB2. Проверяются
+DOM markers после обычного engine open: data-kobalt-prose, data-kobalt-paragraph,
+data-kobalt-beautify. Probe существует только в test executable, использует уже
+существующий test friend и не добавляет public API или изменений product helpers.
+
+| Содержание | FB2 | EPUB counterpart | Проверка |
+|---|---|---|---|
+| Обычный длинный абзац | p | p | Разрешены alignment/paragraph/beautifier body markers |
+| Обычный абзац с выделением | p + emphasis | p + em | Inline formatting не делает весь абзац неприменимым к нормализации |
+| Заголовок | title/p | div.chapter-title/p | Нет обычных paragraph/beautifier/alignment markers |
+| Эпиграф | epigraph/p | div.epigraph/p | Нет paragraph/beautifier markers; alignment policies различаются осознанно |
+| Стихи | poem/stanza/v | div.poem/p | Нет paragraph/beautifier markers; FB2 verse также исключён из ordinary alignment |
+
+Важная граница: EPUB semantic classes в текущем generic classifier ограничивают
+paragraph spacing, но не обязательно выравнивание. FB2 semantic elements имеют
+более строгий preserveAlignment. Тест **не требует одинаковых пикселей или всех
+одинаковых настроек у разных форматов**: базовые stylesheets различаются.
+
+Для каждого документа сохраняются text, XPointers и classification markers.
+Затем последовательно применяются left/right/justify и три beautifier flags,
+проверяются неизменность source anchors/text/markers и готовность кадра; возврат
+к publisher alignment и выключенным beautifier flags должен восстановить исходный
+кадр того же документа. Маркеры не означают, что визуальная разница гарантирована
+для любой книги: это проверка eligibility, а не обещание нового оформления.
+
+В Linux scoped workflow также добавлены существующие `engine.alignment` и
+`engine.beautifier` (раньше в этом beta11 workflow они отдельно не запускались).
+Старые note/preview/cache/session проверки не отключаются. Новый набор прошёл CI (см. результат ниже).
+
+Это парная regression текущего форка, **не полный upstream-vs-fork differential
+run**. Сопоставление с upstream source остаётся статическим. Результат не даёт
+оснований удалить все FB2 guards или объявить любые EPUB документы неизменными.
+На этапе5 production код и перевод не менялись; новая установка пользователю
+для самих этих тестов не требуется.
+
+### Результат этапа 5
+
+- Commit `f8ee6b465d77e6d86c2b15eec7012138e5914d52`,
+  [CI 46433937676](https://github.com/Mutaracha/kobalt_ru/actions/runs/46433937676):
+  **все четыре jobs PASS**, включая Linux paired semantic test, upstream alignment /
+  beautifier suites и полный Qt5 build. Локальные Python unit tests: **13 PASS**.
+- Первый запуск `46432979068` выявил compile error нового probe: у `ldomNode` нет
+  `getXPointer()`. Исправлено на штатный `ldomXPointer(node, 0)`. Это ошибка теста,
+  а не регрессия ридера; production код не менялся.
+- Парные fixtures подтвердили описанную eligibility policy, неизменность текста /
+  source anchors и обратимость настроек в пределах каждого формата. Различие
+  FB2/EPUB semantic alignment не требует автоматически вырезать FB2 preserve helpers.
+  Безопасно избыточных production hunks этим этапом не обнаружено и не удалено.
+- Проверка на физическом устройстве этим CI не заменяется. Нет полного corpus
+  differential upstream-vs-fork прогона; такой вывод из этих fixtures делать нельзя.
+
+Пакеты того же успешного запуска (GitHub может запросить вход):
+[полный NV Sable Qt5](https://github.com/Mutaracha/kobalt_ru/actions/runs/46433937676/artifacts/15386897317)
+и [малый reader update](https://github.com/Mutaracha/kobalt_ru/actions/runs/46433937676/artifacts/15387052263).
+Малый вложенный ZIP сохраняет пути полного пакета и распаковывается с корня с
+объединением каталогов; нужны уже установленные совместимые NV Sable ресурсы.
+Новый пакет ради одного этапа5 не обязателен: изменения этапа — только тесты и CI.

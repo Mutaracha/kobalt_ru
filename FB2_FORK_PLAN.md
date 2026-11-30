@@ -225,3 +225,13 @@ commit/provenance не объявляется идентичным ELF/ZIP. Эт
 pending; не добавлять остальные шесть faces, не возобновлять full-Monotype task.
 Standalone RU-only overlay остаётся историческим comparison baseline с прежним шрифтом;
 обновлённый устанавливаемый пакет — полная ordered series с055.
+
+### Beta11: этап 5 парного FB2/EPUB аудита завершён
+
+Пользователь подтвердил перевод поиска. Парные semantic fixtures и существующие
+alignment/beautifier suites прошли Linux CI; Qt5 build и остальные jobs также PASS:
+[46433937676](https://github.com/Mutaracha/kobalt_ru/actions/runs/46433937676),
+commit `f8ee6b46`. Production helpers на этом этапе не менялись и не удалялись:
+различия semantic alignment между FB2 elements и EPUB classes подтверждены как
+текущая policy. Это не hardware acceptance и не полный upstream differential test.
+Методика, ограничения и оба пакета: [аудит](doc/reviews/beta11-fb2-epub-audit.md#этап-5-парные-semantic-fixtures-для-alignment--beautifier).
