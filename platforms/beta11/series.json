@@ -8,7 +8,7 @@
       "id": "010-ru-localization",
       "path": "platforms/beta11/patches/010-ru-localization.patch",
       "status": "prepared",
-      "sha256": "f21a8916a935a50dbce1d7582110c7cce31a29fbfcc0f26249cd27d65f3476c8",
+      "sha256": "05a6d753742407c2120bf5b68e07af458bc1af84f959f2f3f8649b3ef17214b1",
       "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests. Standalone historical control overlay remains separate.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
@@ -40,7 +40,7 @@
       "id": "040-reader-controls-settings",
       "path": "platforms/beta11/patches/040-reader-controls-settings.patch",
       "status": "prepared",
-      "sha256": "b922bd055b8b7e69a2d7cdb5a7a3ebd9dade5db10f30c882375e5fca55561603",
+      "sha256": "aff4ae40801641af0a5473f16598bb8612c276a89141916fc558d3eb917dc716",
       "scope": "Final reader window/host wiring, swipe/toolbar/settings/menu-status integration and tests.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
@@ -56,7 +56,7 @@
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",
-      "sha256": "43ceea77cafa63c33a13bfb408ed6c28b3649759d56bc6025832043ddeaab738",
+      "sha256": "aaff94ed3d2eba4e059804242760c33569dd8e29906f7e9212099f7cc70b4969",
       "scope": "Final CMake/packaging/CI source integration and validation support.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     }

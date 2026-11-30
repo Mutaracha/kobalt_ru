@@ -17179,7 +17179,7 @@ index 00000000..5a9d5251
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/assets/ru.strings b/assets/ru.strings
 new file mode 100644
-index 00000000..8e0744a3
+index 00000000..5a5b30ed
 --- /dev/null
 +++ b/assets/ru.strings
 @@ -0,0 +1,1972 @@
@@ -18400,7 +18400,7 @@ index 00000000..8e0744a3
 +"search_panel.clear_number" = "Очистить";
 +"search_panel.clear_page" = "Убрать номер страницы";
 +"search_panel.clear_search" = "Очистить поиск";
-+"search_panel.current_chapter" = "Текущей главе";
++"search_panel.current_chapter" = "Текущая глава";
 +"search_panel.current_chapter_description" = "Ищет только в текущей главе, включая непрочитанные страницы.";
 +"search_panel.empty_query" = "Нет совпадений для «%1»";
 +"search_panel.erase_digit" = "Стереть цифру";
@@ -18413,7 +18413,7 @@ index 00000000..8e0744a3
 +"search_panel.matches_so_far_in_scope" = "Пока %1 — %2";
 +"search_panel.no_matches_found" = "Совпадений нет";
 +"search_panel.no_matches_hint" = "Проверьте написание или попробуйте более короткую фразу.";
-+"search_panel.now_searching" = "Сейчас поиск: %1";
++"search_panel.now_searching" = "Область поиска: %1";
 +"search_panel.page_chapter" = "Страница %1 · %2";
 +"search_panel.page_detail" = "Страница %1: %2";
 +"search_panel.page_number" = "Страница %1";
@@ -18421,7 +18421,7 @@ index 00000000..8e0744a3
 +"search_panel.result_pages" = "Страница %1 из %2";
 +"search_panel.result_pages_so_far" = "Страница %1 из как минимум %2";
 +"search_panel.return_to_original_position" = "Вернуться к исходной позиции";
-+"search_panel.scope" = "Искать в";
++"search_panel.scope" = "Область поиска";
 +"search_panel.screen_chapter" = "Экран %1 · %2";
 +"search_panel.screen_detail" = "Экран %1: %2";
 +"search_panel.search" = "Найти";
@@ -18432,7 +18432,7 @@ index 00000000..8e0744a3
 +"search_panel.searching" = "Поиск…";
 +"search_panel.up_to_here" = "До этой страницы";
 +"search_panel.up_to_here_description" = "Ищет на всех предыдущих страницах, но не после открытой.";
-+"search_panel.whole_book" = "Всей книге";
++"search_panel.whole_book" = "Вся книга";
 +"search_panel.whole_book_description" = "Ищет указанный текст во всей книге.";
 +"settings.about" = "О программе";
 +"settings.animations_description" = "Анимация полностью поддерживается на этом устройстве в светлом и тёмном режимах.";
