@@ -472,3 +472,14 @@ Commit `f0b8264a` усиливает тест, но ещё не является
 Новые тесты ещё требуют компиляции/выполнения CI. При расхождении сначала
 локализовать фазу prefix / background count / adoption / UI; не ослаблять проверку
 ради зелёного статуса. Изменений production pagination пока нет.
+
+Первый strict CI [46462521435](https://github.com/Mutaracha/kobalt_ru/actions/runs/46462521435)
+**FAIL**: synthetic-12-chapters, notes=0, hide=0, prefix=1, partial=45,
+Accurate=294; первое отличие кадра page=15. Это не воспроизведение пользовательской
+главы9 и пока не локализованная production ошибка. В частности, `pages()` может
+включать lookahead вне читаемой части prefix. Поэтому последующий тест
+`b05bf74c` ограничивает сравнение полем `visiblePages_` через существующий test
+friend, печатает границу READABLE и собирает PREFIX/ADOPTED diagnostics по матрице.
+Результат этого уточнённого прогона пока неизвестен:
+[46464055878](https://github.com/Mutaracha/kobalt_ru/actions/runs/46464055878).
+Ни исходный FAIL, ни ожидающий прогон не считаются приёмкой; product code не менялся.
