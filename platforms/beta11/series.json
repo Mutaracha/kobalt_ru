@@ -40,7 +40,7 @@
       "id": "040-reader-controls-settings",
       "path": "platforms/beta11/patches/040-reader-controls-settings.patch",
       "status": "prepared",
-      "sha256": "5999d05d8d1c20f5a56b0bae135e0f56c7f5bad7add6313397c8e90174cf0762",
+      "sha256": "532cb91ec59afe7befb4d9b513f0b4f5a33299e2b11f285f786028afc57cd9ee",
       "scope": "Final reader window/host wiring, swipe/toolbar/settings/menu-status integration and tests.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
@@ -56,7 +56,7 @@
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",
-      "sha256": "1fbea7234eab564a009e4b7d529166079d51aed5b3523a4ff45af128363b2a10",
+      "sha256": "43ceea77cafa63c33a13bfb408ed6c28b3649759d56bc6025832043ddeaab738",
       "scope": "Final CMake/packaging/CI source integration and validation support.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     }

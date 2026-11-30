@@ -1616,7 +1616,7 @@ index 00000000..9ebefe6f
 +    std::puts("PASS: quick action ownership, feature independence and state glyphs");
 +}
 diff --git a/tests/reader_lifecycle.cpp b/tests/reader_lifecycle.cpp
-index 305a295f..630cda53 100644
+index 305a295f..a88c0363 100644
 --- a/tests/reader_lifecycle.cpp
 +++ b/tests/reader_lifecycle.cpp
 @@ -1,3 +1,4 @@
@@ -1624,7 +1624,7 @@ index 305a295f..630cda53 100644
  #include "app/reader/settings/sleep_editor.h"
  #include "library/cover_thumbnails.h"
  #include "app/reader/views/annotation_exporter.h"
-@@ -1241,6 +1242,156 @@ private slots:
+@@ -1241,6 +1242,157 @@ private slots:
                   "Opening the chooser in landscape clips its card");
      }
  
@@ -1637,6 +1637,7 @@ index 305a295f..630cda53 100644
 +
 +    // Same host/profile, normal close/open boundaries; EngineDocument reuse
 +    // itself is covered separately by the fb2-engine regression.
++    // Checks publisher fonts/pages and saved positions across EPUB/FB2 in one profile.
 +    void publisherCapabilitiesAcrossFormats()
 +    {
 +        QFETCH(bool, publisherNumbers);
@@ -1781,7 +1782,7 @@ index 305a295f..630cda53 100644
      void appearanceTeardownStopsPanelCallbacks_data()
      {
          QTest::addColumn<QString>("buttonName");
-@@ -4750,7 +4901,7 @@ private slots:
+@@ -4750,7 +4902,7 @@ private slots:
                           { -1, int(Qt::LandscapeOrientation), int(Qt::PortraitOrientation), -2 }));
      }
  
@@ -1790,7 +1791,7 @@ index 305a295f..630cda53 100644
      {
          QTest::addColumn<QString>("mode");
          QTest::addColumn<bool>("dark");
-@@ -4759,7 +4910,8 @@ private slots:
+@@ -4759,7 +4911,8 @@ private slots:
                  QTest::newRow(qPrintable(mode + (dark ? "-dark" : "-light"))) << mode << dark;
      }
  
@@ -1800,7 +1801,7 @@ index 305a295f..630cda53 100644
      {
          QFETCH(QString, mode);
          QFETCH(bool, dark);
-@@ -4798,7 +4950,13 @@ private slots:
+@@ -4798,7 +4951,13 @@ private slots:
          }
          host.window()->close();
          QTRY_VERIFY(host.idle());
@@ -1815,7 +1816,7 @@ index 305a295f..630cda53 100644
      }
  
      void usbDoesNotSaveSleepScreen()
-@@ -7686,6 +7844,78 @@ private slots:
+@@ -7686,6 +7845,78 @@ private slots:
      }
  
      // Uses the real reading clock and Settings checklist to hide session text without stopping time collection.
@@ -1894,7 +1895,7 @@ index 305a295f..630cda53 100644
      void readingTimeStatsVisibility_data()
      {
          QTest::addColumn<bool>("hidden");
-@@ -7825,7 +8055,7 @@ private slots:
+@@ -7825,7 +8056,7 @@ private slots:
          QCOMPARE(host.book()->sessionReadingMilliseconds(), qint64(12 * 60000));
      }
  
@@ -1903,7 +1904,7 @@ index 305a295f..630cda53 100644
      void readingTimeStatus_data()
      {
          QTest::addColumn<bool>("dark");
-@@ -7919,15 +8149,18 @@ private slots:
+@@ -7919,15 +8150,18 @@ private slots:
                      QVERIFY(session->x() >= clock->geometry().right() + 1);
                      QVERIFY(session->geometry().right() < right->x());
                  }
@@ -1931,7 +1932,7 @@ index 305a295f..630cda53 100644
                  if (radios == 3) {
                      QCOMPARE(bluetooth->geometry(), bluetoothBounds);
                      QCOMPARE(wifi->geometry(), wifiBounds);
-@@ -7963,12 +8196,14 @@ private slots:
+@@ -7963,12 +8197,14 @@ private slots:
          QVERIFY(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
          QCOMPARE(clock->text(), clockText);
          QCOMPARE(clock->width(), clock->sizeHint().width());
