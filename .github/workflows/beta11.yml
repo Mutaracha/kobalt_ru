@@ -127,7 +127,9 @@ jobs:
           import os, re
           path = Path(os.environ['RUNNER_TEMP']) / 'beta11-build.log'
           lines = path.read_text(errors='replace').splitlines() if path.exists() else []
-          matches = [i for i, line in enumerate(lines) if re.search(r'error:|CMake Error|FAILED:|FAIL!|checksum mismatch', line)]
+          matches = [i for i, line in enumerate(lines) if re.search(r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)|checksum mismatch', line)]
+          if not matches:
+              matches = [max(0, len(lines) - 20)]
           for i in matches[-25:]:
               message = '\n'.join(lines[max(0, i-1):i+4])
               message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
