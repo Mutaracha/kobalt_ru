@@ -24,7 +24,7 @@
       "id": "030-engine-integration",
       "path": "platforms/beta11/patches/030-engine-integration.patch",
       "status": "prepared",
-      "sha256": "2f0e6eab57e57a5f2cd29af571a400a16bca9840444821a2b69f6dacd22a9ae1",
+      "sha256": "174c431e1ada141b9b80c4a1babbadd01eb6982c2ce0923fea80334e0e7bea36",
       "scope": "Final FB2/comics engine, rendering/cache/font identity integration and tests; includes post-R09 zero-fraction startup and anchored-preview fixes.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
@@ -56,7 +56,7 @@
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",
-      "sha256": "aaff94ed3d2eba4e059804242760c33569dd8e29906f7e9212099f7cc70b4969",
+      "sha256": "ffa9a90d5fffef2936840f3ce23badba296f94dbe67e5f623175d4f900a8e440",
       "scope": "Final CMake/packaging/CI source integration and validation support.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     }

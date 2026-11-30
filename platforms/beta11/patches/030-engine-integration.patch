@@ -4408,3 +4408,146 @@ index 00000000..4ca73398
 +    return files;
 +}
 +} // namespace kobalt::test
+diff --git a/tests/model/format_semantics.cpp b/tests/model/format_semantics.cpp
+new file mode 100644
+index 00000000..82368234
+--- /dev/null
++++ b/tests/model/format_semantics.cpp
+@@ -0,0 +1,137 @@
++// Checks paired FB2/EPUB prose markers, semantic exclusions and reversible settings.
++#include "check.h"
++#include "epub_fixture.h"
++#include "reader_inputs.h"
++#include "engine/blaze/adapter/engine_document.h"
++#include "engine/blaze/adapter/column_view.h"
++#include "reading/rendering_mode.h"
++#include <QGuiApplication>
++#include <QMap>
++#include <vector>
++
++using namespace kobalt;
++namespace kobalt {
++struct ReaderLocationProbe
++{
++    static ldomNode *node(EngineDocument &model, const QString &id)
++    {
++        std::vector<ldomNode *> pending{model.engine_->getDocument()->getRootNode()};
++        while (!pending.empty()) {
++            auto *node = pending.back();
++            pending.pop_back();
++            if (!node || !node->isElement())
++                continue;
++            const auto value = QString::fromUtf8(UnicodeToUtf8(node->getAttributeValue("id")).c_str());
++            if (value == id || value.endsWith("_ " + id) || value.endsWith("_" + id))
++                return node;
++            for (int i = 0; i < node->getChildCount(); ++i)
++                pending.push_back(node->getChildNode(i));
++        }
++        return nullptr;
++    }
++};
++} // namespace kobalt
++
++namespace {
++struct Marks
++{
++    QString prose, paragraph, beauty, text, anchor;
++    bool operator==(const Marks &other) const
++    {
++        return prose == other.prose && paragraph == other.paragraph && beauty == other.beauty
++                && text == other.text && anchor == other.anchor;
++    }
++};
++QString text(const lString32 &value) { return QString::fromUtf8(UnicodeToUtf8(value).c_str()); }
++Marks marks(EngineDocument &model, const QString &id)
++{
++    auto *node = ReaderLocationProbe::node(model, id);
++    require(node, qPrintable("Missing semantic fixture node: " + id));
++    return {text(node->getAttributeValue("data-kobalt-prose")),
++            text(node->getAttributeValue("data-kobalt-paragraph")),
++            text(node->getAttributeValue("data-kobalt-beautify")), text(node->getText()),
++            text(node->getXPointer().toString())};
++}
++
++void pairedSemantics()
++{
++    const QByteArray prose = " Ordinary words continue in a paragraph long enough to be recognised as prose, "
++                             "without a title, separator or decorative initial. Inline emphasis must keep "
++                             "its words, order and source anchors when reading settings change.";
++    const QByteArray plain = "<p id='plain'>Plainmarker" + prose + "</p>";
++    for (bool fb2 : {false, true}) {
++        const auto inlineText = fb2
++                ? "<p id='inline'>Inlinemarker <emphasis>emphasised words</emphasis>" + prose + "</p>"
++                : "<p id='inline'>Inlinemarker <em>emphasised words</em>" + prose + "</p>";
++        const auto body = plain + inlineText
++                + (fb2 ? "<title><p id='heading'>Headingmarker" + prose + "</p></title>"
++                       : "<div class='chapter-title'><p id='heading'>Headingmarker" + prose + "</p></div>")
++                + (fb2 ? "<epigraph><p id='epigraph'>Epigraphmarker" + prose + "</p></epigraph>"
++                       : "<div class='epigraph'><p id='epigraph'>Epigraphmarker" + prose + "</p></div>")
++                + (fb2 ? "<poem><stanza><v id='verse'>Versemarker" + prose + "</v></stanza></poem>"
++                       : "<div class='poem'><p id='verse'>Versemarker" + prose + "</p></div>");
++        EngineDocument model(test::readerFonts());
++        QString error;
++        const QJsonObject saved{{"font_pixels", 30}, {"text_alignment", "publisher"},
++                                {"beautifier_initials", false}, {"beautifier_spacing", false},
++                                {"beautifier_indent", false}};
++        if (fb2) {
++            const auto bytes = QByteArray("<FictionBook xmlns='http://www.gribuser.ru/xml/fictionbook/2.0'>"
++                    "<description><title-info><book-title>Semantics</book-title><lang>en</lang>"
++                    "</title-info></description><body><section>") + body
++                    + "</section></body></FictionBook>";
++            require(model.open(bytes, {900, 1600}, saved, &error), qPrintable(error));
++        } else {
++            const auto files = test::epub({{"chapter.xhtml",
++                    "<html xmlns='http://www.w3.org/1999/xhtml'><head><style>"
++                    "p{margin:0;text-indent:0} .chapter-title{text-align:center}"
++                    "</style></head><body>" + body + "</body></html>"}}, {"Semantics"});
++            require(model.openResources(test::memoryResources(files), test::resourceSizes(files),
++                                        {900, 1600}, saved, &error), qPrintable(error));
++        }
++        QMap<QString, Marks> before;
++        for (const auto &id : {"plain", "inline", "heading", "epigraph", "verse"}) {
++            const auto m = marks(model, id);
++            before[id] = m;
++            std::printf("%s %s: prose=%s paragraph=%s beauty=%s\n", fb2 ? "FB2" : "EPUB", id,
++                        qPrintable(m.prose), qPrintable(m.paragraph), qPrintable(m.beauty));
++            const bool ordinary = QByteArray(id) == "plain" || QByteArray(id) == "inline";
++            if (ordinary) {
++                require(m.prose == "1" && m.paragraph == "1" && m.beauty == "body",
++                        qPrintable(QString("Ordinary prose lost eligibility: %1 %2").arg(fb2).arg(id)));
++            } else {
++                require(m.paragraph.isEmpty() && m.beauty.isEmpty(),
++                        "Heading/epigraph/verse acquired ordinary paragraph or beautifier markers");
++                // EPUB semantic classes protect paragraph spacing, not all text alignment.
++                // FB2 semantic elements and headings are also excluded from alignment.
++                const bool protectedAlignment = fb2 || QByteArray(id) == "heading";
++                require(m.prose == (protectedAlignment ? QString() : QStringLiteral("1")),
++                        "Semantic alignment policy changed across formats");
++            }
++        }
++        const auto origin = model.position();
++        const auto image = model.image(0);
++        for (const auto *alignment : {"left", "right", "justify"}) {
++            require(model.applyAppearance(appearance::Patch({{"text_alignment", alignment},
++                        {"beautifier_initials", true}, {"beautifier_spacing", true},
++                        {"beautifier_indent", true}})), "Cannot apply paired semantic settings");
++            require(!model.image(0).isNull() && model.position() == origin,
++                    "Paired semantic reflow lost frame or reading position");
++            for (auto it = before.cbegin(); it != before.cend(); ++it)
++                require(marks(model, it.key()) == it.value(),
++                        "Reflow changed classification, source text or source anchor");
++        }
++        require(model.applyAppearance(appearance::Patch(saved)), "Cannot restore semantic settings");
++        require(model.position() == origin && model.image(0) == image,
++                "Disabling paired settings did not restore the original frame");
++    }
++}
++} // namespace
++int main(int argc, char **argv)
++{
++    QGuiApplication app(argc, argv);
++    setChapterModeOverride(0);
++    pairedSemantics();
++    setChapterModeOverride(-1);
++    std::puts("PASS: paired EPUB/FB2 semantic classification and reversible reflow");
++}
