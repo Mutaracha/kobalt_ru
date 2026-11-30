@@ -5,9 +5,10 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
-from collect_candidate import validate, collect_library
+from collect_candidate import validate, collect_library, main
 
 
 class PackageTests(unittest.TestCase):
@@ -32,7 +33,6 @@ class PackageTests(unittest.TestCase):
             tar.addfile(entry, io.BytesIO(self.elf))
         prefix = '.adds/kobalt/releases/current/'
         with zipfile.ZipFile(self.path, 'w') as output:
-            output.writestr('.adds/kobalt/series-provenance.json', b'provenance')
             output.writestr('.kobo/KoboRoot.tgz', archive.getvalue())
             output.writestr(prefix + 'version', 'v1.0-beta.11')
             output.writestr(prefix + 'manifest.json', json.dumps(manifest))
@@ -42,7 +42,7 @@ class PackageTests(unittest.TestCase):
 
     def test_complete_new_layout(self):
         self.package()
-        validate(self.path, b'provenance')
+        validate(self.path)
 
     def test_separate_reader_is_exact_payload_with_manifest(self):
         self.package()
@@ -53,7 +53,7 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(overlay.read(prefix + 'package/libraries/kobalt.so'), self.elf)
             self.assertEqual(set(overlay.namelist()), {
                 prefix + 'package/libraries/kobalt.so', prefix + 'manifest.json',
-                prefix + 'version', '.adds/kobalt/series-provenance.json'})
+                prefix + 'version'})
             with zipfile.ZipFile(self.path) as full:
                 for path in overlay.namelist():
                     self.assertEqual(overlay.read(path), full.read(path))
@@ -61,20 +61,40 @@ class PackageTests(unittest.TestCase):
         self.assertIn(hashlib.sha256(self.elf).hexdigest(), (destination / 'SHA256SUMS').read_text())
         self.assertFalse((destination / 'libkobalt.so').exists())
 
+    def test_provenance_only_in_outer_build_artifacts(self):
+        self.package()
+        source = Path(self.tmp.name) / 'source'
+        package = source / 'build/kobo-qt5/Kobalt-qt5.zip'
+        package.parent.mkdir(parents=True)
+        package.write_bytes(self.path.read_bytes())
+        (source / 'series-provenance.json').write_bytes(b'build provenance')
+        destination = Path(self.tmp.name) / 'artifact'
+        with patch('sys.argv', ['collect_candidate', str(source), str(destination)]):
+            main()
+        for folder, name in ((destination, 'Kobalt-ru-beta11-qt5.zip'),
+                             (destination.with_name('artifact-reader-library'),
+                              'Kobalt-ru-beta11-reader-update-qt5.zip')):
+            self.assertEqual((folder / 'series-provenance.json').read_bytes(), b'build provenance')
+            with zipfile.ZipFile(folder / name) as archive:
+                self.assertFalse(any(Path(n).name == 'series-provenance.json'
+                                     for n in archive.namelist()))
+
     def test_payload_drift(self):
         self.package(corrupt=True)
         with self.assertRaisesRegex(ValueError, 'checksum'):
-            validate(self.path, b'provenance')
+            validate(self.path)
 
     def test_unlisted_payload(self):
         self.package(extra=True)
         with self.assertRaisesRegex(ValueError, 'manifest'):
-            validate(self.path, b'provenance')
+            validate(self.path)
 
-    def test_lost_provenance(self):
+    def test_reject_installed_provenance(self):
         self.package()
+        with zipfile.ZipFile(self.path, 'a') as output:
+            output.writestr('.adds/kobalt/series-provenance.json', b'provenance')
         with self.assertRaisesRegex(ValueError, 'provenance'):
-            validate(self.path, b'other')
+            validate(self.path)
 
 
 if __name__ == '__main__':

@@ -14,7 +14,7 @@ def arm_library(data):
         raise ValueError('Expected ELF32 little-endian ARM library')
 
 
-def validate(package, expected_provenance):
+def validate(package):
     prefix = '.adds/kobalt/releases/current/'
     with zipfile.ZipFile(package) as archive:
         names = archive.namelist()
@@ -23,8 +23,8 @@ def validate(package, expected_provenance):
         for name in names:
             if PurePosixPath(name).is_absolute() or '..' in PurePosixPath(name).parts:
                 raise ValueError('Unsafe ZIP member')
-        if archive.read('.adds/kobalt/series-provenance.json') != expected_provenance:
-            raise ValueError('Lost fork provenance')
+        if any(PurePosixPath(name).name == 'series-provenance.json' for name in names):
+            raise ValueError('Build provenance must stay outside the installer')
         version = archive.read(prefix + 'version').decode().strip()
         if version != 'v1.0-beta.11':
             raise ValueError('Unexpected package version: ' + version)
@@ -63,7 +63,7 @@ def collect_library(package, destination):
         # excludes hidden files. All files use their full installer paths.
         with zipfile.ZipFile(destination / name, 'w', zipfile.ZIP_DEFLATED) as output:
             for path in (prefix + 'package/libraries/kobalt.so', prefix + 'manifest.json',
-                         prefix + 'version', '.adds/kobalt/series-provenance.json'):
+                         prefix + 'version'):
                 output.writestr(path, archive.read(path))
     (destination / 'manifest.json').write_bytes(manifest)
     (destination / 'SHA256SUMS').write_text(
@@ -79,7 +79,7 @@ Bootstrap должен быть совместим с этой сборкой. �
 Если совместимость подтверждена: закройте Kobalt, сохраните резервную копию .adds/kobalt,
 распакуйте Kobalt-ru-beta11-reader-update-qt5.zip в КОРЕНЬ Kobo с объединением папок
 и заменой файлов. Не заменяйте папку .adds/kobalt целиком. Извлеките и перезапустите Kobo.
-ZIP сам разместит reader, manifest, version и provenance по нужным путям.
+ZIP сам разместит reader, manifest и version по нужным путям.
 Не копируйте reader в /usr/local/Kobo/imageformats и не называйте его libkobalt.so.
 """)
 
@@ -93,8 +93,9 @@ def main():
         raise ValueError('Refusing to overwrite package destination')
     package = args.source / 'build/kobo-qt5/Kobalt-qt5.zip'
     provenance = (args.source / 'series-provenance.json').read_bytes()
-    validate(package, provenance)
+    validate(package)
     collect_library(package, args.destination.with_name(args.destination.name + "-reader-library"))
+    (args.destination.with_name(args.destination.name + "-reader-library") / "series-provenance.json").write_bytes(provenance)
     args.destination.mkdir(parents=True)
     name = 'Kobalt-ru-beta11-qt5.zip'
     (args.destination / name).write_bytes(package.read_bytes())

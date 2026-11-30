@@ -159,39 +159,6 @@ index 6f62dcff..cc6f8f78 100644
  configure_file("${source}/support/build_info.h.in" build_info.h @ONLY)
  
  # The source lists, compile options and definitions, which the syntax check
-@@ -186,13 +188,17 @@ else()
-     qt6_add_resources(compiled_resources "${CMAKE_CURRENT_BINARY_DIR}/notices.qrc")
- endif()
- target_sources(kobalt PRIVATE ${compiled_resources})
-+set(kobalt_series_provenance)
-+if(EXISTS "${KOBALT_ROOT}/series-provenance.json")
-+    set(kobalt_series_provenance "${KOBALT_ROOT}/series-provenance.json")
-+endif()
- set(package_file "${CMAKE_CURRENT_BINARY_DIR}/Kobalt-qt${KOBALT_QT_MAJOR}${package_suffix}.zip")
- add_custom_command(OUTPUT "${package_file}"
-     COMMAND "${CMAKE_COMMAND}" "-DLIBRARY=$<TARGET_FILE:kobalt-bootstrap>" "-DSTRIP=${CMAKE_STRIP}" "-DPAYLOAD=$<TARGET_FILE:kobalt>"
-         "-DBUILD_NUMBER=${KOBALT_BUILD_NUMBER}" "-DASSETS=${KOBALT_ASSETS}" "-DQT_MAJOR=${KOBALT_QT_MAJOR}" "-DOUTPUT=${package_file}"
-         "-DEVAL=${KOBALT_EVAL_PACKAGE}" "-DROOT=${KOBALT_ROOT}"
-         -P "${CMAKE_CURRENT_SOURCE_DIR}/package.cmake"
--    DEPENDS kobalt-bootstrap ${kobo_targets} ${asset_inputs} "${CMAKE_CURRENT_SOURCE_DIR}/package.cmake"
-+    DEPENDS kobalt-bootstrap ${kobo_targets} ${asset_inputs} ${kobalt_series_provenance} "${CMAKE_CURRENT_SOURCE_DIR}/package.cmake"
-         "${KOBALT_ROOT}/platforms/eval/scenarios.json" VERBATIM)
- add_custom_target(package DEPENDS "${package_file}")
- 
-diff --git a/platforms/kobo/package.cmake b/platforms/kobo/package.cmake
-index 07a960d9..e179a63e 100644
---- a/platforms/kobo/package.cmake
-+++ b/platforms/kobo/package.cmake
-@@ -40,6 +40,9 @@ if(result EQUAL 0)
-         set(separator ",")
-     endforeach()
-     file(WRITE "${current}/manifest.json" "${manifest}}}")
-+    if(EXISTS "${ROOT}/series-provenance.json")
-+        file(COPY "${ROOT}/series-provenance.json" DESTINATION "${stage}/zip/.adds/kobalt")
-+    endif()
-     # Books marked for the package go to a library folder. The scenario file
-     # and the diagnostics switch go to Kobalt's profile, where the player and
-     # the diagnostics log look for them.
 diff --git a/platforms/kobo/update/CMakeLists.txt b/platforms/kobo/update/CMakeLists.txt
 index 80c1f411..acf62080 100644
 --- a/platforms/kobo/update/CMakeLists.txt

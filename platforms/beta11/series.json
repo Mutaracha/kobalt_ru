@@ -56,7 +56,7 @@
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",
-      "sha256": "ffa9a90d5fffef2936840f3ce23badba296f94dbe67e5f623175d4f900a8e440",
+      "sha256": "3c47295b20809b68b5b734081e14b9a82306b6db218fa3911fef8e8b724bc3ea",
       "scope": "Final CMake/packaging/CI source integration and validation support.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     }
