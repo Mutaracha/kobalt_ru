@@ -286,3 +286,78 @@ popup/back UI и отображаемые подписи «страница/эк
 всех upstream tests. Следующий незакрытый участок — реальные note popup/Back UI,
 подписи страницы/экрана и построчное сопоставление оставшихся FB2/comics fork hunks
 с новой upstream реализацией (keep/drop только с regression evidence).
+
+## Этап 4: настоящий popup и Return UI; срез fork-интеграции
+
+Пользовательский screenshot поиска выявил языковой дефект «Сейчас поиск: всей
+книге». Runtime исправлен на «Область поиска: Вся книга»; выбор настройки теперь
+«Область поиска» с именными «Вся книга» / «Текущая глава». Код и границы поиска
+не меняются. Подробности в translation-review, добавлен RU UI regression на все4
+области, а не только замена одной фразы на screenshot.
+
+### Новый lifecycle.fb2NotePopupRoundTrip
+
+Вместо одного engine.goTo тест проходит реальный input path Canvas → ReadingPage
+→ openLink → LinkPanel:
+
+1. Четыре сочетания inpage_footnotes × hide_nonlinear_fragments; последнее записано
+   в per-book state (не ошибочно в общие preferences).
+2. Реальная FB2 l:href/type=note ссылка, отдельный notes body после100 абзацев.
+3. Нажатие ссылки открывает видимый linkPanel и не меняет source position.
+4. Нажатие linkClose закрывает popup без сдвига позиции.
+5. Повторное открытие, нажатие linkOpen («Показать в книге») меняет позицию на note.
+6. Нажатие видимого Return control через Canvas возвращает исходный anchor.
+   Допустимы реальные варианты UI scrubberReturn/navigationLinkReturn/linkReturn:
+   они все связаны с одной обработкой возврата, private Reader methods не вызываются.
+
+locateLink используется только для получения координаты видимой ссылки;
+навигация выполняется mouse events. Семантический HTML обеих note paragraphs
+по-прежнему проверяет engine regression этапа3. Новый тест проверяет popup/widget
+и rendered text surface, не читает private QTextDocument и не проверяет физическую
+клавишу устройства. Само наличие4 строк в data-driven тесте ещё не означает PASS:
+итог нового CI будет указан ниже.
+
+### Сопоставление конкретных блоков с upstream beta11 (статический срез)
+
+| Блок | Что уже есть upstream / что добавляет форк | Решение сейчас и граница доказательства |
+|---|---|---|
+| reader_source.cpp: raw FB2 path | Upstream EPUB container/spine не заменяет распознавание raw FictionBook, binary resources и FB2 cache identity | Keep; coverage fb2-engine, ресурсы и повторный EPUB/FB2. Не распространять EPUB archive gate на raw FB2 |
+| reader_alignment.cpp::preserve + fb2::preserveAlignment | Сохранены upstream numeric IDs, style/class/role exclusions; форк добавляет FB2 title/epigraph/poem/stanza/v/text-author/date и notes/comments body | Не удалять семантические исключения как «дубликаты h1». Нужен paired EPUB/FB2 fixture до любого сужения |
+| reader_beautifier.cpp::special + fb2::preserveBeautifier | Upstream special HTML blocks/classes сохранены; FB2 tags и emphasis/strikethrough дополняют их | Keep pending paired semantic tests. Helper сейчас проверяет имена DOM без отдельного format argument: cross-format влияние проверять fixture, а не обещать изоляцию по имени функции |
+| reader_fb2.cpp::bindLanguage | Метаданные языка привязаны к FictionBook, explicit source lang имеет приоритет; это не настройка publisher font | Keep: важен язык переносов/selection при одновременном appearance preview. Нет основания удалять из-за новой page map |
+| reader_fb2.cpp::markNumericNoteTitles | Маркируются только короткие числовые title внутри notes/comments | Keep: не заменяет canonical inpage_footnotes и не является вторым переключателем сносок |
+| reader_comics.cpp::comicPageLayout / CSS | Mode меняет columns/margins и image layout; это не generic IllustrationProbe | Keep: upstream probe не эквивалентен пользовательскому comics mode; проверять off→on→off на FB2 и EPUB |
+| reader_comics.cpp::singleComicPages | Читает EPUB OPF rendition:page-spread-center, bounded metadata | Это EPUB-specific ветка внутри общего comics кода; не переносить ожидание OPF на FB2 и не удалять из-за отсутствия spine у FB2 |
+| reader_source.cpp: FB2 prefix/full и preview | FB2 whole-document/semantic ancestor handling отличается от EPUB spine windows | Keep до отдельного эквивалентного upstream механизма. Существующие Hybrid/prefix и comics preview проверки остаются; новый popup test не заменяет их |
+| reader_session.cpp: общий async/frame/request | В этой области большая доля upstream generic flow; source positions, fraction и prepared preview используются обоими форматами | Не классифицировать целый файл как «FB2 patch». Удаление каждого guard требует отдельного воспроизводимого сравнения |
+
+Это не blanket аудит всех hunks и не доказательство, что лишних изменений нет.
+На этом срезе не найден безопасный кандидат на удаление с доказанным upstream
+эквивалентом. Следующий узкий участок — paired semantic fixtures для alignment /
+beautifier (особенно одинаковые DOM names в EPUB) и измеримый эквивалент preview/
+Hybrid guards. Не меняем accepted FB2 runtime на основании одной гипотезы.
+
+### Результат этапа4
+
+[CI46425564914 PASS](https://github.com/Mutaracha/kobalt_ru/actions/runs/46425564914),
+сборочный commit `d5a5afd7d29f2f184790f4dd7d9b4522b9f69f88`.
+Linux scoped regressions включают PASS `russianSearchScopeCopy` и все4 data rows
+`fb2NotePopupRoundTrip`, прежний engine и cross-format наборы оставлены включёнными.
+Qt5 compile/refresh + package validation, audit и OTA safety также PASS.
+Это Qt UI simulation, не аппаратная проверка экрана и клавиш Kobo и не полный
+прогон всех upstream CTest suites.
+
+Первый прогон нового UI fixture ошибочно записал неидентифицированный legacy JSON
+без поля book; `readBookState` правильно отверг такую запись. Fixture исправлен
+на production `writeBookState` с identity/schema и read-back assertion. Продуктовый
+код storage и nonlinear не менялся; это не обнаруженный дефект FB2 и не повод
+ослаблять проверку принадлежности book record.
+
+- [Малый пакет с исправлением поиска](https://github.com/Mutaracha/kobalt_ru/actions/runs/46425564914/artifacts/15382550410), около7MB; внутренний ZIP сохраняет .adds пути.
+- [Полный Qt5 пакет](https://github.com/Mutaracha/kobalt_ru/actions/runs/46425564914/artifacts/15382505382).
+
+Runtime изменение этапа4 — только4 RU значения поиска; шрифты и bootstrap не
+менялись. Малый пакет подходит поверх установленного NV Sable кандидата с теми
+же ресурсами; для первого старого KF Sable кандидата нужен полный. Новая проверка
+устройства ещё не подтверждена. Статический срез blocks выше остаётся частичным:
+парные EPUB/FB2 semantic fixtures alignment/beautifier — следующий участок.

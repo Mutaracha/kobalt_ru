@@ -13,6 +13,15 @@ PASS: временный cache probe/replay убран, checkout обновлё�
 
 ## Текущий шаг
 
+**Этап4:** по screenshot согласованы русские подписи областей поиска: «Область
+поиска: Вся книга» / «Текущая глава» и соответствующий выбор настройки.
+CI46425564914 PASS (build d5a5afd7): RU UI captions для4 scopes и настоящий FB2
+popup close → Show in book → Return через Canvas для4 комбинаций footnotes/nonlinear.
+Проверка устройства новой сборки не заявлена; runtime FB2 не менялся. Статический
+срез9 блоков fork integration описан в отчёте аудита. Далее — paired semantic
+fixtures alignment/beautifier и дальнейшее upstream comparison.
+
+
 **Актуальное продолжение beta11:** согласованная редакция перевода применена;
 «читалка» заменена на «ридер» во всём runtime RU словаре, две подсказки сокращены.
 Оставлен NV Sable с миграцией старого RU выбора KF Sable. CI46414101211 PASS
