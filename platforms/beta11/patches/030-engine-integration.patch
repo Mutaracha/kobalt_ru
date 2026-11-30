@@ -3810,7 +3810,7 @@ diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,525 @@
+@@ -0,0 +1,541 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "publisher_capability_fixture.h"
@@ -4239,6 +4239,7 @@ new file mode 100644
 +
 +// This is a differential gate, not a performance benchmark. Force a real
 +// prefix, compare its readable interior and then the complete adopted layout.
++bool paginationFramesMatch = true;
 +void strictNotePagination(const QByteArray &bytes, const char *label, bool exhaustive)
 +{
 +    qputenv("KOBALT_FB2_HYBRID", "1");
@@ -4260,10 +4261,17 @@ new file mode 100644
 +            require(hybrid.wholeBookPageCount() == 0, "Prefix exposed a final total");
 +            const auto origin = hybrid.position();
 +            // Last page may be a clipped continuation; compare the interior.
-+            for (int page = 0; page + 1 < hybrid.pages(); ++page)
-+                require(hybrid.image(page) == accurate.image(page),
-+                        qPrintable(QString("%1 prefix frame differs: notes=%2 hide=%3 page=%4")
-+                                           .arg(label).arg(inpage).arg(hide).arg(page + 1)));
++            int firstPrefixDifference = -1;
++            for (int page = 0; page + 1 < hybrid.pages(); ++page) {
++                if (hybrid.image(page) != accurate.image(page)) {
++                    firstPrefixDifference = page;
++                    paginationFramesMatch = false;
++                    break;
++                }
++            }
++            std::printf("PREFIX %s notes=%d hide=%d firstDifferentPage=%d\n",
++                        label, inpage, hide, firstPrefixDifference + 1);
++            std::fflush(stdout);
 +            require(hybrid.prepareFullDocument({}) == Engine::FullDocument::Ready,
 +                    "Strict notes background pagination failed");
 +            require(hybrid.wholeBookPageCount() == accurate.pages(),
@@ -4275,12 +4283,19 @@ new file mode 100644
 +            // Exhaust every synthetic page; sample both real books at a bounded
 +            // stride. Device chapter-9 identity/settings still need user input.
 +            const int step = exhaustive ? 1 : qMax(1, accurate.pages() / 24);
-+            for (int page = 0; page < accurate.pages(); page += step)
-+                require(hybrid.image(page) == accurate.image(page),
-+                        qPrintable(QString("%1 adopted frame differs: notes=%2 hide=%3 page=%4")
-+                                           .arg(label).arg(inpage).arg(hide).arg(page + 1)));
-+            require(hybrid.image(accurate.pages() - 1) == accurate.image(accurate.pages() - 1),
-+                    "Strict notes last frame differs");
++            int firstAdoptedDifference = -1;
++            for (int page = 0; page < accurate.pages(); page += step) {
++                if (hybrid.image(page) != accurate.image(page)) {
++                    firstAdoptedDifference = page;
++                    paginationFramesMatch = false;
++                    break;
++                }
++            }
++            if (hybrid.image(accurate.pages() - 1) != accurate.image(accurate.pages() - 1))
++                paginationFramesMatch = false;
++            std::printf("ADOPTED %s notes=%d hide=%d pages=%d firstDifferentPage=%d\n",
++                        label, inpage, hide, hybrid.pages(), firstAdoptedDifference + 1);
++            std::fflush(stdout);
 +        }
 +    }
 +    qunsetenv("KOBALT_FB2_HYBRID");
@@ -4319,6 +4334,7 @@ new file mode 100644
 +        require(file.open(QIODevice::ReadOnly), "Cannot open real pagination corpus input");
 +        strictNotePagination(file.readAll(), variable, false);
 +    }
++    require(paginationFramesMatch, "Hybrid/Accurate frame parity failed; see PREFIX/ADOPTED diagnostics");
 +}
 +
 +}
