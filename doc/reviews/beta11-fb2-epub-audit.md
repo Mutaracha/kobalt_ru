@@ -198,3 +198,17 @@ CI46396512054 остановился при configure: после удалени
 совместимости ресурсов и bootstrap**. Внутренний ZIP сохраняет скрытую `.adds`
 при загрузке артефакта. Это не универсальный patcher и не проверка совместимости
 на устройстве; при переходе KF→NV Sable нужен полный пакет.
+
+### Результат проверки этапа 2
+
+[CI46402555369 PASS](https://github.com/Mutaracha/kobalt_ru/actions/runs/46402555369),
+commit `f87cb29bed21fc9b72fca3223bfd696b79846729`: audit, OTA safety, Linux
+scoped regressions (включая прямой запуск fb2-engine с новыми assertions), Qt5 build,
+refresh regression и installer validation. Это scoped tests workflow, не запуск
+всех upstream CTest suites и не device acceptance нового пакета.
+
+- [Полный пакет с NV Sable](https://github.com/Mutaracha/kobalt_ru/actions/runs/46402555369/artifacts/15370492300).
+- [Малый reader ZIP, без шрифтов](https://github.com/Mutaracha/kobalt_ru/actions/runs/46402555369/artifacts/15370512119), около7MB.
+  Для перехода с установленного первого кандидата нужен полный пакет: resources изменились.
+- Runtime переводы в этой сборке прежние: новые формулировки остаются предложениями
+  в последней колонке translation-review, ожидают согласования.
