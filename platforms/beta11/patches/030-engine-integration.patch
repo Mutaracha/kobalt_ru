@@ -3810,7 +3810,7 @@ diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,541 @@
+@@ -0,0 +1,550 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "publisher_capability_fixture.h"
@@ -3828,6 +3828,14 @@ new file mode 100644
 +#include <QJsonDocument>
 +
 +using namespace kobalt;
++namespace kobalt {
++struct ReaderLocationProbe {
++    static int readablePages(const EngineDocument &document)
++    {
++        return document.visiblePages_ > 0 ? document.visiblePages_ : document.pages();
++    }
++};
++}
 +namespace {
 +constexpr auto fb2Namespace = "http://www.gribuser.ru/xml/fictionbook/2.0";
 +constexpr auto coverPngBase64 =
@@ -4262,7 +4270,7 @@ new file mode 100644
 +            const auto origin = hybrid.position();
 +            // Last page may be a clipped continuation; compare the interior.
 +            int firstPrefixDifference = -1;
-+            for (int page = 0; page + 1 < hybrid.pages(); ++page) {
++            for (int page = 0; page < ReaderLocationProbe::readablePages(hybrid); ++page) {
 +                if (hybrid.image(page) != accurate.image(page)) {
 +                    firstPrefixDifference = page;
 +                    paginationFramesMatch = false;
@@ -4271,6 +4279,7 @@ new file mode 100644
 +            }
 +            std::printf("PREFIX %s notes=%d hide=%d firstDifferentPage=%d\n",
 +                        label, inpage, hide, firstPrefixDifference + 1);
++            std::printf("READABLE %s pages=%d\n", label, ReaderLocationProbe::readablePages(hybrid));
 +            std::fflush(stdout);
 +            require(hybrid.prepareFullDocument({}) == Engine::FullDocument::Ready,
 +                    "Strict notes background pagination failed");
