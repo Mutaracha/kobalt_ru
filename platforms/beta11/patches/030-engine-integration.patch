@@ -4410,7 +4410,7 @@ index 00000000..4ca73398
 +} // namespace kobalt::test
 diff --git a/tests/model/format_semantics.cpp b/tests/model/format_semantics.cpp
 new file mode 100644
-index 00000000..82368234
+index 00000000..2c19fc2d
 --- /dev/null
 +++ b/tests/model/format_semantics.cpp
 @@ -0,0 +1,137 @@
@@ -4466,7 +4466,7 @@ index 00000000..82368234
 +    return {text(node->getAttributeValue("data-kobalt-prose")),
 +            text(node->getAttributeValue("data-kobalt-paragraph")),
 +            text(node->getAttributeValue("data-kobalt-beautify")), text(node->getText()),
-+            text(node->getXPointer().toString())};
++            text(ldomXPointer(node, 0).toString())};
 +}
 +
 +void pairedSemantics()
