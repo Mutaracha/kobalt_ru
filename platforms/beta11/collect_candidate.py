@@ -50,6 +50,32 @@ def validate(package, expected_provenance):
             arm_library(tar.extractfile(member).read())
 
 
+def collect_library(package, destination):
+    """Diagnostic reader artifact, never the system bootstrap or a standalone installer."""
+    destination.mkdir(parents=True, exist_ok=False)
+    prefix = '.adds/kobalt/releases/current/'
+    with zipfile.ZipFile(package) as archive:
+        library = archive.read(prefix + 'package/libraries/kobalt.so')
+        arm_library(library)
+        (destination / 'kobalt.so').write_bytes(library)
+        (destination / 'manifest.json').write_bytes(archive.read(prefix + 'manifest.json'))
+        (destination / 'version').write_bytes(archive.read(prefix + 'version'))
+        (destination / 'series-provenance.json').write_bytes(archive.read('.adds/kobalt/series-provenance.json'))
+    (destination / 'SHA256SUMS').write_text(hashlib.sha256(library).hexdigest() + '  kobalt.so\n')
+    (destination / 'README-RU.txt').write_text("""Это reader kobalt.so, НЕ системный libkobalt.so и НЕ автономный установщик.
+Не копируйте его в /usr/local/Kobo/imageformats и не переименовывайте в libkobalt.so.
+Для обновления без ресурсов сначала проверьте все НЕ libraries/kobalt.so файлы
+установленного releases/current/package: размер и SHA256 должны точно совпадать
+с приложенным manifest.json. Если что-либо отсутствует/отличается — нужен полный ZIP.
+В частности, переход KF Sable -> NV Sable требует обновления ресурсов: используйте ZIP.
+При совместимых ресурсах и bootstrap: закройте Kobalt, сделайте резервную копию,
+замените releases/current/package/libraries/kobalt.so, releases/current/manifest.json,
+releases/current/version и .adds/kobalt/series-provenance.json согласованным комплектом.
+Все пути releases/... указаны относительно .adds/kobalt. Извлеките и перезапустите Kobo.
+Одной замены .so без проверки ресурсов и обновления manifest недостаточно.
+""")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
@@ -60,6 +86,7 @@ def main():
     package = args.source / 'build/kobo-qt5/Kobalt-qt5.zip'
     provenance = (args.source / 'series-provenance.json').read_bytes()
     validate(package, provenance)
+    collect_library(package, args.destination.with_name(args.destination.name + "-reader-library"))
     args.destination.mkdir(parents=True)
     name = 'Kobalt-ru-beta11-qt5.zip'
     (args.destination / name).write_bytes(package.read_bytes())

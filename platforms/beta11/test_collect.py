@@ -7,7 +7,7 @@ import tempfile
 import unittest
 import zipfile
 
-from collect_candidate import validate
+from collect_candidate import validate, collect_library
 
 
 class PackageTests(unittest.TestCase):
@@ -43,6 +43,15 @@ class PackageTests(unittest.TestCase):
     def test_complete_new_layout(self):
         self.package()
         validate(self.path, b'provenance')
+
+    def test_separate_reader_is_exact_payload_with_manifest(self):
+        self.package()
+        destination = Path(self.tmp.name) / 'reader'
+        collect_library(self.path, destination)
+        self.assertEqual((destination / 'kobalt.so').read_bytes(), self.elf)
+        self.assertIn('libraries/kobalt.so', json.loads((destination / 'manifest.json').read_text())['files'])
+        self.assertIn(hashlib.sha256(self.elf).hexdigest(), (destination / 'SHA256SUMS').read_text())
+        self.assertFalse((destination / 'libkobalt.so').exists())
 
     def test_payload_drift(self):
         self.package(corrupt=True)

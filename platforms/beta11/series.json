@@ -8,7 +8,7 @@
       "id": "010-ru-localization",
       "path": "platforms/beta11/patches/010-ru-localization.patch",
       "status": "prepared",
-      "sha256": "7e44b2e2af2c9d17e91433de370b1b6b2006125622c43e63f39955e8fd59be4c",
+      "sha256": "06391c8372753f8e6535c3c444fbd3dccdb74a126e428f74d1cf274cf46c2a48",
       "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests. Standalone historical control overlay remains separate.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },

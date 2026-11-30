@@ -144,6 +144,14 @@ jobs:
           path: build/beta11-device-package/
           if-no-files-found: error
           retention-days: 30
+      - name: Upload reader library separately (not a standalone installer)
+        if: matrix.sdk == 'qt5'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Kobalt-ru-beta11-reader-library-qt5
+          path: build/beta11-device-package-reader-library/
+          if-no-files-found: error
+          retention-days: 30
       - name: Save content-addressed dependencies after compilation attempt
         if: always() && steps.dependencies.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5

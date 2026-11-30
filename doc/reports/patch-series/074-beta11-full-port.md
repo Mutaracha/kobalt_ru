@@ -54,7 +54,9 @@ Recover/Accept/FinishMigration и обычная синхронизация/KOSy
 CI46307423661 PASS для build commit1dd1b561: полный Linux и Qt5 compile/tests,
 аудит, updater safety и installer validation.
 [Пакет Qt5](https://github.com/Mutaracha/kobalt_ru/actions/runs/46307423661/artifacts/15329035857)
-(artifact15329035857,48829132 bytes). Device acceptance ещё не выполнена.
+(artifact15329035857,48829132 bytes). Пользователь подтвердил установку, работу основных функций и сохранность
+позиции в книге. Базовая проверка устройства пройдена; это не подтверждение
+каждого пункта расширенного checklist ниже.
 Прямая загрузка артефакта в sandbox запрещена сетевым доступом к Azure blob;
 пользователь скачивает через GitHub Actions. Пакет не дублируется в Git.
 Ранние configure failures (отсутствие exported version и удалённый string key)
