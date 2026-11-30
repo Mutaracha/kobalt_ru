@@ -3808,7 +3808,7 @@ index 00000000..69bccbec
 +}
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
-index 00000000..df80abc0
+index 00000000..e8ff3d95
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
 @@ -0,0 +1,441 @@
@@ -3940,7 +3940,7 @@ index 00000000..df80abc0
 +        require(pages.size() == 1 && pages.first().title == "xiv"
 +                        && document.goTo(pages.first().position),
 +                "EPUB positive publisher page control failed");
-+        require(document.printedPageLabel(pages.first().position) == "xiv",
++        require(document.printedPageLabel(document.position()) == "xiv",
 +                "EPUB publisher label not resolved");
 +        require(!document.image(document.page()).isNull(), "EPUB publisher frame is blank");
 +        require(document.open(utf8FictionBook(), {600, 800}, {}, &error), qPrintable(error));
