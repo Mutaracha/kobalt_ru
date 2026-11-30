@@ -3808,10 +3808,9 @@ index 00000000..69bccbec
 +}
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
-index 00000000..e8ff3d95
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,441 @@
+@@ -0,0 +1,525 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "publisher_capability_fixture.h"
@@ -4205,8 +4204,7 @@ index 00000000..e8ff3d95
 +        require(full.open(bytes, {600, 800}, fullSettings, &error), qPrintable(error));
 +        EngineDocument prefix(test::readerFonts());
 +        require(prefix.open(bytes, {600, 800}, settings, &error), qPrintable(error));
-+        // A conservative full fallback is permitted when note layout cannot
-+        // safely be represented as a prefix. Either path must match Accurate.
++        require(prefix.partOfBook(), "FB2 note/image test did not exercise Hybrid prefix");
 +        require(prefix.image(0) == full.image(0), "FB2 note/image first frame differs");
 +        if (prefix.partOfBook()) {
 +            require(prefix.wholeBookPageCount() == 0, "note/image prefix claimed final count");
@@ -4239,6 +4237,90 @@ index 00000000..e8ff3d95
 +    qunsetenv("KOBALT_FB2_HYBRID");
 +}
 +
++// This is a differential gate, not a performance benchmark. Force a real
++// prefix, compare its readable interior and then the complete adopted layout.
++void strictNotePagination(const QByteArray &bytes, const char *label, bool exhaustive)
++{
++    qputenv("KOBALT_FB2_HYBRID", "1");
++    qputenv("KOBALT_CHAPTER_PAGES", "2");
++    for (bool inpage : {false, true}) {
++        for (bool hide : {false, true}) {
++            const QJsonObject settings{{"inpage_footnotes", inpage},
++                                       {"hide_nonlinear_fragments", hide}};
++            auto accurateSettings = settings;
++            accurateSettings["koblaze_first_spine_item"] = -1;
++            QString error;
++            EngineDocument accurate(test::readerFonts()), hybrid(test::readerFonts());
++            require(accurate.open(bytes, {600, 800}, accurateSettings, &error), qPrintable(error));
++            require(hybrid.open(bytes, {600, 800}, settings, &error), qPrintable(error));
++            std::printf("PAGINATION %s notes=%d hide=%d prefix=%d partial=%d full=%d\n",
++                        label, inpage, hide, hybrid.partOfBook(), hybrid.pages(), accurate.pages());
++            std::fflush(stdout);
++            require(hybrid.partOfBook(), "Strict notes gate bypassed Hybrid startup");
++            require(hybrid.wholeBookPageCount() == 0, "Prefix exposed a final total");
++            const auto origin = hybrid.position();
++            // Last page may be a clipped continuation; compare the interior.
++            for (int page = 0; page + 1 < hybrid.pages(); ++page)
++                require(hybrid.image(page) == accurate.image(page),
++                        qPrintable(QString("%1 prefix frame differs: notes=%2 hide=%3 page=%4")
++                                           .arg(label).arg(inpage).arg(hide).arg(page + 1)));
++            require(hybrid.prepareFullDocument({}) == Engine::FullDocument::Ready,
++                    "Strict notes background pagination failed");
++            require(hybrid.wholeBookPageCount() == accurate.pages(),
++                    "Strict notes background total differs from Accurate");
++            require(hybrid.setChapterMode(false, appearance::Patch(), {600, 800}),
++                    "Strict notes adoption failed");
++            require(hybrid.position() == origin && hybrid.pages() == accurate.pages(),
++                    "Strict notes adoption changed position or total");
++            // Exhaust every synthetic page; sample both real books at a bounded
++            // stride. Device chapter-9 identity/settings still need user input.
++            const int step = exhaustive ? 1 : qMax(1, accurate.pages() / 24);
++            for (int page = 0; page < accurate.pages(); page += step)
++                require(hybrid.image(page) == accurate.image(page),
++                        qPrintable(QString("%1 adopted frame differs: notes=%2 hide=%3 page=%4")
++                                           .arg(label).arg(inpage).arg(hide).arg(page + 1)));
++            require(hybrid.image(accurate.pages() - 1) == accurate.image(accurate.pages() - 1),
++                    "Strict notes last frame differs");
++        }
++    }
++    qunsetenv("KOBALT_FB2_HYBRID");
++    qunsetenv("KOBALT_CHAPTER_PAGES");
++}
++
++void strictNotesCorpus()
++{
++    QByteArray bytes = "<FictionBook xmlns='http://www.gribuser.ru/xml/fictionbook/2.0' "
++                       "xmlns:l='http://www.w3.org/1999/xlink'><description><title-info>"
++                       "<book-title>Boundary notes</book-title><lang>en</lang>"
++                       "</title-info></description><body>";
++    for (int chapter = 1; chapter <= 12; ++chapter) {
++        bytes += "<section><title><p>Chapter " + QByteArray::number(chapter) + "</p></title>";
++        for (int n = 0; n < 24; ++n) {
++            bytes += "<p>Chaptermarker" + QByteArray::number(chapter) + " paragraph "
++                     + QByteArray::number(n) + " Main text before a distant note ";
++            if (n % 3 == 0)
++                bytes += "<a type='note' l:href='#longnote'>[1]</a>";
++            bytes += " with enough ordinary words to wrap over several lines, "
++                     "preserving the reference and the text after it on reflow.</p>";
++        }
++        bytes += "</section>";
++    }
++    bytes += "</body><body name='notes'><section id='longnote'><title><p>1</p></title>";
++    for (int n = 0; n < 60; ++n)
++        bytes += "<p>Long note paragraph " + QByteArray::number(n)
++                 + " with words extending the note beyond a single physical page.</p>";
++    bytes += "</section></body></FictionBook>";
++    strictNotePagination(bytes, "synthetic-12-chapters", true);
++    for (const char *variable : {"KOBALT_FB2_PAGINATION_BOOK1", "KOBALT_FB2_PAGINATION_BOOK2"}) {
++        const auto path = qgetenv(variable);
++        if (path.isEmpty())
++            continue;
++        QFile file(QString::fromUtf8(path));
++        require(file.open(QIODevice::ReadOnly), "Cannot open real pagination corpus input");
++        strictNotePagination(file.readAll(), variable, false);
++    }
++}
++
 +}
 +int main(int argc, char **argv)
 +{
@@ -4250,6 +4332,7 @@ index 00000000..e8ff3d95
 +    cachedFictionBook();
 +    coldPrefixExperiment();
 +    prefixNotesAndBodyImages();
++    strictNotesCorpus();
 +    setChapterModeOverride(-1);
 +    std::puts("PASS: FB2 engine sources, metadata, cover, encoding, preview, EPUB reuse and parsed cache");
 +}
