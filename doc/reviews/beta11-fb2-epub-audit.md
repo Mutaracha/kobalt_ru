@@ -2,7 +2,7 @@
 
 ## Статус и рамки
 
-Статический аудит экспортированной beta11 серии, этап2: UI → session → engine. Это не завершённая
+Статический аудит экспортированной beta11 серии, этапы2–3: UI → session → engine. Это не завершённая
 регрессионная приёмка и не основание автоматически удалять опции. Цель — выявить
 неприменимые функции и лишние изменения форка, сохранив общие функции EPUB.
 Переводы вынесены отдельно в `beta11-translation-review.md`.
@@ -219,10 +219,13 @@ refresh regression и installer validation. Это scoped tests workflow, не �
 Во всём ru.strings устранены формы существительного «читалка» (включая старый
 kosync.reader_timeout); глаголы «читали» сохранены. Две длинные строки сокращены,
 heart credit проверяется в locale regression. Таблица сохраняет исходную колонку
-первого кандидата для истории. Для обновления runtime-строк требуются новые assets,
-поэтому reader-only архив не обновит перевод на старых ресурсах.
+первого кандидата для истории. Важно: assets/CMakeLists.txt компилирует RU строки
+в kobalt_strings_ru.inc, затем в reader library; отдельный ru.strings не является
+runtime asset. Поэтому перевод обновляется малым reader ZIP при совместимых
+ресурсах; полный пакет нужен при изменении шрифтов (например, KF→NV Sable),
+а не из-за самого редактирования текста.
 
-### Добавленные regression tests, результат пока ожидает CI
+### Добавленные regression tests (CI46414101211 PASS)
 
 - `fb2-engine::noteNavigationRoundTrip`: 4 сочетания hide_nonlinear_fragments ×
   inpage_footnotes. Настоящая FB2 note link → preview HTML обоих абзацев → явный
@@ -250,3 +253,36 @@ heart credit проверяется в locale regression. Таблица сох�
 а не на запрет общих controls для FB2. После CI нужно отдельно сверить реальные
 popup/back UI и отображаемые подписи «страница/экран» на устройстве. Пока не проверен
 каждый fork hunk на эквивалент новой upstream реализации; blanket cleanup не делаем.
+
+### Итог этапа 3
+
+[CI46414101211 PASS](https://github.com/Mutaracha/kobalt_ru/actions/runs/46414101211),
+сборочный commit `812a3aee7d81f3d278a118102f0888179f1ee7de`:
+
+- audit + OTA safety PASS;
+- Linux compile и scoped regressions PASS, включая прямой fb2-engine с четырьмя
+  note combinations и повторным EngineDocument EPUB→FB2, а также обе строки данных
+  lifecycle.publisherCapabilitiesAcrossFormats;
+- approvedBeta11Copy locale assertions PASS;
+- Qt5 build, refresh regression и validation полного installer PASS.
+
+В новых проверках не обнаружено дефекта runtime, требующего удаления функции.
+Исправления в ходе запуска относились к регистрации test area/include и тестовому
+использованию API: `printedPageLabel` принимает source position, поэтому NCX link
+сначала разрешается через goTo, затем используется document.position(). Передача
+сырого navigation target вместо source position была ошибкой нового теста.
+Это важное различие для дальнейшего аудита jumps, не повод менять рабочий engine API.
+
+Пакеты с согласованным переводом:
+
+- [Полный Qt5 ZIP](https://github.com/Mutaracha/kobalt_ru/actions/runs/46414101211/artifacts/15376217944).
+- [Малый reader ZIP](https://github.com/Mutaracha/kobalt_ru/actions/runs/46414101211/artifacts/15375853644), около7MB.
+  Переводы скомпилированы в reader library. Если уже установлен полный NV Sable
+  кандидат из CI46402555369, ресурсы в этом изменении не менялись; можно использовать
+  малый ZIP с теми же путями и manifest. Если остаётся первый KF Sable кандидат,
+  нужен полный ZIP для перехода на новые ресурсы. Bootstrap в этом этапе не менялся.
+
+Устройство после этого изменения ещё не проверено. Не заявляем полный прогон
+всех upstream tests. Следующий незакрытый участок — реальные note popup/Back UI,
+подписи страницы/экрана и построчное сопоставление оставшихся FB2/comics fork hunks
+с новой upstream реализацией (keep/drop только с regression evidence).

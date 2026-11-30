@@ -13,6 +13,17 @@ PASS: временный cache probe/replay убран, checkout обновлё�
 
 ## Текущий шаг
 
+**Актуальное продолжение beta11:** согласованная редакция перевода применена;
+«читалка» заменена на «ридер» во всём runtime RU словаре, две подсказки сокращены.
+Оставлен NV Sable с миграцией старого RU выбора KF Sable. CI46414101211 PASS
+(build812a3aee): FB2 note roundtrip и EPUB↔FB2 publisher-font/page-map capability
+проверки + locale/scoped regressions и Qt5 installer. Это не новая device acceptance.
+[Перевод](doc/reviews/beta11-translation-review.md),
+[аудит FB2/EPUB, этап3](doc/reviews/beta11-fb2-epub-audit.md).
+Далее: note popup/Back UI, labels и hunk-by-hunk upstream comparison. Не удалять
+общие опции только по расширению FB2. Статусы ниже — история первого кандидата.
+
+
 **Новая активная задача: перенос на релиз beta11 в отдельном GitHub Actions
 workflow.** Upstream9f74370f, сохранённый fork baseline65d656cb.
 [План, ограничения и воспроизводимый аудит](platforms/beta11/README.md).
