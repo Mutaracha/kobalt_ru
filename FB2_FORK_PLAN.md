@@ -13,6 +13,17 @@ PASS: временный cache probe/replay убран, checkout обновлё�
 
 ## Текущий шаг
 
+**in progress — отдельный функциональный аудит Hybrid FB2.** По запросу пользователя
+разбираем оставшиеся strict prefix parity и lazy-anchor adoption FAIL; проверяем
+EPUB spine assumptions в book/chapter counts, words/time, main-text bounds,
+TOC/ticks, переходах и cache lifecycle. Три turns остаются без изменений.
+Подготовлены: safe main-body block cut вместо половины списка с endnotes;
+явное восстановление FB2 anchor при adoption; запрет считать whole-book words
+по временному clipped DOM (Pending до full, затем delegation). Новый engine
+regression покрывает0/3 turns, chapter count, words, bounded words/pages, whole TOC
+до adoption. Экспорт серии и14 Python tests PASS; C++/Qt CI ещё не выполнен.
+
+
 **in progress — Hybrid FB2: публикация chapter count до adoption.** Пользователь
 подтвердил исправление переходов15964269 и просит сохранить старт полного расчёта
 после трёх перелистываний без изменения оформления (не менять scheduler).

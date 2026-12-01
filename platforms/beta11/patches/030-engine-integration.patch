@@ -2292,7 +2292,7 @@ index 4d80a9fb..65a25a03 100644
          if (node->isNodeName("head") || node->isNodeName("style") || node->isNodeName("script"))
              continue;
 diff --git a/src/engine/blaze/adapter/reader_slices.cpp b/src/engine/blaze/adapter/reader_slices.cpp
-index 55583fc2..2bc132ba 100644
+index 55583fc2..eb954b99 100644
 --- a/src/engine/blaze/adapter/reader_slices.cpp
 +++ b/src/engine/blaze/adapter/reader_slices.cpp
 @@ -1,4 +1,5 @@
@@ -2380,17 +2380,23 @@ index 55583fc2..2bc132ba 100644
           parent = parent->getParentNode()) {
          lvRect box;
          parent->getAbsRect(box);
-@@ -1050,6 +1075,10 @@ void EngineDocument::cutSlice()
+@@ -1050,9 +1075,13 @@ void EngineDocument::cutSlice()
      if (sliceForcedEnd_ > 0 || text <= laidOutEnd)
          return;
      const int laidOut = engine_->getPageCount();
-+    if (fb2StartupSlice_) {
-+        visiblePages_ = qMax(1, laidOut / 2);
-+        return;
-+    }
-     // The last page that starts a block, in the later half of the pages.
-     // Without one the slice ends where the layout ends, on a short page.
-     for (int page = laidOut - 1; page >= qMax(1, laidOut / 2); --page) {
+-    // The last page that starts a block, in the later half of the pages.
+-    // Without one the slice ends where the layout ends, on a short page.
+-    for (int page = laidOut - 1; page >= qMax(1, laidOut / 2); --page) {
++    // Native FB2 keeps the notes bodies available. With in-page notes off,
++    // their endnote pages follow the clipped main body, so half of the entire
++    // page list is not a safe prefix boundary. Find a main-body block instead;
++    // pageStartsBlock rejects note anchors through textBefore().
++    const int earliest = fb2StartupSlice_ ? 1 : qMax(1, laidOut / 2);
++    // Without a block boundary the slice can end on a short page. Extend it.
++    for (int page = laidOut - 1; page >= earliest; --page) {
+         int before = 0;
+         if (pageStartsBlock(page, &before) && before > sliceFirst_) {
+ #ifdef KOBLAZE_TEXT_LENGTHS
 @@ -1184,6 +1213,8 @@ bool EngineDocument::enterNextSlice(const std::function<bool()> &current)
  
  void EngineDocument::prepareAhead(const std::function<bool()> &current)
@@ -2469,7 +2475,7 @@ index 55583fc2..2bc132ba 100644
      if (!engine_)
          return false;
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index 8e15e105..4ac89b22 100644
+index 8e15e105..e29b9cfd 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
 @@ -1,3 +1,4 @@
@@ -2785,7 +2791,17 @@ index 8e15e105..4ac89b22 100644
  #endif
      spineItemCount_ = spineItems().size();
      windowFirst_ = firstSpineItem < 0 ? -1 : firstSpineItem;
-@@ -1092,6 +1221,9 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
+@@ -998,7 +1127,8 @@ bool EngineDocument::adoptLayout(EngineDocument &next, const std::function<bool(
+ {
+     const auto place = position();
+     if ((current && !current()) || !next.hasPageAt(place)
+-        || (next.position() != place && !next.goTo(place)) || (current && !current()))
++        || ((fb2StartupSlice_ || next.position() != place) && !next.goTo(place))
++        || (current && !current()))
+         return false;
+     auto old = std::make_unique<EngineDocument>(fonts_);
+     *old = std::move(*this);
+@@ -1092,6 +1222,9 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
  #if __has_include(<koblaze.h>)
      if (!source_ || !engine_ || (current && !current()))
          return false;
@@ -2795,7 +2811,7 @@ index 8e15e105..4ac89b22 100644
      // Hybrid rendering prepared the whole book for this appearance: show
      // that document. Nothing is loaded and nothing moves on the page. The
      // appearance compares without the page estimate, which costs more to
-@@ -1190,6 +1322,8 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
+@@ -1190,6 +1323,8 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
  
  bool EngineDocument::showSpineItems(int first, int last, QString *error)
  {
@@ -2804,7 +2820,7 @@ index 8e15e105..4ac89b22 100644
      DiagnosticOperation turning("chapter-turn", engineCancellationRequested);
      EngineSlowdownScope slowdown;
      if (!source_ || !engine_)
-@@ -1833,7 +1967,7 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -1833,7 +1968,7 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                                                           bool cachedOnly)
  {
  #if __has_include(<koblaze.h>) && defined(KOBLAZE_CANCEL_CHECK)
@@ -2813,7 +2829,7 @@ index 8e15e105..4ac89b22 100644
          return FullDocument::None;
      const auto key = fullDocumentKey(settingsState());
      if (full_ && (key != fullKey_ || size_ != fullSize_))
-@@ -1844,12 +1978,14 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -1844,12 +1979,14 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
          return FullDocument::None;
      if (current && !current())
          return FullDocument::Stopped;
@@ -2829,7 +2845,7 @@ index 8e15e105..4ac89b22 100644
          const QString pattern = stem + '.' + QStringLiteral("%1").arg(checksum, 8, 16, QChar('0'))
                  + QStringLiteral(".*.cr3");
          const auto files = cacheDirectory_.isEmpty() || cacheFingerprint_.isEmpty()
-@@ -2003,7 +2139,7 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2003,7 +2140,7 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
      // The whole book has the real pages of every spine item. Chapter mode
      // counts with them now, so the page fields show the exact count before
      // the next turn shows the whole book.
@@ -2838,7 +2854,7 @@ index 8e15e105..4ac89b22 100644
          const auto settings = settingsState();
          PageEstimateRecord whole;
          if (PageEstimateRecord::fromJson(full_->wholeBookEstimateRecord(settings), &whole)
-@@ -2193,6 +2329,16 @@ bool EngineDocument::turnInWindow(int delta)
+@@ -2193,6 +2330,16 @@ bool EngineDocument::turnInWindow(int delta)
  {
      if (!engine_ || !delta)
          return false;
@@ -2855,7 +2871,7 @@ index 8e15e105..4ac89b22 100644
      // On the extra pages after the end of a slice, the next slice is due.
      // prepareAhead() usually did this already.
      if (delta > 0 && pastSliceEnd() && !enterNextSlice())
-@@ -2275,7 +2421,7 @@ PagePreview EngineDocument::previewTurn(int direction,
+@@ -2275,7 +2422,7 @@ PagePreview EngineDocument::previewTurn(int direction,
      if (spread >= 0 || ((!direction || target != page()) && !tail)) {
          auto &document = spread >= 0 ? *full_ : *this;
          PagePreview result;
@@ -2864,7 +2880,7 @@ index 8e15e105..4ac89b22 100644
          result.position = document.pageStart(target);
          result.ranges = document.pageRangeRects(target, ranges);
          result.bookmarked = !bookmarkPositions.isEmpty()
-@@ -2304,7 +2450,7 @@ PagePreview EngineDocument::previewTurn(int direction,
+@@ -2304,7 +2451,7 @@ PagePreview EngineDocument::previewTurn(int direction,
              || !preview->turnInWindow(direction))
              return {};
          PagePreview result;
@@ -2873,7 +2889,7 @@ index 8e15e105..4ac89b22 100644
          result.position = preview->pageStart(preview->page());
          result.ranges = preview->pageRangeRects(preview->page(), ranges);
          result.bookmarked = !bookmarkPositions.isEmpty()
-@@ -2331,6 +2477,8 @@ bool EngineDocument::openPreview(Engine &other, QSize size, QString *error,
+@@ -2331,6 +2478,8 @@ bool EngineDocument::openPreview(Engine &other, QSize size, QString *error,
      auto &source = static_cast<EngineDocument &>(other);
      if (!source.engine_)
          return fail(strings::get("error.no_section_to_preview"));
@@ -3851,10 +3867,10 @@ index 00000000..69bccbec
 +}
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
-index 00000000..83cfd900
+index 00000000..36727c7c
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,654 @@
+@@ -0,0 +1,678 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "publisher_capability_fixture.h"
@@ -4403,12 +4419,17 @@ index 00000000..83cfd900
 +            {"font_face", "NV Literata"}, {"line_spacing", 120}};
 +    auto fullSettings = settings;
 +    fullSettings["koblaze_first_spine_item"] = -1;
++    for (int turns : {0, 3}) {
 +    EngineDocument hybrid(test::readerFonts()), accurate(test::readerFonts());
 +    QString error;
 +    require(accurate.open(bytes, {1234, 1547}, fullSettings, &error), qPrintable(error));
 +    require(hybrid.open(bytes, {1234, 1547}, settings, &error), qPrintable(error));
 +    require(hybrid.partOfBook(), "Publication test bypassed native FB2 prefix");
-+    require(hybrid.go(3), "Cannot reach third turn in publication prefix");
++    if (turns)
++        require(hybrid.go(turns), "Cannot reach third turn in publication prefix");
++    std::printf("AUDIT publication turns=%d\n", turns);
++    require(hybrid.wordCounts().total < 0 && hybrid.wordsInMainText({}, {}) < 0,
++            "Prefix claimed a complete word count from clipped layout");
 +    const auto anchor = hybrid.position();
 +    const auto pending = hybrid.chapterPageCount({});
 +    std::printf("PUBLICATION pending=%d\n", int(pending.paging));
@@ -4422,6 +4443,24 @@ index 00000000..83cfd900
 +    require(accurate.goTo(anchor), "Accurate cannot resolve prefix anchor");
 +    const auto expected = accurate.chapterProgress();
 +    const auto counted = hybrid.chapterPageCount({});
++    const auto words = hybrid.wordCounts();
++    const auto expectedWords = accurate.wordCounts();
++    require(words.total > 0 && words.total == expectedWords.total,
++            "FB2 background word count differs from Accurate");
++    const auto links = accurate.chapters();
++    if (links.size() > 2) {
++        require(hybrid.wordsInMainText(links[0].position, links[2].position)
++                        == accurate.wordsInMainText(links[0].position, links[2].position),
++                "FB2 bounded main-text words differ from Accurate");
++        require(hybrid.wholeBookPages({links[0].position, links[2].position}, {}, true)
++                        == accurate.bookPages({links[0].position, links[2].position}, {}, true),
++                "FB2 main-text page boundaries differ from Accurate");
++    }
++    require(hybrid.wholeBookChapters() == accurate.chapters(),
++            "FB2 whole-book TOC differs before adoption");
++    const auto rough = hybrid.roughPages();
++    require(rough.pages == accurate.pages() && !rough.pagesEstimated,
++            "FB2 exact book total missing before adoption");
 +    std::printf("PUBLICATION counted=%s %d/%d paging=%d expected=%s %d/%d book=%d\n",
 +                qPrintable(counted.title), counted.page, counted.pages, int(counted.paging),
 +                qPrintable(expected.title), expected.page, expected.pages, accurate.pages());
@@ -4441,6 +4480,7 @@ index 00000000..83cfd900
 +                    && adopted.pages == counted.pages,
 +            "Chapter count changed at adoption without a page turn");
 +    std::puts("PUBLICATION PASS: chapter exact before adoption, stable after adoption");
++    }
 +}
 +
 +void tocChapterBoundaryRegression()
@@ -4807,3 +4847,36 @@ index 00000000..2c19fc2d
 +    setChapterModeOverride(-1);
 +    std::puts("PASS: paired EPUB/FB2 semantic classification and reversible reflow");
 +}
+diff --git a/src/engine/blaze/adapter/reader_word_counts.cpp b/src/engine/blaze/adapter/reader_word_counts.cpp
+index 2bd9e2d7..f1d87280 100644
+--- a/src/engine/blaze/adapter/reader_word_counts.cpp
++++ b/src/engine/blaze/adapter/reader_word_counts.cpp
+@@ -254,6 +254,10 @@ qint64 countPrefixes(ldomDocument *document, const QVector<ldomXPointerEx> &posi
+ qint64 EngineDocument::wordsInMainText(const QString &first, const QString &after,
+                                        const std::function<bool()> &current)
+ {
++    // A prefix has the whole source DOM, but off-slice blocks are temporarily
++    // invisible. Do not use its rendered DOM for whole-book word/time counts.
++    if (fb2StartupSlice_)
++        return fullDocumentReady() ? full_->wordsInMainText(first, after, current) : -1;
+     if (totalWords_ < 0 || (first.isEmpty() && after.isEmpty()))
+         return totalWords_;
+     const QPair<QString, QString> range{ first, after };
+@@ -317,6 +321,17 @@ DocumentWordCounts EngineDocument::wordCounts(std::function<bool()> current)
+     if (!engine_ || (current && !current())) {
+         return {};
+     }
++    if (fb2StartupSlice_) {
++        if (!fullDocumentReady())
++            return {};
++        auto result = full_->wordCounts(current);
++        if (result.total < 0 || (current && !current()))
++            return {};
++        totalWords_ = result.total;
++        graph_ = full_->chapterGraph();
++        graphIndex_ = {};
++        return result;
++    }
+     if (windowFirst_ >= 0) {
+         // The styled DOM contains only one Fast window. Source counts cover
+         // the whole book without rendering it; CSS visibility can differ.
