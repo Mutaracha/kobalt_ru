@@ -3867,10 +3867,10 @@ index 00000000..69bccbec
 +}
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
-index 00000000..bb8768bf
+index 00000000..25dd4707
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,678 @@
+@@ -0,0 +1,689 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "publisher_capability_fixture.h"
@@ -4449,6 +4449,17 @@ index 00000000..bb8768bf
 +            "FB2 background word count differs from Accurate");
 +    const auto links = accurate.chapters();
 +    if (links.size() > 2) {
++        require(hybrid.validMainTextRange(links[0].position, links[2].position)
++                        && hybrid.validMainTextRange({}, links[2].position)
++                        && hybrid.validMainTextRange(links[0].position, {})
++                        && !hybrid.validMainTextRange(links[2].position, links[0].position)
++                        && !hybrid.validMainTextRange(links[0].position, links[0].position)
++                        && !hybrid.validMainTextRange("/FictionBook[1]/body[999]", {})
++                        && !hybrid.validMainTextRange("/FictionBook[1]/description[1]", {}),
++                "Native FB2 main-text range was treated as EPUB spine indexes");
++        require(hybrid.afterChapter(links, 0) == accurate.afterChapter(links, 0)
++                        && !hybrid.afterChapter(links, 0).isEmpty(),
++                "Native FB2 afterChapter lost next section boundary");
 +        require(hybrid.wordsInMainText(links[0].position, links[2].position, {})
 +                        == accurate.wordsInMainText(links[0].position, links[2].position, {}),
 +                "FB2 bounded main-text words differ from Accurate");
@@ -4880,3 +4891,55 @@ index 2bd9e2d7..f1d87280 100644
      if (windowFirst_ >= 0) {
          // The styled DOM contains only one Fast window. Source counts cover
          // the whole book without rendering it; CSS visibility can differ.
+diff --git a/src/engine/blaze/adapter/reader_locations.cpp b/src/engine/blaze/adapter/reader_locations.cpp
+index 1980aa43..7ec544e6 100644
+--- a/src/engine/blaze/adapter/reader_locations.cpp
++++ b/src/engine/blaze/adapter/reader_locations.cpp
+@@ -205,6 +205,15 @@ QString EngineDocument::afterChapter(const QVector<ChapterLink> &links, int inde
+ {
+     const int depth = links[index].depth;
+     const auto first = chapterBoundaryPosition(links, index, deferred);
++    if (fb2Document_) {
++        // Native FB2 sections share a single source DOM, not EPUB items.
++        // Keep the exact next peer/ancestor boundary, including notes bodies.
++        for (int i = index + 1; i < links.size(); ++i)
++            if (links[i].depth <= depth && !links[i].position.isEmpty()
++                && links[i].position != first)
++                return links[i].position;
++        return {};
++    }
+     int lastItem = spineItemIndex(first);
+     if (lastItem < 0)
+         return {};
+@@ -238,6 +247,31 @@ bool EngineDocument::validMainTextRange(const QString &first, const QString &aft
+ {
+     if (first.isEmpty() && after.isEmpty())
+         return true;
++    if (fb2Document_) {
++        if (!engine_)
++            return false;
++        auto *document = engine_->getDocument();
++        const auto resolve = [document](const QString &path) {
++            ldomXPointerEx pos(document->createXPointer(cre(path)));
++            if (!pos.isNull() && pos.isElement() && pos.getOffset() < 0)
++                pos.setOffset(0);
++            auto *body = pos.getNode();
++            while (body && !body->isNodeName("body"))
++                body = body->getParentNode();
++            if (!body || !body->getParentNode()
++                || !body->getParentNode()->isNodeName("FictionBook"))
++                return ldomXPointerEx();
++            return pos;
++        };
++        const auto begin = resolve(first.isEmpty()
++                ? QStringLiteral("/FictionBook[1]/body[1]") : first);
++        if (begin.isNull())
++            return false;
++        if (after.isEmpty())
++            return true;
++        const auto end = resolve(after);
++        return !end.isNull() && begin.compare(end) < 0;
++    }
+     const int count = spineItems().size();
+     const int start = first.isEmpty() ? 0 : spineItemIndex(first);
+     const int end = after.isEmpty() ? count : spineItemIndex(after);
