@@ -1,3 +1,12 @@
+## Активная проверка устройства: задержка full count
+
+**in progress / device acceptance blocked:** upload23e32eb, реальная сборка
+bb15f057 (не имя каталога061a46c). Последняя «Бойня номер пять»: приняты4 turns;
+Full document занимает45.5s реального времени, из них42.47s — системный suspend,
+3.07s monotonic elapsed. Исправление пока не внесено. Нужно проверить race/обход
+canSuspend при активном background build, сохранив three-turn gate и ручной сон.
+[Подробная временная шкала и ограничения](doc/reports/beta11-device-background-23e32eb.md).
+
 ## Версионные источники и внешние материалы
 
 **in progress:** registry schema2 связывает beta10/beta11 с собственными upstream
