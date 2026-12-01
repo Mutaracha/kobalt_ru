@@ -3867,7 +3867,7 @@ index 00000000..69bccbec
 +}
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
-index 00000000..36727c7c
+index 00000000..bb8768bf
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
 @@ -0,0 +1,678 @@
@@ -4428,7 +4428,7 @@ index 00000000..36727c7c
 +    if (turns)
 +        require(hybrid.go(turns), "Cannot reach third turn in publication prefix");
 +    std::printf("AUDIT publication turns=%d\n", turns);
-+    require(hybrid.wordCounts().total < 0 && hybrid.wordsInMainText({}, {}) < 0,
++    require(hybrid.wordCounts().total < 0 && hybrid.wordsInMainText({}, {}, {}) < 0,
 +            "Prefix claimed a complete word count from clipped layout");
 +    const auto anchor = hybrid.position();
 +    const auto pending = hybrid.chapterPageCount({});
@@ -4449,8 +4449,8 @@ index 00000000..36727c7c
 +            "FB2 background word count differs from Accurate");
 +    const auto links = accurate.chapters();
 +    if (links.size() > 2) {
-+        require(hybrid.wordsInMainText(links[0].position, links[2].position)
-+                        == accurate.wordsInMainText(links[0].position, links[2].position),
++        require(hybrid.wordsInMainText(links[0].position, links[2].position, {})
++                        == accurate.wordsInMainText(links[0].position, links[2].position, {}),
 +                "FB2 bounded main-text words differ from Accurate");
 +        require(hybrid.wholeBookPages({links[0].position, links[2].position}, {}, true)
 +                        == accurate.bookPages({links[0].position, links[2].position}, {}, true),
