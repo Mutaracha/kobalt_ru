@@ -187,3 +187,12 @@ Do not open a visible app or run visible UI tests without authorization. Prefer 
 Treat storage IO on Kobo as expensive. Devices store data on eMMC or, on older models, an SD card, and their speed differs widely. Measure storage-bound work, such as syncs and saves, on both kinds, and judge changes by the slower one.
 
 Stop and reap run-owned helper processes and remove scratch profiles, staging directories and temporary containers when a run ends, including on failure or interruption. Preserve the user's app state, active runs, SDKs and incremental caches. Retain useful current results and unresolved failure evidence rather than every successful raw log indefinitely.
+
+## Patch-only source layout
+
+The active source is external, pinned by `upstream.lock.json` and the beta11
+series. Read `doc/patch-only-build.md`; use `scripts/prepare_source.py` to export
+ignored build/source. Do not restore root src/assets/dependencies or build from
+historical root-tree instructions. Keep edits in the canonical seven patches and
+refresh their checksums. User attachments go in external/; never implicitly copy
+or execute them in a build. Existing test & diagnostic paths remain CI inputs.

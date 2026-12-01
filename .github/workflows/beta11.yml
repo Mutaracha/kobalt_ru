@@ -3,10 +3,16 @@ on:
   push:
     paths:
       - 'platforms/beta11/**'
+      - 'platforms/patch-series/**'
+      - 'scripts/**'
+      - 'upstream.lock.json'
       - '.github/workflows/beta11.yml'
   pull_request:
     paths:
       - 'platforms/beta11/**'
+      - 'platforms/patch-series/**'
+      - 'scripts/**'
+      - 'upstream.lock.json'
       - '.github/workflows/beta11.yml'
   workflow_dispatch:
 permissions:
@@ -25,6 +31,8 @@ jobs:
         run: |
           git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 1796a32559dbb2912bd565990d1c7a0ca7ac4e52 9f74370fb41571bc3a338cf979699077067d9c0d
           git fetch --no-tags origin 65d656cb5058d3af2a905b99823e84083392e92e
+      - name: Test external source lock
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - name: Test migration classifier
         run: python3 -m unittest discover -s platforms/beta11 -p 'test_*.py' -v
       - name: Audit complete pinned beta10 stack against beta11
@@ -77,7 +85,7 @@ jobs:
       - name: Fetch pinned beta11 and export full candidate
         run: |
           git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 9f74370fb41571bc3a338cf979699077067d9c0d
-          python3 platforms/beta11/prepare_candidate.py --output build/beta11-candidate
+          python3 scripts/prepare_source.py --offline --output build/beta11-candidate
       - name: Restore content-addressed build dependencies
         id: dependencies
         uses: actions/cache/restore@v5

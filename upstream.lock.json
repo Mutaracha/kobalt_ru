@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "repository": "https://github.com/nicoverbruggen/kobalt.git",
+  "commit": "9f74370fb41571bc3a338cf979699077067d9c0d",
+  "series": "platforms/beta11/series.json"
+}

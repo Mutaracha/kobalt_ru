@@ -11,6 +11,19 @@
 PASS: временный cache probe/replay убран, checkout обновлён, три Node20 warnings устранены.
 Вопрос кэша закрыт пользователем: проблема больше не повторяется.
 
+## Внешний источник — текущая инфраструктурная задача
+
+**in progress:** переход на patch-only repository. База beta11 закреплена в
+`upstream.lock.json`, новый вход `scripts/prepare_source.py`, инструкция
+`doc/patch-only-build.md`. Корневые исходники/ресурсы/dependencies и старый
+root-tree release workflow удалены; canonical7 patches, контрольные beta10 серии,
+manual/fixtures и прежние CI-входы сохранены. Новая `external/` для пользовательских
+примеров/отчётов/данных не является автоматическим overlay.
+Локальный экспорт совпал с061a46c7 по всем файлам кроме source-info/provenance
+(идентификатор сборки). Python beta11 tests14 PASS; новая структура проверяется
+отдельно. Требуется CI чистого checkout без корневых исходников. Предыдущая
+аппаратная приёмка и ограничения runtime ниже не меняются.
+
 ## Текущий шаг
 
 **done — код и CI отдельного функционального аудита Hybrid FB2; device validation pending.**
