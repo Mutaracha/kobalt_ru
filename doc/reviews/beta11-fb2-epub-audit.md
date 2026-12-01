@@ -593,3 +593,18 @@ EPUB guards сохранены, scheduler/три turns/quiet gate не меня�
 сверить именно поле «до конца главы» ДО следующего turn. Не менять scheduler.
 Открыты strict prefix parity и lazy-start adoption edge case; эти пакеты их
 исправлением не являются.
+
+
+## Superseding: отдельный функциональный аудит Hybrid FB2
+
+[Отдельный отчёт](beta11-fb2-hybrid-audit.md) содержит полный реестр функций,
+механизмы исправлений, ограничения и device checklist. Runtime061a46c7,
+[CI46698908830](https://github.com/Mutaracha/kobalt_ru/actions/runs/46698908830):
+**все4 jobs PASS**, включая ранее падавшие strict prefix кадры и lazy-anchor
+adoption, публикацию счётчика до перелистывания, words/ranges, source search,
+TOC9 и выбранные EPUB differential scenarios. Прежние FAIL выше — история,
+а не текущий результат; проверки не отключались.
+
+Пользователь подтвердил TOC15964269 и оставил запуск после3 turns; новых изменений
+scheduler нет. Приёмка новых runtime изменений на устройстве ещё требуется.
+Пакеты и отдельные непроверенные сочетания перечислены в новом отчёте.

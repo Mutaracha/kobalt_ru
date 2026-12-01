@@ -13,38 +13,20 @@ PASS: временный cache probe/replay убран, checkout обновлё�
 
 ## Текущий шаг
 
-**in progress — отдельный функциональный аудит Hybrid FB2.** По запросу пользователя
-разбираем оставшиеся strict prefix parity и lazy-anchor adoption FAIL; проверяем
-EPUB spine assumptions в book/chapter counts, words/time, main-text bounds,
-TOC/ticks, переходах и cache lifecycle. Три turns остаются без изменений.
-Подготовлены: safe main-body block cut вместо половины списка с endnotes;
-явное восстановление FB2 anchor при adoption; запрет считать whole-book words
-по временному clipped DOM (Pending до full, затем delegation). Новый engine
-regression покрывает0/3 turns, chapter count, words, bounded words/pages, whole TOC
-до adoption. Экспорт серии и14 Python tests PASS; C++/Qt CI ещё не выполнен.
+**done — код и CI отдельного функционального аудита Hybrid FB2; device validation pending.**
+Кандидат061a46c7, [CI46698908830](https://github.com/Mutaracha/kobalt_ru/actions/runs/46698908830)
+**все4 jobs PASS**. Исправлены safe prefix cut при endnotes, lazy-anchor adoption,
+whole-book words/time basis и ручные main-text boundaries без EPUB spine, native
+chapter index/source search. Прежний strict pixel parity FAIL устранён, assertion
+сохранён. Оба publication сценария0/3 turns, TOC9, native source/range tests,
+3 EPUB parity scenarios и scoped regressions PASS. Следующее действие — устройство:
+[отдельный аудит, пакеты и checklist](doc/reviews/beta11-fb2-hybrid-audit.md).
+Аппаратная приёмка новых правок пока не заявляется; полного corpus/multi-column
+combinatorial теста нет. Пользователь подтвердил предыдущее TOC исправление15964269.
+**Три turns без изменения оформления и quiet gate оставить без изменений**,
+как подтвердил пользователь. Нового benchmark ускорения не заявляем.
 
-
-**in progress — Hybrid FB2: публикация chapter count до adoption.** Пользователь
-подтвердил исправление переходов15964269 и просит сохранить старт полного расчёта
-после трёх перелистываний без изменения оформления (не менять scheduler).
-Новый device report21db7e9: «Бойня номер пять», после background count показан
-остаток книги330 вместо главы до следующего turn. Тест bc2d2d3c на этой книге
-воспроизвёл отсутствие Pending в native prefix (CI46675967444 FAIL).
-Исправлено chapterPageCount (runtime b9fc057e, тест f74940eb): FB2 prefix получает
-Pending до готовности full, Exact из full до принятия перелистыванием.
-CI46678864875: publication regression на позиции после3 turns PASS, TOC regression
-PASS, Qt5 PASS; весь Linux job FAIL из-за отдельного strict prefix image parity.
-Device acceptance нового publication fix нет. Дополнительная проверка adoption
-сразу на lazy opening anchor (без turns) ранее FAIL — отдельно локализовать,
-не считать проверенной текущим third-turn сценарием.
-
-
-
-**done — FB2: глава9 после перехода из оглавления.** Исправление15964269,
-целевой TOC regression PASS, пользователь подтвердил правильность расчёта при
-переходах по главам. Задержка до трёх turns без изменения оформления также
-принята пользователем; scheduler не менять. Это подтверждение не закрывает
-позднее обнаруженные publication/prefix-parity дефекты.
+## Ранее завершённые этапы (не активная очередь)
 
 **Этап4:** по screenshot согласованы русские подписи областей поиска: «Область
 поиска: Вся книга» / «Текущая глава» и соответствующий выбор настройки.
