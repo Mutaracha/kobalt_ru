@@ -1,0 +1,26 @@
+diff --git a/tests/model/native_lifecycle.cpp b/tests/model/native_lifecycle.cpp
+index 0000000..1111111 100644
+--- a/tests/model/native_lifecycle.cpp
++++ b/tests/model/native_lifecycle.cpp
+@@ -402,6 +402,21 @@
+         require(kobalt::NativeLifecycle::canSuspend(), "Finished save held sleep awake");
+         wake();
+     }
++    // The whole-book count runs inside engine jobs. A job that spans the
++    // standby request must keep the device awake, not only a save drain:
++    // one device suspended mid-build and reported the count as slow.
++    {
++        kobalt::EngineJob count;
++        require(!kobalt::NativeLifecycle::canSuspend(),
++                "Standby interrupted a running whole-book count");
++        emit standby->aboutToSuspend(nullptr);
++        require(!kobalt::NativeLifecycle::canSuspend(),
++                "A standby request mid-count allowed suspension");
++        kobalt::engineActivity().checkpoint();
++        require(!kobalt::NativeLifecycle::canSuspend(),
++                "A parked count released the device");
++    }
++    require(kobalt::NativeLifecycle::canSuspend(), "A finished count kept the device awake");
+     // A failed opening save can wait in memory only while Nickel owns sleep.
+     {
+         opening = lifecycle.draining = true;

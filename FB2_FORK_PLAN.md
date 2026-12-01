@@ -7,6 +7,10 @@ Full document занимает45.5s реального времени, из ни
 3.07s monotonic elapsed. Исправление пока не внесено. Нужно проверить race/обход
 canSuspend при активном background build, сохранив three-turn gate и ручной сон.
 [Подробная временная шкала и ограничения](doc/reports/beta11-device-background-23e32eb.md).
+Добавлена регрессия `035-standby-count-regression` и подключены ранее не
+запускавшиеся `platform.native-lifecycle`, `platform.standby-input`,
+`model.engine-activity` в CI обоих профилей; результат ждёт прогона.
+[Отчёт](doc/reports/beta11-standby-count-regression.md).
 
 ## Версионные источники и внешние материалы
 

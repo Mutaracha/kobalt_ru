@@ -15,8 +15,11 @@ def prepare(root, output):
     from apply import apply_to, load_series
     manifest = root / 'platforms/beta11/series.json'
     series = load_series(manifest, root)
-    if len(series['patches']) != 7 or any(p['status'] not in ('prepared', 'ready') for p in series['patches']):
-        raise ValueError('Complete seven-patch candidate required')
+    # The seven original layers must all be present; narrow regression-only
+    # patches may follow them, but nothing may stay planned.
+    if len(series['patches']) < 7 or any(p['status'] not in ('prepared', 'ready')
+                                         for p in series['patches']):
+        raise ValueError('Complete candidate with every original layer required')
     if output.exists():
         raise ValueError('Refusing to overwrite output')
     commit = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()

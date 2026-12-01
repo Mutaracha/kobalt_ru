@@ -37,6 +37,14 @@
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
     {
+      "id": "035-standby-count-regression",
+      "path": "platforms/beta11/patches/035-standby-count-regression.patch",
+      "status": "prepared",
+      "sha256": "0e0c967a923acbd59dd6dd62a4e0361ac20f2f1ab2a5b4aa6d921bc0c390cd08",
+      "scope": "Regression only: a running engine job (whole-book count) must keep standby out; no runtime change.",
+      "validation": "desktop model/platform CI; device behaviour unchanged"
+    },
+    {
       "id": "040-reader-controls-settings",
       "path": "platforms/beta11/patches/040-reader-controls-settings.patch",
       "status": "prepared",
