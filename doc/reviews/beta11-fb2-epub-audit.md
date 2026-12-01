@@ -538,3 +538,58 @@ Strict synthetic test всё ещё показывает отличие prefix p
 Полный отчёт по всей матрице пока обрезался лимитом отдельных GitHub notices;
 следующий workflow собирает diagnostics в одно notice, сохраняя fail assertion.
 Нужно локализовать причину до приёмки Hybrid-сносок. Рабочий код prefix не меняли.
+
+## Публикация остатка главы после background full count
+
+Пользователь подтвердил15964269: переходы по главам считают правильно. Условие
+запуска после трёх перелистываний без изменения оформления **оставляем**, скорость
+на другой книге устроила; изменение scheduler не требуется.
+
+Новый report: `21db7e9`, приложены FB2 «Бойня номер пять» и diagnostics.zip.
+После завершения Hybrid background count колонтитул показывал330 до конца книги
+вместо остатка главы; следующий turn исправлял отображение. Диагностика включает
+full-document-ready333 pages. Конечный state.json относится уже к другой книге;
+его нельзя выдавать за снимок ошибочного330. Пользовательские входы сохранены
+в исходном коммите/каталоге без изменения байтов.
+
+### Механизм и исправление
+
+`chapterPageCount()` возвращал default SpineItem при windowFirst_<0 — это верно
+для обычного whole document, но не для native FB2 prefix, у которого тоже нет
+EPUB spine window. UI reader_settings в отсутствие Pending/Exact использовал
+rough_item_pages; для FB2 rough item в готовом full layout означает всю книгу.
+Таким образом, во время публикации счётчика брался whole-book extent вместо
+chapter extent. На следующем turn full document принимался и chapterProgress
+давал правильное значение.
+
+Runtime b9fc057e пропускает native FB2 prefix к уже существующему full-document
+chapter query: Pending до готовности full, Exact по source anchor после неё.
+EPUB guards сохранены, scheduler/три turns/quiet gate не менялись.
+
+### Проверки и ограничения
+
+- Тест bc2d2d3c на приложенной книге до fix: CI46675967444 FAIL, pending=0
+  вместо Pending. Это проверка отсутствовавшего состояния, не screenshot replay330.
+- Fix b9fc057e: CI46677460369 дошёл до правильного Pending/Exact, но дополнительная
+  проверка adoption на исходной lazy opening position без turns дала FAIL.
+  Этот отдельный edge case не считается исправленным.
+- Уточнённый пользовательский сценарий f74940eb явно переходит на страницу после
+  трёх turns перед background build. [CI46678864875](https://github.com/Mutaracha/kobalt_ru/actions/runs/46678864875):
+  **PUBLICATION PASS**, Pending перед count, Exact совпадает с независимо открытым
+  Accurate, position/chapter count сохраняются при adoption без ещё одного turn.
+  В CI settings: Front matter4/4, book463. Это не hardware pagination333 и не
+  обещание одинаковых абсолютных чисел при другом layout.
+- TOC chapter9 first/repeated jumps Accurate/Hybrid **PASS**, Qt5 build/package
+  **PASS**, локальные Python tests14 **PASS**, полный export серии успешен.
+- Общий Linux job всё ещё **FAIL** из-за отдельного strict prefix image parity;
+  ctest suites после этого assert не выполнялись. UI/device acceptance новой
+  publication-правки пока нет. Не объявлять весь CI зелёным.
+
+Экспериментальные пакеты f74940eb с runtime publication fix b9fc057e:
+[малый reader update](https://github.com/Mutaracha/kobalt_ru/actions/runs/46678864875/artifacts/15504642701),
+[полный NV Sable](https://github.com/Mutaracha/kobalt_ru/actions/runs/46678864875/artifacts/15504532850).
+Малый overlay сохраняет пути; совместимые resources обязательны по manifest.
+Проверить: при неизменном оформлении перелистнуть3 раза, дождаться count и
+сверить именно поле «до конца главы» ДО следующего turn. Не менять scheduler.
+Открыты strict prefix parity и lazy-start adoption edge case; эти пакеты их
+исправлением не являются.

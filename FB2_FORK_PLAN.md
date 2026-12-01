@@ -19,24 +19,21 @@ PASS: временный cache probe/replay убран, checkout обновлё�
 Новый device report21db7e9: «Бойня номер пять», после background count показан
 остаток книги330 вместо главы до следующего turn. Тест bc2d2d3c на этой книге
 воспроизвёл отсутствие Pending в native prefix (CI46675967444 FAIL).
-Исправляется chapterPageCount: FB2 prefix получает Pending до готовности full,
-Exact из полного документа до принятия его перелистыванием. CI fix ещё ожидается;
-device acceptance нет. Отдельный strict prefix image parity FAIL остаётся открытым.
+Исправлено chapterPageCount (runtime b9fc057e, тест f74940eb): FB2 prefix получает
+Pending до готовности full, Exact из full до принятия перелистыванием.
+CI46678864875: publication regression на позиции после3 turns PASS, TOC regression
+PASS, Qt5 PASS; весь Linux job FAIL из-за отдельного strict prefix image parity.
+Device acceptance нового publication fix нет. Дополнительная проверка adoption
+сразу на lazy opening anchor (без turns) ранее FAIL — отдельно локализовать,
+не считать проверенной текущим third-turn сценарием.
 
 
 
-**in progress — FB2: глава9 после перехода из оглавления.** Устройство f8ee6b4,
-нижние сноски on, дополнительные разделы видимы, обе rendering modes: текст главы9,
-но header/footer главы8 до перелистывания. Автотест реальной книги1 воспроизвёл
-несогласованность chapter progress: CI46657057401 FAIL. Исправление15964269
-приводит native TOC pointer к тому же XPath, который получает переход.
-CI46658616286: TOC regression PASS в Accurate/Hybrid с повторным переходом,
-Qt5 build/package PASS; весь Linux job FAIL из-за отдельного strict prefix parity.
-Device acceptance исправления ещё нет. Hybrid pagination не принята.
-Отдельно расследуется поздний старт background full build; текущий trigger — три
-перелистывания либо menu request, а не немедленный cold-open. Политику запуска
-пока не меняем. Диагностика пользователя сохранена в eb15d37; пользовательский
-архив не трогать. Строгий prefix parity gate ранее FAIL и остаётся открытым.
+**done — FB2: глава9 после перехода из оглавления.** Исправление15964269,
+целевой TOC regression PASS, пользователь подтвердил правильность расчёта при
+переходах по главам. Задержка до трёх turns без изменения оформления также
+принята пользователем; scheduler не менять. Это подтверждение не закрывает
+позднее обнаруженные publication/prefix-parity дефекты.
 
 **Этап4:** по screenshot согласованы русские подписи областей поиска: «Область
 поиска: Вся книга» / «Текущая глава» и соответствующий выбор настройки.
