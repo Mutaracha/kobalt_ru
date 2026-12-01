@@ -3808,9 +3808,10 @@ index 00000000..69bccbec
 +}
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
+index 00000000..d231c304
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,550 @@
+@@ -0,0 +1,597 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "publisher_capability_fixture.h"
@@ -4346,10 +4347,57 @@ new file mode 100644
 +    require(paginationFramesMatch, "Hybrid/Accurate frame parity failed; see PREFIX/ADOPTED diagnostics");
 +}
 +
++void tocChapterBoundaryRegression()
++{
++    const auto path = qgetenv("KOBALT_FB2_PAGINATION_BOOK1");
++    require(!path.isEmpty(), "TOC regression requires real FB2 book1");
++    QFile file(QString::fromUtf8(path));
++    require(file.open(QIODevice::ReadOnly), "Cannot read TOC corpus");
++    const auto bytes = file.readAll();
++    bool matched = true;
++    for (bool hybrid : {false, true}) {
++        setChapterModeOverride(hybrid ? 1 : 0);
++        EngineDocument model(test::readerFonts());
++        QString error;
++        const QJsonObject settings{{"inpage_footnotes", true},
++                {"hide_nonlinear_fragments", false}, {"font_face", "NV Literata"},
++                {"font_pixels", 54}, {"line_spacing", 120}, {"hyphenation", "on"},
++                {"text_alignment", "justify"}, {"word_spacing", 120},
++                {"margin_pixels", 15}, {"top_margin_pixels", 9}, {"bottom_margin_pixels", 9},
++                {"reduce_chapter_spacing", true}, {"vertical_justification", "expand"}};
++        require(model.open(bytes, {1234, 1547}, settings, &error), qPrintable(error));
++        const auto links = model.chapters();
++        for (const auto &link : links) {
++            if (!link.title.trimmed().startsWith("9."))
++                continue;
++            for (int repeat = 0; repeat < 2; ++repeat) {
++                require(model.goTo(link.position), "Cannot follow chapter9 TOC target");
++                const auto before = model.chapterProgress();
++                std::printf("TOC hybrid=%d repeat=%d target=%s anchor=%s expected=%s actual=%s page=%d chapter=%d/%d\n",
++                            hybrid, repeat, qPrintable(link.position), qPrintable(model.position()),
++                            qPrintable(link.title), qPrintable(before.title), model.page(), before.page, before.pages);
++                matched = matched && before.title.trimmed() == link.title.trimmed();
++                const auto page = model.page();
++                require(model.go(page + 1) && model.go(page), "Cannot turn around chapter9");
++                const auto after = model.chapterProgress();
++                std::printf("TOC_AFTER hybrid=%d actual=%s chapter=%d/%d\n", hybrid,
++                            qPrintable(after.title), after.page, after.pages);
++                std::fflush(stdout);
++                matched = matched && before.title == after.title && before.pages == after.pages;
++            }
++        }
++    }
++    require(matched, "TOC chapter9 progress differs before/after page turn");
++}
++
 +}
 +int main(int argc, char **argv)
 +{
 +    QGuiApplication app(argc, argv);
++    if (qEnvironmentVariableIsSet("KOBALT_FB2_TOC_ONLY")) {
++        tocChapterBoundaryRegression();
++        return 0;
++    }
 +    setChapterModeOverride(1);
 +    noteNavigationRoundTrip();
 +    publisherCapabilitiesRoundTrip();
