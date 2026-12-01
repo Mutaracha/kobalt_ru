@@ -1,25 +1,27 @@
 # Сборка из внешнего upstream
 
 Репозиторий хранит патчи и инструменты форка, а не рабочую копию исходников
-базовой beta. Источник закреплён полным SHA в `upstream.lock.json`; он должен
-совпадать с `platforms/beta11/series.json`.
+базовой beta. Источник закреплён профилями в `upstream.lock.json` (schema2): каждый содержит repository, точный
+commit, series и prepare. Commit должен совпадать с upstream выбранной series.
+По умолчанию используется beta11, beta10 — отдельный полный комплект патчей.
 
 ## Получение исходников
 
 Из корня checkout (Python 3.9+ и Git):
 
 ```sh
-python3 scripts/prepare_source.py
+python3 scripts/prepare_source.py --version beta11
+python3 scripts/prepare_source.py --version beta10
 # без сети, если commit уже получен:
 python3 scripts/prepare_source.py --offline --output build/source-offline
 ```
 
-Выход по умолчанию — игнорируемый `build/source/`. Существующий каталог не
+Выход по умолчанию — игнорируемый `build/source-beta11/` (либо `build/source-beta10/`). Существующий каталог не
 перезаписывается. Скрипт получает конкретный commit, экспортирует его без смены
-ветки и применяет семь проверенных по SHA-256 патчей. `external/` не копируется.
+ветки и применяет выбранную серию проверенных по SHA-256 патчей. `external/` не копируется.
 Полные upstream LICENSE, build scripts, dependencies и tests находятся в экспорте.
 Далее используйте инструкции и presets внутри полученного дерева; например,
-`cd build/source/platforms/desktop` для desktop. Qt5 собирается штатным beta11 CI
+`cd build/source-beta11/platforms/desktop` для desktop. Qt5 собирается штатным beta11 CI
 в SDK-контейнере, а не из корневого `platforms/kobo`.
 
 ## Где вносить изменения
@@ -47,3 +49,22 @@ Provenance остаётся только во внешнем архиве сбо
 Новые материалы пользователя: [`external/`](../external/README.md). Их включение
 в продукт всегда явное. Удаление базового дерева не переписывает Git-историю и
 не удаляет исторические версии; объём полного clone не обязан уменьшиться.
+
+
+## Новые версии
+
+Добавьте полный комплект патчей и manifest с `upstream`, exporter с интерфейсом
+`prepare(root, output)` и запись в `versions` lock-файла. Идентификатор профиля
+передаётся через `--version`; неизвестная версия, плавающий pin и расхождение
+commit/series отклоняются. Существующие профили не переназначайте на другую beta.
+Отдельный исторический RU-only overlay `platforms/control-beta10` не подменяет
+полную beta10 series и не представлен как самостоятельная версия продукта.
+
+Это фиксация базовой версии исходников, а не «последней сборки»: версию конкретных
+патчей определяют commit нашего репозитория и хеши patch-файлов в series.
+Provenance каждой сборки уже записывает upstream, исходный commit и patch hashes.
+
+Папка `test & diagnostic/` удалена: вход FB2-034 с checksum находится в
+`external/examples/fb2-034/`, исторические статус/каталог/WIP diff — в
+`external/reports/legacy-diagnostics/`. Старые пути в исторических отчётах и
+каталоге не переписываются как будто это актуальные материалы.

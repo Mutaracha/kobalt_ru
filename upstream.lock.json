@@ -1,6 +1,18 @@
 {
-  "schema": 1,
-  "repository": "https://github.com/nicoverbruggen/kobalt.git",
-  "commit": "9f74370fb41571bc3a338cf979699077067d9c0d",
-  "series": "platforms/beta11/series.json"
+  "schema": 2,
+  "default": "beta11",
+  "versions": {
+    "beta10": {
+      "repository": "https://github.com/nicoverbruggen/kobalt.git",
+      "commit": "1796a32559dbb2912bd565990d1c7a0ca7ac4e52",
+      "series": "platforms/patch-series/series.json",
+      "prepare": "platforms/patch-series/package.py"
+    },
+    "beta11": {
+      "repository": "https://github.com/nicoverbruggen/kobalt.git",
+      "commit": "9f74370fb41571bc3a338cf979699077067d9c0d",
+      "series": "platforms/beta11/series.json",
+      "prepare": "platforms/beta11/prepare_candidate.py"
+    }
+  }
 }

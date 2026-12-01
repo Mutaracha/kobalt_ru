@@ -21,9 +21,11 @@ and verified environment caveats, not feature decisions, a changelog or a task l
   observation, confirmed mechanism, hypothesis and proposed remedy.
 - `doc/`: maintained technical/user guides; update the affected area guide for
   user-visible changes. The user owns root `README.md` edits.
-- `test & diagnostic/`: retained CI FB2 input archive and its checksums; historical screenshots/uploads/logs were removed after acceptance and remain in Git at `40ec2610`;
-  preserve bytes and add a context/provenance README. Curated `tests/manual/`
-  materials and portable `tests/fixtures/` keep their existing ownership/paths.
+- `external/examples/fb2-034/`: retained CI FB2 archive and checksums.
+  `external/reports/legacy-diagnostics/` holds historical catalog/status/WIP diff,
+  not executable patches. The old test & diagnostic directory has been removed.
+  Preserve original upload bytes and historical references; new materials go
+  under external/examples, reports or build-inputs and never ship implicitly.
 - `doc/archive/`: historical records only, explicitly labeled superseded. Never
   copy old pending statuses back into the live queue. The pre-consolidation
   archive preserves former approvals, sources, build IDs and intermediate states.
@@ -192,7 +194,7 @@ Stop and reap run-owned helper processes and remove scratch profiles, staging di
 
 The active source is external, pinned by `upstream.lock.json` and the beta11
 series. Read `doc/patch-only-build.md`; use `scripts/prepare_source.py` to export
-ignored build/source. Do not restore root src/assets/dependencies or build from
+ignored build/source-beta11 (or source-beta10). Do not restore root src/assets/dependencies or build from
 historical root-tree instructions. Keep edits in the canonical seven patches and
 refresh their checksums. User attachments go in external/; never implicitly copy
-or execute them in a build. Existing test & diagnostic paths remain CI inputs.
+or execute them in a build. Versioned upstream profiles select their own pinned series.

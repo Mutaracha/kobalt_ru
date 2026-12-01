@@ -160,7 +160,7 @@ class SeriesTests(unittest.TestCase):
         self.assertIn('--no-tests=error', script)
         self.assertIn('package.py collect build/prepared-prefix', workflow)
         self.assertIn('name: Kobalt-ru-beta10-series-qt5', workflow)
-        self.assertIn('package.py prepare', workflow)
+        self.assertIn('scripts/prepare_source.py --version beta10 --offline', workflow)
         self.assertNotIn('-DKOBALT_COMMIT=1796a32', workflow)
 
     def test_pin_required(self):

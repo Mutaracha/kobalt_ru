@@ -4,6 +4,7 @@ on:
     paths:
       - 'platforms/beta11/**'
       - 'platforms/patch-series/**'
+      - 'external/examples/**'
       - 'scripts/**'
       - 'upstream.lock.json'
       - '.github/workflows/beta11.yml'
@@ -11,6 +12,7 @@ on:
     paths:
       - 'platforms/beta11/**'
       - 'platforms/patch-series/**'
+      - 'external/examples/**'
       - 'scripts/**'
       - 'upstream.lock.json'
       - '.github/workflows/beta11.yml'
@@ -105,11 +107,11 @@ jobs:
             python3 - <<'PYCODE'
           import zipfile
           from pathlib import Path
-          with zipfile.ZipFile('test & diagnostic/FB2-034-test-inputs.zip') as archive:
+          with zipfile.ZipFile('external/examples/fb2-034/FB2-034-test-inputs.zip') as archive:
               Path('build/beta11-candidate/build').mkdir(exist_ok=True)
               Path('build/beta11-candidate/build/preview-input.fb2').write_bytes(archive.read('034-2-ACCURATE.fb2'))
               Path('build/beta11-candidate/build/pagination-book1.fb2').write_bytes(archive.read('034-1-ACCURATE.fb2'))
-          reported = list(Path('test & diagnostic/15964269').glob('*.fb2'))
+          reported = list(Path('external/examples/15964269').glob('*.fb2'))
           if len(reported) != 1:
               raise ValueError('Expected exactly one reported publication fixture')
           Path('build/beta11-candidate/build/publication-book.fb2').write_bytes(reported[0].read_bytes())

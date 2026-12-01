@@ -3,11 +3,17 @@ on:
   push:
     paths:
       - 'platforms/patch-series/**'
+      - 'external/examples/**'
+      - 'scripts/**'
+      - 'upstream.lock.json'
       - 'platforms/control-beta10/ru.patch'
       - '.github/workflows/patch-series.yml'
   pull_request:
     paths:
       - 'platforms/patch-series/**'
+      - 'external/examples/**'
+      - 'scripts/**'
+      - 'upstream.lock.json'
       - 'platforms/control-beta10/ru.patch'
       - '.github/workflows/patch-series.yml'
   workflow_dispatch:
@@ -46,7 +52,7 @@ jobs:
       - name: Fetch upstream and export complete ready series
         run: |
           git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 1796a32559dbb2912bd565990d1c7a0ca7ac4e52
-          python3 platforms/patch-series/package.py prepare "$PWD" "$PWD/build/prepared-prefix"
+          python3 scripts/prepare_source.py --version beta10 --offline --output "$PWD/build/prepared-prefix"
           cmake -DROOT="$PWD/build/prepared-prefix" -P platforms/control-beta10/validate.cmake
       - name: Prepare reported FB2 preview source
         if: matrix.sdk == 'linux'
@@ -54,7 +60,7 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           import zipfile
-          with zipfile.ZipFile('test & diagnostic/FB2-034-test-inputs.zip') as z:
+          with zipfile.ZipFile('external/examples/fb2-034/FB2-034-test-inputs.zip') as z:
               out = Path('build/prepared-prefix/build/preview-input.fb2')
               out.parent.mkdir(parents=True, exist_ok=True)
               out.write_bytes(z.read('034-2-ACCURATE.fb2'))

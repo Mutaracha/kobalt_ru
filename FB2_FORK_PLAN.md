@@ -1,3 +1,13 @@
+## Версионные источники и внешние материалы
+
+**in progress:** registry schema2 связывает beta10/beta11 с собственными upstream
+SHA и series, CLI `--version`, раздельные выходы source-beta10/source-beta11.
+Оба экспорта применены успешно; source-layout4 и beta11 tests14 PASS.
+`test & diagnostic/` удаляется: FB2/archive — external/examples, diagnostics —
+external/reports; старые catalog/status/WIP — reports/legacy-diagnostics.
+Tracked uploads восстановлены из remote tree перед переносом, байты сохранены.
+Ожидаются CI по новым путям и beta10 profile. Runtime patches не изменены.
+
 # kobalt_ru — beta10 stable baseline / beta11 migration
 
 Единственная активная очередь. История сборок не является очередью задач.

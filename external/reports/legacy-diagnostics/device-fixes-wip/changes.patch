@@ -1,0 +1,279 @@
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,3 +1,13 @@
++## Текущие device-fixes после build153
++
++Пользователь согласовал sleep.design_pill = «Капсула». Шаблон письма не менять
++без согласования. Исправить немедленный preview comics (viewport + chrome),
++лишний верхний отступ Layout без уменьшения hit target и fitting sleep-текстов.
++Перед нижними сносками нужен обычный межстрочный зазор основного текста;
++не менять размер примечаний и настройки нижнего поля. Не возобновлять
++оптимизацию открытия и не менять рабочие waveform / beta8 button semantics.
++Текущая правка WIP: native/Qt5 и устройство ещё не проверены.
++
+ <!-- Current migration/acceptance status is maintained in FB2_FORK_PLAN.md. -->
+ 
+ ## Принятое решение — текущий этап интеграции
+--- a/FB2_FORK_PLAN.md
++++ b/FB2_FORK_PLAN.md
+@@ -230,3 +230,12 @@
+ Keep the successful waveform policy; opening-speed optimization remains stopped.
+ The large footnote/body gap remains a separate physical review item, not declared
+ fixed by the merge. Backup/installation and checks: `doc/beta8-device-check.md`.
++
++## Device fixes после build153 — WIP
++
++- Согласовано: «Капсула» вместо «Плашка»; текст письма без изменений.
++- Подготовлены изменения fitting sleep-текстов, draft comics viewport/chrome,
++  компактного верхнего отступа Layout и промежутка перед примечаниями.
++- Перед выпуском: проверить координаты ссылок/выделения, cache reopen,
++  preview on/off без повторного открытия; native + Kobo Qt5 и скриншоты.
++- Это не новая проверенная сборка. Рабочая база: build153.
+--- a/assets/ru.strings
++++ b/assets/ru.strings
+@@ -1507,7 +1507,7 @@
+ "sleep.design_cover" = "Только обложка";
+ "sleep.design_seal" = "Печать";
+ "sleep.design_medallion" = "Марка";
+-"sleep.design_pill" = "Плашка";
++"sleep.design_pill" = "Капсула";
+ "sleep.design_caption" = "Подпись";
+ "sleep.design_widgets" = "Виджеты";
+ "sleep.design_framed" = "Рамка";
+--- a/dependencies/crengine-patches.txt
++++ b/dependencies/crengine-patches.txt
+@@ -24,3 +24,5 @@
+ crengine-search-preparation.patch
+ crengine-figure-breaks.patch
+ crengine-empty-pages.patch
++
++crengine-adjacent-footnotes.patch
+--- a/dependencies/patches/crengine-adjacent-footnotes.patch
++++ b/dependencies/patches/crengine-adjacent-footnotes.patch
+@@ -0,0 +1,62 @@
++--- a/crengine/include/lvpagesplitter.h
+++++ b/crengine/include/lvpagesplitter.h
++@@ -293,6 +293,23 @@
++         }
++         return y - previous;
++     }
+++    // Keep page notes next to the body using its neighboring line-box gap.
+++    // The existing serialized line map makes this identical after cache reopen.
+++    int footnoteBodyGap(int fallback) const {
+++        int count = justificationLines.length();
+++        if (count < 2) return fallback;
+++        const lvPoint &before = justificationLines[count-2];
+++        const lvPoint &last = justificationLines[count-1];
+++        int gap = last.x - before.y;
+++        return gap >= 0 && gap <= last.y-last.x ? gap : fallback;
+++    }
+++    int footnoteTop(int available, int fallback) const {
+++        int bottom = available;
+++        for (int i=0; i<footnotes.length(); ++i) bottom -= footnotes[i].height;
+++        if (!height || !justificationLines.length()) return bottom;
+++        int adjacent = height + footnoteBodyGap(fallback);
+++        return adjacent < bottom ? adjacent : bottom;
+++    }
++     int start; /// start of page
++ 
++     int index;  /// index of page
++--- a/crengine/src/lvdocview.cpp
+++++ b/crengine/src/lvdocview.cpp
++@@ -2224,7 +2224,7 @@
++ 			// could have their content painted over the footnotes)
++ 			bool has_footnotes = page.footnotes.length() > 0;
++ 			#define FOOTNOTE_MARGIN_REM 1 // as in lvpagesplitter.cpp
++-			int footnote_margin = FOOTNOTE_MARGIN_REM * m_font_size;
+++			int footnote_margin = page.footnoteBodyGap(FOOTNOTE_MARGIN_REM * m_font_size);
++ 			int footnotes_height = 0;
++ 			for (int fn = 0; fn < page.footnotes.length(); fn++) {
++ 				footnotes_height += page.footnotes[fn].height;
++@@ -2233,7 +2233,9 @@
++ 				// We'll be drawing a separator at 2/3 in the footnote margin.
++ 				// Allow over-painting to 1/2 in this footnote margin (so any
++ 				// drop-cap tail and such may not get clipped out.
++-				draw_extra_info.content_overflow_clip.bottom = fullRect.bottom - m_pageMargins.bottom - footnotes_height - footnote_margin/2;
+++				draw_extra_info.content_overflow_clip.bottom = clip.top + page.footnoteTop(
+++                    m_dy - getPageHeaderHeight() - m_pageMargins.top - m_pageMargins.bottom,
+++                    footnote_margin) - footnote_margin/2;
++ 			}
++ 
++ 			// draw main page text
++@@ -2274,10 +2276,9 @@
++ 			int fny = clip.top + (page.height ? page.height + footnote_margin
++ 					: footnote_margin);
++ 			if ( has_footnotes) {
++-				int h_avail = m_dy - getPageHeaderHeight()
++-						   - m_pageMargins.top - m_pageMargins.bottom
++-						   - height - footnote_margin;
++-				fny += h_avail - footnotes_height; // put empty space before first footnote
+++                fny = clip.top + page.footnoteTop(
+++                    m_dy - getPageHeaderHeight() - m_pageMargins.top - m_pageMargins.bottom,
+++                    footnote_margin);
++ 				draw_extra_info.draw_body_background = false;
++ 				// We'll be drawing a separator at 2/3 in the footnote margin.
++ 				// Allow over-painting up to it in this footnote margin (so any glyph head
+--- a/doc/beta8-device-check.md
++++ b/doc/beta8-device-check.md
+@@ -41,3 +41,11 @@
+ - Сон и пробуждение, защита открытия от standby, отсутствие новых артефактов экрана.
+ 
+ Диагностику и скриншоты сохранять в `test & diagnostic/`.
++
++### Следующая правка (не проверена)
++
++Проверить все sleep-дизайны EN/RU, включая узкую ленту и виджеты; название
++«Капсула». В Layout переключение comics должно сразу менять размер тела
++и видимость chrome в preview в обе стороны. Сохранить полный hit target строки.
++У сносок сравнить зазор с соседними строками, проверить длинные продолжения,
++ссылки и выделение, одну/две колонки и повторное открытие cache.
+--- a/src/app/reader/settings/appearance_panel.cpp
++++ b/src/app/reader/settings/appearance_panel.cpp
+@@ -247,6 +247,9 @@
+         if (shown)
+             sectionHeight = topSection->sizeHint().height();
+         QMargins margins = metrics::panel::margins;
++        // Reduce the outer gap, not the comics row's touch target.
++        if (pages->currentIndex() == int(AppearancePage::Layout))
++            margins.setTop(ui::px(8));
+         margins.setTop(margins.top() + sectionHeight);
+         layout()->setContentsMargins(margins);
+     }
+--- a/src/app/reader/views/sleep_designs.cpp
++++ b/src/app/reader/views/sleep_designs.cpp
+@@ -126,9 +126,15 @@
+ void text(QPainter &painter, const QFont &font, const QColor &color, const QRectF &area,
+           const QString &value, Qt::Alignment alignment = Qt::AlignLeft | Qt::AlignVCenter)
+ {
+-    painter.setFont(font);
++    QFont fitted = font;
++    const int room = qMax(1, qFloor(area.width()));
++    const int minimum = qMax(1, font.pixelSize() / 2);
++    while (fitted.pixelSize() > minimum && ui::interfaceTextWidth(value, fitted) > room)
++        fitted.setPixelSize(fitted.pixelSize() - 1);
++    painter.setFont(fitted);
+     painter.setPen(color);
+-    ui::drawInterfaceText(painter, area.toAlignedRect(), value, alignment);
++    ui::drawInterfaceText(painter, area.toAlignedRect(),
++                          ui::elideInterfaceText(value, fitted, room), alignment);
+ }
+ 
+ // Draws one line so its baseline sits at `baseline`, like SVG text.
+@@ -728,8 +734,11 @@
+               QPointF(layout.left.left() + pad, layout.left.center().y() - caption->height / 2.0),
+               colors.ink);
+     const auto &left = content.shot.details.left;
+-    baselineText(painter, remaining, colors.ink, QPointF(layout.left.right() - pad, baseline),
+-                 left.isEmpty() ? content.shot.remaining : left, Qt::AlignRight);
++    const qreal estimateLeft = layout.left.left() + pad + 42 * u;
++    text(painter, remaining, colors.ink,
++         QRectF(estimateLeft, baseline - ui::interfaceLineAscent(remaining),
++                qMax<qreal>(1, layout.left.right() - pad - estimateLeft), lineHeight(remaining)),
++         left.isEmpty() ? content.shot.remaining : left, Qt::AlignRight | Qt::AlignTop);
+ }
+ 
+ QVector<QRect> widgetsAreas(const Frame &frame, const sleep::Snapshot &shot)
+--- a/src/app/reader/views/sleep_screen.cpp
++++ b/src/app/reader/views/sleep_screen.cpp
+@@ -194,9 +194,13 @@
+     const int textLeft = ribbon.left() + padding;
+     const int width = ribbon.width() - 2 * padding;
+     const auto centered = [&](const QString &text, const QFont &font, int y, int height) {
+-        painter.setFont(font);
++        QFont fitted = font;
++        const int minimum = qMax(1, font.pixelSize() / 2);
++        while (fitted.pixelSize() > minimum && ui::interfaceTextWidth(text, fitted) > width)
++            fitted.setPixelSize(fitted.pixelSize() - 1);
++        painter.setFont(fitted);
+         ui::drawInterfaceText(painter, QRect(textLeft, y, width, height),
+-                              ui::elideInterfaceText(text, font, width),
++                              ui::elideInterfaceText(text, fitted, width),
+                               Qt::AlignHCenter | Qt::AlignVCenter);
+     };
+     painter.setPen(QPen(ink, int(sleepMetrics::border)));
+--- a/src/app/reader/window/reader_build.cpp
++++ b/src/app/reader/window/reader_build.cpp
+@@ -1,4 +1,5 @@
+ #include "render/page_content.h"
++#include <QScopedValueRollback>
+ #include "ui/controls/text.h"
+ #include "ui/controls/buttons.h"
+ #include "ui/controls/icons.h"
+@@ -1134,9 +1135,11 @@
+     spacingSlider = appearance.spacingSlider;
+     auto *comicsOption = appearance.comicsOption;
+     connect(comicsOption, &QCheckBox::clicked, this, [this](bool enabled) {
+-        mutateAppearance([enabled](ReaderSession &preview) {
++        QScopedValueRollback<bool> mode(page->comicsMode, enabled);
++        const QSize viewport = bodySize();
++        mutateAppearance([enabled, viewport](ReaderSession &preview) {
+             preview.editAppearance(kobalt::appearance::Patch(
+-                    kobalt::qt::object({ { kobalt::appearance::comicsModeKey, enabled } })));
++                    kobalt::qt::object({ { kobalt::appearance::comicsModeKey, enabled } })), viewport);
+         });
+     });
+     marginSlider = appearance.marginSlider;
+--- a/src/app/reader/window/reader_refresh.cpp
++++ b/src/app/reader/window/reader_refresh.cpp
+@@ -1,4 +1,5 @@
+ #include "render/page_content.h"
++#include <QScopedValueRollback>
+ #include "ui/controls/rows.h"
+ #include "ui/controls/text.h"
+ #include "ui/panel_timing.h"
+@@ -345,6 +346,10 @@
+     }
+     auto *settings =
+             appearanceEdit.edited() && appearanceEdit.ready() ? appearanceEdit.preview() : session;
++    // Compose draft chrome using draft geometry, not the applied book mode.
++    const bool comics = settings->requestedAppearance().fields()
++            .value(appearance::comicsModeKey).toBool(false);
++    QScopedValueRollback<bool> mode(page->comicsMode, comics);
+     const int side = kobalt::readingPixels(marginSlider->value());
+     const int vertical = kobalt::readingPixels(verticalMarginSlider->value());
+     kobalt::reader::AppearancePreview::Content content;
+@@ -356,8 +361,8 @@
+         content.footer =
+                 page->showFooter() || page->showProgress() ? page->footerImage() : QImage();
+     }
+-    content.horizontalMargin = side;
+-    content.verticalMargin = vertical;
++    content.horizontalMargin = comics ? 0 : side;
++    content.verticalMargin = comics ? 0 : vertical;
+     content.axis = appearancePreviewAxis;
+     content.text = textOpen;
+     content.cropTop = qMax(0, settings->topMargin() - int(ui::px(16)));
+--- a/src/engine/crengine/column_view.h
++++ b/src/engine/crengine/column_view.h
+@@ -356,10 +356,8 @@
+     }
+     int noteTop(const LVRendPageInfo &page) const
+     {
+-        int y = viewportHeight - margins.bottom;
+-        for (int i = 0; i < page.footnotes.length(); ++i)
+-            y -= page.footnotes[i].height;
+-        return y;
++        return margins.top + page.footnoteTop(
++                viewportHeight - margins.top - margins.bottom, getFontSize());
+     }
+ 
+     bool rightToLeft()
+--- a/tests/model/links.cpp
++++ b/tests/model/links.cpp
+@@ -256,10 +256,12 @@
+             }
+             require(fragments > 2 && notePages > 1, "Long note did not continue across pages");
+             require(document.go(0), "Cannot return to note reference");
+-            int noteTop =
+-                    viewport.height() - document.state().value("bottom_margin_pixels").toInt();
+-            for (int i = 0; i < first.footnotes.length(); ++i)
+-                noteTop -= first.footnotes[i].height;
++            const auto margins = view.getPageMargins();
++            const int noteTop = margins.top + first.footnoteTop(
++                    viewport.height() - margins.top - margins.bottom, view.getFontSize());
++            if (first.justificationLines.length() >= 2)
++                require(noteTop <= margins.top + first.height + first.footnoteBodyGap(view.getFontSize()),
++                        "Page notes retain extra bottom-justification gap above the first note");
+             bool popup = false, backlink = false;
+             QString noteTarget;
+             for (const auto &link : document.pageLinks()) {
