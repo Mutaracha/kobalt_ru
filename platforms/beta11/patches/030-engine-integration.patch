@@ -3824,10 +3824,10 @@ index 00000000..69bccbec
 +}
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
-index 00000000..d231c304
+index 00000000..a6c444d7
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,597 @@
+@@ -0,0 +1,649 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "publisher_capability_fixture.h"
@@ -4363,6 +4363,54 @@ index 00000000..d231c304
 +    require(paginationFramesMatch, "Hybrid/Accurate frame parity failed; see PREFIX/ADOPTED diagnostics");
 +}
 +
++void chapterCountBeforeAdoption()
++{
++    QFile file(QString::fromUtf8(qgetenv("KOBALT_FB2_PUBLICATION_BOOK")));
++    require(file.open(QIODevice::ReadOnly), "Missing reported Hybrid publication book");
++    const auto bytes = file.readAll();
++    setChapterModeOverride(1);
++    qputenv("KOBALT_FB2_HYBRID", "1");
++    qputenv("KOBALT_CHAPTER_PAGES", "2");
++    const QJsonObject settings{{"inpage_footnotes", true},
++            {"hide_nonlinear_fragments", false}, {"font_pixels", 54},
++            {"font_face", "NV Literata"}, {"line_spacing", 120}};
++    auto fullSettings = settings;
++    fullSettings["koblaze_first_spine_item"] = -1;
++    EngineDocument hybrid(test::readerFonts()), accurate(test::readerFonts());
++    QString error;
++    require(accurate.open(bytes, {1234, 1547}, fullSettings, &error), qPrintable(error));
++    require(hybrid.open(bytes, {1234, 1547}, settings, &error), qPrintable(error));
++    require(hybrid.partOfBook(), "Publication test bypassed native FB2 prefix");
++    const auto anchor = hybrid.position();
++    const auto pending = hybrid.chapterPageCount({});
++    std::printf("PUBLICATION pending=%d\n", int(pending.paging));
++    std::fflush(stdout);
++    require(pending.paging == ChapterProgress::Paging::Pending,
++            "FB2 prefix chapter must remain pending until full layout is ready");
++    require(hybrid.prepareFullDocument({}) == Engine::FullDocument::Ready,
++            "Publication full layout failed");
++    require(hybrid.partOfBook() && hybrid.position() == anchor,
++            "Publication check accidentally adopted or moved prefix");
++    require(accurate.goTo(anchor), "Accurate cannot resolve prefix anchor");
++    const auto expected = accurate.chapterProgress();
++    const auto counted = hybrid.chapterPageCount({});
++    std::printf("PUBLICATION counted=%s %d/%d paging=%d expected=%s %d/%d book=%d\n",
++                qPrintable(counted.title), counted.page, counted.pages, int(counted.paging),
++                qPrintable(expected.title), expected.page, expected.pages, accurate.pages());
++    std::fflush(stdout);
++    require(counted.paging == ChapterProgress::Paging::Exact
++                    && counted.title == expected.title && counted.page == expected.page
++                    && counted.pages == expected.pages,
++            "Background publication substituted book extent for chapter extent");
++    require(hybrid.setChapterMode(false, appearance::Patch(), {1234, 1547}),
++            "Publication adoption failed");
++    const auto adopted = hybrid.chapterProgress();
++    require(adopted.title == counted.title && adopted.page == counted.page
++                    && adopted.pages == counted.pages,
++            "Chapter count changed at adoption without a page turn");
++    std::puts("PUBLICATION PASS: chapter exact before adoption, stable after adoption");
++}
++
 +void tocChapterBoundaryRegression()
 +{
 +    const auto path = qgetenv("KOBALT_FB2_PAGINATION_BOOK1");
@@ -4410,6 +4458,10 @@ index 00000000..d231c304
 +int main(int argc, char **argv)
 +{
 +    QGuiApplication app(argc, argv);
++    if (qEnvironmentVariableIsSet("KOBALT_FB2_PUBLICATION_BOOK")) {
++        chapterCountBeforeAdoption();
++        return 0;
++    }
 +    if (qEnvironmentVariableIsSet("KOBALT_FB2_TOC_ONLY")) {
 +        tocChapterBoundaryRegression();
 +        return 0;
