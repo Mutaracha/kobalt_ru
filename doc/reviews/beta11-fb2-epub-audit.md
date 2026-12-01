@@ -483,3 +483,58 @@ friend, печатает границу READABLE и собирает PREFIX/ADOP
 Результат этого уточнённого прогона пока неизвестен:
 [46464055878](https://github.com/Mutaracha/kobalt_ru/actions/runs/46464055878).
 Ни исходный FAIL, ни ожидающий прогон не считаются приёмкой; product code не менялся.
+
+## Глава9: воспроизведение и исправление TOC boundary
+
+Устройство: полный f8ee6b4; пользовательская диагностика `eb15d37`, книга1,
+сноски on, дополнительные разделы видимы, Literata13pt/120%/justify/hyphenation on.
+Одинаковый текст главы9 после TOC jump показывал chapter8/1 page left до
+перелистывания; повторный TOC jump воспроизводил дефект в Hybrid и Accurate.
+
+Автотест15964269 использует реальную книгу1, 54px, NV Literata и размер layout
+1234x1547 из диагностики. Не имитирует точный hardware frame/chrome. Сначала
+959ca36c воспроизвёл FAIL: [46657057401](https://github.com/Mutaracha/kobalt_ru/actions/runs/46657057401).
+После исправления [46658616286](https://github.com/Mutaracha/kobalt_ru/actions/runs/46658616286):
+- TOC targeted regression **PASS**, первый/повторный переход в Accurate и Hybrid:
+  chapter9 сразу, chapter1/20 до и после перелистывания. Число20 относится к CI
+  layout; это не обещание16 страниц для любого устройства/набора параметров.
+- Qt5 build/package/refresh **PASS**.
+- **Общий Linux job FAIL**: strict prefix frame parity, НЕ TOC regression.
+  Остальные ctest после этого fail не выполнялись. Весь CI зелёным не объявлять.
+
+Механизм: native FB2 TOC хранит `ldomXPointer(section, 0)`, тогда как переход по
+экспортированному XPath раздела восстанавливает `(section, -1)`. Сравнение start
+из cached chapter index с текущим anchor считало переход раньше начала собственной
+главы. Теперь tocChapters строит page/index positions по тому же опубликованному
+XPath, который использует навигация, с native pointer fallback только при
+неразрешимом адресе. Не меняем XML, тексты, алгоритм пагинации или сохранённую
+позицию ради исправления названия главы. Общий toc path затрагивает и EPUB;
+расширенную EPUB-specific regression после исправления ещё не запускали.
+
+Экспериментальные пакеты15964269 для отдельной проверки TOC fix (device unverified,
+**НЕ закрывают strict Hybrid regression**):
+[малый ZIP](https://github.com/Mutaracha/kobalt_ru/actions/runs/46658616286/artifacts/15494356218),
+[полный NV Sable](https://github.com/Mutaracha/kobalt_ru/actions/runs/46658616286/artifacts/15494022621).
+Содержимое ресурсов малого overlay должно соответствовать manifest; provenance
+только во внешнем архиве, не внутри устанавливаемого ZIP.
+
+### Долгое ожидание фонового расчёта — отдельно
+
+В recorded episode native prefix готов22:02:37.417, visible_pages22/layout pages45.
+Full document work стартует22:04:44.868 и готов22:04:49.813 (686 pages);
+worker job длится5069ms. Временные метки приводятся из диагностики, не как benchmark.
+Исходники session: `backgroundCountTurns=3`, счётчик включается после трёх turns
+без изменения appearance; `requestMenuPagination()` также включает count при
+pending state. До этого разрешена только cached-only попытка; после начала
+действует quiet gate2000ms. Поэтому wall-clock ожидание не равно чистой пагинации.
+Пока не доказано, какой именно trigger объясняет весь интервал конкретной записи.
+Политику запуска в15964269 не меняли; немедленный full build без settled-reading
+не следует вводить без проверки прерывания, preview и энергопотребления.
+
+### Остаток — in progress
+
+Strict synthetic test всё ещё показывает отличие prefix page15 (notes off/hide off)
+внутри читаемой области. Это не прежняя гипотеза о сравнении только lookahead.
+Полный отчёт по всей матрице пока обрезался лимитом отдельных GitHub notices;
+следующий workflow собирает diagnostics в одно notice, сохраняя fail assertion.
+Нужно локализовать причину до приёмки Hybrid-сносок. Рабочий код prefix не меняли.

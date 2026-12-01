@@ -17,9 +17,11 @@ PASS: временный cache probe/replay убран, checkout обновлё�
 **in progress — FB2: глава9 после перехода из оглавления.** Устройство f8ee6b4,
 нижние сноски on, дополнительные разделы видимы, обе rendering modes: текст главы9,
 но header/footer главы8 до перелистывания. Автотест реальной книги1 воспроизвёл
-несогласованность chapter progress: CI46657057401 FAIL. Подготовлено приведение
-native TOC pointer к тому же XPath, который получает переход; новая проверка CI
-ещё не выполнена. Не считать runtime fix или Hybrid pagination принятыми.
+несогласованность chapter progress: CI46657057401 FAIL. Исправление15964269
+приводит native TOC pointer к тому же XPath, который получает переход.
+CI46658616286: TOC regression PASS в Accurate/Hybrid с повторным переходом,
+Qt5 build/package PASS; весь Linux job FAIL из-за отдельного strict prefix parity.
+Device acceptance исправления ещё нет. Hybrid pagination не принята.
 Отдельно расследуется поздний старт background full build; текущий trigger — три
 перелистывания либо menu request, а не немедленный cold-open. Политику запуска
 пока не меняем. Диагностика пользователя сохранена в eb15d37; пользовательский

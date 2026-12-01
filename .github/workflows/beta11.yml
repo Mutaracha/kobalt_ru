@@ -132,9 +132,10 @@ jobs:
           matches = [i for i, line in enumerate(lines) if re.search(r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)|checksum mismatch', line)]
           if not matches:
               matches = [max(0, len(lines) - 20)]
-          for line in lines:
-              if re.search(r'^(TOC|TOC_AFTER|PREFIX|READABLE|ADOPTED|PAGINATION) ', line):
-                  print('::notice::' + line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+          details = [line for line in lines if re.search(r'^(TOC|TOC_AFTER|PREFIX|READABLE|ADOPTED|PAGINATION) ', line)]
+          if details:
+              message = '\n'.join(details[-120:])
+              print('::notice::' + message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
           for i in matches[-25:]:
               message = '\n'.join(lines[max(0, i-1):i+4])
               message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
