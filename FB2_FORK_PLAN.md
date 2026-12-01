@@ -13,15 +13,18 @@ PASS: временный cache probe/replay убран, checkout обновлё�
 
 ## Внешний источник — текущая инфраструктурная задача
 
-**in progress:** переход на patch-only repository. База beta11 закреплена в
+**done — реализация и CI:** переход на patch-only repository. База beta11 закреплена в
 `upstream.lock.json`, новый вход `scripts/prepare_source.py`, инструкция
 `doc/patch-only-build.md`. Корневые исходники/ресурсы/dependencies и старый
 root-tree release workflow удалены; canonical7 patches, контрольные beta10 серии,
 manual/fixtures и прежние CI-входы сохранены. Новая `external/` для пользовательских
 примеров/отчётов/данных не является автоматическим overlay.
 Локальный экспорт совпал с061a46c7 по всем файлам кроме source-info/provenance
-(идентификатор сборки). Python beta11 tests14 PASS; новая структура проверяется
-отдельно. Требуется CI чистого checkout без корневых исходников. Предыдущая
+(идентификатор сборки). Python beta11 tests14 PASS, source-layout tests3 PASS. Экспорт из нового дерева
+воспроизвёл все1639 файлов кандидата, кроме метаданных source-info/provenance.
+[CI46708329582](https://github.com/Mutaracha/kobalt_ru/actions/runs/46708329582),
+commit53e2f0fb: все4 jobs PASS из чистого checkout без корневых исходников,
+Linux5m34s, Qt5 3m53s; упаковка полного и малого ZIP успешна. Предыдущая
 аппаратная приёмка и ограничения runtime ниже не меняются.
 
 ## Текущий шаг
