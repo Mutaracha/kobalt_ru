@@ -3851,10 +3851,10 @@ index 00000000..69bccbec
 +}
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
-index 00000000..a6c444d7
+index 00000000..83cfd900
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,649 @@
+@@ -0,0 +1,654 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "publisher_capability_fixture.h"
@@ -4408,6 +4408,7 @@ index 00000000..a6c444d7
 +    require(accurate.open(bytes, {1234, 1547}, fullSettings, &error), qPrintable(error));
 +    require(hybrid.open(bytes, {1234, 1547}, settings, &error), qPrintable(error));
 +    require(hybrid.partOfBook(), "Publication test bypassed native FB2 prefix");
++    require(hybrid.go(3), "Cannot reach third turn in publication prefix");
 +    const auto anchor = hybrid.position();
 +    const auto pending = hybrid.chapterPageCount({});
 +    std::printf("PUBLICATION pending=%d\n", int(pending.paging));
@@ -4432,6 +4433,10 @@ index 00000000..a6c444d7
 +    require(hybrid.setChapterMode(false, appearance::Patch(), {1234, 1547}),
 +            "Publication adoption failed");
 +    const auto adopted = hybrid.chapterProgress();
++    std::printf("PUBLICATION adopted=%s %d/%d anchor=%s original=%s\n",
++                qPrintable(adopted.title), adopted.page, adopted.pages,
++                qPrintable(hybrid.position()), qPrintable(anchor));
++    std::fflush(stdout);
 +    require(adopted.title == counted.title && adopted.page == counted.page
 +                    && adopted.pages == counted.pages,
 +            "Chapter count changed at adoption without a page turn");
