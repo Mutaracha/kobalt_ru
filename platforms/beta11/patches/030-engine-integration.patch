@@ -299,7 +299,7 @@ index 00000000..f2907e5e
 +}
 +} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
-index 75d1f6f2..11ea4bef 100644
+index 75d1f6f2..b1d8f4ad 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp
 +++ b/src/engine/blaze/adapter/engine_document.cpp
 @@ -1,3 +1,7 @@
@@ -1015,6 +1015,15 @@ index 75d1f6f2..11ea4bef 100644
      mix(columns_ > 1 && hideNonlinearFragments_);
      mix(columns_ > 1 && chapterStartsSpread_);
      mix(verticalSpacing_ == "center" ? 2 : verticalSpacing_ == "expand" ? 1 : 0);
+@@ -2222,7 +2064,7 @@ const EngineDocument::ChapterIndex &EngineDocument::chapterIndex(ChapterIndex &i
+     const auto &pointers = *index.positions;
+     index.sorted = true;
+     for (int i = 0; i < index.links.size(); ++i) {
+-        if (index.links[i].page < 0 || index.links[i].page >= pages())
++        if (!fb2StartupSlice_ && (index.links[i].page < 0 || index.links[i].page >= pages()))
+             continue;
+         if (pointers[i].isNull())
+             continue;
 @@ -2344,7 +2186,14 @@ QVector<ChapterLink> EngineDocument::tocChapters(ChapterPositions *positions) co
              return;
          for (int i = 0; i < item->getChildCount() && result.size() < maximumChapterEntries; ++i) {
@@ -1031,6 +1040,15 @@ index 75d1f6f2..11ea4bef 100644
              const int start = pointer.isNull() || pointer.toPoint().y < 0
                      ? -1
                      : engine_->getBookmarkPage(pointer);
+@@ -2499,7 +2348,7 @@ ChapterSelection EngineDocument::chapterAround(const QVector<ChapterLink> &links
+     }
+     ldomXPointerEx start, end;
+     for (int i = 0; i < links.size(); ++i) {
+-        if (links[i].page < 0 || links[i].page >= pages())
++        if (!fb2StartupSlice_ && (links[i].page < 0 || links[i].page >= pages()))
+             continue;
+         const auto pointer = cachedPositions
+                 ? cachedPositions->at(i)
 @@ -2528,7 +2377,7 @@ PageInfo EngineDocument::pageInfo() const
      if (!engine_ || total <= 0)
          return info;
@@ -3867,10 +3885,10 @@ index 00000000..69bccbec
 +}
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
-index 00000000..25dd4707
+index 00000000..1850a1a9
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,689 @@
+@@ -0,0 +1,718 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "publisher_capability_fixture.h"
@@ -4394,6 +4412,35 @@ index 00000000..25dd4707
 +        bytes += "<p>Long note paragraph " + QByteArray::number(n)
 +                 + " with words extending the note beyond a single physical page.</p>";
 +    bytes += "</section></body></FictionBook>";
++    {
++        qputenv("KOBALT_FB2_HYBRID", "1");
++        qputenv("KOBALT_CHAPTER_PAGES", "2");
++        EngineDocument prefix(test::readerFonts());
++        QString error;
++        require(prefix.open(bytes, {600, 800}, {}, &error), qPrintable(error));
++        require(prefix.partOfBook(), "Source search bypassed FB2 prefix");
++        const auto links = prefix.chapters();
++        require(links.size() >= 12, "Source chapter list lost unloaded FB2 sections");
++        require(prefix.chapterTitle(links[11].position) == links[11].title,
++                "Unlaid-out FB2 chapter was mistaken for an EPUB placeholder");
++        const auto origin = prefix.position();
++        const auto search = [&](SearchScope scope) {
++            SearchBatch batch;
++            int attempts = 0;
++            do {
++                batch = prefix.searchText("Chaptermarker12", batch.cursor, 2, scope, origin, false);
++                require(++attempts < 10000, "Source search did not finish");
++            } while (!batch.done && batch.hits.isEmpty());
++            return batch;
++        };
++        require(!search(SearchScope::Book).hits.isEmpty(),
++                "Whole-book search omitted FB2 text outside prefix");
++        require(search(SearchScope::Chapter).hits.isEmpty(),
++                "Current chapter search escaped its native FB2 section");
++        require(prefix.partOfBook() && prefix.position() == origin && !prefix.fullDocumentStarted(),
++                "Source search moved or eagerly promoted FB2 prefix");
++        std::puts("AUDIT PASS: native source chapter selection and bounded search before full");
++    }
 +    strictNotePagination(bytes, "synthetic-12-chapters", true);
 +    for (const char *variable : {"KOBALT_FB2_PAGINATION_BOOK1", "KOBALT_FB2_PAGINATION_BOOK2"}) {
 +        const auto path = qgetenv(variable);
@@ -4943,3 +4990,19 @@ index 1980aa43..7ec544e6 100644
      const int count = spineItems().size();
      const int start = first.isEmpty() ? 0 : spineItemIndex(first);
      const int end = after.isEmpty() ? count : spineItemIndex(after);
+diff --git a/src/engine/blaze/adapter/reader_text.cpp b/src/engine/blaze/adapter/reader_text.cpp
+index 24e377f3..cfa4ce96 100644
+--- a/src/engine/blaze/adapter/reader_text.cpp
++++ b/src/engine/blaze/adapter/reader_text.cpp
+@@ -1960,6 +1960,11 @@ bool EngineDocument::prepareSearch()
+ {
+     if (!engine_)
+         return true;
++#ifdef KOBLAZE_SOURCE_TEXT
++    // FB2 keeps all source text in one DOM. Blocks outside the startup
++    // prefix have temporary invisible render methods, not hidden source.
++    const KoblazeSourceText sourceText(fb2StartupSlice_ ? engine_->getDocument() : nullptr);
++#endif
+     ensureSearchText();
+     auto &cache = *searchText_;
+     QElapsedTimer budget;

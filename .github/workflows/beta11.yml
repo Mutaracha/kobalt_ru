@@ -112,7 +112,10 @@ jobs:
               if [[ "$SDK" == linux ]]; then
                 cd platforms/desktop
                 cmake --preset linux -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
-                cmake --build --preset linux --parallel 4 --target kobalt-format-semantics-tests kobalt-alignment-tests kobalt-beautifier-tests kobalt-fb2-engine-tests kobalt-fb2-cache-session-tests kobalt-reader-lifecycle-tests kobalt-power-screen-tests kobalt-strings-locale-tests kobalt-ru-control-ui-tests kobalt-comics-ui-tests kobalt-comics-tests kobalt-font-sources-tests kobalt-appearance-settings-tests
+                cmake --build --preset linux --parallel 4 --target kobalt-chapter-parity-tests kobalt-format-semantics-tests kobalt-alignment-tests kobalt-beautifier-tests kobalt-fb2-engine-tests kobalt-fb2-cache-session-tests kobalt-reader-lifecycle-tests kobalt-power-screen-tests kobalt-strings-locale-tests kobalt-ru-control-ui-tests kobalt-comics-ui-tests kobalt-comics-tests kobalt-font-sources-tests kobalt-appearance-settings-tests
+                QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-chapter-parity-tests "whole-book words"
+                QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-chapter-parity-tests "exclusive endpoints"
+                QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-chapter-parity-tests "contents list"
                 KOBALT_FB2_PUBLICATION_BOOK=/work/build/publication-book.fb2 QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-fb2-engine-tests
                 KOBALT_FB2_TOC_ONLY=1 KOBALT_FB2_PAGINATION_BOOK1=/work/build/pagination-book1.fb2 QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-fb2-engine-tests
                 KOBALT_FB2_PAGINATION_BOOK1=/work/build/pagination-book1.fb2 KOBALT_FB2_PAGINATION_BOOK2=/work/build/preview-input.fb2 QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-fb2-engine-tests
@@ -137,7 +140,7 @@ jobs:
           matches = [i for i, line in enumerate(lines) if re.search(r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)|checksum mismatch', line)]
           if not matches:
               matches = [max(0, len(lines) - 20)]
-          details = [line for line in lines if re.search(r'^(PUBLICATION|TOC|TOC_AFTER|PREFIX|READABLE|ADOPTED|PAGINATION) ', line)]
+          details = [line for line in lines if re.search(r'^(AUDIT|PUBLICATION|TOC|TOC_AFTER|PREFIX|READABLE|ADOPTED|PAGINATION) ', line)]
           if details:
               message = '\n'.join(details[-120:])
               print('::notice::' + message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
