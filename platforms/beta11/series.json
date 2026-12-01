@@ -24,7 +24,7 @@
       "id": "030-engine-integration",
       "path": "platforms/beta11/patches/030-engine-integration.patch",
       "status": "prepared",
-      "sha256": "85d06d8fefbe9375a20cf06d25830b86a025d6883a423912923d9bc13766e531",
+      "sha256": "ac319d97f9d9103454d2885f21d827306a03b69ff05bafd5f8f2723cec1e304b",
       "scope": "Final FB2/comics engine, rendering/cache/font identity integration and tests; includes post-R09 zero-fraction startup and anchored-preview fixes.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },

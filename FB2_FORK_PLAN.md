@@ -13,6 +13,17 @@ PASS: временный cache probe/replay убран, checkout обновлё�
 
 ## Текущий шаг
 
+**in progress — Hybrid FB2: публикация chapter count до adoption.** Пользователь
+подтвердил исправление переходов15964269 и просит сохранить старт полного расчёта
+после трёх перелистываний без изменения оформления (не менять scheduler).
+Новый device report21db7e9: «Бойня номер пять», после background count показан
+остаток книги330 вместо главы до следующего turn. Тест bc2d2d3c на этой книге
+воспроизвёл отсутствие Pending в native prefix (CI46675967444 FAIL).
+Исправляется chapterPageCount: FB2 prefix получает Pending до готовности full,
+Exact из полного документа до принятия его перелистыванием. CI fix ещё ожидается;
+device acceptance нет. Отдельный strict prefix image parity FAIL остаётся открытым.
+
+
 
 **in progress — FB2: глава9 после перехода из оглавления.** Устройство f8ee6b4,
 нижние сноски on, дополнительные разделы видимы, обе rendering modes: текст главы9,
