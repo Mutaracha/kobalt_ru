@@ -54,7 +54,7 @@ index 488adc0..f966275 100644
      static const QSet<lUInt16> elements{
          el_h1,      el_h2,         el_h3,      el_h4,    el_h5,     el_h6,     el_header,
 diff --git a/src/engine/blaze/adapter/reader_fb2.cpp b/src/engine/blaze/adapter/reader_fb2.cpp
-index dba0ee9..eec0a21 100644
+index dba0ee9..006b767 100644
 --- a/src/engine/blaze/adapter/reader_fb2.cpp
 +++ b/src/engine/blaze/adapter/reader_fb2.cpp
 @@ -2,7 +2,9 @@
@@ -89,7 +89,7 @@ index dba0ee9..eec0a21 100644
      static const QSet<QString> tags{ "title", "subtitle", "epigraph", "poem", "stanza", "v",
                                       "text-author", "date" };
      return tags.contains(name);
-@@ -60,33 +68,143 @@ void fb2::bindLanguage(ldomNode *root, const QString &language)
+@@ -60,33 +68,145 @@ void fb2::bindLanguage(ldomNode *root, const QString &language)
      }
  }
  
@@ -191,8 +191,13 @@ index dba0ee9..eec0a21 100644
 +bool fb2::markNumericNoteTitles(ldomNode *root)
 +{
 +    if (!root) return false;
-+    bool changed = false;
 +    auto *document = root->getDocument();
++    // The version is stored with the parsed cache and is written last, so a
++    // cache that carries it carries the marks too. That keeps a book from being
++    // walked again at every open — and from being rewritten every time.
++    constexpr auto version = "kobalt.note-labels.version";
++    if (document->getProps()->getIntDef(version, 0) == 3)
++        return false;
 +    const auto marker = document->getAttrNameIndex("data-kobalt-note-number");
 +    const auto note = document->getAttrNameIndex("data-kobalt-page-note");
 +    // The notes are marked for the in-page flow by now, so the labels are read
@@ -230,29 +235,26 @@ index dba0ee9..eec0a21 100644
                      && std::all_of(number.cbegin(), number.cend(), [](QChar c) { return c.isDigit(); });
 -            node->setAttributeValue(0, marker, numeric ? U"1" : U"");
 +        }
-+        // A stale mark, from an older marking or from the parsed cache, is
-+        // cleared; a mark is only recorded as a change when its value differs,
-+        // so re-marking an already marked book keeps its computed styles.
-+        if (numeric) {
-+            if (node->getAttributeValue(marker) != U"1") {
-+                node->setAttributeValue(0, marker, U"1");
-+                changed = true;
-+            }
-+            if (!title && markNoteLabel(node, number))
-+                changed = true;
-+        } else if (node->hasAttribute(marker)) {
++        // A mark left by an older pass is cleared; the marks of this pass are
++        // set below, so a book marked once keeps exactly what this pass wrote.
++        if (node->hasAttribute(marker))
 +            node->setAttributeValue(0, marker, U"");
-+            changed = true;
++        if (numeric) {
++            node->setAttributeValue(0, marker, U"1");
++            if (!title)
++                markNoteLabel(node, number);
          }
          for (int i = node->getChildCount() - 1; i >= 0; --i)
 -            pending.append({ node->getChildNode(i), notes });
 +            pending.append(node->getChildNode(i));
      }
-+    return changed;
++    document->getProps()->setInt(version, 3);
++    // One rebuild per book, not per open: the version is in the cache now.
++    return true;
  }
  
  bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString *error) {
-@@ -246,7 +364,7 @@ namespace kobalt {
+@@ -246,7 +366,7 @@ namespace kobalt {
  ldomNode *EngineDocument::fb2MainBody() const
  {
      if (!fb2Document_ || !engine_) return nullptr;
@@ -261,7 +263,7 @@ index dba0ee9..eec0a21 100644
      ldomNode *result = nullptr;
      QVector<ldomNode *> pending{engine_->getDocument()->getRootNode()};
      while (!pending.isEmpty()) {
-@@ -254,8 +372,7 @@ ldomNode *EngineDocument::fb2MainBody() const
+@@ -254,8 +374,7 @@ ldomNode *EngineDocument::fb2MainBody() const
          if (!node || !node->isElement()) continue;
          if (node->isNodeName("body") && node->getParentNode()
                  && node->getParentNode()->isNodeName("FictionBook")) {
@@ -272,16 +274,17 @@ index dba0ee9..eec0a21 100644
                  result = node;
              }
 diff --git a/src/engine/blaze/adapter/reader_fb2.h b/src/engine/blaze/adapter/reader_fb2.h
-index 646b893..d37c199 100644
+index 646b893..fe455f2 100644
 --- a/src/engine/blaze/adapter/reader_fb2.h
 +++ b/src/engine/blaze/adapter/reader_fb2.h
-@@ -4,11 +4,14 @@
+@@ -4,11 +4,15 @@
  class ldomNode;
  
  namespace kobalt::fb2 {
 -void markNumericNoteTitles(ldomNode *root);
-+// Returns true when the marks or label text changed, so the caller
-+// can rebuild styles for a document restored from the parsed cache.
++// Marks each note's label and records the pass in the document properties, so a
++// book restored from the parsed cache is marked once and not on every open.
++// Returns true only when this call did the work and styles must be rebuilt.
 +bool markNumericNoteTitles(ldomNode *root);
  // Bind metadata language to the DOM, not the process-wide language fallback.
  void bindLanguage(ldomNode *root, const QString &language);
@@ -698,10 +701,18 @@ index a3621d2..a5e6490 100644
      }
      const int length = koblazeTextLength(node);
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
-index 1850a1a..b1d3078 100644
+index 1850a1a..edb6479 100644
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
-@@ -13,6 +13,8 @@
+@@ -5,6 +5,7 @@
+ #include "render/page_content.h"
+ #include "reader_inputs.h"
+ #include "engine/blaze/adapter/engine_document.h"
++#include "engine/blaze/adapter/reader_fb2.h"
+ #include "publication/local_resources.h"
+ #include "publication/publication.h"
+ #include "support/qt_compat.h"
+@@ -13,6 +14,8 @@
  #include <QTemporaryDir>
  #include <QDir>
  #include <QJsonDocument>
@@ -710,7 +721,7 @@ index 1850a1a..b1d3078 100644
  
  using namespace kobalt;
  namespace kobalt {
-@@ -21,6 +23,14 @@ struct ReaderLocationProbe {
+@@ -21,6 +24,14 @@ struct ReaderLocationProbe {
      {
          return document.visiblePages_ > 0 ? document.visiblePages_ : document.pages();
      }
@@ -725,7 +736,7 @@ index 1850a1a..b1d3078 100644
  };
  }
  namespace {
-@@ -114,6 +124,180 @@ void noteNavigationRoundTrip()
+@@ -114,6 +125,187 @@ void noteNavigationRoundTrip()
      }
  }
  
@@ -881,6 +892,13 @@ index 1850a1a..b1d3078 100644
 +                                { "inpage_footnotes", true } }, &error),
 +                qPrintable(error));
 +        require(document.openedFromCache(), "FB2 labelled cache was not reused");
++        // Marking must settle. The pass records itself in the document, so a
++        // book that is already marked is left untouched instead of being walked
++        // and rewritten at every open.
++        auto *restored = ReaderLocationProbe::dom(document);
++        require(restored, "The cached FB2 note fixture has no document");
++        require(!fb2::markNumericNoteTitles(restored->getRootNode()),
++                "An already marked cache was marked and rebuilt again");
 +        auto *dom = ReaderLocationProbe::dom(document);
 +        require(dom, "The cached FB2 note fixture has no document");
 +        auto *first = dom->getElementById(U"n1");
@@ -906,7 +924,7 @@ index 1850a1a..b1d3078 100644
  // Reuse the very same EngineDocument: old EPUB fonts and publisher labels must
  // not survive in FB2, and must return when that EPUB is opened again.
  void publisherCapabilitiesRoundTrip()
-@@ -707,6 +891,9 @@ int main(int argc, char **argv)
+@@ -707,6 +899,9 @@ int main(int argc, char **argv)
      }
      setChapterModeOverride(1);
      noteNavigationRoundTrip();
