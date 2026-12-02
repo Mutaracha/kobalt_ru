@@ -11,6 +11,29 @@
  file(GLOB cache_patterns CONFIGURE_DEPENDS
      "${KOBALT_ROOT}/assets/hyph/*.pattern" "${KOBALT_ROOT}/assets/hyph/*.khg")
  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${cache_patterns})
+--- a/src/engine/blaze/adapter/engine_document.cpp
++++ b/src/engine/blaze/adapter/engine_document.cpp
+@@ -1468,15 +1468,17 @@
+                 QString("[data-kobalt-prose=\"1\"], [data-kobalt-prose=\"1\"] span { text-align:%1 !important; text-align-last:auto !important; }")
+                         .arg(alignment_);
+     if (inpageFootnotes_) {
+-        // Only explicit note bodies become page notes. Popup heuristics also
+-        // accept numeric links, which must not move ordinary chapter content.
++        // Only explicit notes become page notes, and the host marks each of
++        // them before this sheet is built. Popup heuristics also accept numeric
++        // links, and a body selector would move a whole body of text.
+         overrides += R"css(
+ *[type~="note"]:not(a), *[type~="footnote"]:not(a),
+ *[type~="endnote"]:not(a), *[type~="rearnote"]:not(a),
+ *[role~="doc-note"]:not(a), *[role~="doc-footnote"]:not(a),
+ *[role~="doc-endnote"]:not(a), *[role~="doc-rearnote"]:not(a),
+ ._idFootnotes > ._idFootnote:not(a), [data-kobalt-page-note="start"])css";
+-        overrides += forkstyles::fb2NoteSelectors();
++        // Only marked blocks are page notes: the host marks every note that a
++        // reference reaches, so no body selector can collect them all into one.
+         overrides += R"css( {
+     -cr-hint: footnote-inpage;
+     font-size: 0.8rem;
 --- a/src/engine/blaze/adapter/reader_alignment.cpp
 +++ b/src/engine/blaze/adapter/reader_alignment.cpp
 @@ -34,7 +34,9 @@
@@ -181,20 +204,20 @@
  
 --- a/src/engine/blaze/adapter/reader_fork_styles.cpp
 +++ b/src/engine/blaze/adapter/reader_fork_styles.cpp
-@@ -8,8 +8,10 @@
- 
- const char *fb2NoteSelectors()
- {
--    return R"css(,
--body[name="notes"] section, body[name="comments"] section)css";
-+    // The note regions are marked by the host before layout, so no note body
-+    // name appears here: FB2 lets a publication name that body freely, and an
-+    // unknown name used to leave every note out of the in-page flow.
-+    return ",body[data-kobalt-note=\"never\"]";
+@@ -6,12 +6,6 @@
+     return ",v,title,subtitle,epigraph,cite,annotation,text-author";
  }
  
+-const char *fb2NoteSelectors()
+-{
+-    return R"css(,
+-body[name="notes"] section, body[name="comments"] section)css";
+-}
+-
  const char *noteLabelsCss()
-@@ -21,16 +23,14 @@
+ {
+     return R"css(/* Raise only the note's own label, never every link or inline number. */
+@@ -21,16 +15,14 @@
      vertical-align: super !important;
      font-size: 0.75em !important;
  }
@@ -213,7 +236,7 @@
      -cr-hint: late;
      -cr-only-if: inside-inpage-footnote;
      display: inline !important;
-@@ -38,8 +38,21 @@
+@@ -38,8 +30,21 @@
      font-size: 0.75em !important;
      font-weight: normal !important;
  }
@@ -237,6 +260,16 @@
      -cr-hint: late;
      -cr-only-if: inside-inpage-footnote;
      content: "\00a0";
+--- a/src/engine/blaze/adapter/reader_fork_styles.h
++++ b/src/engine/blaze/adapter/reader_fork_styles.h
+@@ -4,7 +4,6 @@
+ // These fragments are spliced into the common stylesheet at explicit boundaries.
+ // Preserve their bytes and ordering: this extraction must not invalidate caches.
+ const char *fb2LineHeightSelectors();
+-const char *fb2NoteSelectors();
+ // Includes the accepted EPUB anchor labels as well as numeric FB2 run-in titles.
+ const char *noteLabelsCss();
+ } // namespace kobalt::forkstyles
 --- a/src/engine/blaze/adapter/reader_links.cpp
 +++ b/src/engine/blaze/adapter/reader_links.cpp
 @@ -6,6 +6,7 @@
@@ -247,60 +280,28 @@
  #include <algorithm>
  #include <QRegularExpression>
  #include <QSet>
-@@ -791,14 +792,105 @@
+@@ -791,14 +792,56 @@
      return PageNoteLayout::Chapters;
  }
  
-+// Does note text live in this node? The marks are set by markPageNotes(), so
-+// a caller that runs after it can answer for itself.
-+bool hasPageNotes(ldomNode *node, lUInt16 marker)
++// A note reference and the block that holds its target.
++using NotePairs = QVector<QPair<ldomNode *, ldomNode *>>;
++
++// True when `ancestor` holds `node`. The walk stops at a missing parent, so a
++// malformed tree cannot spin here.
++bool inside(ldomNode *node, ldomNode *ancestor)
 +{
-+    QVector<ldomNode *> pending{ node };
-+    while (!pending.isEmpty()) {
-+        auto *child = pending.takeLast();
-+        if (!child || !child->isElement())
-+            continue;
-+        if (!child->getAttributeValue(marker).empty())
++    for (auto *up = node; up; up = up->getParentNode())
++        if (up == ancestor)
 +            return true;
-+        for (int i = 0; i < child->getChildCount(); ++i)
-+            pending.append(child->getChildNode(i));
-+    }
 +    return false;
 +}
 +
-+// The block that holds a note. A section holds one note in the books that give
-+// each note its own section; in a book that keeps all its notes in one section,
-+// the title and the paragraphs of the note are the blocks, and the section is
-+// the note only when it holds no more than that.
-+bool noteBlock(ldomNode *node)
-+{
-+    if (!node || !node->isElement())
-+        return false;
-+    const auto id = node->getNodeId();
-+    static const lUInt16 blocks[] = { el_title, el_p, el_v, el_subtitle, el_td, el_th,
-+                                       el_dd, el_dt, el_aside, el_figure };
-+    for (const auto block : blocks)
-+        if (id == block)
-+            return true;
-+    if (id != el_section)
-+        return false;
-+    for (int i = 0; i < node->getChildCount(); ++i) {
-+        auto *child = node->getChildNode(i);
-+        if (!child->isElement())
-+            continue;
-+        const auto childId = child->getNodeId();
-+        if (childId != el_title && childId != el_p && childId != el_v && childId != el_subtitle
-+            && childId != el_image && childId != el_empty_line)
-+            return false;
-+    }
-+    return true;
-+}
-+
-+// Does this body hold notes and nothing else? A book that puts a note inside
-+// its reading flow has references into the body of the text too, and that body
-+// must not turn into a note region: the note styles and the slice would then
-+// cover the text.
-+bool bodyHoldsOnlyNotes(ldomNode *body, lUInt16 marker)
++// Does every block of this body hold a target of a note reference? Then the
++// body holds the notes of the book, whatever the publication named it. A note
++// written inside the reading flow leaves ordinary blocks untargeted, so that
++// body is not a note body.
++bool bodyHoldsOnlyNotes(ldomNode *body, const NotePairs &pairs)
 +{
 +    bool any = false;
 +    for (int i = 0; i < body->getChildCount(); ++i) {
@@ -308,34 +309,17 @@
 +        if (!child->isElement() || child->getNodeId() == el_title)
 +            continue;
 +        any = true;
-+        if (!hasPageNotes(child, marker))
++        bool targeted = false;
++        for (const auto &pair : pairs) {
++            if (inside(pair.second, child)) {
++                targeted = true;
++                break;
++            }
++        }
++        if (!targeted)
 +            return false;
 +    }
 +    return any;
-+}
-+
-+// Mark the bodies that hold the notes of the book. The notes themselves are
-+// marked as page notes; a body is marked as the region that holds them, so that
-+// the styles can find them without a name that the book chose freely.
-+void noteRegion(ldomNode *root, lUInt16 marker, lUInt16 region, bool &changed)
-+{
-+    QVector<ldomNode *> pending{ root };
-+    while (!pending.isEmpty()) {
-+        engineActivity().checkpoint();
-+        auto *node = pending.takeLast();
-+        if (!node || !node->isElement())
-+            continue;
-+        if (node->isNodeName("body") && node->getParentNode()
-+            && node->getParentNode()->isNodeName("FictionBook")) {
-+            if (bodyHoldsOnlyNotes(node, marker) && node->getAttributeValue(region) != U"never") {
-+                node->setAttributeValue(0, region, U"never");
-+                changed = true;
-+            }
-+            continue;
-+        }
-+        for (int i = node->getChildCount() - 1; i >= 0; --i)
-+            pending.append(node->getChildNode(i));
-+    }
 +}
 +
  void EngineDocument::markPageNotes()
@@ -354,7 +338,7 @@
      QVector<ldomNode *> pending{ document->getRootNode() };
      while (!pending.isEmpty()) {
          stopPoint();
-@@ -811,13 +903,62 @@
+@@ -811,13 +854,92 @@
              node->setAttributeValue(0, marker, U"");
              changed = true;
          }
@@ -376,10 +360,11 @@
      }
 +    std::reverse(references.begin(), references.end());
 +    // The link handler turns a reference into a footnote from these very
-+    // attributes, so a note is what such a reference points at, whatever the
++    // attributes, so a note is what a reference points at, whatever the
 +    // publication named the body that holds it. The note is the block that
 +    // holds the target text: one section per note in some books, one paragraph
 +    // per note in others, where all notes share a single section.
++    NotePairs pairs;
 +    for (auto *reference : references) {
 +        const auto href = reference->getAttributeValue("href");
 +        if (href.empty() || href[0] != '#')
@@ -390,34 +375,63 @@
 +        if (id.empty())
 +            continue;
 +        auto *note = document->getElementById(id.c_str());
-+        // The way back out of a note is marked like a note reference, so a
-+        // reference that sits in a note never makes the text it returns to a
-+        // note in its turn.
-+        bool back = false;
-+        for (auto *up = reference; up && !back; up = up->getParentNode())
-+            back = noteBlock(up);
-+        if (back)
-+            continue;
 +        while (note && !noteBlock(note))
 +            note = note->getParentNode();
-+        // A body already carries the footnote hint, and marking it would put
-+        // every note of the book into one note. Only the block is marked.
-+        if (!note || note->isNodeName("body") || !note->getAttributeValue(marker).empty())
++        // A body is the region, never one note: marking it would put every
++        // note of the book into a single note.
++        if (!note || note->isNodeName("body"))
 +            continue;
-+        note->setAttributeValue(0, marker, U"start");
++        pairs.append(qMakePair(reference, note));
++    }
++    QVector<ldomNode *> noteBodies;
++    QVector<ldomNode *> bodies{ document->getRootNode() };
++    while (!bodies.isEmpty()) {
++        engineActivity().checkpoint();
++        auto *node = bodies.takeLast();
++        if (!node || !node->isElement())
++            continue;
++        if (node->isNodeName("body") && node->getParentNode()
++            && node->getParentNode()->isNodeName("FictionBook")) {
++            if (bodyHoldsOnlyNotes(node, pairs))
++                noteBodies.append(node);
++            continue;
++        }
++        for (int i = node->getChildCount() - 1; i >= 0; --i)
++            bodies.append(node->getChildNode(i));
++    }
++    // A note is already a note when a reference outside the note bodies points
++    // at it; those references are marked first.
++    auto markNote = [&](ldomNode *node) {
++        if (!node->getAttributeValue(marker).empty())
++            return;
++        node->setAttributeValue(0, marker, U"start");
++        changed = true;
++    };
++    for (const auto &pair : pairs)
++        for (auto *body : noteBodies)
++            if (inside(pair.second, body))
++                markNote(pair.second);
++    // The way back out of a note is marked like a note reference. A reference
++    // that sits in a marked note never makes the text it returns to a note in
++    // its turn.
++    for (const auto &pair : pairs) {
++        bool back = false;
++        for (auto *up = pair.first; up && !back; up = up->getParentNode())
++            back = !up->getAttributeValue(marker).empty();
++        if (!back)
++            markNote(pair.second);
++    }
++    // The styles and the slice keep the notes of these bodies, while the bodies
++    // themselves must not become page notes.
++    for (auto *body : noteBodies) {
++        body->setAttributeValue(0, region, U"never");
 +        changed = true;
 +    }
-+    // The whole body that holds the notes of a book is marked as a note
-+    // region: the styles and the slice keep every block of notes that way,
-+    // while the body itself must not become a page note, which would nest the
-+    // notes of the book in one note.
-+    if (!references.isEmpty())
-+        noteRegion(document->getRootNode(), marker, region, changed);
 +
      // Gutenberg sometimes puts several notes in one .footnote container.
      // A labeled backlink starts each note; unlabeled paragraphs continue it.
      for (auto *group : groups) {
-@@ -847,7 +988,7 @@
+@@ -847,7 +969,7 @@
              }
          }
      }
