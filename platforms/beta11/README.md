@@ -133,3 +133,4 @@ Linux и Qt5 compile/tests, аудит, OTA safety и проверка уста�
 [Скачать артефакт Qt5](https://github.com/Mutaracha/kobalt_ru/actions/runs/46307423661/artifacts/15329035857).
 Внутри полный `Kobalt-ru-beta11-qt5.zip`, SHA256SUMS, provenance и INSTALL-RU.txt.
 Не устанавливать audit артефакт. Резервная копия профиля обязательна.
+
