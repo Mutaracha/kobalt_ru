@@ -647,7 +647,7 @@
  };
  }
  namespace {
-@@ -114,6 +124,95 @@ void noteNavigationRoundTrip()
+@@ -114,6 +124,98 @@ void noteNavigationRoundTrip()
      }
  }
  
@@ -710,9 +710,12 @@
 +    const auto titled = QByteArray("<section id=\"n1\"><title><p>1</p></title>"
 +                                   "<p>First <strong>note</strong> paragraph.</p>"
 +                                   "<p>Second note paragraph.</p>");
-+    const auto labelled = QByteArray("<section id=\"n1\">"
-+                                     "<p><strong>1.</strong>First <strong>note</strong> paragraph.</p>"
-+                                     "<p><strong>2.</strong>Second note paragraph.</p>");
++    // The reported publication keeps every note in one section and marks each
++    // note with the id of its own paragraph, so the paragraph is the note.
++    const auto labelled = QByteArray("<section>"
++                                     "<p id=\"n1\"><strong>1.</strong>First <strong>note</strong> paragraph.</p>"
++                                     "<p id=\"n2\"><strong>2.</strong>Second note paragraph.</p>"
++                                     "</section>");
 +    require(book.contains(titled), "The note fixture lost its note section");
 +    book.replace(titled, labelled);
 +    EngineDocument document(test::readerFonts());
@@ -743,7 +746,7 @@
  // Reuse the very same EngineDocument: old EPUB fonts and publisher labels must
  // not survive in FB2, and must return when that EPUB is opened again.
  void publisherCapabilitiesRoundTrip()
-@@ -707,6 +806,8 @@ int main(int argc, char **argv)
+@@ -707,6 +809,8 @@ int main(int argc, char **argv)
      }
      setChapterModeOverride(1);
      noteNavigationRoundTrip();
