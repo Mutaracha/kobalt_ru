@@ -749,7 +749,7 @@ index a3621d2..a5e6490 100644
      }
      const int length = koblazeTextLength(node);
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
-index 1850a1a..20b3344 100644
+index 1850a1a..037c368 100644
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
 @@ -5,6 +5,7 @@
@@ -785,7 +785,7 @@ index 1850a1a..20b3344 100644
  };
  }
  namespace {
-@@ -114,6 +126,236 @@ void noteNavigationRoundTrip()
+@@ -114,6 +126,244 @@ void noteNavigationRoundTrip()
      }
  }
  
@@ -852,10 +852,18 @@ index 1850a1a..20b3344 100644
 +                                   "<p>First <strong>note</strong> paragraph.</p>"
 +                                   "<p>Second note paragraph.</p>");
 +    // The reported publication keeps every note in one section and marks each
-+    // note with the id of its own paragraph, so the paragraph is the note.
-+    // Books write the label three ways: as its own run with a stop, glued to the
-+    // note text inside one <strong>, and as bare text. All three have to end up
-+    // with the digits raised and the note text untouched.
++    // note with the id of its own paragraph, so the paragraph is the note. Books
++    // write the label four ways: its own run with a stop, a run without one, a
++    // run glued to the note text, and bare text; all four have to end up with the
++    // digits raised and the note text untouched. Only a note a reference points
++    // at becomes a page note, so each paragraph gets its own reference.
++    const auto references = QByteArray(
++            "<p>Notes <a l:href=\"#n2\" type=\"note\">[2]</a>"
++            " <a l:href=\"#n3\" type=\"note\">[3]</a>"
++            " <a l:href=\"#n4\" type=\"note\">[4]</a>.</p>");
++    require(book.contains("<p>Regular paragraph"), "The note fixture lost its body");
++    book.replace("<p>Regular paragraph",
++                 references + "<p>Regular paragraph");
 +    const auto labelled = QByteArray("<section>"
 +                                     "<p id=\"n1\"><strong>1.</strong>First <strong>note</strong> paragraph.</p>"
 +                                     "<p id=\"n2\"><strong>2</strong>Second note paragraph.</p>"
@@ -1022,7 +1030,7 @@ index 1850a1a..20b3344 100644
  // Reuse the very same EngineDocument: old EPUB fonts and publisher labels must
  // not survive in FB2, and must return when that EPUB is opened again.
  void publisherCapabilitiesRoundTrip()
-@@ -707,6 +949,9 @@ int main(int argc, char **argv)
+@@ -707,6 +957,9 @@ int main(int argc, char **argv)
      }
      setChapterModeOverride(1);
      noteNavigationRoundTrip();
