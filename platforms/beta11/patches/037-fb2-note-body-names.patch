@@ -623,7 +623,15 @@
      const int length = koblazeTextLength(node);
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
-@@ -21,6 +21,10 @@ struct ReaderLocationProbe {
+@@ -13,6 +13,7 @@
+ #include <QTemporaryDir>
+ #include <QDir>
+ #include <QJsonDocument>
++#include <lvtinydom.h>
+ 
+ using namespace kobalt;
+ namespace kobalt {
+@@ -21,6 +22,14 @@ struct ReaderLocationProbe {
      {
          return document.visiblePages_ > 0 ? document.visiblePages_ : document.pages();
      }
@@ -631,10 +639,14 @@
 +    {
 +        return document.engine_ ? document.engine_->getDocument() : nullptr;
 +    }
++    static QString qstring(const lString32 &s)
++    {
++        return QString::fromUtf8(UnicodeToUtf8(s).c_str());
++    }
  };
  }
  namespace {
-@@ -114,6 +118,95 @@ void noteNavigationRoundTrip()
+@@ -114,6 +123,95 @@ void noteNavigationRoundTrip()
      }
  }
  
@@ -722,15 +734,15 @@
 +            label = child;
 +    }
 +    require(label, "The note label was not marked for its raised rendering");
-+    require(qstring(label->getText()).trimmed() == "1",
++    require(ReaderLocationProbe::qstring(label->getText()).trimmed() == "1",
 +            qPrintable("The note label kept its punctuation: "
-+                       + qstring(label->getText())));
++                       + ReaderLocationProbe::qstring(label->getText())));
 +}
 +
  // Reuse the very same EngineDocument: old EPUB fonts and publisher labels must
  // not survive in FB2, and must return when that EPUB is opened again.
  void publisherCapabilitiesRoundTrip()
-@@ -707,6 +800,8 @@ int main(int argc, char **argv)
+@@ -707,6 +805,8 @@ int main(int argc, char **argv)
      }
      setChapterModeOverride(1);
      noteNavigationRoundTrip();
