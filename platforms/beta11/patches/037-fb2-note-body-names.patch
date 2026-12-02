@@ -581,3 +581,63 @@
              return true;
      }
      const int length = koblazeTextLength(node);
+--- a/tests/model/fb2_engine.cpp
++++ b/tests/model/fb2_engine.cpp
+@@ -114,6 +114,49 @@
+     }
+ }
+ 
++// "Hide non-linear fragments" skips the pages of a second FB2 body. A note
++// body is a separate body, so its pages are reachable only by links, the
++// contents list and page numbers while the setting is on. The setting is a
++// paging policy, not a change to the contents list: a hidden section keeps its
++// entry and its title.
++void hiddenNoteBodyPages()
++{
++    const auto pages = [](EngineDocument &document) {
++        return ReaderLocationProbe::readablePages(document);
++    };
++    const auto turnTo = [](EngineDocument &document, int *pagesAfterNotes) {
++        // Walk the whole book with the setting on. The note body lies after the
++        // main text, so a turn past the last chapter must not stop there.
++        int steps = 0;
++        while (document.go(document.turnTarget(document.page(), 1))
++               && ++steps < 200) { }
++        *pagesAfterNotes = document.page();
++        return steps;
++    };
++    EngineDocument shown(test::readerFonts()), hidden(test::readerFonts());
++    QString error;
++    require(shown.open(utf8FictionBook(), {900, 1100},
++                       {{"hide_nonlinear_fragments", false}}, &error), qPrintable(error));
++    require(hidden.open(utf8FictionBook(), {900, 1100},
++                        {{"hide_nonlinear_fragments", true}}, &error), qPrintable(error));
++    require(pages(shown) >= pages(hidden),
++            "Hiding a note body added pages to the book");
++    int shownEnd = -1, hiddenEnd = -1;
++    turnTo(shown, &shownEnd);
++    turnTo(hidden, &hiddenEnd);
++    const auto lastChapter = shown.chapters().last();
++    require(!lastChapter.position.isEmpty() && hidden.goTo(lastChapter.position),
++            "Cannot return to the last chapter");
++    int fromLastChapter = -1;
++    turnTo(hidden, &fromLastChapter);
++    require(fromLastChapter == hiddenEnd,
++            "A page turn past the last chapter did not stop at the end of the hidden book");
++    require(hidden.chapters().size() == shown.chapters().size(),
++            "Hiding a note body changed the contents list");
++    std::printf("AUDIT hidden-note-body pages shown=%d hidden=%d end=%d chapters=%d\n",
++                pages(shown), pages(hidden), hiddenEnd, int(hidden.chapters().size()));
++}
++
+ // Reuse the very same EngineDocument: old EPUB fonts and publisher labels must
+ // not survive in FB2, and must return when that EPUB is opened again.
+ void publisherCapabilitiesRoundTrip()
+@@ -707,6 +750,7 @@
+     }
+     setChapterModeOverride(1);
+     noteNavigationRoundTrip();
++    hiddenNoteBodyPages();
+     publisherCapabilitiesRoundTrip();
+     engineAndResources();
+     cachedFictionBook();
