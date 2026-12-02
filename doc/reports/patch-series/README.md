@@ -135,3 +135,7 @@ CI45629224994 all jobs PASS; runtime3aeb9efb, visual acceptance pending.
 
 [048: RU reading roles and exclusions](048-ru-reading-font-roles.md): Literata/
 Noto Serif/Lora replace built-in roles only in RU; six families hidden, engine assets retained.
+
+[075: in-page notes by reference](075-fb2-notes-by-reference.md):
+note markers follow the reference the link handler already resolves, so the body
+name no longer decides what a note is; CI46863837889 all jobs PASS, device re-check pending.
