@@ -623,15 +623,16 @@
      const int length = koblazeTextLength(node);
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
-@@ -13,6 +13,7 @@
+@@ -13,6 +13,8 @@
  #include <QTemporaryDir>
  #include <QDir>
  #include <QJsonDocument>
++#include "engine/blaze/adapter/column_view.h"
 +#include <lvtinydom.h>
  
  using namespace kobalt;
  namespace kobalt {
-@@ -21,6 +22,14 @@ struct ReaderLocationProbe {
+@@ -21,6 +23,14 @@ struct ReaderLocationProbe {
      {
          return document.visiblePages_ > 0 ? document.visiblePages_ : document.pages();
      }
@@ -646,7 +647,7 @@
  };
  }
  namespace {
-@@ -114,6 +123,95 @@ void noteNavigationRoundTrip()
+@@ -114,6 +124,95 @@ void noteNavigationRoundTrip()
      }
  }
  
@@ -742,7 +743,7 @@
  // Reuse the very same EngineDocument: old EPUB fonts and publisher labels must
  // not survive in FB2, and must return when that EPUB is opened again.
  void publisherCapabilitiesRoundTrip()
-@@ -707,6 +805,8 @@ int main(int argc, char **argv)
+@@ -707,6 +806,8 @@ int main(int argc, char **argv)
      }
      setChapterModeOverride(1);
      noteNavigationRoundTrip();
