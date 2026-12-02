@@ -280,10 +280,38 @@
  #include <algorithm>
  #include <QRegularExpression>
  #include <QSet>
-@@ -791,14 +792,56 @@
+@@ -791,14 +792,84 @@
      return PageNoteLayout::Chapters;
  }
  
++// The block that holds a note. A section holds one note in the books that give
++// each note its own section; in a book that keeps all its notes in one section,
++// the title and the paragraphs of the note are the blocks, and the section is
++// the note only when it holds no more than that.
++bool noteBlock(ldomNode *node)
++{
++    if (!node || !node->isElement())
++        return false;
++    const auto id = node->getNodeId();
++    static const lUInt16 blocks[] = { el_title, el_p, el_v, el_subtitle, el_td, el_th,
++                                      el_dd, el_dt, el_aside, el_figure };
++    for (const auto block : blocks)
++        if (id == block)
++            return true;
++    if (id != el_section)
++        return false;
++    for (int i = 0; i < node->getChildCount(); ++i) {
++        auto *child = node->getChildNode(i);
++        if (!child->isElement())
++            continue;
++        const auto childId = child->getNodeId();
++        if (childId != el_title && childId != el_p && childId != el_v && childId != el_subtitle
++            && childId != el_image && childId != el_empty_line)
++            return false;
++    }
++    return true;
++}
++
 +// A note reference and the block that holds its target.
 +using NotePairs = QVector<QPair<ldomNode *, ldomNode *>>;
 +
@@ -338,7 +366,7 @@
      QVector<ldomNode *> pending{ document->getRootNode() };
      while (!pending.isEmpty()) {
          stopPoint();
-@@ -811,13 +854,92 @@
+@@ -811,13 +882,92 @@
              node->setAttributeValue(0, marker, U"");
              changed = true;
          }
@@ -431,7 +459,7 @@
      // Gutenberg sometimes puts several notes in one .footnote container.
      // A labeled backlink starts each note; unlabeled paragraphs continue it.
      for (auto *group : groups) {
-@@ -847,7 +969,7 @@
+@@ -847,7 +997,7 @@
              }
          }
      }
