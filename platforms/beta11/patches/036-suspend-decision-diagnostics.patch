@@ -1,0 +1,244 @@
+diff --git a/src/engine/engine_activity.h b/src/engine/engine_activity.h
+--- a/src/engine/engine_activity.h
++++ b/src/engine/engine_activity.h
+@@ -43,6 +43,20 @@
+         return drains == 0 && active == parked;
+     }
+ 
++    // For diagnostics only: what a suspend decision saw at that moment.
++    // Reading it takes the same lock as quiescent(), so a gate answer and
++    // these counts belong to one instant.
++    struct State
++    {
++        unsigned active = 0, parked = 0, drains = 0;
++        bool paused = false;
++    };
++    State state()
++    {
++        std::lock_guard<std::mutex> lock(mutex);
++        return State{ active, parked, drains, paused };
++    }
++
+ private:
+     friend class EngineDrain;
+     std::mutex mutex;
+diff --git a/platforms/kobo/common/native_lifecycle.cpp b/platforms/kobo/common/native_lifecycle.cpp
+--- a/platforms/kobo/common/native_lifecycle.cpp
++++ b/platforms/kobo/common/native_lifecycle.cpp
+@@ -344,7 +344,15 @@
+ 
+ extern "C" __attribute__((visibility("default"))) bool kobalt_can_suspend(void *manager)
+ {
+-    return nativeCanSuspend(manager) && NativeLifecycle::canSuspend();
++    // Nickel's own answer and ours are recorded separately: a suspended
++    // whole-book count means either that Nickel never asked, that its answer
++    // was false, or that our gate let it through. Without both halves the log
++    // cannot tell those apart.
++    const bool nickel = nativeCanSuspend(manager);
++    const bool kobalt = NativeLifecycle::canSuspend();
++    if (diagnosticsActive())
++        diagnostic("can-suspend-answer", { { "nickel", nickel }, { "kobalt", kobalt } }, false);
++    return nickel && kobalt;
+ }
+ 
+ extern "C" __attribute__((visibility("default"))) void kobalt_usb_connect(void *manager)
+@@ -535,22 +543,69 @@
+     // Active storage work must finish before standby. Only low battery
+     // requests a new reading save here; ordinary activity can stay in memory.
+     // An opening book also keeps the device awake between its engine jobs.
+-    if (!active)
++    if (!active) {
++        recordSuspendDecision("no-lifecycle", true);
+         return true;
++    }
++    // Why the device was allowed to suspend, or kept awake, with the engine
++    // state of that same instant. Nickel and this gate once disagreed about a
++    // running whole-book count, and the log named neither answer.
+     if (active->savingBeforeSleep || active->sleepViewCheck.isActive() || active->usbPending
+-        || active->poweringOff || !engineActivity().quiescent())
++        || active->poweringOff || !engineActivity().quiescent()) {
++        const char *reason = "engine-busy";
++        if (active->savingBeforeSleep)
++            reason = "sleep-save";
++        else if (active->sleepViewCheck.isActive())
++            reason = "sleep-view-check";
++        else if (active->usbPending)
++            reason = "usb";
++        else if (active->poweringOff)
++            reason = "powering-off";
++        recordSuspendDecision(reason, false);
+         return false;
++    }
+     const bool opening = active->openingWorkPending && active->openingWorkPending();
+     if (opening || active->draining) {
+         // A failed save can retain its opening reader until unlock. It has
+         // no work to run in standby, but every other drain must finish.
+         if (!opening || !active->draining || !active->asleep || active->storageBlocked()
+             || active->removalPending || !active->openingSaveParked || !active->openingSaveParked()
+-            || !deviceSleeping())
++            || !deviceSleeping()) {
++            const char *reason = "draining";
++            if (opening)
++                reason = active->draining ? "opening-drain" : "opening";
++            recordSuspendDecision(reason, false);
+             return false;
++        }
++    }
++    if ((active->sleepWorkPending && active->sleepWorkPending())
++        || (active->beforeStandby && !active->beforeStandby())) {
++        recordSuspendDecision("reader-pending", false);
++        return false;
++    }
++    recordSuspendDecision("idle", true);
++    return true;
++}
++
++void NativeLifecycle::recordSuspendDecision(const char *reason, bool allowed)
++{
++    noteSuspendGateAnswer();
++    if (!diagnosticsActive())
++        return;
++    const auto state = engineActivity().state();
++    QJsonObject fields{ { "reason", QString::fromLatin1(reason) },
++                        { "allowed", allowed },
++                        { "engine_active", double(state.active) },
++                        { "engine_parked", double(state.parked) },
++                        { "drains", double(state.drains) },
++                        { "engine_paused", state.paused } };
++    if (active) {
++        fields["asleep"] = active->asleep;
++        fields["draining"] = active->draining;
++        fields["usb_pending"] = active->usbPending;
++        fields["saving_before_sleep"] = active->savingBeforeSleep;
+     }
+-    return (!active->sleepWorkPending || !active->sleepWorkPending())
+-            && (!active->beforeStandby || active->beforeStandby());
++    diagnostic("can-suspend", fields, false);
+ }
+ 
+ bool NativeLifecycle::interceptShutdown(QObject *manager, Shutdown mode)
+diff --git a/platforms/kobo/common/native_lifecycle.h b/platforms/kobo/common/native_lifecycle.h
+--- a/platforms/kobo/common/native_lifecycle.h
++++ b/platforms/kobo/common/native_lifecycle.h
+@@ -107,6 +107,9 @@
+     static bool protectStandbyInput();
+     static void disconnected();
+     static bool canSuspend();
++    // Records why standby was allowed or refused, with the engine state of
++    // that instant. Diagnostics only; it never changes the answer.
++    static void recordSuspendDecision(const char *reason, bool allowed);
+     // For the scenario player: true makes canSuspend answer false, so Nickel's
+     // standby leaves the device awake while a run lasts.
+     static void holdAwake(bool hold);
+diff --git a/platforms/kobo/common/standby_input.cpp b/platforms/kobo/common/standby_input.cpp
+--- a/platforms/kobo/common/standby_input.cpp
++++ b/platforms/kobo/common/standby_input.cpp
+@@ -14,6 +14,9 @@
+ std::atomic<unsigned> acquiring{ 0 };
+ std::atomic<qint64> acquiredAt{ -1 };
+ std::atomic<quint64> attempts{ 0 };
++// Gate answers of this process. The lifecycle adds one per canSuspend()
++// decision; a suspend write compares the total before it enters the kernel.
++std::atomic<quint64> gateAnswers{ 0 };
+ std::atomic<quint64> cancellationAttempt{ 0 };
+ std::atomic<int> wakeLockError{ 0 };
+ std::atomic<quint64> wakeRequests{ 0 };
+@@ -23,6 +26,16 @@
+ int fallbackError = 0;
+ quint64 fallbackAttempts = 0;
+ 
++void noteSuspendGateAnswer()
++{
++    ++gateAnswers;
++}
++
++quint64 suspendGateAnswerCount()
++{
++    return gateAnswers.load(std::memory_order_relaxed);
++}
++
+ void recordWakeFailure()
+ {
+     const int error = wakeLockError.load();
+@@ -237,6 +250,10 @@
+         || (!wakeupCheck
+             && (path != QLatin1String("/sys/power/state") || value != QLatin1String("mem"))))
+         return nativePowerStringToFile(path, value);
++    // A suspend write says whether the gate had been asked since the outer
++    // attempt began. An unchanged count means Nickel went ahead without its
++    // canSuspend answer, which the log must not confuse with a wrong answer.
++    const quint64 gateAnswersBefore = suspendGateAnswerCount();
+     DiagnosticOperation operation(wakeupCheck ? "kernel-wakeup-count" : "kernel-suspend");
+     if (!wakeupCheck && attempt.protect && diagnosticsActive())
+         diagnostic("standby-input-check",
+@@ -334,6 +351,10 @@
+         fields["errno"] = saved ? 0 : error;
+         fields["guarded"] = attempt.protect;
+         fields["attempt"] = QString::number(attempt.id);
++        if (!wakeupCheck) {
++            fields["gate_asked"] = suspendGateAnswerCount() != gateAnswersBefore;
++            fields["gate_answers"] = double(suspendGateAnswerCount());
++        }
+         diagnostic(wakeupCheck ? "standby-wakeup-check" : "kernel-suspend-result", fields, false);
+     }
+     errno = error;
+diff --git a/platforms/kobo/common/standby_input.h b/platforms/kobo/common/standby_input.h
+--- a/platforms/kobo/common/standby_input.h
++++ b/platforms/kobo/common/standby_input.h
+@@ -2,6 +2,11 @@
+ #include <QString>
+ 
+ namespace kobalt {
++// Counts the suspend decisions the lifecycle gate has answered. A suspend
++// write with an unchanged count went ahead without asking that gate.
++void noteSuspendGateAnswer();
++quint64 suspendGateAnswerCount();
++
+ // The touch driver calls this before it queues input for the GUI thread.
+ void standbyTouchAcquired();
+ 
+diff --git a/tests/model/native_lifecycle.cpp b/tests/model/native_lifecycle.cpp
+--- a/tests/model/native_lifecycle.cpp
++++ b/tests/model/native_lifecycle.cpp
+@@ -23,6 +23,7 @@
+ #include <QVector>
+ #include <atomic>
+ #include <memory>
++#include <vector>
+ #include <new>
+ 
+ // Nickel's exported managers and signals, resolved by the production adapter.
+@@ -417,6 +418,33 @@
+                 "A parked count released the device");
+     }
+     require(kobalt::NativeLifecycle::canSuspend(), "A finished count kept the device awake");
++    // The gate reports its answer with the engine state of that instant, and
++    // observing it never changes the answer.
++    {
++        std::vector<QJsonObject> decisions;
++        kobalt::setDiagnosticObserver([&](const QJsonObject &event) {
++            if (event.value("event").toString() == QLatin1String("can-suspend"))
++                decisions.push_back(event);
++        });
++        {
++            kobalt::EngineJob count;
++            const bool busy = kobalt::NativeLifecycle::canSuspend();
++            require(!busy, "Observing suspend decisions changed the busy answer");
++            require(decisions.size() == 1 && !decisions.front().value("allowed").toBool()
++                            && decisions.front().value("reason").toString()
++                                    == QLatin1String("engine-busy"),
++                    "A running job was not reported as the suspend reason");
++            require(decisions.front().value("engine_active").toInt() >= 1,
++                    "The decision did not carry the active job count");
++        }
++        const bool idle = kobalt::NativeLifecycle::canSuspend();
++        require(idle, "Observing suspend decisions changed the idle answer");
++        require(decisions.size() == 2 && decisions.back().value("allowed").toBool()
++                        && decisions.back().value("reason").toString() == QLatin1String("idle"),
++                "A quiet engine was not reported as idle");
++        kobalt::setDiagnosticObserver({});
++    }
++    require(kobalt::NativeLifecycle::canSuspend(), "A finished count kept the device awake");
+     // A failed opening save can wait in memory only while Nickel owns sleep.
+     {
+         opening = lifecycle.draining = true;

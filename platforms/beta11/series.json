@@ -45,6 +45,14 @@
       "validation": "desktop model/platform CI; device behaviour unchanged"
     },
     {
+      "id": "036-suspend-decision-diagnostics",
+      "path": "platforms/beta11/patches/036-suspend-decision-diagnostics.patch",
+      "status": "prepared",
+      "sha256": "58e8971c49c801d4eb300f65a2b42d9b4bad592c1fed9edaa01ce6a6550dd1cd",
+      "scope": "Diagnostics only: record every suspend gate decision with engine counters, Nickel's own answer, and whether the suspend write asked the gate. No behaviour change.",
+      "validation": "desktop platform/model regressions; device re-check for background count"
+    },
+    {
       "id": "040-reader-controls-settings",
       "path": "platforms/beta11/patches/040-reader-controls-settings.patch",
       "status": "prepared",
