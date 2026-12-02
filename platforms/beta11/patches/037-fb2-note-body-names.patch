@@ -1,6 +1,6 @@
 --- a/platforms/cache-policy.cmake
 +++ b/platforms/cache-policy.cmake
-@@ -30,7 +30,9 @@
+@@ -30,7 +30,9 @@ set(layout_policy "849b421de582bf6b89f84263eab8e27dabd97cc0a8cfc807504f170a6ac35
  # and stale metrics in font fallback, the style of the final element at a node-part boundary,
  # footnotes in expanded full-page tables and the legacy HTML font size clamp.
  # Version 27: repaginate oversized keep-together groups with widow and orphan protection.
@@ -13,7 +13,7 @@
  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${cache_patterns})
 --- a/src/engine/blaze/adapter/engine_document.cpp
 +++ b/src/engine/blaze/adapter/engine_document.cpp
-@@ -1468,15 +1468,17 @@
+@@ -1468,15 +1468,17 @@ void EngineDocument::applyStyleSheet()
                  QString("[data-kobalt-prose=\"1\"], [data-kobalt-prose=\"1\"] span { text-align:%1 !important; text-align-last:auto !important; }")
                          .arg(alignment_);
      if (inpageFootnotes_) {
@@ -36,7 +36,7 @@
      font-size: 0.8rem;
 --- a/src/engine/blaze/adapter/reader_alignment.cpp
 +++ b/src/engine/blaze/adapter/reader_alignment.cpp
-@@ -34,7 +34,9 @@
+@@ -34,7 +34,9 @@ bool hasText(ldomNode *node)
  
  bool preserve(ldomNode *node, lUInt16 tag, const lString32 &type)
  {
@@ -59,7 +59,7 @@
  #include <QXmlStreamWriter>
  #include <algorithm>
  #include <functional>
-@@ -18,7 +20,7 @@
+@@ -18,7 +20,7 @@ lString32 cre(const QString &s) {
  }
  } // namespace
  
@@ -68,7 +68,7 @@
  {
      const auto name = qstring(node->getNodeName());
      if (name == "body") {
-@@ -26,6 +28,12 @@
+@@ -26,6 +28,12 @@ bool fb2::preserveAlignment(ldomNode *node)
          if (kind == "notes" || kind == "comments")
              return true;
      }
@@ -81,7 +81,7 @@
      static const QSet<QString> tags{ "title", "subtitle", "epigraph", "poem", "stanza", "v",
                                       "text-author", "date" };
      return tags.contains(name);
-@@ -60,32 +68,71 @@
+@@ -60,32 +68,110 @@ void fb2::bindLanguage(ldomNode *root, const QString &language)
      }
  }
  
@@ -117,6 +117,42 @@
 +            || label.endsWith(',')))
 +        label.chop(1);
 +    return label.trimmed();
++}
++
++// The label of a note is drawn as the note number alone: no trailing full stop,
++// raised above the note text and in the note's own weight. The mark is put on
++// the run that holds the number, because the source writes either <strong> or
++// <em> there and the label is not always the paragraph's first inline block.
++void markNoteLabel(ldomNode *node, const QString &number)
++{
++    if (!node || number.isEmpty())
++        return;
++    // The number sits in the first non-empty run of the paragraph, and that run
++    // may be an element such as <strong> with the digits in its text child.
++    for (int i = 0; i < node->getChildCount(); ++i) {
++        auto *run = node->getChildNode(i);
++        const auto whole = qstring(run->getText());
++        if (whole.trimmed().isEmpty())
++            continue;
++        auto *text = run;
++        if (!text->isText()) {
++            if (text->getChildCount() != 1 || !text->getChildNode(0)->isText())
++                return;
++            text = text->getChildNode(0);
++        }
++        const auto trimmed = qstring(text->getText()).trimmed();
++        if (trimmed.isEmpty() || !trimmed.startsWith(number))
++            return;
++        // Drop the punctuation the number carried and keep the rest of the run.
++        const auto rest = trimmed.mid(number.size());
++        if (!rest.isEmpty() && rest != trimmed)
++            text->setText(cre(number + rest));
++        else if (trimmed != number)
++            text->setText(cre(number));
++        run->setAttributeValue(
++                0, node->getDocument()->getAttrNameIndex("data-kobalt-note-label"), U"1");
++        return;
++    }
 +}
 +
  void fb2::markNumericNoteTitles(ldomNode *root)
@@ -160,8 +196,11 @@
              const bool numeric = !number.isEmpty() && number.size() <= 16
                      && std::all_of(number.cbegin(), number.cend(), [](QChar c) { return c.isDigit(); });
 -            node->setAttributeValue(0, marker, numeric ? U"1" : U"");
-+            if (numeric)
++            if (numeric) {
 +                node->setAttributeValue(0, marker, U"1");
++                if (!title)
++                    markNoteLabel(node, number);
++            }
          }
          for (int i = node->getChildCount() - 1; i >= 0; --i)
 -            pending.append({ node->getChildNode(i), notes });
@@ -169,7 +208,7 @@
      }
  }
  
-@@ -246,7 +293,7 @@
+@@ -246,7 +332,7 @@ namespace kobalt {
  ldomNode *EngineDocument::fb2MainBody() const
  {
      if (!fb2Document_ || !engine_) return nullptr;
@@ -178,7 +217,7 @@
      ldomNode *result = nullptr;
      QVector<ldomNode *> pending{engine_->getDocument()->getRootNode()};
      while (!pending.isEmpty()) {
-@@ -254,8 +301,7 @@
+@@ -254,8 +340,7 @@ ldomNode *EngineDocument::fb2MainBody() const
          if (!node || !node->isElement()) continue;
          if (node->isNodeName("body") && node->getParentNode()
                  && node->getParentNode()->isNodeName("FictionBook")) {
@@ -190,7 +229,7 @@
              }
 --- a/src/engine/blaze/adapter/reader_fb2.h
 +++ b/src/engine/blaze/adapter/reader_fb2.h
-@@ -7,8 +7,9 @@
+@@ -7,8 +7,9 @@ namespace kobalt::fb2 {
  void markNumericNoteTitles(ldomNode *root);
  // Bind metadata language to the DOM, not the process-wide language fallback.
  void bindLanguage(ldomNode *root, const QString &language);
@@ -204,7 +243,7 @@
  
 --- a/src/engine/blaze/adapter/reader_fork_styles.cpp
 +++ b/src/engine/blaze/adapter/reader_fork_styles.cpp
-@@ -6,12 +6,6 @@
+@@ -6,12 +6,6 @@ const char *fb2LineHeightSelectors()
      return ",v,title,subtitle,epigraph,cite,annotation,text-author";
  }
  
@@ -217,7 +256,7 @@
  const char *noteLabelsCss()
  {
      return R"css(/* Raise only the note's own label, never every link or inline number. */
-@@ -21,16 +15,14 @@
+@@ -21,16 +15,14 @@ a.label, a._idFootnoteAnchor {
      vertical-align: super !important;
      font-size: 0.75em !important;
  }
@@ -236,33 +275,34 @@
      -cr-hint: late;
      -cr-only-if: inside-inpage-footnote;
      display: inline !important;
-@@ -38,8 +30,21 @@
+@@ -38,12 +30,22 @@ body[name="comments"] section > title[data-kobalt-note-number="1"] p {
      font-size: 0.75em !important;
      font-weight: normal !important;
  }
 -body[name="notes"] section > title[data-kobalt-note-number="1"] p:after,
 -body[name="comments"] section > title[data-kobalt-note-number="1"] p:after {
 +section > title[data-kobalt-note-number="1"] p:after {
-+    -cr-hint: late;
-+    -cr-only-if: inside-inpage-footnote;
-+    content: "\00a0";
-+}
-+/* A note that is labelled in its own paragraph keeps its number on the note's
-+   first line, raised above the note text like the title label above. */
-+p[data-kobalt-note-number="1"] > strong:first-child {
+     -cr-hint: late;
+     -cr-only-if: inside-inpage-footnote;
+     content: "\00a0";
+ }
++/* A note that is labelled in its own paragraph draws its number raised above
++   the note text, in the note's own weight and size. The mark names the run that
++   holds the number: the source writes either <strong> or <em> there. */
++[data-kobalt-note-label="1"] {
 +    -cr-hint: late;
 +    -cr-only-if: inside-inpage-footnote;
 +    vertical-align: super !important;
 +    font-size: 0.75em !important;
 +    font-weight: normal !important;
++    margin-right: 0.35em;
 +}
-+p[data-kobalt-note-number="1"] > strong:first-child:after {
-     -cr-hint: late;
-     -cr-only-if: inside-inpage-footnote;
-     content: "\00a0";
+ )css";
+ }
+ } // namespace kobalt::forkstyles
 --- a/src/engine/blaze/adapter/reader_fork_styles.h
 +++ b/src/engine/blaze/adapter/reader_fork_styles.h
-@@ -4,7 +4,6 @@
+@@ -4,7 +4,6 @@ namespace kobalt::forkstyles {
  // These fragments are spliced into the common stylesheet at explicit boundaries.
  // Preserve their bytes and ordering: this extraction must not invalidate caches.
  const char *fb2LineHeightSelectors();
@@ -280,7 +320,7 @@
  #include <algorithm>
  #include <QRegularExpression>
  #include <QSet>
-@@ -791,14 +792,84 @@
+@@ -791,14 +792,84 @@ EngineDocument::PageNoteLayout EngineDocument::pageNoteLayout()
      return PageNoteLayout::Chapters;
  }
  
@@ -366,7 +406,7 @@
      QVector<ldomNode *> pending{ document->getRootNode() };
      while (!pending.isEmpty()) {
          stopPoint();
-@@ -811,13 +882,92 @@
+@@ -811,13 +882,92 @@ void EngineDocument::markPageNotes()
              node->setAttributeValue(0, marker, U"");
              changed = true;
          }
@@ -459,7 +499,7 @@
      // Gutenberg sometimes puts several notes in one .footnote container.
      // A labeled backlink starts each note; unlabeled paragraphs continue it.
      for (auto *group : groups) {
-@@ -847,7 +997,7 @@
+@@ -847,7 +997,7 @@ void EngineDocument::markPageNotes()
              }
          }
      }
@@ -470,7 +510,7 @@
          document->forceReinitStyles();
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
-@@ -881,14 +881,16 @@
+@@ -881,14 +881,16 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
      koblazeCheckCancel();
  #endif
      // These optional markers can be added to older parsed caches without
@@ -491,7 +531,7 @@
      if (!openedFromCache_) {
 --- a/src/engine/blaze/crengine/include/lvtinydom.h
 +++ b/src/engine/blaze/crengine/include/lvtinydom.h
-@@ -3012,6 +3012,8 @@
+@@ -3012,6 +3012,8 @@ public:
      bool koblazeTableEndsSliceAfter( ldomNode * node, int end );
      /// Blaze: for the layout only, true when the block is in the slice.
      bool koblazeEnterBlock( ldomNode * node, bool spineItem, bool container );
@@ -502,7 +542,7 @@
      /// records the method it had, for koblazeRelayout().
 --- a/src/engine/blaze/data/fb2.css
 +++ b/src/engine/blaze/data/fb2.css
-@@ -99,10 +99,11 @@
+@@ -99,10 +99,11 @@ pre {
  
  /* FB2 may have multiple BODY tags, with different "name=" attributes:
     - name="notes" is for regular footnotes
@@ -517,12 +557,12 @@
      display: run-in;   /* technical trick to have the footnote number inline with the followup text */
      font-weight: bold;
      font-size: 100%; /* counteract default of 110% with regular title */
-@@ -112,6 +113,10 @@
+@@ -112,6 +113,10 @@ body[name="comments"] section title {
      page-break-inside: auto;
      page-break-after: auto;
  }
 +/* A note labelled in its own paragraph keeps fixed width digits. */
-+body[data-kobalt-note="never"] section p strong:first-child {
++body[data-kobalt-note="never"] section p [data-kobalt-note-label="1"] {
 +    font-variant: tabular-nums;
 +}
  /* Mark BODYs others than the first as non-linear, so they can be hidden by frontend code.
@@ -538,7 +578,7 @@
  
  lvdom_element_render_method ldomDocument::koblazeSourceMethod( ldomNode * node, lvdom_element_render_method method ) const
  {
-@@ -199,10 +200,28 @@
+@@ -199,10 +200,28 @@ bool ldomDocument::koblazeTableEndsSliceAfter( ldomNode * node, int end )
              && end + koblazeTextLength(next) == _koblazeSliceFirst;
  }
  
@@ -567,7 +607,7 @@
      // Use the same offsets as saved passages. Hidden blocks and floats
      // are not always visited by the main flow.
      ldomNode * body = node;
-@@ -220,9 +239,10 @@
+@@ -220,9 +239,10 @@ bool ldomDocument::koblazeEnterBlock( ldomNode * node, bool spineItem, bool cont
      if ( !nativeFb2 && body->getParentNode()->getNodeId() != el_DocFragment )
          return true;
      if ( nativeFb2 ) {
@@ -583,7 +623,18 @@
      const int length = koblazeTextLength(node);
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
-@@ -114,6 +114,53 @@
+@@ -21,6 +21,10 @@ struct ReaderLocationProbe {
+     {
+         return document.visiblePages_ > 0 ? document.visiblePages_ : document.pages();
+     }
++    static ldomDocument *dom(EngineDocument &document)
++    {
++        return document.engine_ ? document.engine_->getDocument() : nullptr;
++    }
+ };
+ }
+ namespace {
+@@ -114,6 +118,95 @@ void noteNavigationRoundTrip()
      }
  }
  
@@ -634,14 +685,57 @@
 +            "A page turn reached the note body while it was hidden");
 +}
 +
++// A note that shares one section with the others is labelled in its own
++// paragraph. The label is drawn as the number alone, raised above the note text
++// and in the note's own weight: a trailing full stop or a bold run is not part
++// of what the reader sees.
++void noteLabelWithoutStop()
++{
++    QByteArray book = utf8FictionBook();
++    // The fixture labels the note in a title; move it to the note paragraph and
++    // write the label the way the reported publication does.
++    const auto titled = QByteArray("<section id=\"n1\"><title><p>1</p></title>"
++                                   "<p>First <strong>note</strong> paragraph.</p>"
++                                   "<p>Second note paragraph.</p>");
++    const auto labelled = QByteArray("<section id=\"n1\">"
++                                     "<p><strong>1.</strong>First <strong>note</strong> paragraph.</p>"
++                                     "<p><strong>2.</strong>Second note paragraph.</p>");
++    require(book.contains(titled), "The note fixture lost its note section");
++    book.replace(titled, labelled);
++    EngineDocument document(test::readerFonts());
++    QString error;
++    require(document.open(book, { 900, 1100 },
++                          { { "hide_nonlinear_fragments", false },
++                            { "inpage_footnotes", true } }, &error),
++            qPrintable(error));
++    auto *dom = ReaderLocationProbe::dom(document);
++    require(dom, "The FB2 note fixture has no document");
++    auto *first = dom->getElementById(U"n1");
++    require(first, "The FB2 note fixture lost its note anchor");
++    // The label run carries the mark, the number lost its full stop.
++    ldomNode *label = nullptr;
++    for (int i = 0; i < first->getChildCount() && !label; ++i) {
++        auto *child = first->getChildNode(i);
++        if (!child->isElement())
++            continue;
++        if (!child->getAttributeValue("data-kobalt-note-label").empty())
++            label = child;
++    }
++    require(label, "The note label was not marked for its raised rendering");
++    require(qstring(label->getText()).trimmed() == "1",
++            qPrintable("The note label kept its punctuation: "
++                       + qstring(label->getText())));
++}
++
  // Reuse the very same EngineDocument: old EPUB fonts and publisher labels must
  // not survive in FB2, and must return when that EPUB is opened again.
  void publisherCapabilitiesRoundTrip()
-@@ -707,6 +754,7 @@
+@@ -707,6 +800,8 @@ int main(int argc, char **argv)
      }
      setChapterModeOverride(1);
      noteNavigationRoundTrip();
 +    hiddenNoteBodyPages();
++    noteLabelWithoutStop();
      publisherCapabilitiesRoundTrip();
      engineAndResources();
      cachedFictionBook();
