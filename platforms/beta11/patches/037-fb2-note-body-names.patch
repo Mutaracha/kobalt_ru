@@ -64,34 +64,34 @@
 +// first run of text, <p>1. Text</p>; more often the label is a leading run of
 +// emphasis, <p><strong>1.</strong>Text</p>. Both forms are read here, and the
 +// caller keeps the mark only when the run is a number.
-+lString32 leadingLabel(ldomNode *node)
++QString leadingLabel(ldomNode *node)
 +{
 +    for (int i = 0; i < node->getChildCount(); ++i) {
 +        auto *child = node->getChildNode(i);
-+        auto run = child->getText();
++        const auto run = qstring(child->getText()).trimmed();
 +        if (child->isText() || child->getNodeId() == el_strong || child->getNodeId() == el_b
 +            || child->getNodeId() == el_em || child->getNodeId() == el_i
 +            || child->getNodeId() == el_span) {
-+            if (!run.trimmed().empty())
++            if (!run.isEmpty())
 +                return run;
 +            continue;
 +        }
 +        break;
 +    }
-+    return lString32();
++    return QString();
 +}
 +
 +// A note label is the number of the note, written as "1", "[1]" or "1.".
-+lString32 noteNumber(lString32 label)
++QString noteNumber(QString label)
 +{
-+    auto number = label.trimmed();
-+    if (number.size() >= 3 && ((number.startsWith('[') && number.endsWith(']'))
-+            || (number.startsWith('(') && number.endsWith(')'))))
-+        number = number.mid(1, number.size() - 2).trimmed();
-+    while (!number.empty() && (number.lastChar() == '.' || number.lastChar() == ')'
-+            || number.lastChar() == ','))
-+        number = number.substr(0, number.length() - 1).trimmed();
-+    return number;
++    label = label.trimmed();
++    if (label.size() >= 3 && ((label.startsWith('[') && label.endsWith(']'))
++            || (label.startsWith('(') && label.endsWith(')'))))
++        label = label.mid(1, label.size() - 2).trimmed();
++    while (!label.isEmpty() && (label.endsWith('.') || label.endsWith(')')
++            || label.endsWith(',')))
++        label.chop(1);
++    return label.trimmed();
 +}
 +
  void fb2::markNumericNoteTitles(ldomNode *root)
@@ -131,7 +131,7 @@
 +        const bool labelled = title ? (parent && !parent->getAttributeValue(note).empty())
 +                                    : !node->getAttributeValue(note).empty();
 +        if (labelled) {
-+            const auto number = noteNumber(title ? node->getText() : leadingLabel(node));
++            const auto number = noteNumber(title ? qstring(node->getText()) : leadingLabel(node));
              const bool numeric = !number.isEmpty() && number.size() <= 16
                      && std::all_of(number.cbegin(), number.cend(), [](QChar c) { return c.isDigit(); });
 -            node->setAttributeValue(0, marker, numeric ? U"1" : U"");
