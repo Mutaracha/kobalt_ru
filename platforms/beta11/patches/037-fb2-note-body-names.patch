@@ -54,7 +54,7 @@ index 488adc0..f966275 100644
      static const QSet<lUInt16> elements{
          el_h1,      el_h2,         el_h3,      el_h4,    el_h5,     el_h6,     el_header,
 diff --git a/src/engine/blaze/adapter/reader_fb2.cpp b/src/engine/blaze/adapter/reader_fb2.cpp
-index dba0ee9..e00d494 100644
+index dba0ee9..eec0a21 100644
 --- a/src/engine/blaze/adapter/reader_fb2.cpp
 +++ b/src/engine/blaze/adapter/reader_fb2.cpp
 @@ -2,7 +2,9 @@
@@ -89,16 +89,20 @@ index dba0ee9..e00d494 100644
      static const QSet<QString> tags{ "title", "subtitle", "epigraph", "poem", "stanza", "v",
                                       "text-author", "date" };
      return tags.contains(name);
-@@ -60,32 +68,125 @@ void fb2::bindLanguage(ldomNode *root, const QString &language)
+@@ -60,33 +68,143 @@ void fb2::bindLanguage(ldomNode *root, const QString &language)
      }
  }
  
+-void fb2::markNumericNoteTitles(ldomNode *root)
 +// The number that introduces a note paragraph. Some editions write it as the
 +// first run of text, <p>1. Text</p>; more often the label is a leading run of
 +// emphasis, <p><strong>1.</strong>Text</p>. Both forms are read here, and the
 +// caller keeps the mark only when the run is a number.
 +QString leadingLabel(ldomNode *node)
-+{
+ {
+-    if (!root) return;
+-    const auto marker = root->getDocument()->getAttrNameIndex("data-kobalt-note-number");
+-    QVector<QPair<ldomNode *, bool>> pending{ { root, false } };
 +    for (int i = 0; i < node->getChildCount(); ++i) {
 +        auto *child = node->getChildNode(i);
 +        const auto run = qstring(child->getText()).trimmed();
@@ -132,10 +136,10 @@ index dba0ee9..e00d494 100644
 +// it is dropped, so the note reads "10", not "10.". The mark goes on the run that
 +// holds the number, because the rule raises that whole run: a run that also
 +// carries note text is left exactly as the source wrote it.
-+void markNoteLabel(ldomNode *node, const QString &number)
++bool markNoteLabel(ldomNode *node, const QString &number)
 +{
 +    if (!node || number.isEmpty())
-+        return;
++        return false;
 +    // The number sits in the first non-empty run of the paragraph, either as bare
 +    // text or inside <strong>/<em>/<b>/<i>/<span> as that element's only text.
 +    for (int i = 0; i < node->getChildCount(); ++i) {
@@ -145,7 +149,7 @@ index dba0ee9..e00d494 100644
 +        auto *text = run;
 +        if (!text->isText()) {
 +            if (text->getChildCount() != 1 || !text->getChildNode(0)->isText())
-+                return;
++                return false;
 +            text = text->getChildNode(0);
 +        }
 +        const auto whole = qstring(text->getText());
@@ -155,7 +159,7 @@ index dba0ee9..e00d494 100644
 +        while (start < trimmed.size() && (trimmed.at(start) == '[' || trimmed.at(start) == '('))
 +            ++start;
 +        if (!trimmed.mid(start).startsWith(number))
-+            return;
++            return false;
 +        auto rest = trimmed.mid(start + number.size());
 +        const auto punctuation = QStringLiteral(".,;:)]}-\u2013\u2014");
 +        while (!rest.isEmpty() && punctuation.contains(rest.at(0)))
@@ -163,7 +167,8 @@ index dba0ee9..e00d494 100644
 +        // Note text follows the number in this run, so this is not a label run:
 +        // raising it would raise the first words of the note as well.
 +        if (!rest.isEmpty())
-+            return;
++            return false;
++        bool changed = false;
 +        if (trimmed != number) {
 +            // Replace only the number and the punctuation that followed it, and
 +            // keep whatever whitespace the run carried before the number.
@@ -171,18 +176,22 @@ index dba0ee9..e00d494 100644
 +            while (lead < whole.size() && whole.at(lead).isSpace())
 +                ++lead;
 +            text->setText(cre(whole.left(lead) + number));
++            changed = true;
 +        }
-+        run->setAttributeValue(
-+                0, node->getDocument()->getAttrNameIndex("data-kobalt-note-label"), U"1");
-+        return;
++        const auto label = node->getDocument()->getAttrNameIndex("data-kobalt-note-label");
++        if (run->getAttributeValue(0, label) != U"1") {
++            run->setAttributeValue(0, label, U"1");
++            changed = true;
++        }
++        return changed;
 +    }
++    return false;
 +}
 +
- void fb2::markNumericNoteTitles(ldomNode *root)
- {
-     if (!root) return;
--    const auto marker = root->getDocument()->getAttrNameIndex("data-kobalt-note-number");
--    QVector<QPair<ldomNode *, bool>> pending{ { root, false } };
++bool fb2::markNumericNoteTitles(ldomNode *root)
++{
++    if (!root) return false;
++    bool changed = false;
 +    auto *document = root->getDocument();
 +    const auto marker = document->getAttrNameIndex("data-kobalt-note-number");
 +    const auto note = document->getAttrNameIndex("data-kobalt-page-note");
@@ -201,37 +210,49 @@ index dba0ee9..e00d494 100644
 -            const auto name = node->getAttributeValue("name");
 -            notes = name == U"notes" || name == U"comments";
 -        }
-+        if (node->hasAttribute(marker))
-+            node->setAttributeValue(0, marker, U"");
          auto *parent = node->getUnboxedParent();
 -        if (notes && node->isNodeName("title") && parent && parent->isNodeName("section")) {
 -            auto number = qstring(node->getText()).trimmed();
 -            if (number.size() >= 3 && ((number.startsWith('[') && number.endsWith(']'))
 -                    || (number.startsWith('(') && number.endsWith(')'))))
 -                number = number.mid(1, number.size() - 2).trimmed();
+-            const bool numeric = !number.isEmpty() && number.size() <= 16
 +        const bool title = node->isNodeName("title");
 +        // A section keeps its label in a title, and a note that shares one
 +        // section with the others is labelled in its own paragraph.
 +        const bool labelled = title ? (parent && !parent->getAttributeValue(note).empty())
 +                                    : !node->getAttributeValue(note).empty();
++        bool numeric = false;
++        QString number;
 +        if (labelled) {
-+            const auto number = noteNumber(title ? qstring(node->getText()) : leadingLabel(node));
-             const bool numeric = !number.isEmpty() && number.size() <= 16
++            number = noteNumber(title ? qstring(node->getText()) : leadingLabel(node));
++            numeric = !number.isEmpty() && number.size() <= 16
                      && std::all_of(number.cbegin(), number.cend(), [](QChar c) { return c.isDigit(); });
 -            node->setAttributeValue(0, marker, numeric ? U"1" : U"");
-+            if (numeric) {
++        }
++        // A stale mark, from an older marking or from the parsed cache, is
++        // cleared; a mark is only recorded as a change when its value differs,
++        // so re-marking an already marked book keeps its computed styles.
++        if (numeric) {
++            if (node->getAttributeValue(marker) != U"1") {
 +                node->setAttributeValue(0, marker, U"1");
-+                if (!title)
-+                    markNoteLabel(node, number);
++                changed = true;
 +            }
++            if (!title && markNoteLabel(node, number))
++                changed = true;
++        } else if (node->hasAttribute(marker)) {
++            node->setAttributeValue(0, marker, U"");
++            changed = true;
          }
          for (int i = node->getChildCount() - 1; i >= 0; --i)
 -            pending.append({ node->getChildNode(i), notes });
 +            pending.append(node->getChildNode(i));
      }
++    return changed;
  }
  
-@@ -246,7 +347,7 @@ namespace kobalt {
+ bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString *error) {
+@@ -246,7 +364,7 @@ namespace kobalt {
  ldomNode *EngineDocument::fb2MainBody() const
  {
      if (!fb2Document_ || !engine_) return nullptr;
@@ -240,7 +261,7 @@ index dba0ee9..e00d494 100644
      ldomNode *result = nullptr;
      QVector<ldomNode *> pending{engine_->getDocument()->getRootNode()};
      while (!pending.isEmpty()) {
-@@ -254,8 +355,7 @@ ldomNode *EngineDocument::fb2MainBody() const
+@@ -254,8 +372,7 @@ ldomNode *EngineDocument::fb2MainBody() const
          if (!node || !node->isElement()) continue;
          if (node->isNodeName("body") && node->getParentNode()
                  && node->getParentNode()->isNodeName("FictionBook")) {
@@ -251,11 +272,17 @@ index dba0ee9..e00d494 100644
                  result = node;
              }
 diff --git a/src/engine/blaze/adapter/reader_fb2.h b/src/engine/blaze/adapter/reader_fb2.h
-index 646b893..0079e11 100644
+index 646b893..d37c199 100644
 --- a/src/engine/blaze/adapter/reader_fb2.h
 +++ b/src/engine/blaze/adapter/reader_fb2.h
-@@ -7,8 +7,9 @@ namespace kobalt::fb2 {
- void markNumericNoteTitles(ldomNode *root);
+@@ -4,11 +4,14 @@
+ class ldomNode;
+ 
+ namespace kobalt::fb2 {
+-void markNumericNoteTitles(ldomNode *root);
++// Returns true when the marks or label text changed, so the caller
++// can rebuild styles for a document restored from the parsed cache.
++bool markNumericNoteTitles(ldomNode *root);
  // Bind metadata language to the DOM, not the process-wide language fallback.
  void bindLanguage(ldomNode *root, const QString &language);
 -// Format semantics shared by upstream alignment/beautifier passes.
@@ -540,23 +567,33 @@ index 9428133..4a63201 100644
      if (changed) {
          document->forceReinitStyles();
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index e29b9cf..537450e 100644
+index e29b9cf..a37afac 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
-@@ -881,14 +881,16 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+@@ -881,14 +881,24 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
      koblazeCheckCancel();
  #endif
      // These optional markers can be added to older parsed caches without
 -    // changing source text, IDs or saved positions.
+-    if (fb2Document_ && !openedFromCache_) {
 +    // changing source text, IDs or saved positions. The notes are marked
 +    // first: their labels are read from that mark, so no note body name has
 +    // to be known anywhere.
 +    markPageNotes();
-     if (fb2Document_ && !openedFromCache_) {
++    if (fb2Document_) {
          const auto language = engine_->getLanguage().trim();
          fb2::bindLanguage(document->getRootNode(), qstring(language.empty()
                  ? lString32(TEXTLANG_DEFAULT_MAIN_LANG) : language));
-         fb2::markNumericNoteTitles(document->getRootNode());
+-        fb2::markNumericNoteTitles(document->getRootNode());
++        // A cache written before the labels existed restores a DOM without the
++        // marks. Marking it again is cheap and keeps the saved text and IDs, but
++        // its styles were computed without the label rule, so they have to be
++        // rebuilt or the note keeps the source's bold, unraised number.
++        if (fb2::markNumericNoteTitles(document->getRootNode()) && openedFromCache_) {
++            document->forceReinitStyles();
++            engine_->requestRender();
++            document->setCacheFileStale(true);
++        }
      }
 -    markPageNotes();
      // A cached book was saved with these markers and its styles. Marking it
@@ -661,7 +698,7 @@ index a3621d2..a5e6490 100644
      }
      const int length = koblazeTextLength(node);
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
-index 1850a1a..d0d454d 100644
+index 1850a1a..b1d3078 100644
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
 @@ -13,6 +13,8 @@
@@ -688,7 +725,7 @@ index 1850a1a..d0d454d 100644
  };
  }
  namespace {
-@@ -114,6 +124,111 @@ void noteNavigationRoundTrip()
+@@ -114,6 +124,180 @@ void noteNavigationRoundTrip()
      }
  }
  
@@ -797,15 +834,85 @@ index 1850a1a..d0d454d 100644
 +                       + QString::number(style->font_weight)));
 +}
 +
++// A parsed cache written by a build that had no note labels restores a DOM with
++// no marks at all. The label rule then matches nothing and the note keeps the
++// source's bold, unraised "10." — exactly what the device showed after the
++// library was replaced. Marking has to run for a restored book too, and the
++// restored styles have to be rebuilt for the mark.
++void cachedNoteLabelIsMarked()
++{
++    QTemporaryDir root;
++    require(root.isValid(), "cache temporary directory");
++    auto bytes = utf8FictionBook();
++    const auto titled = QByteArray("<section id=\"n1\"><title><p>1</p></title>"
++                                   "<p>First <strong>note</strong> paragraph.</p>"
++                                   "<p>Second note paragraph.</p>");
++    const auto labelled = QByteArray("<section>"
++                                     "<p id=\"n1\"><strong>1.</strong>First <strong>note</strong> paragraph.</p>"
++                                     "<p id=\"n2\"><strong>2.</strong>Second note paragraph.</p>"
++                                     "</section>");
++    require(bytes.contains(titled), "The note fixture lost its note section");
++    bytes.replace(titled, labelled);
++    // Cross the lookup threshold the way cachedFictionBook does.
++    bytes.replace("</FictionBook>", QByteArray("<!--") + QByteArray(128 * 1024, 'x')
++                  + "--></FictionBook>");
++    const auto cachePath = root.filePath("cache");
++    const auto configure = [&](EngineDocument &document) {
++        document.setDocumentCache(cachePath, QByteArray(64, 'n'), "fb2-note-label-test", bytes.size());
++    };
++    QString error;
++    {
++        // Written with the labels already present, as a fixed build would.
++        EngineDocument document(test::readerFonts());
++        configure(document);
++        require(document.open(bytes, { 900, 1100 },
++                              { { "hide_nonlinear_fragments", false },
++                                { "inpage_footnotes", true } }, &error),
++                qPrintable(error));
++        require(document.saveDocumentCache(), "Cannot save labelled FB2 cache");
++    }
++    {
++        // The same cache, opened again: the marks have to survive or be redone,
++        // and either way the reader has to see the raised number.
++        EngineDocument document(test::readerFonts());
++        configure(document);
++        require(document.open(bytes, { 900, 1100 },
++                              { { "hide_nonlinear_fragments", false },
++                                { "inpage_footnotes", true } }, &error),
++                qPrintable(error));
++        require(document.openedFromCache(), "FB2 labelled cache was not reused");
++        auto *dom = ReaderLocationProbe::dom(document);
++        require(dom, "The cached FB2 note fixture has no document");
++        auto *first = dom->getElementById(U"n1");
++        require(first, "The cached FB2 note fixture lost its note anchor");
++        ldomNode *label = nullptr;
++        for (int i = 0; i < first->getChildCount() && !label; ++i) {
++            auto *child = first->getChildNode(i);
++            if (child->isElement() && !child->getAttributeValue("data-kobalt-note-label").empty())
++                label = child;
++        }
++        require(label, "A book restored from the parsed cache lost the note label mark");
++        const auto style = label->getStyle();
++        require(!style.isNull(), "The cached note label has no computed style");
++        require(style->vertical_align.type == css_val_unspecified
++                        && style->vertical_align.value == css_va_super,
++                "A book restored from the parsed cache did not raise the note label");
++        require(style->font_weight == 400,
++                qPrintable("The cached note label kept the source weight: "
++                           + QString::number(style->font_weight)));
++    }
++}
++
  // Reuse the very same EngineDocument: old EPUB fonts and publisher labels must
  // not survive in FB2, and must return when that EPUB is opened again.
  void publisherCapabilitiesRoundTrip()
-@@ -707,6 +822,8 @@ int main(int argc, char **argv)
+@@ -707,6 +891,9 @@ int main(int argc, char **argv)
      }
      setChapterModeOverride(1);
      noteNavigationRoundTrip();
 +    hiddenNoteBodyPages();
 +    noteLabelWithoutStop();
++    cachedNoteLabelIsMarked();
      publisherCapabilitiesRoundTrip();
      engineAndResources();
      cachedFictionBook();
