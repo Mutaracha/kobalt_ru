@@ -81,7 +81,7 @@
      static const QSet<QString> tags{ "title", "subtitle", "epigraph", "poem", "stanza", "v",
                                       "text-author", "date" };
      return tags.contains(name);
-@@ -60,32 +68,110 @@ void fb2::bindLanguage(ldomNode *root, const QString &language)
+@@ -60,32 +68,111 @@ void fb2::bindLanguage(ldomNode *root, const QString &language)
      }
  }
  
@@ -143,12 +143,13 @@
 +        const auto trimmed = qstring(text->getText()).trimmed();
 +        if (trimmed.isEmpty() || !trimmed.startsWith(number))
 +            return;
-+        // Drop the punctuation the number carried and keep the rest of the run.
-+        const auto rest = trimmed.mid(number.size());
-+        if (!rest.isEmpty() && rest != trimmed)
++        // Drop the punctuation the number carried. Whatever follows it in the
++        // same run is real note text and stays after the raised number.
++        auto rest = trimmed.mid(number.size());
++        while (!rest.isEmpty() && QStringLiteral(".,;:)]}-\u2013\u2014").contains(rest.front()))
++            rest.remove(0, 1);
++        if (trimmed != number || !rest.isEmpty())
 +            text->setText(cre(number + rest));
-+        else if (trimmed != number)
-+            text->setText(cre(number));
 +        run->setAttributeValue(
 +                0, node->getDocument()->getAttrNameIndex("data-kobalt-note-label"), U"1");
 +        return;
@@ -208,7 +209,7 @@
      }
  }
  
-@@ -246,7 +332,7 @@ namespace kobalt {
+@@ -246,7 +333,7 @@ namespace kobalt {
  ldomNode *EngineDocument::fb2MainBody() const
  {
      if (!fb2Document_ || !engine_) return nullptr;
@@ -217,7 +218,7 @@
      ldomNode *result = nullptr;
      QVector<ldomNode *> pending{engine_->getDocument()->getRootNode()};
      while (!pending.isEmpty()) {
-@@ -254,8 +340,7 @@ ldomNode *EngineDocument::fb2MainBody() const
+@@ -254,8 +341,7 @@ ldomNode *EngineDocument::fb2MainBody() const
          if (!node || !node->isElement()) continue;
          if (node->isNodeName("body") && node->getParentNode()
                  && node->getParentNode()->isNodeName("FictionBook")) {
