@@ -48,7 +48,7 @@
       "id": "036-suspend-decision-diagnostics",
       "path": "platforms/beta11/patches/036-suspend-decision-diagnostics.patch",
       "status": "prepared",
-      "sha256": "46ab47381a6b73e548e4348e099ca71848173954e5a2287648ce21c808a5702d",
+      "sha256": "ccf70baaeaa1f168c94c90b7f0aee6457c5ae605a5a3fed784669f399c65b144",
       "scope": "Diagnostics only: record every suspend gate decision with engine counters, Nickel's own answer, and whether the suspend write asked the gate. No behaviour change.",
       "validation": "desktop platform/model regressions; device re-check for background count"
     },

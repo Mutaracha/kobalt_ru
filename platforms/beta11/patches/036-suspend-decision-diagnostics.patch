@@ -25,7 +25,7 @@ diff --git a/src/engine/engine_activity.h b/src/engine/engine_activity.h
 diff --git a/platforms/kobo/common/native_lifecycle.cpp b/platforms/kobo/common/native_lifecycle.cpp
 --- a/platforms/kobo/common/native_lifecycle.cpp
 +++ b/platforms/kobo/common/native_lifecycle.cpp
-@@ -344,7 +344,15 @@
+@@ -344,7 +344,16 @@
  
  extern "C" __attribute__((visibility("default"))) bool kobalt_can_suspend(void *manager)
  {
@@ -37,12 +37,13 @@ diff --git a/platforms/kobo/common/native_lifecycle.cpp b/platforms/kobo/common/
 +    const bool nickel = nativeCanSuspend(manager);
 +    const bool kobalt = NativeLifecycle::canSuspend();
 +    if (diagnosticsActive())
-+        diagnostic("can-suspend-answer", { { "nickel", nickel }, { "kobalt", kobalt } }, false);
++        diagnostic("can-suspend-answer", qt::object({ { "nickel", nickel }, { "kobalt", kobalt } }),
++                   false);
 +    return nickel && kobalt;
  }
  
  extern "C" __attribute__((visibility("default"))) void kobalt_usb_connect(void *manager)
-@@ -535,22 +543,69 @@
+@@ -535,22 +544,69 @@
      // Active storage work must finish before standby. Only low battery
      // requests a new reading save here; ordinary activity can stay in memory.
      // An opening book also keeps the device awake between its engine jobs.
@@ -99,12 +100,12 @@ diff --git a/platforms/kobo/common/native_lifecycle.cpp b/platforms/kobo/common/
 +    if (!diagnosticsActive())
 +        return;
 +    const auto state = engineActivity().state();
-+    QJsonObject fields{ { "reason", QString::fromLatin1(reason) },
-+                        { "allowed", allowed },
-+                        { "engine_active", double(state.active) },
-+                        { "engine_parked", double(state.parked) },
-+                        { "drains", double(state.drains) },
-+                        { "engine_paused", state.paused } };
++    auto fields = qt::object({ { "reason", QString::fromLatin1(reason) },
++                               { "allowed", allowed },
++                               { "engine_active", double(state.active) },
++                               { "engine_parked", double(state.parked) },
++                               { "drains", double(state.drains) },
++                               { "engine_paused", state.paused } });
 +    if (active) {
 +        fields["asleep"] = active->asleep;
 +        fields["draining"] = active->draining;
