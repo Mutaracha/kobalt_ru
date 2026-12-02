@@ -48,7 +48,7 @@
      static const QSet<QString> tags{ "title", "subtitle", "epigraph", "poem", "stanza", "v",
                                       "text-author", "date" };
      return tags.contains(name);
-@@ -60,23 +66,43 @@
+@@ -60,23 +66,44 @@
      }
  }
  
@@ -57,7 +57,8 @@
 +lString32 leadingLabel(ldomNode *node)
 +{
 +    lString32 label;
-+    for (auto *child = node->getFirstChild(); child; child = child->getNextSibling()) {
++    for (int i = 0; i < node->getChildCount(); ++i) {
++        auto *child = node->getChildNode(i);
 +        if (child->isText())
 +            label += child->getText();
 +        else if (!label.empty())
@@ -99,7 +100,7 @@
              if (number.size() >= 3 && ((number.startsWith('[') && number.endsWith(']'))
                      || (number.startsWith('(') && number.endsWith(')'))))
                  number = number.mid(1, number.size() - 2).trimmed();
-@@ -246,7 +272,7 @@
+@@ -246,7 +273,7 @@
  ldomNode *EngineDocument::fb2MainBody() const
  {
      if (!fb2Document_ || !engine_) return nullptr;
@@ -108,7 +109,7 @@
      ldomNode *result = nullptr;
      QVector<ldomNode *> pending{engine_->getDocument()->getRootNode()};
      while (!pending.isEmpty()) {
-@@ -254,8 +280,7 @@
+@@ -254,8 +281,7 @@
          if (!node || !node->isElement()) continue;
          if (node->isNodeName("body") && node->getParentNode()
                  && node->getParentNode()->isNodeName("FictionBook")) {
