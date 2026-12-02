@@ -26,7 +26,15 @@
          el_h1,      el_h2,         el_h3,      el_h4,    el_h5,     el_h6,     el_header,
 --- a/src/engine/blaze/adapter/reader_fb2.cpp
 +++ b/src/engine/blaze/adapter/reader_fb2.cpp
-@@ -18,7 +18,7 @@
+@@ -2,6 +2,7 @@
+ #include "reader_fb2.h"
+ #include "column_view.h"
+ #include "support/strings.h"
++#include "engine/engine_activity.h"
+ #include <lvdocview.h>
+ #include <QXmlStreamWriter>
+ #include <algorithm>
+@@ -18,7 +19,7 @@
  }
  } // namespace
  
@@ -35,7 +43,7 @@
  {
      const auto name = qstring(node->getNodeName());
      if (name == "body") {
-@@ -26,6 +26,12 @@
+@@ -26,6 +27,12 @@
          if (kind == "notes" || kind == "comments")
              return true;
      }
@@ -48,59 +56,95 @@
      static const QSet<QString> tags{ "title", "subtitle", "epigraph", "poem", "stanza", "v",
                                       "text-author", "date" };
      return tags.contains(name);
-@@ -60,23 +66,44 @@
+@@ -60,32 +67,71 @@
      }
  }
  
-+// The label of a note paragraph: its text up to the first element, as in
-+// <p><strong>1.</strong>Text</p>, whose label is the number alone.
++// The number that introduces a note paragraph. Some editions write it as the
++// first run of text, <p>1. Text</p>; more often the label is a leading run of
++// emphasis, <p><strong>1.</strong>Text</p>. Both forms are read here, and the
++// caller keeps the mark only when the run is a number.
 +lString32 leadingLabel(ldomNode *node)
 +{
-+    lString32 label;
 +    for (int i = 0; i < node->getChildCount(); ++i) {
 +        auto *child = node->getChildNode(i);
-+        if (child->isText())
-+            label += child->getText();
-+        else if (!label.empty())
-+            break;
++        auto run = child->getText();
++        if (child->isText() || child->getNodeId() == el_strong || child->getNodeId() == el_b
++            || child->getNodeId() == el_em || child->getNodeId() == el_i
++            || child->getNodeId() == el_span) {
++            if (!run.trimmed().empty())
++                return run;
++            continue;
++        }
++        break;
 +    }
-+    return label;
++    return lString32();
++}
++
++// A note label is the number of the note, written as "1", "[1]" or "1.".
++lString32 noteNumber(lString32 label)
++{
++    auto number = label.trimmed();
++    if (number.size() >= 3 && ((number.startsWith('[') && number.endsWith(']'))
++            || (number.startsWith('(') && number.endsWith(')'))))
++        number = number.mid(1, number.size() - 2).trimmed();
++    while (!number.empty() && (number.lastChar() == '.' || number.lastChar() == ')'
++            || number.lastChar() == ','))
++        number = number.substr(0, number.length() - 1).trimmed();
++    return number;
 +}
 +
  void fb2::markNumericNoteTitles(ldomNode *root)
  {
      if (!root) return;
-     const auto marker = root->getDocument()->getAttrNameIndex("data-kobalt-note-number");
-+    const auto hint = root->getDocument()->getAttrNameIndex("data-kobalt-note");
-     QVector<QPair<ldomNode *, bool>> pending{ { root, false } };
+-    const auto marker = root->getDocument()->getAttrNameIndex("data-kobalt-note-number");
+-    QVector<QPair<ldomNode *, bool>> pending{ { root, false } };
++    auto *document = root->getDocument();
++    const auto marker = document->getAttrNameIndex("data-kobalt-note-number");
++    const auto note = document->getAttrNameIndex("data-kobalt-page-note");
++    // The notes are marked for the in-page flow by now, so the labels are read
++    // from those marks: a labelled note is the block that flow draws, and no
++    // name the publication chose for its note body takes part.
++    QVector<ldomNode *> pending{ root };
      while (!pending.isEmpty()) {
-         const auto entry = pending.takeLast();
-         auto *node = entry.first;
+-        const auto entry = pending.takeLast();
+-        auto *node = entry.first;
++        engineActivity().checkpoint();
++        auto *node = pending.takeLast();
          if (!node || !node->isElement()) continue;
 -        bool notes = entry.second;
 -        if (node->isNodeName("body")) {
 -            const auto name = node->getAttributeValue("name");
 -            notes = name == U"notes" || name == U"comments";
 -        }
-+        // The note regions are marked, so this asks for the same mark the
-+        // in-page flow uses instead of a body name that the publication chose.
-+        const bool notes = entry.second || node->getAttributeValue(hint) == U"never";
-+        // A numeric label introduces a note. Upstream books put it in a title;
-+        // many editions label each note paragraph instead, as
-+        // <p id="footnote1"><strong>1.</strong>Text</p>. In both cases the
-+        // number belongs on the note's first line, raised as its label.
++        if (node->hasAttribute(marker))
++            node->setAttributeValue(0, marker, U"");
          auto *parent = node->getUnboxedParent();
 -        if (notes && node->isNodeName("title") && parent && parent->isNodeName("section")) {
 -            auto number = qstring(node->getText()).trimmed();
+-            if (number.size() >= 3 && ((number.startsWith('[') && number.endsWith(']'))
+-                    || (number.startsWith('(') && number.endsWith(')'))))
+-                number = number.mid(1, number.size() - 2).trimmed();
 +        const bool title = node->isNodeName("title");
-+        const bool paragraph = (node->isNodeName("p") || node->isNodeName("v"))
-+                && !node->getAttributeValue("id").empty();
-+        if (notes && parent && (title ? parent->isNodeName("section") : paragraph)) {
-+            auto number = qstring(title ? node->getText() : leadingLabel(node)).trimmed();
-             if (number.size() >= 3 && ((number.startsWith('[') && number.endsWith(']'))
-                     || (number.startsWith('(') && number.endsWith(')'))))
-                 number = number.mid(1, number.size() - 2).trimmed();
-@@ -246,7 +273,7 @@
++        // A section keeps its label in a title, and a note that shares one
++        // section with the others is labelled in its own paragraph.
++        const bool labelled = title ? (parent && !parent->getAttributeValue(note).empty())
++                                    : !node->getAttributeValue(note).empty();
++        if (labelled) {
++            const auto number = noteNumber(title ? node->getText() : leadingLabel(node));
+             const bool numeric = !number.isEmpty() && number.size() <= 16
+                     && std::all_of(number.cbegin(), number.cend(), [](QChar c) { return c.isDigit(); });
+-            node->setAttributeValue(0, marker, numeric ? U"1" : U"");
++            if (numeric)
++                node->setAttributeValue(0, marker, U"1");
+         }
+         for (int i = node->getChildCount() - 1; i >= 0; --i)
+-            pending.append({ node->getChildNode(i), notes });
++            pending.append(node->getChildNode(i));
+     }
+ }
+ 
+@@ -246,7 +292,7 @@
  ldomNode *EngineDocument::fb2MainBody() const
  {
      if (!fb2Document_ || !engine_) return nullptr;
@@ -109,7 +153,7 @@
      ldomNode *result = nullptr;
      QVector<ldomNode *> pending{engine_->getDocument()->getRootNode()};
      while (!pending.isEmpty()) {
-@@ -254,8 +281,7 @@
+@@ -254,8 +300,7 @@
          if (!node || !node->isElement()) continue;
          if (node->isNodeName("body") && node->getParentNode()
                  && node->getParentNode()->isNodeName("FictionBook")) {
@@ -308,7 +352,7 @@
      QVector<ldomNode *> pending{ document->getRootNode() };
      while (!pending.isEmpty()) {
          stopPoint();
-@@ -811,13 +903,54 @@
+@@ -811,13 +903,62 @@
              node->setAttributeValue(0, marker, U"");
              changed = true;
          }
@@ -344,6 +388,14 @@
 +        if (id.empty())
 +            continue;
 +        auto *note = document->getElementById(id.c_str());
++        // The way back out of a note is marked like a note reference, so a
++        // reference that sits in a note never makes the text it returns to a
++        // note in its turn.
++        bool back = false;
++        for (auto *up = reference; up && !back; up = up->getParentNode())
++            back = noteBlock(up);
++        if (back)
++            continue;
 +        while (note && !noteBlock(note))
 +            note = note->getParentNode();
 +        // A body already carries the footnote hint, and marking it would put
@@ -363,7 +415,7 @@
      // Gutenberg sometimes puts several notes in one .footnote container.
      // A labeled backlink starts each note; unlabeled paragraphs continue it.
      for (auto *group : groups) {
-@@ -847,7 +980,7 @@
+@@ -847,7 +988,7 @@
              }
          }
      }
