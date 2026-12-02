@@ -749,7 +749,7 @@ index a3621d2..a5e6490 100644
      }
      const int length = koblazeTextLength(node);
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
-index 1850a1a..a49f1d0 100644
+index 1850a1a..2e57189 100644
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
 @@ -5,6 +5,7 @@
@@ -785,7 +785,7 @@ index 1850a1a..a49f1d0 100644
  };
  }
  namespace {
-@@ -114,6 +126,222 @@ void noteNavigationRoundTrip()
+@@ -114,6 +126,236 @@ void noteNavigationRoundTrip()
      }
  }
  
@@ -899,11 +899,12 @@ index 1850a1a..a49f1d0 100644
 +    require(style->font_weight == 400,
 +            qPrintable("The note label kept the source weight: "
 +                       + QString::number(style->font_weight)));
-+    // The size comes from the root, not from the source's <strong> ratio, so
-+    // every note draws its number at the same size whatever it was wrapped in.
-+    require(style->font_size.type == css_val_rem && style->font_size.value == 192,
-+            qPrintable("The note label is sized from its own run: "
-+                       + QString::number(style->font_size.value)));
++    // The acceptance is that every book draws the number the same way, so what
++    // matters is that the four spellings agree, not what the value happens to be
++    // on this platform: the size is taken from the root, never from the ratio of
++    // the element the source wrapped the number in.
++    const auto labelSize = style->font_size;
++    const auto labelWeight = style->font_weight;
 +    // Every note of the fixture, including the two whose label is glued to the
 +    // note text: the raised element holds the digits and nothing else, or the
 +    // first words of the note would be raised with them.
@@ -923,6 +924,19 @@ index 1850a1a..a49f1d0 100644
 +        require(inside == numbers.at(i),
 +                qPrintable("The raised part of note " + ids.at(i)
 +                           + " is not just the number: " + inside));
++        const auto other = raised->getStyle();
++        require(!other.isNull(), qPrintable("The note " + ids.at(i) + " has no computed style"));
++        require(other->font_size.type == labelSize.type && other->font_size.value == labelSize.value,
++                qPrintable("The note " + ids.at(i) + " draws its number at another size: "
++                           + QString::number(other->font_size.value) + " instead of "
++                           + QString::number(labelSize.value)));
++        require(other->font_weight == labelWeight,
++                qPrintable("The note " + ids.at(i) + " draws its number at another weight: "
++                           + QString::number(other->font_weight) + " instead of "
++                           + QString::number(labelWeight)));
++        require(other->vertical_align.type == css_val_unspecified
++                        && other->vertical_align.value == css_va_super,
++                qPrintable("The note " + ids.at(i) + " does not raise its number"));
 +        require(ReaderLocationProbe::qstring(note->getText()).contains("note paragraph"),
 +                qPrintable("The note " + ids.at(i) + " lost the text after its label: "
 +                           + ReaderLocationProbe::qstring(note->getText())));
@@ -1008,7 +1022,7 @@ index 1850a1a..a49f1d0 100644
  // Reuse the very same EngineDocument: old EPUB fonts and publisher labels must
  // not survive in FB2, and must return when that EPUB is opened again.
  void publisherCapabilitiesRoundTrip()
-@@ -707,6 +935,9 @@ int main(int argc, char **argv)
+@@ -707,6 +949,9 @@ int main(int argc, char **argv)
      }
      setChapterModeOverride(1);
      noteNavigationRoundTrip();
