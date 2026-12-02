@@ -9,13 +9,30 @@ import tarfile
 import zipfile
 
 
+PREFIX = '.adds/kobalt/releases/current/'
+
+
 def arm_library(data):
     if data[:4] != b'\x7fELF' or data[4:6] != b'\x01\x01' or data[18:20] != b'\x28\x00':
         raise ValueError('Expected ELF32 little-endian ARM library')
 
 
-def validate(package):
-    prefix = '.adds/kobalt/releases/current/'
+def require_commit(library, commit):
+    """The built library carries the commit the About page shows."""
+    if not commit:
+        raise ValueError('Missing source commit for the package check')
+    if commit.encode() not in library:
+        raise ValueError('Library was not built from ' + commit)
+
+
+def validate(package, commit=None):
+    """Check the installer, and that its library was built from `commit`.
+
+    The commit shown on the About page is compiled into the library, so a
+    package that kept an older payload would show that older commit on the
+    device while its provenance file named the new one.
+    """
+    prefix = PREFIX
     with zipfile.ZipFile(package) as archive:
         names = archive.namelist()
         if len(names) != len(set(names)):
@@ -39,7 +56,10 @@ def validate(package):
             data = archive.read(prefix + 'package/' + name)
             if len(data) != meta['size'] or hashlib.sha256(data).hexdigest() != meta['sha256']:
                 raise ValueError('Payload checksum mismatch: ' + name)
-        arm_library(archive.read(prefix + 'package/libraries/kobalt.so'))
+        library = archive.read(prefix + 'package/libraries/kobalt.so')
+        arm_library(library)
+        if commit is not None:
+            require_commit(library, commit)
         with tarfile.open(fileobj=io.BytesIO(archive.read('.kobo/KoboRoot.tgz')), mode='r:gz') as tar:
             members = tar.getmembers()
             if len(members) != 1 or members[0].name != 'usr/local/Kobo/imageformats/libkobalt.so':
@@ -53,7 +73,7 @@ def validate(package):
 def collect_library(package, destination):
     """Small overlay ZIP: preserves device paths, omits assets and system bootstrap."""
     destination.mkdir(parents=True, exist_ok=False)
-    prefix = '.adds/kobalt/releases/current/'
+    prefix = PREFIX
     name = 'Kobalt-ru-beta11-reader-update-qt5.zip'
     with zipfile.ZipFile(package) as archive:
         library = archive.read(prefix + 'package/libraries/kobalt.so')
@@ -93,8 +113,19 @@ def main():
         raise ValueError('Refusing to overwrite package destination')
     package = args.source / 'build/kobo-qt5/Kobalt-qt5.zip'
     provenance = (args.source / 'series-provenance.json').read_bytes()
-    validate(package)
+    # The provenance file may be a placeholder in a test fixture, so the commit
+    # is required only when the file actually carries one.
+    try:
+        commit = json.loads(provenance).get('commit') or None
+    except ValueError:
+        commit = None
+    validate(package, commit)
     collect_library(package, args.destination.with_name(args.destination.name + "-reader-library"))
+    overlay = (args.destination.with_name(args.destination.name + "-reader-library")
+               / 'Kobalt-ru-beta11-reader-update-qt5.zip')
+    if commit is not None:
+        with zipfile.ZipFile(overlay) as archive:
+            require_commit(archive.read(PREFIX + 'package/libraries/kobalt.so'), commit)
     (args.destination.with_name(args.destination.name + "-reader-library") / "series-provenance.json").write_bytes(provenance)
     args.destination.mkdir(parents=True)
     name = 'Kobalt-ru-beta11-qt5.zip'

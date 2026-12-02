@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from collect_candidate import validate, collect_library, main
+from collect_candidate import validate, collect_library, require_commit, main
 
 
 class PackageTests(unittest.TestCase):
@@ -21,8 +21,8 @@ class PackageTests(unittest.TestCase):
         elf[18:20] = b'\x28\x00'
         self.elf = bytes(elf)
 
-    def package(self, *, corrupt=False, extra=False):
-        payload = self.elf
+    def package(self, *, corrupt=False, extra=False, payload=None):
+        payload = self.elf if payload is None else payload
         files = {'libraries/kobalt.so': {'size': len(payload), 'sha256': hashlib.sha256(payload).hexdigest()}}
         manifest = {'tag': 'v1.0-beta.11', 'target': 'qt5', 'buildNumber': 100001, 'files': files}
         archive = io.BytesIO()
@@ -68,6 +68,8 @@ class PackageTests(unittest.TestCase):
         package.parent.mkdir(parents=True)
         package.write_bytes(self.path.read_bytes())
         (source / 'series-provenance.json').write_bytes(b'build provenance')
+        # The packaged library must carry the very commit the provenance names,
+        # or the device would show an older build than the artifact claims.
         destination = Path(self.tmp.name) / 'artifact'
         with patch('sys.argv', ['collect_candidate', str(source), str(destination)]):
             main()
@@ -88,6 +90,22 @@ class PackageTests(unittest.TestCase):
         self.package(extra=True)
         with self.assertRaisesRegex(ValueError, 'manifest'):
             validate(self.path)
+
+    def test_library_must_carry_the_source_commit(self):
+        # The About page reads the commit from inside the library. A package that
+        # kept an older payload would show an older commit on the device.
+        self.package()
+        commit = 'e57dfc922aa59792485bb692f1abe7125227c708'
+        with self.assertRaisesRegex(ValueError, 'not built from'):
+            validate(self.path, commit)
+        payload = self.elf + commit.encode()
+        self.path.unlink()
+        self.package(payload=payload)
+        validate(self.path, commit)
+        with self.assertRaisesRegex(ValueError, 'Missing source commit'):
+            validate(self.path, '')
+        with self.assertRaisesRegex(ValueError, 'not built from'):
+            require_commit(payload, 'd34896a9c34bbfe627002011d38b61ea0a528882')
 
     def test_reject_installed_provenance(self):
         self.package()

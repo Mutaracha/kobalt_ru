@@ -275,17 +275,17 @@
      -cr-hint: late;
      -cr-only-if: inside-inpage-footnote;
      display: inline !important;
-@@ -38,12 +30,22 @@ body[name="comments"] section > title[data-kobalt-note-number="1"] p {
+@@ -38,8 +30,22 @@ body[name="comments"] section > title[data-kobalt-note-number="1"] p {
      font-size: 0.75em !important;
      font-weight: normal !important;
  }
 -body[name="notes"] section > title[data-kobalt-note-number="1"] p:after,
 -body[name="comments"] section > title[data-kobalt-note-number="1"] p:after {
 +section > title[data-kobalt-note-number="1"] p:after {
-     -cr-hint: late;
-     -cr-only-if: inside-inpage-footnote;
-     content: "\00a0";
- }
++    -cr-hint: late;
++    -cr-only-if: inside-inpage-footnote;
++    content: "\00a0";
++}
 +/* A note that is labelled in its own paragraph draws its number raised above
 +   the note text, in the note's own weight and size. The mark names the run that
 +   holds the number: the source writes either <strong> or <em> there. */
@@ -295,11 +295,11 @@
 +    vertical-align: super !important;
 +    font-size: 0.75em !important;
 +    font-weight: normal !important;
-+    margin-right: 0.35em;
 +}
- )css";
- }
- } // namespace kobalt::forkstyles
++[data-kobalt-note-label="1"]:after {
+     -cr-hint: late;
+     -cr-only-if: inside-inpage-footnote;
+     content: "\00a0";
 --- a/src/engine/blaze/adapter/reader_fork_styles.h
 +++ b/src/engine/blaze/adapter/reader_fork_styles.h
 @@ -4,7 +4,6 @@ namespace kobalt::forkstyles {
