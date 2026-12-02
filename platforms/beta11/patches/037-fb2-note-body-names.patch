@@ -26,15 +26,17 @@
          el_h1,      el_h2,         el_h3,      el_h4,    el_h5,     el_h6,     el_header,
 --- a/src/engine/blaze/adapter/reader_fb2.cpp
 +++ b/src/engine/blaze/adapter/reader_fb2.cpp
-@@ -2,6 +2,7 @@
+@@ -2,7 +2,9 @@
  #include "reader_fb2.h"
  #include "column_view.h"
  #include "support/strings.h"
 +#include "engine/engine_activity.h"
  #include <lvdocview.h>
++#include <fb2def.h>
  #include <QXmlStreamWriter>
  #include <algorithm>
-@@ -18,7 +19,7 @@
+ #include <functional>
+@@ -18,7 +20,7 @@
  }
  } // namespace
  
@@ -43,7 +45,7 @@
  {
      const auto name = qstring(node->getNodeName());
      if (name == "body") {
-@@ -26,6 +27,12 @@
+@@ -26,6 +28,12 @@
          if (kind == "notes" || kind == "comments")
              return true;
      }
@@ -56,7 +58,7 @@
      static const QSet<QString> tags{ "title", "subtitle", "epigraph", "poem", "stanza", "v",
                                       "text-author", "date" };
      return tags.contains(name);
-@@ -60,32 +67,71 @@
+@@ -60,32 +68,71 @@
      }
  }
  
@@ -144,7 +146,7 @@
      }
  }
  
-@@ -246,7 +292,7 @@
+@@ -246,7 +293,7 @@
  ldomNode *EngineDocument::fb2MainBody() const
  {
      if (!fb2Document_ || !engine_) return nullptr;
@@ -153,7 +155,7 @@
      ldomNode *result = nullptr;
      QVector<ldomNode *> pending{engine_->getDocument()->getRootNode()};
      while (!pending.isEmpty()) {
-@@ -254,8 +300,7 @@
+@@ -254,8 +301,7 @@
          if (!node || !node->isElement()) continue;
          if (node->isNodeName("body") && node->getParentNode()
                  && node->getParentNode()->isNodeName("FictionBook")) {
