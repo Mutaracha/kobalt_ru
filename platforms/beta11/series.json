@@ -56,7 +56,7 @@
       "id": "037-fb2-note-body-names",
       "path": "platforms/beta11/patches/037-fb2-note-body-names.patch",
       "status": "prepared",
-      "sha256": "ac54ed8252e9a8477aad1bd0228fedf901681eea902651f0e86e5e9303e25523",
+      "sha256": "97b1bdf2f3439b2320d79829c7a1a348809d05de6125d4b27899e19c1fe490fb",
       "scope": "Notes are found the way the link handler finds them: a note is the block a marked reference points at, and the body that holds notes is marked once the reference walk marks its blocks. No publication body name takes part, so a book that names its notes body freely still draws its notes under the page that refers to them, and the text body is never taken for a note region.",
       "validation": "desktop model/platform CI; device re-check with the FB2-034 example book"
     },
