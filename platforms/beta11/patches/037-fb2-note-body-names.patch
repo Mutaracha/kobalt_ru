@@ -752,7 +752,7 @@ index a3621d2..a5e6490 100644
      }
      const int length = koblazeTextLength(node);
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
-index 1850a1a..39ccfb2 100644
+index 1850a1a..75b88d2 100644
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
 @@ -5,6 +5,7 @@
@@ -763,17 +763,18 @@ index 1850a1a..39ccfb2 100644
  #include "publication/local_resources.h"
  #include "publication/publication.h"
  #include "support/qt_compat.h"
-@@ -13,6 +14,9 @@
+@@ -13,6 +14,10 @@
  #include <QTemporaryDir>
  #include <QDir>
  #include <QJsonDocument>
 +#include <QStringList>
 +#include "engine/blaze/adapter/column_view.h"
++#include <lvrend.h>
 +#include <lvtinydom.h>
  
  using namespace kobalt;
  namespace kobalt {
-@@ -21,6 +25,14 @@ struct ReaderLocationProbe {
+@@ -21,6 +26,14 @@ struct ReaderLocationProbe {
      {
          return document.visiblePages_ > 0 ? document.visiblePages_ : document.pages();
      }
@@ -788,7 +789,7 @@ index 1850a1a..39ccfb2 100644
  };
  }
  namespace {
-@@ -114,6 +126,265 @@ void noteNavigationRoundTrip()
+@@ -114,6 +127,269 @@ void noteNavigationRoundTrip()
      }
  }
  
@@ -924,18 +925,19 @@ index 1850a1a..39ccfb2 100644
 +            qPrintable("The note label kept the source weight: "
 +                       + QString::number(style->font_weight)));
 +    // Smaller than the note text around it: the number is a mark, not a word.
-+    const auto rootStyle = dom->getRootNode()->getStyle();
-+    require(!rootStyle.isNull(), "The FB2 note fixture has no root style");
-+    require(style->font_size.type == rootStyle->font_size.type
-+                    && style->font_size.value < rootStyle->font_size.value,
-+            qPrintable("The note label is not smaller than the note text: "
-+                       + QString::number(style->font_size.value) + " against "
-+                       + QString::number(rootStyle->font_size.value)));
++    // Both values are resolved in pixels, because the rule states the size in rem
++    // and a declared value cannot be compared with a px one.
++    const auto labelPx = lengthToPx(label, style->font_size, 0, 0);
++    const auto rootPx = lengthToPx(label, css_length_t(css_val_rem, 256), 0, 0);
++    require(labelPx > 0 && rootPx > 0, "The note label has no size");
++    require(labelPx < rootPx,
++            qPrintable("The note label is not smaller than the text: "
++                       + QString::number(labelPx) + "px against "
++                       + QString::number(rootPx) + "px"));
 +    // The acceptance is that every book draws the number the same way, so what
 +    // matters is that the four spellings agree, not what the value happens to be
 +    // on this platform: the size is taken from the root, never from the ratio of
 +    // the element the source wrapped the number in.
-+    const auto labelSize = style->font_size;
 +    const auto labelWeight = style->font_weight;
 +    // Every note of the fixture, including the two whose label is glued to the
 +    // note text: the raised element holds the digits and nothing else, or the
@@ -958,10 +960,13 @@ index 1850a1a..39ccfb2 100644
 +                           + " is not just the number: " + inside));
 +        const auto other = raised->getStyle();
 +        require(!other.isNull(), qPrintable("The note " + ids.at(i) + " has no computed style"));
-+        require(other->font_size.type == labelSize.type && other->font_size.value == labelSize.value,
++        // Compared in pixels: the notes sit in different blocks, and the same rem
++        // resolves to the same pixels while a declared value in different units
++        // would look different without being so.
++        require(lengthToPx(raised, other->font_size, 0, 0) == labelPx,
 +                qPrintable("The note " + ids.at(i) + " draws its number at another size: "
-+                           + QString::number(other->font_size.value) + " instead of "
-+                           + QString::number(labelSize.value)));
++                           + QString::number(lengthToPx(raised, other->font_size, 0, 0))
++                           + "px instead of " + QString::number(labelPx) + "px"));
 +        require(other->font_weight == labelWeight,
 +                qPrintable("The note " + ids.at(i) + " draws its number at another weight: "
 +                           + QString::number(other->font_weight) + " instead of "
@@ -1054,7 +1059,7 @@ index 1850a1a..39ccfb2 100644
  // Reuse the very same EngineDocument: old EPUB fonts and publisher labels must
  // not survive in FB2, and must return when that EPUB is opened again.
  void publisherCapabilitiesRoundTrip()
-@@ -707,6 +978,9 @@ int main(int argc, char **argv)
+@@ -707,6 +983,9 @@ int main(int argc, char **argv)
      }
      setChapterModeOverride(1);
      noteNavigationRoundTrip();
