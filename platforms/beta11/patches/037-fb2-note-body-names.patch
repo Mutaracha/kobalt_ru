@@ -401,7 +401,7 @@ index 3b992db..b863d55 100644
  const char *noteLabelsCss();
  } // namespace kobalt::forkstyles
 diff --git a/src/engine/blaze/adapter/reader_links.cpp b/src/engine/blaze/adapter/reader_links.cpp
-index 9428133..e0bb9dd 100644
+index 9428133..b55b24e 100644
 --- a/src/engine/blaze/adapter/reader_links.cpp
 +++ b/src/engine/blaze/adapter/reader_links.cpp
 @@ -6,6 +6,7 @@
@@ -412,7 +412,7 @@ index 9428133..e0bb9dd 100644
  #include <algorithm>
  #include <QRegularExpression>
  #include <QSet>
-@@ -791,14 +792,85 @@ EngineDocument::PageNoteLayout EngineDocument::pageNoteLayout()
+@@ -791,14 +792,86 @@ EngineDocument::PageNoteLayout EngineDocument::pageNoteLayout()
      return PageNoteLayout::Chapters;
  }
  
@@ -486,8 +486,9 @@ index 9428133..e0bb9dd 100644
  {
      auto *document = engine_->getDocument();
 -    if (document->getProps()->getIntDef("kobalt.page-notes.version", 0) == 1)
-+    // The version is upstream's, and it is read with the value upstream writes:
-+    // when the base raises it, this pass raises with it instead of shadowing it.
++    // The version is upstream's. Any value it writes means the notes are marked,
++    // so this pass reads it as "done" and never puts a number of its own there:
++    // a fork value above the base's would hide the base's next pass.
 +    if (document->getProps()->getIntDef("kobalt.page-notes.version", 0) >= 1)
          return;
      const auto marker = document->getAttrNameIndex("data-kobalt-page-note");
@@ -499,7 +500,7 @@ index 9428133..e0bb9dd 100644
      QVector<ldomNode *> pending{ document->getRootNode() };
      while (!pending.isEmpty()) {
          stopPoint();
-@@ -811,13 +883,92 @@ void EngineDocument::markPageNotes()
+@@ -811,13 +884,92 @@ void EngineDocument::markPageNotes()
              node->setAttributeValue(0, marker, U"");
              changed = true;
          }
@@ -592,7 +593,7 @@ index 9428133..e0bb9dd 100644
      // Gutenberg sometimes puts several notes in one .footnote container.
      // A labeled backlink starts each note; unlabeled paragraphs continue it.
      for (auto *group : groups) {
-@@ -833,8 +984,16 @@ void EngineDocument::markPageNotes()
+@@ -833,8 +985,16 @@ void EngineDocument::markPageNotes()
                  auto *child = children.takeLast();
                  const auto href = child->getAttributeValue("href");
                  if (child->isNodeName("a") && token(child, "class", "label")
@@ -610,7 +611,7 @@ index 9428133..e0bb9dd 100644
                  for (int j = 0; j < child->getChildCount(); ++j)
                      children.append(child->getChildNode(j));
              }
-@@ -847,6 +1006,8 @@ void EngineDocument::markPageNotes()
+@@ -847,6 +1007,8 @@ void EngineDocument::markPageNotes()
              }
          }
      }
