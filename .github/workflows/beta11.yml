@@ -215,6 +215,35 @@ jobs:
           path: build/beta11-device-package-reader-library/
           if-no-files-found: error
           retention-days: 30
+      # The handoff line names the source commit, the full package and the
+      # reader-only overlay, so a device test never has to guess which artifact
+      # to install and whether a full package is required.
+      - name: Device handoff summary
+        if: matrix.sdk == 'qt5'
+        run: |
+          package=build/beta11-device-package/Kobalt-ru-beta11-qt5.zip
+          overlay=build/beta11-device-package-reader-library/Kobalt-ru-beta11-reader-update-qt5.zip
+          python3 - "$package" "$overlay" <<'PYCODE'
+          import hashlib, sys
+          from pathlib import Path
+          for path in sys.argv[1:]:
+              file = Path(path)
+              print(Path(file).name, file.stat().st_size, hashlib.sha256(file.read_bytes()).hexdigest())
+          PYCODE
+          {
+            echo "Source commit: $GITHUB_SHA"
+            echo
+            echo "Full package (install this when the installed resources or bootstrap differ):"
+            echo "  artifact Kobalt-ru-beta11-candidate-qt5-UNVERIFIED"
+            echo "  file     $package"
+            echo
+            echo "Reader library only (same resources and bootstrap already installed):"
+            echo "  artifact Kobalt-ru-beta11-reader-library-qt5"
+            echo "  file     $overlay"
+            echo
+            echo "The overlay holds package/libraries/kobalt.so, manifest.json and version."
+            echo "This change is engine code and style data, both inside kobalt.so."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Save content-addressed dependencies after compilation attempt
         if: always() && steps.dependencies.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
