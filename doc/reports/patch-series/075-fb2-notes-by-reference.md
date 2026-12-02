@@ -37,22 +37,23 @@
 
 ## Проверка
 
-CI46873253414 — все jobs PASS, включая полную сборку linux и qt5 и модельные
-тесты (`chapter mode matches the whole book`, `fb2_engine` с книгой FB2-034).
+CI46873253414 и CI46875713084 — все jobs PASS, включая полную сборку linux и
+qt5 и модельные тесты (`chapter mode matches the whole book`, `fb2_engine` с
+книгой FB2-034).
 `platforms/patch-series` и `platforms/beta11` тесты, аудит совпадает с
 `initial-audit.json` побайтно. Патч 037 пересобран от базы 010–036; проверено,
 что применение всей серии даёт дерево, побайтно равное рабочему.
 
 ## Что устанавливать на устройство
 
-Источник — commit `c8a24a64`, прогон
-[46873253414](https://github.com/Mutaracha/kobalt_ru/actions/runs/46873253414),
+Источник — commit `880728bb`, прогон
+[46875713084](https://github.com/Mutaracha/kobalt_ru/actions/runs/46875713084),
 все jobs PASS.
 
-- [Полный пакет Qt5](https://github.com/Mutaracha/kobalt_ru/actions/runs/46873253414/artifacts/15599389633)
+- [Полный пакет Qt5](https://github.com/Mutaracha/kobalt_ru/actions/runs/46875713084/artifacts/15601270873)
   (`Kobalt-ru-beta11-candidate-qt5-UNVERIFIED`) — нужен, если на устройстве
   установлены другие ресурсы или другой bootstrap.
-- [Только reader library](https://github.com/Mutaracha/kobalt_ru/actions/runs/46873253414/artifacts/15599447394)
+- [Только reader library](https://github.com/Mutaracha/kobalt_ru/actions/runs/46875713084/artifacts/15599803935)
   (`Kobalt-ru-beta11-reader-library-qt5`) — подходит, когда полный пакет этого
   запуска уже установлен: ресурсы и bootstrap не менялись.
 
