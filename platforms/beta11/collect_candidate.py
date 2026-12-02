@@ -70,7 +70,7 @@ def validate(package, commit=None):
             arm_library(tar.extractfile(member).read())
 
 
-def collect_library(package, destination):
+def collect_library(package, destination, commit=None):
     """Small overlay ZIP: preserves device paths, omits assets and system bootstrap."""
     destination.mkdir(parents=True, exist_ok=False)
     prefix = PREFIX
@@ -101,7 +101,10 @@ Bootstrap должен быть совместим с этой сборкой. �
 и заменой файлов. Не заменяйте папку .adds/kobalt целиком. Извлеките и перезапустите Kobo.
 ZIP сам разместит reader, manifest и version по нужным путям.
 Не копируйте reader в /usr/local/Kobo/imageformats и не называйте его libkobalt.so.
-""")
+Проверка после перезапуска: в «О программе» строка коммита должна стать {commit}.
+Если она осталась прежней, установка не применилась: этот ZIP грузится только из
+releases/current, а при старой раскладке без него нужен полный пакет.
+""".format(commit=commit or 'новой'))
 
 
 def main():
@@ -120,7 +123,8 @@ def main():
     except ValueError:
         commit = None
     validate(package, commit)
-    collect_library(package, args.destination.with_name(args.destination.name + "-reader-library"))
+    collect_library(package, args.destination.with_name(args.destination.name + "-reader-library"),
+                    commit)
     overlay = (args.destination.with_name(args.destination.name + "-reader-library")
                / 'Kobalt-ru-beta11-reader-update-qt5.zip')
     if commit is not None:

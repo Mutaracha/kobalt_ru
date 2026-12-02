@@ -61,6 +61,21 @@ class PackageTests(unittest.TestCase):
         self.assertIn(hashlib.sha256(self.elf).hexdigest(), (destination / 'SHA256SUMS').read_text())
         self.assertFalse((destination / 'libkobalt.so').exists())
 
+    def test_overlay_readme_names_the_commit(self):
+        # The device check is the commit line in "About". The overlay README has
+        # to name the commit to expect, or a stale install looks successful.
+        self.package()
+        commit = 'e57dfc922aa59792485bb692f1abe7125227c708'
+        destination = Path(self.tmp.name) / 'reader'
+        collect_library(self.path, destination, commit)
+        readme = (destination / 'README-RU.txt').read_text()
+        self.assertIn(commit, readme)
+        self.assertIn('О программе', readme)
+        # Without a commit the README still explains what to look for.
+        other = Path(self.tmp.name) / 'reader-plain'
+        collect_library(self.path, other)
+        self.assertIn('О программе', (other / 'README-RU.txt').read_text())
+
     def test_provenance_only_in_outer_build_artifacts(self):
         self.package()
         source = Path(self.tmp.name) / 'source'
