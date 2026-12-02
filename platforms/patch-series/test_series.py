@@ -151,11 +151,20 @@ class SeriesTests(unittest.TestCase):
 
     def test_compile_workflow_shell_syntax(self):
         workflow = (ROOT / '.github/workflows/patch-series.yml').read_text()
+        # The compile step is the one whose shell this test guards; the gate
+        # below it runs before anything is built and is checked on its own.
+        compile_step = workflow.split(
+            '      - name: Compile complete ordered series (hardware unverified)', 1)[1]
         marker = '          set -euo pipefail\n'
-        self.assertEqual(workflow.count(marker), 1)
-        script = marker + workflow.split(marker, 1)[1].split('\n      - name:', 1)[0]
+        self.assertIn(marker, compile_step)
+        script = marker + compile_step.split(marker, 1)[1].split('\n      - name:', 1)[0]
         script = '\n'.join(line[10:] for line in script.splitlines())
         result = subprocess.run(['bash', '-n'], input=script, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        gate = workflow.split('      - name: Test whether the commit only adds files', 1)[1]
+        gate = gate.split('        run: |\n', 1)[1].split('\n      - name:', 1)[0]
+        gate = '\n'.join(line[10:] for line in gate.splitlines())
+        result = subprocess.run(['bash', '-n'], input=gate, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('--no-tests=error', script)
         self.assertIn('package.py collect build/prepared-prefix', workflow)
