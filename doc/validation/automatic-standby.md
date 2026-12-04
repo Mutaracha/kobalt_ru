@@ -1,5 +1,10 @@
 # Device validation: automatic standby versus requested sleep
 
+Current task: closed by explicit user confirmation after source53cd563b test;
+the issue no longer reproduces. These instructions are retained for future
+regression investigations, not an outstanding mandatory rerun. See the current
+plan and the report's acceptance addendum.
+
 Keep the two cases separate. Compilation is not device acceptance.
 
 ## Automatic path (current target)
