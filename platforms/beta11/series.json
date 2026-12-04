@@ -77,6 +77,14 @@
       "validation": "native/Qt5 CI pending; device slow-reopen retest required"
     },
     {
+      "id": "057-fb2-index-memo",
+      "path": "platforms/beta11/patches/057-fb2-index-memo.patch",
+      "status": "prepared",
+      "sha256": "00b8dd2abe2acf6f958d1987665d9941590989eb96ee5ab9cab5e68aab8577e5",
+      "scope": "One bounded process-local binary metadata memo, full source SHA verification on every reuse, independent lease/file/cache per access; no persistent schema or EPUB changes.",
+      "validation": "native/Qt5 CI pending; device timing required"
+    },
+    {
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",

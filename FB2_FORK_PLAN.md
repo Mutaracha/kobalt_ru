@@ -57,8 +57,14 @@ Device03ed6e6: saved=true (2/1ms), оба завершённых открыти�
 layout принят. Total72196/62501ms; первое включает interrupted attempt и не cold.
 Повтор: ~37.7s resource/index +11.2s inspect, pagination11ms.
 [Разбор и границы принятия](doc/reports/beta11-fb2-device-03ed6e6.md).
-Следующий шаг: устранить повторные full inspect/index scans без ослабления
-source identity/revocation, затем повторить замер оригинала на устройстве.
+in progress:057 сохраняет один bounded metadata-index (2MiB accounting) в процессе;
+новый доступ всегда с новым lease/file и full-byte SHA проверкой перед reuse.
+Старые revoked/cancelled потоки не оживают. Cold/restart без ускорения;
+повторные Publication inspections ещё не убраны. Локально11-layer parity +19/6 PASS.
+Native/Qt5 CI pending, device timing pending.
+[Механизм и проверки](doc/reports/beta11-fb2-index-memo.md).
+Следующий шаг: native/Qt5 и original cold/warm probe, затем замер на устройстве;
+после него решить следующий этап устранения лишних полных проходов.
 Остальные картинки/TOC navigation/exact saved position/cancel — ещё не приняты.
 Старые unrelated crashes рассмотрены [отдельно](doc/reports/beta11-separate-crashes-3460536.md);
 не смешивать их с текущим тестом, принятые сноски/сон не возвращать в pending.
