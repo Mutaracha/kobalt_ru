@@ -19,11 +19,26 @@ SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный ups
 |---|---|
 | FB2 нижние сноски: индекс, текст, inline и отступ | **done / device accepted**. Пользователь проверил три прежних примера и подтвердил работу. Реализация100079: текст0.64rem, индекс0.512rem, CSS-отступ; EPUB не менялся, новая версия кэша не вводилась. [Разбор и приёмка](doc/reports/beta11-device-046b3aac-review.md). |
 | Автоматический standby при длительной работе / задержка full count | **done / no longer reproduces, user confirmed**. В новом прогоне запрос во время Full document получил engine-busy/false, suspend внутри работы отсутствует. Пользователь подтвердил закрытие. Вероятная причина прежнего сбоя — исправленная в Kobrowse потеря запрета Kobalt; причинность не доказана одним прогоном. Ручной сон — отдельный путь. [Доказательства и итог](doc/reports/beta11-automatic-standby-5e0008e.md). |
-| Patch-only, версионный registry, перенос внешних материалов | **done / implementation and scoped CI verified**. Beta11 CI выше; beta10 [CI47335035873](https://github.com/Mutaracha/kobalt_ru/actions/runs/47335035873) SUCCESS на bce11cc0. Старое ожидание CI снято. Оригинальные uploads сохранены под external; пользовательский ZIP53cd563 оставлен по исходному пути. |
+| Patch-only, версионный registry, перенос внешних материалов | **done / implementation and scoped CI verified**. Beta11 CI выше; beta10 [CI47335035873](https://github.com/Mutaracha/kobalt_ru/actions/runs/47335035873) SUCCESS на bce11cc0. Старое ожидание CI снято. Оригинальные uploads сохранены под external; ZIP53cd563 перенесён побайтово в external/reports/53cd563. |
 
-Открытых исправлений в принятом текущем цикле **нет**. Не требовать повторного
+Принятый цикл сносок/сна закрыт. **Новый отдельный дефект:** большая FB2 не открывается. Не требовать повторного
 теста сна/сносок без нового воспроизведения. Кэш ранее закрыт пользователем как
 не воспроизводящийся; полная Monotype Corsiva family отозвана, не pending.
+
+## Новая задача: большая FB2 с изображениями
+
+**B11-LARGE-FB2 — planned / diagnosis.** Пользователь сообщил отказ открытия книги
+из `external/examples/large FB2/`. Семь zip-частей составляют один архив, XML203MiB,
+188 image resources, decoded payload151.9MiB. Потоковый XML/base64 host-анализ
+успешен; открытие в Kobalt и пик RSS ещё не проверены, OOM — только гипотеза.
+Следующий шаг: локализовать стадию отказа и измерить память; затем выбрать узкое
+исправление. Секционная модель не утверждается заранее как решение.
+[Факты, критерии и применимость отложенных оптимизаций](doc/reports/beta11-large-fb2-roadmap.md).
+
+**done / repository policy:** upload-only external/docs не запускают Actions;
+проверка по commit message заменена path allowlists, смешанный code/upload commit
+остаётся проверяемым. Явный workflow_dispatch для проверки fixture сохраняется.
+Правило закреплено в AGENTS; runtime/новая сборка этой правкой не меняются.
 
 ## Незакрытые проверки, не блокирующие принятый цикл
 
@@ -35,8 +50,10 @@ SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный ups
 
 ## Отложенные расширения и наблюдения
 
-- **deferred:** saved-middle ускорение, секционная FB2-модель, дополнительный prefix
-  tuning — только с заметным измеренным выигрышем, отдельным scope и согласованием.
+- **deferred / reassess after B11-LARGE-FB2 diagnosis:** saved-middle, секционная
+  FB2-модель и prefix tuning; ленивые binary, bounded image decode/cache и lifetime
+  крупных буферов — новые кандидаты, не начатая реализация.
+  [Применимость и ограничения](doc/reports/beta11-large-fb2-roadmap.md).
 - **deferred:** расширенная corpus/stress/multi-column матрица — по конкретному
   дефекту или новой структуре, а не все сочетания ради формального покрытия.
 - **deferred / needs reproduction:** прежние EPUB-counter и freeze наблюдения.

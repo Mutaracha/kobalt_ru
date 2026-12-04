@@ -15,7 +15,8 @@ Kobalt. Сохраняем это как вероятную причину, не
 
 ## Источники и область
 
-Диагностика: commit5e0008e, `53cd563/diagnostics.zip`. Дополнение:
+Диагностика: `external/reports/53cd563/diagnostics.zip`
+(исходная загрузка commit5e0008e, прежний путь `53cd563/diagnostics.zip`). Дополнение:
 `external/reports/53cd563/sleep-2.log`, оригинал пользовательского вложения.
 Runtime последнего startup:53cd563b48a11aa4d43e90ba0844a20e1868a026,
 build100079, Qt5.2.1. ZIP содержит текущий/предыдущий events и много загрузок,

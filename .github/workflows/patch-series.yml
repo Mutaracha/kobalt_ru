@@ -1,18 +1,20 @@
 name: Ordered patch series
+# Upload-only changes under external/ intentionally do not trigger CI.
+# A mixed commit touching a listed build input still runs; dispatch fixtures explicitly.
 on:
   push:
     paths:
       - 'platforms/patch-series/**'
-      - 'external/examples/**'
       - 'scripts/**'
+      - 'tests/**'
       - 'upstream.lock.json'
       - 'platforms/control-beta10/ru.patch'
       - '.github/workflows/patch-series.yml'
   pull_request:
     paths:
       - 'platforms/patch-series/**'
-      - 'external/examples/**'
       - 'scripts/**'
+      - 'tests/**'
       - 'upstream.lock.json'
       - 'platforms/control-beta10/ru.patch'
       - '.github/workflows/patch-series.yml'
@@ -23,42 +25,7 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  # A hand-added file, such as a book from "Add files via upload", is not a
-  # change to the series. Only such files are ignored here; a commit that also
-  # touches the series, scripts or this workflow still builds.
-  uploaded-files-only:
-    name: Nothing to build for uploaded files
-    runs-on: ubuntu-latest
-    outputs:
-      skip: ${{ steps.check.outputs.skip }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Test whether the commit only adds files
-        id: check
-        env:
-          EVENT: ${{ github.event_name }}
-          MESSAGE: ${{ github.event.head_commit.message }}
-          BASE: ${{ github.event.before }}
-        run: |
-          set -euo pipefail
-          skip=false
-          if [[ "$EVENT" == "push" && "$MESSAGE" == "Add files via upload" ]]; then
-            if [[ "$BASE" =~ ^0+$ ]]; then
-              files=$(git show --name-only --pretty=format: "$GITHUB_SHA")
-            else
-              files=$(git diff --name-only "$BASE" "$GITHUB_SHA")
-            fi
-            build=$(printf '%s\n' "$files" | grep -E '^(src/|platforms/|scripts/|tests/|doc/|assets/|\.github/workflows/)' || true)
-            if [[ -z "$build" ]]; then
-              skip=true
-            fi
-          fi
-          echo "skip=$skip" >> "$GITHUB_OUTPUT"
   check-ready-prefix:
-    needs: uploaded-files-only
-    if: needs.uploaded-files-only.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

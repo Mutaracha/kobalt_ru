@@ -44,6 +44,22 @@ update must be committed and pushed to that branch. Disable the coauthor-injecti
 hook with `git -c core.hooksPath=/dev/null commit ...`; never add agent coauthors.
 Use lowercase release-stage words (`alpha`, `beta`) in commit messages.
 
+## Uploads and automatic Actions
+
+User books, screenshots, logs and diagnostic archives belong under
+`external/examples/` or `external/reports/`. Adding, moving or documenting these
+files alone must not start Actions (not even a classifier job). Keep `external/**`
+and documentation out of automatic push/pull_request build path allowlists.
+Do not infer build intent from the default "Add files via upload" commit message.
+A mixed commit changing code, patches, scripts or workflow inputs must still run
+CI, regardless of its message. Do not disable the workflows globally.
+
+A deliberate fixture update that needs validation must use workflow_dispatch or
+accompany the relevant code/test change. Before publishing, inspect every workflow
+trigger. For upload/docs-only work (or workflow policy changes explicitly not
+requiring a build), use `[skip ci]` in the commit message; never use it to hide
+runtime changes. Do not dispatch/cancel builds just because new evidence arrived.
+
 ## Environment and recovery
 
 Arena is Linux, not the Mac described in upstream build examples. Recheck
