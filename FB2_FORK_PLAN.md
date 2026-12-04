@@ -27,20 +27,18 @@ SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный ups
 
 ## Новая задача: большая FB2 с изображениями
 
-**B11-LARGE-FB2 — in progress / binary separation prototype verified, not integrated.**
-Source blockers64MiB recognizer и32MiB whole-resource cache подтверждены;
-текущий Hybrid prefix выбирается после LoadDocument, его уменьшение не решает
-этот отказ. Эксперимент на оригинале: структура без binary interiors501999 bytes
-вместо212896551, все элементы/атрибуты/текст вне binary и image href совпали.
-Все188 ресурсов совпали с независимым decode по SHA-256/размеру;18 host tests PASS.
-[Эксперимент и интеграционные границы](doc/reports/beta11-fb2-binary-separation.md).
-Следующее действие — native binary-aware file-backed import: сохранить полный
-текст/ID и пагинацию, выдать #id resolver с истинными image dimensions до layout,
-lease/freshness/seek/retained/cache reopen. Просто file stream без отделения
-base64 от DOM не гарантирует bounded memory. Native/Qt5/page parity/device-open
-и peak RSS ещё не выполнены; runtime не менялся, дефект не закрыт.
-Не менять prefix/three-turn/quiet и не вводить секционный движок ради этого теста.
-[Первый source-review](doc/reports/beta11-large-fb2-source-review.md),
+**B11-LARGE-FB2 — in progress / native component implemented, CI pending.**
+Host-прототип подтвердил501999 bytes структуры вместо203MiB XML и совпадение
+всех188 ресурсов. Теперь в020 реализован C++/Qt BinaryIndex: bounded scan,
+полная структура без binary interiors, ID/ranges/decoded hashes, отмена и
+fingerprint guard;060 подключает native test с generated66MiB input.
+[Реализация, ограничения и проверки](doc/reports/beta11-fb2-native-binary-index.md).
+Native/Qt5 CI и opt-in original-index прогон ожидаются;19 Python tests/export8 PASS.
+Компонент **ещё не подключён к reader** и не исправляет открытие книги сам по себе.
+После CI — source-generation lifetime, bounded resource reuse/seek и #id resolver
+до cover/layout; затем fresh/rebind, старый cache, page/pixel parity и device/RSS.
+Не увеличивать глобальные64/32MiB budgets и не менять prefix/three-turn/quiet.
+[Host-эксперимент](doc/reports/beta11-fb2-binary-separation.md),
 [отложенные направления](doc/reports/beta11-large-fb2-roadmap.md).
 
 **done / repository policy:** upload-only external/docs не запускают Actions;

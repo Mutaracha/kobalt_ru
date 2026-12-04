@@ -40,10 +40,9 @@ index 90c14ae6..7cd28490 100644
  
  file(GLOB_RECURSE shared CONFIGURE_DEPENDS "${source}/*.cpp" "${source}/*.h")
 diff --git a/platforms/desktop/CMakeLists.txt b/platforms/desktop/CMakeLists.txt
-index e548a748..b0f4e362 100644
 --- a/platforms/desktop/CMakeLists.txt
 +++ b/platforms/desktop/CMakeLists.txt
-@@ -108,7 +108,10 @@ add_library(kobalt-core OBJECT ${shared} display.cpp ../standalone/native_image.
+@@ -108,7 +108,11 @@
      "${source}/assets/assets.cpp" "${source}/assets/bundled_fonts.cpp" "${source}/assets/font_catalog.cpp"
      "${source}/assets/system_fonts.cpp"
      "${source}/support/diagnostics.cpp" "${source}/support/main_thread.cpp"
@@ -51,10 +50,11 @@ index e548a748..b0f4e362 100644
      "${source}/publication/publication.cpp" "${source}/publication/zip_resource.cpp"
 +    "${source}/publication/publication_fb2.cpp"
 +    "${source}/publication/fb2_resources.cpp"
++    "${source}/publication/fb2_binary_index.cpp"
      "${source}/publication/zip_resource_file.cpp"
      "${source}/publication/resource_cache.cpp" "${source}/publication/local_resources.cpp"
      "${source}/publication/image_policy.cpp"
-@@ -493,7 +496,7 @@ if(BUILD_TESTING)
+@@ -493,7 +497,7 @@
              endif()
          endforeach()
      endfunction()
@@ -63,7 +63,7 @@ index e548a748..b0f4e362 100644
              backgroundWriteFailureRetriesWithoutCountingPause backgroundCheckpointStopsBeforeOtherCallbacks standaloneReadingHistory navigationDismissalWaitsForPanel uneditedPanelTransitions lightReplacesDefaultMenu appearanceApplyOnNavigation appearanceRelayoutPreservesPassage
              overflowClosesCurrentPanel appearanceSettingsRetainsDraft appearanceWriteFailureRetainsDraft
              appearanceSleepRetainsDraft appearanceFailedPreviewDismisses appearanceApplyFailureCanExit
-@@ -504,13 +507,13 @@ if(BUILD_TESTING)
+@@ -504,13 +508,13 @@
              searchHighlightClearsOnReflow
              settingsOrientationHandoff exactRotationLock rotationRoundTripKeepsReadingResponsive sleepRequestFreezesOrientationBeforeHandoff closePublishesHeldOrientationBeforeBackgroundPaint
              closeRestoresOrientationBeforeBackgroundPaint rotationOwnership readerUsesSelectedSleepScreen
@@ -79,7 +79,7 @@ index e548a748..b0f4e362 100644
              textPresetsWithoutOpeningWait panelsAfterBackgroundWork closeWithoutWaitingForHost finishChoiceSurvivesSleepAndRequiresActiveReader finishPromptPersistence progressPercentagesAgree kosyncAccountGating kosyncSignInValidation kosyncOpening kosyncAutoApplyForward kosyncNetwork kosyncBackgroundWifi kosyncWifiRelease kosyncMoments minuteClock clockRestsWithoutConsumers clockAsksPaceForTimeLeft liveBatteryIndicators headerFooterSlotOptions turnSkipsHiddenControls idleTimers readerStandbySetting wifiPowerSaver wifiPowerSaverAtSleep kosyncManualToolbar kosyncManualConnection kosyncDialogResume kosyncInvalidPosition kosyncFailure kosyncMissingProgress kosyncMetadata kosyncPasswordSleep kosyncSleepSavesSyncTime kosyncPause kosyncFinal nativeProgressWaitsForSleep appearanceRetryCooldown closeWithUnusableSettings automaticUpdateOnOpen recoveryNoticeAfterFirstPage benchmarkNoticeAfterRun activityBatchesAndLowBattery shutdownFinalSave developmentOptions developmentStateReports annotationExportHandoff annotationExportOwnerDestruction
              progressChoiceKeepAndGo progressChoiceWaitsForSettings progressChoiceWaitsForBookmarks
              finishedSyncWithoutPositionKeepsLocalReading
-@@ -764,7 +767,7 @@ if(BUILD_TESTING)
+@@ -764,7 +768,7 @@
              target_compile_definitions(kobalt-${name}-tests PRIVATE
                  KOBALT_TEST_ASSET_ROOT="${KOBALT_ASSETS}" KOBALT_FONT_DIRECTORY="${KOBALT_ASSETS}/fonts"
                  KOBALT_INSTALLED_FONTS)
@@ -88,12 +88,12 @@ index e548a748..b0f4e362 100644
                  target_compile_definitions(kobalt-${name}-tests PRIVATE KOBALT_TEST_ZIP="${KOBALT_TEST_ZIP}")
              endif()
              if(check MATCHES "^(search|reading_book|legacy_profiles)$")
-@@ -824,15 +827,17 @@ if(BUILD_TESTING)
+@@ -824,15 +828,17 @@
      endfunction()
      kobalt_regressions(model storage_assets android_assets android_light profile_storage legacy_profiles record_writer main_thread reading_history bookmark_store custom_pins highlight_store annotation_database appearance_settings text_presets header_footer
          resource_cache reading_pace reading_speed engine_activity
 -        local_resources zip_resource diagnostics crash_reports dictionary_store image_damage page_pixels
-+        local_resources fb2_cache_session zip_resource diagnostics crash_reports dictionary_store image_damage page_pixels
++        local_resources fb2_binary_index fb2_cache_session zip_resource diagnostics crash_reports dictionary_store image_damage page_pixels
          logical_word_counter brightness_gesture qt_compat page_refresh_regions screen_refresh plain_archive reading_progress
          library kosync sync_coordinator annotation_draft chapter_progress style_sample_cache preview_store save_wait saved_words reading_activity)
 -    kobalt_regressions(model font_axes touch_rotation)
@@ -110,7 +110,7 @@ index e548a748..b0f4e362 100644
      target_sources(kobalt-page-animation-tests PRIVATE "${KOBALT_ROOT}/platforms/kobo/display/page_animation.cpp")
      target_include_directories(kobalt-page-animation-tests PRIVATE "${KOBALT_ROOT}" "${source}")
      target_link_libraries(kobalt-ui-tests PRIVATE Qt6::GuiPrivate)
-@@ -858,6 +863,10 @@ if(BUILD_TESTING)
+@@ -858,6 +864,10 @@
      # `light`, `fast` and `integration` must not appear in one because the lane
      # presets filter on them.
      set(kobalt_test_areas
@@ -121,7 +121,7 @@ index e548a748..b0f4e362 100644
          "gallery:^(build\\.screenshotBooks|desktop\\.(gallery.*|phoneFrame|primaryViews))$"
          "evaluation:^(build\\.(loadLock|eval-device-outcomes)|desktop\\.(scenarioCacheRemoval|scenarioResultFile|timingEvents|fastLocateText|deviceChecks)|platform\\.scenario-sleep|lifecycle\\.benchmarkNoticeAfterRun)$"
          "kosync:^(lifecycle\\.(kosync.*|wifi.*)|desktop\\.(fastKosyncChoice|kosyncChoice|syncChoiceView)|model\\.(kosync|sync-coordinator)|component\\.kosync-ui|platform\\.native-sync-network)$"
-@@ -867,7 +876,7 @@ if(BUILD_TESTING)
+@@ -867,7 +877,7 @@
          "images:^(desktop\\.imageViewer|engine\\.(image-proportions|svg-limits)|resource\\.image-policy)$"
          "viewport:^(platform\\.reader-orientation|desktop\\.(viewport.*|bookmarkRibbonSafeArea|fullWidthPanels)|engine\\.alternate-layout|lifecycle\\.(rotationOwnership|settingsOrientationHandoff|exactRotationLock|rotationRoundTripKeepsReadingResponsive|sleepRequestFreezesOrientationBeforeHandoff|close.*Orientation.*)|ui\\.libraryCanvasFollowsViewport|model\\.touch-rotation)$"
          "display:^(platform\\.page-(animation|transition-native)|desktop\\.(pageAnimationCompatibility|pageAnimationDarkMode|softwarePageAnimations|refreshPreview|boox.*)|ui\\.(pageTurnFrames|boox.*|libraryThemeSurface|.*Paints.*|openingFirstPaintCallback|openingLogoSplash|openingCoverDamage|openingCoverDisabled|openingMessages|openingHandoffLayout|continuationHintClears|hidingSelectionMenuKeepsDamageCompact|keyboardDamageStaysApartFromEditor|navigationPressKeepsDamageInItsTab|navigationRefreshKeepsOverlayAndPanelPolicies)|model\\.(screen-refresh|page-refresh-regions|image-damage|page-pixels)|lifecycle\\.(appearanceOpeningDoesNotRepaintToolbar|navigationDismissalWaitsForPanel))$"
@@ -130,7 +130,7 @@ index e548a748..b0f4e362 100644
          "library:^(desktop\\.(library.*|resourceFolders|restartFinishedBooks)|ui\\.library.*|model\\.library)$"
          "input:^(ui\\.(paged.*|pageTurnTapFilter|pageTurnFilterSeparatesInputClocks|hold.*|fontHoldCancellation|canvas.*|cancelledCanvasTouchRestoresSlider|listPressFeedback|optionAndSwatchPressFeedback)|desktop\\.(navigation|swipeChoices|pageSwipes|buttonMapping|buttonMappingActions|buttonMappingFollowsRotation|buttonMappingUnavailable|largeToc|chapterGroups|contentsReturn|mainTextBoundaries|mainTextChapterAnchors|mainTextSplitChapterEnd|illustratedNavigation|printedPageNavigation|hardwarePageButtons\\..*|wordSelection\\..*|touchCursor.*|annotationTwoFingerTapConsumesWholeSequence|annotationRightClickRejectsChords)|lifecycle\\.(pageTurnTimingIgnoresNoopNavigation|pageButtonsAfterTouchUseDeliveryTime|pageFrameDuringHold|pageImageDuringHold|pageGestureBurstIgnoresRapidTurns|remoteKeyActivityRequiresActiveReading))$"
          "links:^(desktop\\.(links|inpageFootnotes|footnote.*|revealedLinkPress|linkDiscoveryStrip|tappableLinks|bookmarkCornerLinks)|engine\\.(links|search|word-selection)|lifecycle\\.(staleSearchReplyIgnored|searchScopesAndPagination|searchSurvivesReflow|searchHighlightClearsOnReflow))$"
-@@ -875,12 +884,12 @@ if(BUILD_TESTING)
+@@ -875,12 +885,12 @@
          "fonts:^(desktop\\.(publisherFontDefault|fontPagingClearsCaptions|interfaceFontSizeLimit|kfFontVariants|opticalSize)|ui\\.fontSelectionDoesNotToggle|model\\.font-axes|platform\\.(font-sources|system-fonts)|resource\\.resource-provider)$"
          "progress:^(desktop\\.(graphMode|activity.*|mainTextHybridRanges|fastBookEnd|fastFirstNavigateJump|fastProgressSurfaces|hybridCountsPages|hybridColumnPairs|hybridNavigateHandoff|hybridReopensCounted|hybridFooterAfterMarginReflow)|lifecycle\\.(activityCoverReplacement|progress.*|hybridTurnPreparationDuringExit|finish.*|developmentOptions|nativeProgressWaitsForSleep)|model\\.(reading-activity|reading-pace|reading-speed|reading-progress|chapter-progress|logical-word-counter)|engine\\.(document-word-count|large-toc)|platform\\.(native-progress|nickel-reading-pace-cache))$"
          "storage:^(model\\.(storage-assets|android-assets|profile-storage|legacy-profiles|record-writer|main-thread|save-wait|reading-history)|session\\.reading-book|lifecycle\\.(closeWaitsFor.*|closeWritesPositionBeforeNativeTime|closeWithoutWaitingForHost|slowCloseSave|sleepCancelsPendingExit|preSleepCloseAcknowledgedAfterWake|retryFailedSaveAfterWake|closeRetriesRequiredNativeSaves|closeWithUnusableSettings|sleepWritesPositionBeforeNativeTime|background.*|standaloneReadingHistory|revokedNativeDrainRetainsLocalSave|quitAfterFailedLocalSaveRetry|appearanceRetryCooldown|automaticUpdateOnOpen|recoveryNoticeAfterFirstPage|activityBatchesAndLowBattery)|desktop\\.(sameProcessReadersDoNotRecoverEachOther|standaloneHistorySourceKeys|desktopProfileReset)|platform\\.nickel-(event|reading)-save)$"

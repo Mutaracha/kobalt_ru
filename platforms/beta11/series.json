@@ -16,8 +16,8 @@
       "id": "020-publication-resources",
       "path": "platforms/beta11/patches/020-publication-resources.patch",
       "status": "prepared",
-      "sha256": "58c78a6e2f4e2bf83f9d1c91a2caf0542933dcc2536126f84fda843d0febea0e",
-      "scope": "FB2 inspection/raw resource and Kobo routing integration, publication tests.",
+      "sha256": "491a3dbf17b1654175fe6e5d783e88ed6ce073a3474af084239213b8d5e09f39",
+      "scope": "FB2 inspection/raw resource and Kobo routing integration, publication tests. Native BinaryIndex building block and tests (not yet wired to reader); no change to existing FB2 size policy.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
     {
@@ -41,7 +41,7 @@
       "path": "platforms/beta11/patches/035-standby-count-regression.patch",
       "status": "prepared",
       "sha256": "940d8ad98ef9c31ba1b267a97b57e972ce8f1006e4e87d2c070684660b636eb8",
-      "scope": "Standby: a running engine job (whole-book count) must keep the device out of sleep, and the gate records why it answered as it did \u2014 the decision, its engine state, Nickel's own answer and whether the suspend write asked the gate at all. The regression itself stays a test; the recording is diagnostics only.",
+      "scope": "Standby: a running engine job (whole-book count) must keep the device out of sleep, and the gate records why it answered as it did — the decision, its engine state, Nickel's own answer and whether the suspend write asked the gate at all. The regression itself stays a test; the recording is diagnostics only.",
       "validation": "desktop model/platform CI; device behaviour unchanged"
     },
     {
@@ -64,7 +64,7 @@
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",
-      "sha256": "3c47295b20809b68b5b734081e14b9a82306b6db218fa3911fef8e8b724bc3ea",
+      "sha256": "45866aed3519fbf19b40e8b749aea872bfea99c73abf57c9cd0ec6948ae9f186",
       "scope": "Final CMake/packaging/CI source integration and validation support.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     }
