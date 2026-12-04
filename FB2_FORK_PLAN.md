@@ -27,36 +27,22 @@ SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный ups
 
 ## Новая задача: большая FB2 с изображениями
 
-**B11-LARGE-FB2 — in progress / reader integration implemented, native/Qt5 CI pending.**
-Host/index-only evidence:501999 bytes структуры,188 exact resources; source41a3ff57,
-[CI47411763804](https://github.com/Mutaracha/kobalt_ru/actions/runs/47411763804) PASS.
-Теперь новый слой055 подключает BinaryDocument к local raw FB2 >32MiB:
-worker-owned authorized file/lease, generation guards, shared16MiB decoded cache,
-seekable #id resolver до cover/layout и доступ из preview;060 регистрирует source.
-Raw local recognition поднят до256MiB; EPUB и глобальные64/32MiB budgets прежние.
-Нативные assertions добавлены для page/cover pixel parity, seek/cancel, same-size
-mutation, fresh/rebind и parsed-cache/position reopen. Для исходного203MiB FB2
-добавлен opt-in **reader** open, sampled pages/cover/TOC и process peak RSS.
-Локально: SHA/export9 layers PASS, source/test/CMake byte parity PASS,
-19 beta11 +6 scripts tests PASS. Первый integration CI47417455775 (e97ee1fe):
-Qt5 compile/package PASS; original reader open PASS (1727 pages,55 chapters,
-11455ms incl inspection, peak RSS73880KiB Linux). Общий native gate **FAIL**:
-page parity fixture — ранний cover probe запоминал missing image до resolver.
-Исправление подключает resolver внутри ParseDocument до probe; также отделены
-одноразовые cache keys ordinary/separated без engine cache-version bump.
-CI47418869255 (0662eb58): Qt5 PASS; page/text/cover/pixel parity теперь PASS;
-original1728 pages/55 chapters,11548ms,74924KiB Linux. Native остановился на
-preview assertion: тест запрашивал preview с обложки, где нет body section.
-Тест исправлен: явный body anchor, body image и проверка retained #id stream.
-Generated66MiB cache-eviction/revocation tests прошли ранний native target.
-CI47420238216 (e3ff72a6): также прошли separated preview/#id и seek/cancel;
-native остановился на generation fixture: единый128KiB comment превышал
-документированный64KiB token bound. Padding исправлен на3×32KiB comments;
-защитный лимит не расширяется. **Следующий полный native/Qt5 CI pending**.
-Следующий шаг — повторный native/Qt5 CI с исходным FB2; устранить failures,
-затем device opening/pages/images/chapters/position/cancel и измерение памяти.
-[Описание интеграции и границы](doc/reports/beta11-fb2-reader-integration.md).
-Не менять prefix/three-turn/quiet и не заменять оригинальную книгу облегчённой.
+**B11-LARGE-FB2 — in progress / reader implementation and scoped native/Qt5 CI verified; device pending.**
+Слой055 подключает local raw FB2 >32MiB к отделённой XML-структуре и seekable
+#id image access; shared decoded cache16MiB, source-generation guards и preview.
+Raw file recognition до256MiB; EPUB/глобальные64/32MiB budgets и Hybrid tuning прежние.
+[CI47421503215](https://github.com/Mutaracha/kobalt_ru/actions/runs/47421503215),
+runtime6159b5e707ff61ae155082ea9d570b04ee369ded / build100096: все4 jobs PASS.
+Исходный203MiB FB2:1728 pages,55 chapters,11452ms incl1185ms inspection,
+Linux process peak RSS75172KiB (~73.4MiB). Это реальный host reader, не только index.
+Page/cover/text/pixel parity, preview/#id, seek/cancel, mutation, cache eviction,
+fresh/rebind и parsed-cache/position reopen tests PASS; локально SHA/export9,
+source/test/CMake parity и19 beta11 +6 scripts PASS.
+[Результаты, ссылки на пакеты и ограничения](doc/reports/beta11-fb2-reader-integration.md).
+Следующий шаг — **устройство**: открыть неизменённый оригинал, проверить читаемые
+страницы/картинки/главы, saved position/reopen/cancel и измерить память на Kobo.
+CI/host RSS не являются device acceptance. Не заменять книгу облегчённой и
+не возвращать принятые сноски/сон в pending без нового воспроизведения.
 
 **done / repository policy:** upload-only external/docs не запускают Actions;
 проверка по commit message заменена path allowlists, смешанный code/upload commit
