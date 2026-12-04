@@ -1885,7 +1885,7 @@ diff --git a/src/engine/blaze/adapter/reader_fb2.cpp b/src/engine/blaze/adapter/
 new file mode 100644
 --- /dev/null
 +++ b/src/engine/blaze/adapter/reader_fb2.cpp
-@@ -0,0 +1,395 @@
+@@ -0,0 +1,428 @@
 +#include "engine_document.h"
 +#include "reader_fb2.h"
 +#include "column_view.h"
@@ -1980,8 +1980,9 @@ new file mode 100644
 +{
 +    if (!node || number.isEmpty())
 +        return false;
-+    // FB2 section titles wrap the label in a paragraph.
-+    if (node->isNodeName("title")) {
++    // A section is a page-note container, not an inline label host. Keep the
++    // number in its first title/paragraph so it can run into the definition.
++    if (node->isNodeName("section") || node->isNodeName("title")) {
 +        for (int i = 0; i < node->getChildCount(); ++i) {
 +            auto *child = node->getChildNode(i);
 +            if (child->isElement() && !qstring(child->getText()).trimmed().isEmpty())
@@ -2048,7 +2049,8 @@ new file mode 100644
 +
 +bool fb2::markNumericNoteTitles(ldomNode *root)
 +{
-+    if (!root) return false;
++    if (!root)
++        return false;
 +    auto *document = root->getDocument();
 +    const auto marker = document->getAttrNameIndex("data-kobalt-note-number");
 +    const auto note = document->getAttrNameIndex("data-kobalt-page-note");
@@ -2060,7 +2062,38 @@ new file mode 100644
 +    while (!pending.isEmpty()) {
 +        engineActivity().checkpoint();
 +        auto *node = pending.takeLast();
-+        if (!node || !node->isElement()) continue;
++        if (!node || !node->isElement())
++            continue;
++        // Earlier builds put a host-owned span directly in the section and
++        // emptied its title. Repair that cached shape without changing any
++        // source text/IDs or inventing a cache version.
++        if (node->isNodeName("section")) {
++            for (int i = 0; i < node->getChildCount(); ++i) {
++                auto *old = node->getChildNode(i);
++                if (!old->isNodeName("span")
++                    || old->getAttributeValue("data-kobalt-note-label").empty())
++                    continue;
++                ldomNode *target = nullptr;
++                for (int j = 0; j < node->getChildCount() && !target; ++j) {
++                    auto *child = node->getChildNode(j);
++                    if (child->isNodeName("p"))
++                        target = child;
++                    else if (child->isNodeName("title"))
++                        target = child->findChildElement(LXML_NS_NONE, el_p, 0);
++                }
++                if (!target)
++                    break;
++                auto *replacement = target->insertChildElement(0, LXML_NS_NONE, el_span);
++                if (!replacement)
++                    break;
++                replacement->insertChildText(0, old->getText());
++                replacement->setAttributeValue(
++                        0, document->getAttrNameIndex("data-kobalt-note-label"), U"1");
++                node->removeChild(i);
++                changed = true;
++                break;
++            }
++        }
 +        auto *parent = node->getUnboxedParent();
 +        const bool title = node->isNodeName("title");
 +        // A section keeps its label in a title, and a note that shares one
@@ -2318,7 +2351,7 @@ diff --git a/src/engine/blaze/adapter/reader_fork_styles.cpp b/src/engine/blaze/
 new file mode 100644
 --- /dev/null
 +++ b/src/engine/blaze/adapter/reader_fork_styles.cpp
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,48 @@
 +#include "reader_fork_styles.h"
 +
 +namespace kobalt::forkstyles {
@@ -2329,12 +2362,20 @@ new file mode 100644
 +
 +const char *noteLabelsCss()
 +{
-+    return R"css(/* FB2 only: normalize the numeric label, never the note text or EPUB. */
++    return R"css(/* FB2 only. Match the reference EPUB: the page-note base is 0.8rem,
++   its Snoska paragraph is 0.8em, and its Superscript is another 0.8em.
++   Preserve source emphasis/alignment; reduce only text size. */
++[data-kobalt-page-note="start"], [data-kobalt-page-note="extend"] {
++    -cr-hint: late;
++    -cr-only-if: inside-inpage-footnote;
++    font-size: 0.64rem !important;
++}
 +[data-kobalt-note-label="1"] {
 +    -cr-hint: late;
 +    -cr-only-if: inside-inpage-footnote;
 +    vertical-align: super !important;
-+    font-size: 0.6rem !important;
++    margin-right: 0.5em !important;
++    font-size: 0.512rem !important;
 +    font-weight: normal !important;
 +    font-style: normal !important;
 +    text-decoration: none !important;
@@ -2349,6 +2390,12 @@ new file mode 100644
 +    display: run-in !important;
 +    font-size: inherit !important;
 +    font-weight: normal !important;
++}
++/* A run-in title must contain inline content, not another block paragraph. */
++section > title[data-kobalt-note-number="1"] > p {
++    -cr-hint: late;
++    -cr-only-if: inside-inpage-footnote;
++    display: inline !important;
 +}
 +)css";
 +}
@@ -4407,7 +4454,7 @@ diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,1043 @@
+@@ -0,0 +1,1085 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "publisher_capability_fixture.h"
@@ -4676,7 +4723,7 @@ new file mode 100644
 +    const auto labelPx = lengthToPx(label, style->font_size, 0, 0);
 +    const auto rootPx = lengthToPx(label, css_length_t(css_val_rem, 256), 0, 0);
 +    require(labelPx > 0 && rootPx > 0, "The note label has no size");
-+    require(labelPx * 100 >= rootPx * 55 && labelPx * 100 <= rootPx * 65,
++    require(labelPx * 100 >= rootPx * 48 && labelPx * 100 <= rootPx * 54,
 +            qPrintable("The FB2 index did not retain the old small size: "
 +                       + QString::number(labelPx) + "px against " + QString::number(rootPx)
 +                       + "px"));
@@ -4725,6 +4772,47 @@ new file mode 100644
 +                qPrintable("The note " + ids.at(i) + " lost the text after its label: "
 +                           + ReaderLocationProbe::qstring(note->getText())));
 +    }
++}
++
++// The reported Virtual Light shape: section > title > p(number), then p(text).
++// The number must not become a separate block before an emptied title.
++void numericNoteTitleFlow()
++{
++    EngineDocument document(test::readerFonts());
++    QString error;
++    require(document.open(utf8FictionBook(), { 900, 1100 }, { { "inpage_footnotes", true } },
++                          &error),
++            qPrintable(error));
++    auto *dom = ReaderLocationProbe::dom(document);
++    auto *note = dom->getElementById(U"n1");
++    require(note, "Missing titled note");
++    auto *title = note->findChildElement(LXML_NS_NONE, el_title, 0);
++    require(title, "Missing note title");
++    auto *paragraph = title->findChildElement(LXML_NS_NONE, el_p, 0);
++    require(paragraph, "Missing note title paragraph");
++    auto *label = paragraph->getFirstChild();
++    require(label && label->isNodeName("span")
++                    && ReaderLocationProbe::qstring(label->getText()) == "1",
++            "The numeric label escaped its inline title paragraph");
++    require(title->getStyle()->display == css_d_run_in, "The numeric title is not run-in");
++    require(paragraph->getStyle()->display == css_d_inline,
++            "The title paragraph still forces a separate note-number line");
++    auto *definition = note->findChildElement(LXML_NS_NONE, el_p, 0);
++    require(definition, "Missing note definition");
++    const int rootPx = lengthToPx(definition, css_length_t(css_val_rem, 256), 0, 0);
++    const int textPx = lengthToPx(definition, definition->getStyle()->font_size, 0, 0);
++    require(textPx * 100 >= rootPx * 60 && textPx * 100 <= rootPx * 68,
++            qPrintable("FB2 note text did not match the smaller EPUB reference: "
++                       + QString::number(textPx) + "/" + QString::number(rootPx)));
++    // Reproduce the host-owned shape stored by 046b3aac, without deleting any
++    // source DOM. Repair must work on reopening and settle without version bumps.
++    paragraph->moveItemsTo(note, 0, 0);
++    require(fb2::markNumericNoteTitles(dom->getRootNode()),
++            "A cached block-level numeric span was not repaired");
++    require(paragraph->getFirstChild()->isNodeName("span"),
++            "The cached label did not return to its title paragraph");
++    require(!fb2::markNumericNoteTitles(dom->getRootNode()),
++            "Repairing the cached note shape is not idempotent");
 +}
 +
 +// EPUB labels belong to upstream. In particular the Gutenberg anchor must not
@@ -5440,6 +5528,7 @@ new file mode 100644
 +    noteNavigationRoundTrip();
 +    hiddenNoteBodyPages();
 +    noteLabelWithoutStop();
++    numericNoteTitleFlow();
 +    epubNoteLabelRemainsUpstream();
 +    cachedNoteLabelIsMarked();
 +    publisherCapabilitiesRoundTrip();

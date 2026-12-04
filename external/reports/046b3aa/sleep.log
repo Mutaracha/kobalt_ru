@@ -1,0 +1,27 @@
+2026-12-04 16:07:33.558 standby: canSuspend #30 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:07:36.101 standby: canSuspend #31 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:07:39.559 standby: canSuspend #32 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:08:13.134 standby: hook installed; chain=foreign hook; owner=kobalt.so:kobalt_can_suspend; slots=libnickel.so.1=self
+2026-12-04 16:08:13.152 standby: plugin loaded; build=166; sleep signals=on; slots=libnickel.so.1=self
+2026-12-04 16:08:16.139 standby: canSuspend #1 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:08:19.540 standby: canSuspend #2 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:08:21.397 standby: canSuspend #3 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:08:24.387 standby: canSuspend #4 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:08:28.874 standby: canSuspend #5 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:08:31.259 standby: canSuspend #6 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:08:36.063 standby: canSuspend #7 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:08:36.401 standby: canSuspend #8 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:08:39.395 standby: canSuspend #9 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:08:42.396 standby: canSuspend #10 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:08:45.395 standby: canSuspend #11 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:08:48.402 standby: canSuspend #12 -> allow; from=nickel chain=foreign hook ours=allow answered allow; holders=0 held=-1 ms
+2026-12-04 16:09:05.034 standby: canSuspend #13 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:09:07.155 standby: canSuspend #14 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:09:09.836 standby: canSuspend #15 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:09:12.846 standby: canSuspend #16 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:09:15.853 standby: canSuspend #17 -> allow; from=nickel chain=foreign hook ours=allow answered allow; holders=0 held=-1 ms
+2026-12-04 16:09:22.028 standby: canSuspend #18 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:09:25.134 standby: canSuspend #19 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms
+2026-12-04 16:09:28.006 standby: canSuspend #20 -> allow; from=nickel chain=foreign hook ours=allow answered allow; holders=0 held=-1 ms
+2026-12-04 16:09:34.832 standby: canSuspend #21 -> allow; from=nickel chain=foreign hook ours=allow answered allow; holders=0 held=-1 ms
+2026-12-04 16:09:41.698 standby: canSuspend #22 -> deny; from=nickel chain=foreign hook ours=allow answered deny; holders=0 held=-1 ms

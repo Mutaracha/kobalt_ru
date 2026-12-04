@@ -48,7 +48,9 @@ class NoteScopeTests(unittest.TestCase):
         source = patched(ADAPTER + 'engine_document.cpp')
         self.assertIn('if (fb2Document_)\n            overrides += forkstyles::noteLabelsCss();', source)
         styles = patched(ADAPTER + 'reader_fork_styles.cpp')
-        self.assertIn('font-size: 0.6rem', styles)
+        self.assertIn('font-size: 0.512rem', styles)
+        self.assertIn('font-size: 0.64rem', styles)
+        self.assertIn('margin-right: 0.5em', styles)
         self.assertNotIn('a.label', styles)
         self.assertNotIn('a._idFootnoteAnchor', styles)
 

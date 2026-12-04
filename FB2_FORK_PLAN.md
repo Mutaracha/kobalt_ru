@@ -4,18 +4,19 @@
 неизменном необходимом payload основная ссылка — малый reader-library overlay.
 Документирующая правка, новый runtime/CI не требуется.
 
-**in progress / device validation pending:** FB2-only нормализация индекса в030 реализована, без flatten
-текста/пробелов/IDs; EPUB marking/styles восстановлены к upstream. Кегль0.6rem
-и новые native FB2/EPUB fixtures: CI47337766672 PASS (runtime046b3aac,
-сборка100073); устройство ещё не проверено. Остаточное повышение
-rendering_version28 убрано:27 как в upstream, новых номеров/очисток нет.
-[Реализация и cache-аудит](doc/reports/beta11-fb2-label-scope.md).
+**in progress:** device046b3aac выявил отдельную строку номера при title/p
+и отсутствие отступа. Исправлены inline-host/run-in и repair старой cached формы;
+разрешённое уменьшение текста FB2 по EPUB:0.64rem, индекс0.512rem с CSS-отступом.
+Локальные19 Python tests/export8 PASS; новые native assertions и Qt5 ждут CI.
+EPUB/upstream cache versions/Bootstrap не меняются; выдавать малый пакет.
+[Дельта и доказательства](doc/reports/beta11-device-046b3aac-review.md).
 
-**in progress / sleep unresolved:** изучен Kobrowse019df2c2; добавлены caller/
-chain поля диагностики, устранён ложный вывод gate_asked и восстановлен
-short-circuit. Новых caller-aware логов в доступных ZIP нет. Это не исправление
-сна. Следующий шаг — реальные события/регрессия полного пути suspend, сохраняя
-three-turn/quiet и ручной сон. [Диагностика](doc/reports/beta11-suspend-decision-diagnostics.md).
+**in progress / sleep unresolved:** получены новые sleep.log и diagnostics
+feac87a. Подтверждена цепочка Nickel→Kobrowse→Kobalt→libnickel. В этом прогоне
+первый сон был ДО startup-opener/reader, а не во время Full document;
+последующие — после ready. Старый overlap не воспроизведён, исправленным не
+объявляется. Далее исследовать startup/handoff до первого открытия, сохраняя
+three-turn/quiet/manual sleep. Новые hooks по недоказанной гипотезе не вводятся.
 
 Импортированная база857d9eb и исходный аудит:
 [отчёт](doc/reports/beta11-post-a5fe3e5-audit.md).
