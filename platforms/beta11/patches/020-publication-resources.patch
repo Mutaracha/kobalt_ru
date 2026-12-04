@@ -696,7 +696,7 @@ new file mode 100644
 +void prefix(QCryptographicHash &hash, qint64 length)
 +{
 +    const quint64 bytes = qToLittleEndian(quint64(length));
-+    hash.addData(reinterpret_cast<const char *>(&bytes), sizeof(bytes));
++    hash.addData(QByteArray::fromRawData(reinterpret_cast<const char *>(&bytes), sizeof(bytes)));
 +}
 +class Input
 +{
@@ -1007,7 +1007,7 @@ new file mode 100644
 +    require(source.seek(0), "fingerprint seek");
 +    QCryptographicHash hash(QCryptographicHash::Sha256);
 +    const quint64 length = qToLittleEndian(quint64(source.size()));
-+    hash.addData(reinterpret_cast<const char *>(&length), sizeof(length));
++    hash.addData(QByteArray::fromRawData(reinterpret_cast<const char *>(&length), sizeof(length)));
 +    while (!source.atEnd()) hash.addData(source.read(64 * 1024));
 +    return hash.result().toHex();
 +}
