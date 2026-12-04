@@ -1,0 +1,997 @@
+OH THE HUMANITY!
+Timestamp: 2026-12-02T18:57:57
+Product: io
+Revision: 62e464b3df8328c31889d606e3bd683f849bef1b
+Software Version: 4.38.23852
+Failure reason: Freeze
+Waveform Version: UNKNOWN
+Kernel Version: Linux version 4.1.15-00868-g58a2758be07 (gallen@97551334c2c3) (gcc version 5.3.0 (GCC) ) #106 SMP PREEMPT Thu Aug 7 08:28:07 Asia 2025
+Touch Software Version: UNKNOWN
+Touch Hardware Version: UNKNOWN
+Process: /usr/local/Kobo/nickel
+Process timestamp: Tue Oct 27 20:43:07 2026
+pid: 211, tid: 1347 (QProcessManager)
+signal 11 (SIGSEGV), code 0 (?), fault addr 000005d6
+ r0 00000006  r1 7152cd80  r2 00000000  r3 00000000
+ r4 00000000  r5 00000020  r6 7152cd80  r7 0000008e
+ r8 72cf5f38  r9 00000000  10 039b9ac8  fp 00000000
+ ip 00000000  sp 7152cd60  lr 7152d910  pc 7187aeb4  cpsr 800e0010
+    #00 sp: 0x7152cd60 ip: 0x7187aeb4  /lib/libc-2.11.1.so: __select+0x44
+    #01 sp: 0x7152cd70 ip: 0x72ad2c79  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN9QLockFile6unlockEv+0x17e4
+    #02 sp: 0x7152ce28 ip: 0x729a779d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread21setTerminationEnabledEb+0x218
+    #03 sp: 0x7152ce50 ip: 0x71a74e50  /lib/libpthread-2.11.1.so: __pthread_get_minstack+0x1610
+    #04 sp: 0x7152cf90 ip: 0x71881fb0  /lib/libc-2.11.1.so: clone+0x80
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+pid: 211, tid: 211
+ r0 718f67bc  r1 00000080  r2 00000002  r3 00000000
+ r4 00000001  r5 00000000  r6 7ea3366c  r7 000000f0
+ r8 00358e88  r9 00000007  10 70303000  fp 7ea33684
+ ip 718f67bc  sp 7ea33668  lr 00000002  pc 7188fb44  cpsr 200f0010
+    #00 sp: 0x7ea33668 ip: 0x7188fb44  /lib/libc-2.11.1.so: pthread_setcanceltype+0xd0
+    #01 sp: 0x7ea33688 ip: 0x71823b9c  /lib/libc-2.11.1.so: __libc_malloc+0x170
+    #02 sp: 0x7ea336a8 ip: 0x719f6c04  /lib/libstdc++.so.6.0.12: _Znwj+0x28
+    #03 sp: 0x7ea336c0 ip: 0x7299b7f7  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZNK14QMessageLogger7warningEv+0x16
+    #04 sp: 0x7ea336e0 ip: 0x75f575e7  /usr/local/Kobo/libnickel.so.1.0.0: _ZN12UsageMetrics4dumpEv+0x5e
+    #05 sp: 0x7ea33728 ip: 0x00020fa9  /usr/local/Kobo/nickel: _Z16handle_exceptionv+0x228
+    #06 sp: 0x7ea337b8 ip: 0x717dc160  /lib/libc-2.11.1.so: __default_sa_restorer_v2
+    #07 sp: 0x7ea33aa8 ip: 0x717dad90  /lib/libc-2.11.1.so: gsignal+0x38
+    #08 sp: 0x7ea33ab0 ip: 0x717dc3a0  /lib/libc-2.11.1.so: abort+0x1ac
+    #09 sp: 0x7ea33bd0 ip: 0x71818ff0  /lib/libc-2.11.1.so: __fsetlocking+0x2e8
+    #10 sp: 0x7ea33d00 ip: 0x7181f75c  /lib/libc-2.11.1.so: _IO_str_seekoff+0x13b0
+    #11 sp: 0x7ea33d30 ip: 0x718217c8  /lib/libc-2.11.1.so: _IO_str_seekoff+0x341c
+    #12 sp: 0x7ea33da8 ip: 0x71823ab0  /lib/libc-2.11.1.so: __libc_malloc+0x84
+    #13 sp: 0x7ea33dc8 ip: 0x719f6c04  /lib/libstdc++.so.6.0.12: _Znwj+0x28
+    #14 sp: 0x7ea33de0 ip: 0x72a97c3d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN11QTextStreamC1EP7QString6QFlagsIN9QIODevice12OpenModeFlagEE+0x24
+    #15 sp: 0x7ea33e10 ip: 0x7299b805  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZNK14QMessageLogger7warningEv+0x24
+    #16 sp: 0x7ea33e30 ip: 0x75f575e7  /usr/local/Kobo/libnickel.so.1.0.0: _ZN12UsageMetrics4dumpEv+0x5e
+    #17 sp: 0x7ea33e78 ip: 0x00020fa9  /usr/local/Kobo/nickel: _Z16handle_exceptionv+0x228
+    #18 sp: 0x7ea33f08 ip: 0x717dc160  /lib/libc-2.11.1.so: __default_sa_restorer_v2
+    #19 sp: 0x7ea341f8 ip: 0x72b4092c  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QObjectD1Ev+0x73
+    #20 sp: 0x7ea34258 ip: 0x72b44a9d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN6QTimerD1Ev+0x24
+    #21 sp: 0x7ea34268 ip: 0x6dbe7c29  /tmp/kobalt-reader-0XrMsU/module/kobalt.so: _ZSt4swapISt9_Any_dataEvRT_S2_+0x7ac
+    #22 sp: 0x7ea34288 ip: 0x6dd2f987  /tmp/kobalt-reader-0XrMsU/module/kobalt.so: _ZNSt16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE2EE15_M_weak_releaseEv+0x11436
+    #23 sp: 0x7ea342a0 ip: 0x6dbdfa4f  /tmp/kobalt-reader-0XrMsU/module/kobalt.so: _ZN8QPainter9drawImageERK5QRectRK6QImage+0x2991e
+    #24 sp: 0x7ea34330 ip: 0x6dbe026d  /tmp/kobalt-reader-0XrMsU/module/kobalt.so: _ZN8QPainter9drawImageERK5QRectRK6QImage+0x2a13c
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+pid: 211, tid: 1354
+ r0 0000000b  r1 70200560  r2 70200770  r3 70200980
+ r4 00000000  r5 00000000  r6 0000000b  r7 0000008e
+ r8 70200560  r9 70200770  10 70200980  fp 70200468
+ ip 00000000  sp 70bfec40  lr 70bff910  pc 7187aeb4  cpsr 800f0010
+    #00 sp: 0x70bfec40 ip: 0x7187aeb4  /lib/libc-2.11.1.so: __select+0x44
+    #01 sp: 0x70bfec50 ip: 0x72b546eb  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _Z14qt_safe_selectiP6fd_setS0_S0_PK8timespec+0x172
+    #02 sp: 0x70bfeca0 ip: 0x72b55c0d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN27QEventDispatcherUNIXPrivate8doSelectE6QFlagsIN10QEventLoop17ProcessEventsFlagEEP8timespec+0xdc
+    #03 sp: 0x70bfeda0 ip: 0x72b560b9  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN20QEventDispatcherUNIX13processEventsE6QFlagsIN10QEventLoop17ProcessEventsFlagEE+0xe8
+    #04 sp: 0x70bfedc8 ip: 0x72b191fb  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN10QEventLoop4execE6QFlagsINS_17ProcessEventsFlagEE+0xe6
+    #05 sp: 0x70bfee00 ip: 0x729a45d5  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread4execEv+0x60
+    #06 sp: 0x70bfee28 ip: 0x729a779d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread21setTerminationEnabledEb+0x218
+    #07 sp: 0x70bfee50 ip: 0x71a74e50  /lib/libpthread-2.11.1.so: __pthread_get_minstack+0x1610
+    #08 sp: 0x70bfef90 ip: 0x71881fb0  /lib/libc-2.11.1.so: clone+0x80
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+pid: 211, tid: 1363
+ r0 0000000d  r1 039fb7e0  r2 039fb9f0  r3 039fbc00
+ r4 00000000  r5 00000000  r6 0000000d  r7 0000008e
+ r8 039fb7e0  r9 039fb9f0  10 039fbc00  fp 039e33c0
+ ip 00000000  sp 701fec40  lr 701ff910  pc 7187aeb4  cpsr 800e0010
+    #00 sp: 0x701fec40 ip: 0x7187aeb4  /lib/libc-2.11.1.so: __select+0x44
+    #01 sp: 0x701fec50 ip: 0x72b546eb  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _Z14qt_safe_selectiP6fd_setS0_S0_PK8timespec+0x172
+    #02 sp: 0x701feca0 ip: 0x72b55c0d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN27QEventDispatcherUNIXPrivate8doSelectE6QFlagsIN10QEventLoop17ProcessEventsFlagEEP8timespec+0xdc
+    #03 sp: 0x701feda0 ip: 0x72b560b9  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN20QEventDispatcherUNIX13processEventsE6QFlagsIN10QEventLoop17ProcessEventsFlagEE+0xe8
+    #04 sp: 0x701fedc8 ip: 0x72b191fb  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN10QEventLoop4execE6QFlagsINS_17ProcessEventsFlagEE+0xe6
+    #05 sp: 0x701fee00 ip: 0x729a45d5  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread4execEv+0x60
+    #06 sp: 0x701fee28 ip: 0x729a779d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread21setTerminationEnabledEb+0x218
+    #07 sp: 0x701fee50 ip: 0x71a74e50  /lib/libpthread-2.11.1.so: __pthread_get_minstack+0x1610
+    #08 sp: 0x701fef90 ip: 0x71881fb0  /lib/libc-2.11.1.so: clone+0x80
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+pid: 211, tid: 1405
+ r0 03be4824  r1 00000080  r2 00000c11  r3 00000000
+ r4 00000c11  r5 03be4820  r6 00000000  r7 000000f0
+ r8 00000000  r9 03be4808  10 00000000  fp 6eea7ca4
+ ip 6eea7c2c  sp 6eea7c40  lr 6eea8910  pc 71a7a7b8  cpsr 80010010
+    #00 sp: 0x6eea7c40 ip: 0x71a7a7b8  /lib/libpthread-2.11.1.so: pthread_cond_wait+0x154
+    #01 sp: 0x6eea7ca8 ip: 0x729a840d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN14QWaitCondition4waitEP6QMutexm+0x14c
+    #02 sp: 0x6eea7d00 ip: 0x6dd9e00b  /tmp/kobalt-reader-0XrMsU/module/kobalt.so: _ZNSt23mersenne_twister_engineIjLj32ELj624ELj397ELj31ELj2567483615ELj11ELj4294967295ELj7ELj2636928640ELj15ELj4022730752ELj18ELj1812433253EEclEv+0x7932
+    #03 sp: 0x6eea7e30 ip: 0x6dd9eb2b  /tmp/kobalt-reader-0XrMsU/module/kobalt.so: _ZNSt23mersenne_twister_engineIjLj32ELj624ELj397ELj31ELj2567483615ELj11ELj4294967295ELj7ELj2636928640ELj15ELj4022730752ELj18ELj1812433253EEclEv+0x8452
+    #04 sp: 0x6eea7e38 ip: 0x71a34b00  /lib/libstdc++.so.6.0.12: _ZNSt11this_thread11__sleep_forENSt6chrono8durationIxSt5ratioILx1ELx1EEEENS1_IxS2_ILx1ELx1000000000EEEE+0x158
+    #05 sp: 0x6eea7e50 ip: 0x71a74e50  /lib/libpthread-2.11.1.so: __pthread_get_minstack+0x1610
+    #06 sp: 0x6eea7f90 ip: 0x71881fb0  /lib/libc-2.11.1.so: clone+0x80
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+pid: 211, tid: 1420
+ r0 fffffffc  r1 6b08c990  r2 00000001  r3 ffffffff
+ r4 7020b1a8  r5 7020b1a8  r6 6b08c984  r7 000000fc
+ r8 6b08c9c0  r9 ffffffff  10 00000001  fp 6d995950
+ ip 00000000  sp 6b08c950  lr 6b08d910  pc 718824d4  cpsr 80050010
+    #00 sp: 0x6b08c950 ip: 0x718824d4  /lib/libc-2.11.1.so: epoll_wait+0x44
+    #01 sp: 0x6b08c958 ip: 0x6d993c0b  /usr/local/Kobo/generic/libkevdevtouch.so: _ZN24QEvdevTouchScreenHandler8readDataEv+0xee
+    #02 sp: 0x6b08ca00 ip: 0x72b448c7  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN15QSocketNotifier5eventEP6QEvent+0x1f2
+    #03 sp: 0x6b08ca20 ip: 0x72b3c489  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QObject5eventEP6QEvent+0xd0
+    #04 sp: 0x6b08cb00 ip: 0x734b9c2b  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtWidgets.so.4.6.2: _ZN19QApplicationPrivate13notify_helperEP7QObjectP6QEvent+0x56
+    #05 sp: 0x6b08cb18 ip: 0x734bea67  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtWidgets.so.4.6.2: _ZN12QApplication6notifyEP7QObjectP6QEvent+0x422
+    #06 sp: 0x6b08cc88 ip: 0x763b2a55  /usr/local/Kobo/libnickel.so.1.0.0: _ZN18Nickel3Application6notifyEP7QObjectP6QEvent+0x74
+    #07 sp: 0x6b08ccc0 ip: 0x72b1a8b9  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN16QCoreApplication14notifyInternalEP7QObjectP6QEvent+0x84
+    #08 sp: 0x6b08ccf0 ip: 0x72b5732d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN14QTimerInfoList14activateTimersEv+0x400
+    #09 sp: 0x6b08cd58 ip: 0x72b560a7  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN20QEventDispatcherUNIX13processEventsE6QFlagsIN10QEventLoop17ProcessEventsFlagEE+0xd6
+    #10 sp: 0x6b08cd80 ip: 0x72b191fb  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN10QEventLoop4execE6QFlagsINS_17ProcessEventsFlagEE+0xe6
+    #11 sp: 0x6b08cdb8 ip: 0x729a45d5  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread4execEv+0x60
+    #12 sp: 0x6b08cde0 ip: 0x6d990ee5  /usr/local/Kobo/generic/libkevdevtouch.so: _ZN30QEvdevTouchScreenHandlerThread3runEv+0xa8
+    #13 sp: 0x6b08ce28 ip: 0x729a779d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread21setTerminationEnabledEb+0x218
+    #14 sp: 0x6b08ce50 ip: 0x71a74e50  /lib/libpthread-2.11.1.so: __pthread_get_minstack+0x1610
+    #15 sp: 0x6b08cf90 ip: 0x71881fb0  /lib/libc-2.11.1.so: clone+0x80
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+pid: 211, tid: 1450
+ r0 00000026  r1 70c03cb8  r2 70c03ec8  r3 70c040d8
+ r4 00000000  r5 00000000  r6 00000026  r7 0000008e
+ r8 70c03cb8  r9 70c03ec8  10 70c040d8  fp 70c01288
+ ip 00000000  sp 6a59cc40  lr 6a59d910  pc 7187aeb4  cpsr 80010010
+    #00 sp: 0x6a59cc40 ip: 0x7187aeb4  /lib/libc-2.11.1.so: __select+0x44
+    #01 sp: 0x6a59cc50 ip: 0x72b546eb  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _Z14qt_safe_selectiP6fd_setS0_S0_PK8timespec+0x172
+    #02 sp: 0x6a59cca0 ip: 0x72b55c0d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN27QEventDispatcherUNIXPrivate8doSelectE6QFlagsIN10QEventLoop17ProcessEventsFlagEEP8timespec+0xdc
+    #03 sp: 0x6a59cda0 ip: 0x72b560b9  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN20QEventDispatcherUNIX13processEventsE6QFlagsIN10QEventLoop17ProcessEventsFlagEE+0xe8
+    #04 sp: 0x6a59cdc8 ip: 0x72b191fb  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN10QEventLoop4execE6QFlagsINS_17ProcessEventsFlagEE+0xe6
+    #05 sp: 0x6a59ce00 ip: 0x729a45d5  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread4execEv+0x60
+    #06 sp: 0x6a59ce28 ip: 0x729a779d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread21setTerminationEnabledEb+0x218
+    #07 sp: 0x6a59ce50 ip: 0x71a74e50  /lib/libpthread-2.11.1.so: __pthread_get_minstack+0x1610
+    #08 sp: 0x6a59cf90 ip: 0x71881fb0  /lib/libc-2.11.1.so: clone+0x80
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+pid: 211, tid: 1451
+ r0 00000015  r1 03bcae88  r2 03bcb098  r3 03bcb2a8
+ r4 00000000  r5 00000000  r6 00000015  r7 0000008e
+ r8 03bcae88  r9 03bcb098  10 03bcb2a8  fp 040d4140
+ ip 00000000  sp 6b88cc40  lr 6b88d910  pc 7187aeb4  cpsr 80010010
+    #00 sp: 0x6b88cc40 ip: 0x7187aeb4  /lib/libc-2.11.1.so: __select+0x44
+    #01 sp: 0x6b88cc50 ip: 0x72b546eb  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _Z14qt_safe_selectiP6fd_setS0_S0_PK8timespec+0x172
+    #02 sp: 0x6b88cca0 ip: 0x72b55c0d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN27QEventDispatcherUNIXPrivate8doSelectE6QFlagsIN10QEventLoop17ProcessEventsFlagEEP8timespec+0xdc
+    #03 sp: 0x6b88cda0 ip: 0x72b560b9  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN20QEventDispatcherUNIX13processEventsE6QFlagsIN10QEventLoop17ProcessEventsFlagEE+0xe8
+    #04 sp: 0x6b88cdc8 ip: 0x72b191fb  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN10QEventLoop4execE6QFlagsINS_17ProcessEventsFlagEE+0xe6
+    #05 sp: 0x6b88ce00 ip: 0x729a45d5  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread4execEv+0x60
+    #06 sp: 0x6b88ce28 ip: 0x729a779d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread21setTerminationEnabledEb+0x218
+    #07 sp: 0x6b88ce50 ip: 0x71a74e50  /lib/libpthread-2.11.1.so: __pthread_get_minstack+0x1610
+    #08 sp: 0x6b88cf90 ip: 0x71881fb0  /lib/libc-2.11.1.so: clone+0x80
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+pid: 211, tid: 1453
+ r0 00000024  r1 70201230  r2 70201440  r3 70201650
+ r4 00000000  r5 00000000  r6 00000024  r7 0000008e
+ r8 70201230  r9 70201440  10 70201650  fp 70201138
+ ip 00000000  sp 6f90cc40  lr 6f90d910  pc 7187aeb4  cpsr 80030010
+    #00 sp: 0x6f90cc40 ip: 0x7187aeb4  /lib/libc-2.11.1.so: __select+0x44
+    #01 sp: 0x6f90cc50 ip: 0x72b546eb  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _Z14qt_safe_selectiP6fd_setS0_S0_PK8timespec+0x172
+    #02 sp: 0x6f90cca0 ip: 0x72b55c0d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN27QEventDispatcherUNIXPrivate8doSelectE6QFlagsIN10QEventLoop17ProcessEventsFlagEEP8timespec+0xdc
+    #03 sp: 0x6f90cda0 ip: 0x72b560b9  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN20QEventDispatcherUNIX13processEventsE6QFlagsIN10QEventLoop17ProcessEventsFlagEE+0xe8
+    #04 sp: 0x6f90cdc8 ip: 0x72b191fb  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN10QEventLoop4execE6QFlagsINS_17ProcessEventsFlagEE+0xe6
+    #05 sp: 0x6f90ce00 ip: 0x729a45d5  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread4execEv+0x60
+    #06 sp: 0x6f90ce28 ip: 0x729a779d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread21setTerminationEnabledEb+0x218
+    #07 sp: 0x6f90ce50 ip: 0x71a74e50  /lib/libpthread-2.11.1.so: __pthread_get_minstack+0x1610
+    #08 sp: 0x6f90cf90 ip: 0x71881fb0  /lib/libc-2.11.1.so: clone+0x80
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+pid: 211, tid: 1454
+ r0 00000025  r1 03ce2318  r2 03ce2528  r3 03ce2738
+ r4 00000000  r5 00000000  r6 00000025  r7 0000008e
+ r8 03ce2318  r9 03ce2528  10 03ce2738  fp 03b93268
+ ip 00000000  sp 69bd6c40  lr 69bd7910  pc 7187aeb4  cpsr 800f0010
+    #00 sp: 0x69bd6c40 ip: 0x7187aeb4  /lib/libc-2.11.1.so: __select+0x44
+    #01 sp: 0x69bd6c50 ip: 0x72b546eb  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _Z14qt_safe_selectiP6fd_setS0_S0_PK8timespec+0x172
+    #02 sp: 0x69bd6ca0 ip: 0x72b55c0d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN27QEventDispatcherUNIXPrivate8doSelectE6QFlagsIN10QEventLoop17ProcessEventsFlagEEP8timespec+0xdc
+    #03 sp: 0x69bd6da0 ip: 0x72b560b9  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN20QEventDispatcherUNIX13processEventsE6QFlagsIN10QEventLoop17ProcessEventsFlagEE+0xe8
+    #04 sp: 0x69bd6dc8 ip: 0x72b191fb  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN10QEventLoop4execE6QFlagsINS_17ProcessEventsFlagEE+0xe6
+    #05 sp: 0x69bd6e00 ip: 0x729a45d5  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread4execEv+0x60
+    #06 sp: 0x69bd6e28 ip: 0x729a779d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread21setTerminationEnabledEb+0x218
+    #07 sp: 0x69bd6e50 ip: 0x71a74e50  /lib/libpthread-2.11.1.so: __pthread_get_minstack+0x1610
+    #08 sp: 0x69bd6f90 ip: 0x71881fb0  /lib/libc-2.11.1.so: clone+0x80
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+pid: 211, tid: 1455
+ r0 03cb4dd4  r1 00000080  r2 00000021  r3 00000000
+ r4 00000021  r5 03cb4dd0  r6 00000000  r7 000000f0
+ r8 00000000  r9 03cb4db8  10 00000000  fp 6d985d34
+ ip 6d985cbc  sp 6d985cd0  lr 6d986910  pc 71a7a7b8  cpsr 80010010
+    #00 sp: 0x6d985cd0 ip: 0x71a7a7b8  /lib/libpthread-2.11.1.so: pthread_cond_wait+0x154
+    #01 sp: 0x6d985d38 ip: 0x6dd8af5d  /tmp/kobalt-reader-0XrMsU/module/kobalt.so: _ZNSt12system_errorC1EiRKSt14error_category+0x20e0
+    #02 sp: 0x6d985e30 ip: 0x6dd8b0d5  /tmp/kobalt-reader-0XrMsU/module/kobalt.so: _ZNSt6thread5_ImplISt12_Bind_simpleIFZN6kobalt7storage12WriterThread5startENS4_13LaunchFailureEEUlvE_vEEE6_M_runEv+0x8
+    #03 sp: 0x6d985e40 ip: 0x03d648a0  [heap]: +0x8
+    #04 sp: 0x6d985e40 ip: 0x71a74e50  /lib/libpthread-2.11.1.so: __pthread_get_minstack+0x1610
+    #05 sp: 0x6d985f90 ip: 0x71881fb0  /lib/libc-2.11.1.so: clone+0x80
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+pid: 211, tid: 1464
+ r0 0469afa4  r1 00000080  r2 00000001  r3 00000000
+ r4 00000001  r5 0469afa0  r6 00000000  r7 000000f0
+ r8 00000000  r9 0469af88  10 00000000  fp 6c8bad8c
+ ip 6c8bad14  sp 6c8bad28  lr 6c8bb910  pc 71a7a7b8  cpsr 80030010
+    #00 sp: 0x6c8bad28 ip: 0x71a7a7b8  /lib/libpthread-2.11.1.so: pthread_cond_wait+0x154
+    #01 sp: 0x6c8bad90 ip: 0x729a840d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN14QWaitCondition4waitEP6QMutexm+0x14c
+    #02 sp: 0x6c8bade8 ip: 0x729a58ff  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN18QThreadPoolPrivate13stealRunnableEP9QRunnable+0x2da
+    #03 sp: 0x6c8bae28 ip: 0x729a779d  /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2: _ZN7QThread21setTerminationEnabledEb+0x218
+    #04 sp: 0x6c8bae50 ip: 0x71a74e50  /lib/libpthread-2.11.1.so: __pthread_get_minstack+0x1610
+    #05 sp: 0x6c8baf90 ip: 0x71881fb0  /lib/libc-2.11.1.so: clone+0x80
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+Recorded last user operations: 
+last user operation[24]: appStart 
+last user operation[23]: homeWidgetClick
+last user operation[22]: readerShown 
+last user operation[21]: pageTurned 
+last user operation[20]: pageTurned 
+last user operation[19]: pageTurned 
+last user operation[18]: pageTurned 
+last user operation[17]: pageTurned 
+last user operation[16]: pageTurned 
+last user operation[15]: pageTurned 
+last user operation[14]: pageTurned 
+last user operation[13]: pageTurned 
+last user operation[12]: pageTurned 
+last user operation[11]: pageTurned 
+last user operation[10]: pageTurned 
+last user operation[9]: pageTurned 
+last user operation[8]: pageTurned 
+last user operation[7]: pageTurned 
+last user operation[6]: pageTurned 
+last user operation[5]: pageTurned 
+last user operation[4]: pageTurned 
+last user operation[3]: pageTurned 
+last user operation[2]: pageTurned 
+last user operation[1]: pageTurned 
+last user operation[0]: readerHidden 
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+Last 150 lines from the kernel log:
+
+Bus freq set to 24000000 start...
+
+Bus freq set to 24000000 done...
+
+Bus freq set to 400000000 start...
+
+Bus freq set to 400000000 done...
+PMU: ricoh61x_rtc_set_alarm
+PMU: ricoh61x_rtc_alarm_enable :0
+ricoh619 2-0032: PMU: print_time *** rtc-time : 12/2/2026 15:57:0 *****
+PMU: ricoh61x_rtc_alarm_enable :1
+PM: Syncing filesystems ... done.
+PM: Preparing system for mem sleep
+Freezing user space processes ... (elapsed 0.001 seconds) done.
+Freezing remaining freezable tasks ... (elapsed 0.001 seconds) done.
+PM: Entering mem sleep
+PMU: ricoh61x_battery_suspend START ================================================================================
+dualcolor[7][20] curr=7424
+PMU: cc_sum = 39366: cc_cap_res= 41: cc_cap_mas = -1672307292
+PMU: cc_cap_offset= 41: 
+PMU : ricoh61x_battery_suspend : Suspend : temp_cc_delta_cap_mas is -1602, cc_delta is 39366, last_cc_delta_cap_mas is 40182
+PMU FG_RESET : calc_capacity_2 : capacity 9900 init_pswr 99 cc_delta 0
+PMU: ricoh61x_battery_suspend status(7), rrf(0), suspend_soc(9877), suspend_cc(0)
+PMU: ricoh61x_battery_suspend DSOC(9877), init_pswr(99), cc_delta(78)
+PMU : set_current_time2register : second is 1796227000, hour is 498951
+PMU FG_RESET : calc_capacity_2 : capacity 9900 init_pswr 99 cc_delta 0
+PMU: ricoh61x_battery_suspend : STATUS(7), DSOC(9877), RSOC(9900), init_pswr*100(9900), cc_delta(0) ====================
+PMU: ricoh61x_battery_suspend : fl_current(7424), slp_state(0), sus_current(17500), hiber_current(730)
+kx122_suspend(2940),sleep=0,irq1=121
+kx122_suspend,enable irq wakeup source 121
+PM: suspend of devices complete after 113.664 msecs
+PM: suspend devices took 0.110 seconds
+PM: late suspend of devices complete after 5.815 msecs
+PM: noirq suspend of devices complete after 1.898 msecs
+Disabling non-boot CPUs ...
+Turn off M/F mix!
+PM: noirq resume of devices complete after 0.804 msecs
+imx-sdma 20ec000.sdma: loaded firmware 3.3
+IRQ gpio=0, IN_TEN_SYS=0x91,PWR_ON_TIMES=0x5b,int_sts=0x2,when interrupt is comming
+IRQ gpio=1, IN_TEN_SYS=0x91,PWR_ON_TIMES=0x5b,int_sts=0x8,when interrupt is comming
+PMU:charger_usb_isr
+charger_usb_isr(5104)
+PM: early resume of devices complete after 12.332 msecs
+drivers/video/fbdev/mxc/mxc_epdc_v2_fb.c,epdc_init_settings_ex():epdc_mode="20210422_ED070KH3"
+imx_epdc_v2_fb 20f4000.epdc: 16bits display bus width 
+EPDC QoS mx6sll 
+[_epdc_qos_setup-1461] old masters=0x000001FF,epdQos=0x00000000
+[_epdc_qos_setup-1465] new masters=0x00000000,epdQos=0xC0000000
+[_epdc_qos_setup-1467] Old QoS_WR=07020222
+[_epdc_qos_setup-1468] Old QoS_RD=07020222
+[_epdc_qos_setup-1471] New QoS_WR=0F020722
+[_epdc_qos_setup-1472] New QoS_RD=0F020722
+ntx_power_key_hook():state=0
+kx122_resume(2968),sleep=0,irq1=121
+kx122_resume,disable irq wakeup source 121
+PMU: ricoh61x_battery_resume START ================================================================================
+PMU : ricoh61x_battery_resume : 	suspend_period_time is 3, sleepExitTime is 1796227003 sleepEntryTime is 1796227000 ==========
+PMU : ricoh61x_battery_resume : 	RICOH61x_INT_IR_ADCL 0x00
+PMU calc_capacity_in_period 1%FACAP(49860)[mAs], cc_sum(62)[mAs], cc_sum_dec(-62)
+PMU: ricoh61x_battery_resume : Discharge Processing (rrf=0)
+PMU: calc_soc_by_currentMethod Suspend(H/W) slp_current(24924), sus_current(17500), fl_current(7424), cc_delta(0) ----------
+PMU : calc_soc_by_currentMethod : slp_state is 0, soc is 9877 [0.01%]  ----------
+PMU : calc_soc_by_voltageMethod : VBAT is 4173300 [uV], soc is 9900 [0.01%] ----------
+PMU: ricoh61x_battery_resume : soc_current(9877), soc_voltage(9900), Diff(-23), is_low_current(0) ==========
+PMU: update_rsoc_on_currentMethod : Current Method. state(7), dsoc(9877), rsoc(9877), init_pswr(98), cc_delta(77) ----------
+PMU: ricoh61x_battery_resume : temp_cc_delta_cap_mas(-1664), extra value(-62) ==========
+PMU FG_RESET : calc_capacity : capacity 98 init_pswr 98 cc_delta 77
+PMU:check_charge_status_2 Resume Sus_soc(9877), cc(0)
+PMU : set_current_time2register : second is 1796227003, hour is 498951
+PMU FG_RESET : calc_capacity_2 : capacity 9877 init_pswr 98 cc_delta 77
+PMU: ricoh61x_battery_resume : STATUS(7), DSOC(9877), RSOC(9877), init_pswr*100(9800), cc_delta(77) ====================
+PM: resume of devices complete after 238.626 msecs
+PM: resume devices took 0.240 seconds
+PM: Finishing wakeup.
+Restarting tasks ... done.
+PMU: ricoh61x_rtc_alarm_enable :0
+IRQ gpio=0, IN_TEN_SYS=0xd1,PWR_ON_TIMES=0x5b,int_sts=0x1,when interrupt is comming
+IRQ gpio=1, IN_TEN_SYS=0xd1,PWR_ON_TIMES=0x5b,int_sts=0x84,when interrupt is comming
+IRQ gpio=1, IN_TEN_SYS=0xd1,PWR_ON_TIMES=0x5b,int_sts=0x1,when interrupt is comming
+charger_in_isr(5071):irq_work is pending !
+PMU: mainFlowOfLowVoltage :	Noxx : cc_delta_cap is -3, cc_delta_cap_now is 77, last_cc_delta_cap is 77
+PMU: mainFlowOfLowVoltage :	Noxx : temp_cc_delta_cap is -3, after temp_cc_delta_cap_mas is -170, cc_cap_mas 38870
+PMU: mainFlowOfLowVoltage :	No9 :Cap is 9050 , low_rate is 182, dsoc is 9872, capnow is 10000, capzero is 1000, delta cc is -5, delta cc ori is -3
+PMU: mainFlowOfLowVoltage :	No10 :temp_mas is -399, offset_mas is -229, value is -546, final value is -5
+PMU : set_current_time2register : second is 1796227004, hour is 498951
+PMU:STATUS= 7: IBAT= -32: VSYS= 4164000: VBAT= 4173300: DSOC= 9872: RSOC= 9800: cc_delta=77: rrf= 0
+==== [Face up] ====
+==== [Up State] ====
+Mass Storage Function, version: 2009/09/11
+LUN: removable file: (no medium)
+LUN: removable file: (no medium)
+Number of LUNs=1
+Number of LUNs=1
+chargedetect gadget: Composite Gadget (ACM + MS), version: 2011/10/10
+chargedetect gadget: userspace failed to provide iSerialNumber
+chargedetect gadget: chargedetect ready
+check_usb_state_by_ep()  usb_state = 1 !!
+ci_hdrc ci_hdrc.0: freeing queued request
+[ep0 detected] ricoh619_charger_detect_625 , result:1 
+PMU:_config_ricoh619_charger_params set SDP 500mA charging. (type 1)
+Mass Storage Function, version: 2009/09/11
+LUN: removable file: (no medium)
+LUN: removable file: (no medium)
+Number of LUNs=1
+Number of LUNs=1
+chargedetect gadget: Composite Gadget (ACM + MS), version: 2011/10/10
+chargedetect gadget: userspace failed to provide iSerialNumber
+chargedetect gadget: chargedetect ready
+ci_hdrc ci_hdrc.0: enabling a non-empty endpoint!
+chargedetect ci_hdrc.0: failed to start chargedetect: -16
+check_usb_state_by_ep() usb_composite loading failed !!
+[ep0 detected] ricoh619_charger_detect_625 , result:1 
+usb plugged 0x1
+imx_epdc_v2_fb 20f4000.epdc: Algorithm processing needed 1
+imx_epdc_v2_fb 20f4000.epdc: ACD data SFT:3 ASV:0
+==== [Face up] ====
+PMU: mainFlowOfLowVoltage :	Noxx : cc_delta_cap is 7, cc_delta_cap_now is 84, last_cc_delta_cap is 77
+PMU: mainFlowOfLowVoltage :	Noxx : temp_cc_delta_cap is 0, after temp_cc_delta_cap_mas is -399, cc_cap_mas 42122
+PMU FG_RESET : calc_capacity : capacity 99 init_pswr 99 cc_delta 84
+PMU FG_RESET : calc_capacity_2 : capacity 9984 init_pswr 99 cc_delta 84
+PMU : set_current_time2register : second is 1796227034, hour is 498951
+PMU calc_capacity_in_period 1%FACAP(49860)[mAs], cc_sum(34540)[mAs], cc_sum_dec(34540)
+PMU: ricoh61x_displayed_work Half-Clear CC, init_pswr(99), cc_delta(69)
+PMU:STATUS= 3: IBAT= 107: VSYS= 4308500: VBAT= 4099800: DSOC= 9897: RSOC= 9984: cc_delta=69: rrf= 0
+IRQ gpio=0, IN_TEN_SYS=0xd1,PWR_ON_TIMES=0x5b,int_sts=0x40,when interrupt is comming
+PMU2: Watchdog timeout triggered. ===============
+PMU FG_RESET : calc_capacity : capacity 99 init_pswr 99 cc_delta 86
+PMU FG_RESET : calc_capacity_2 : capacity 9986 init_pswr 99 cc_delta 86
+PMU: ricoh61x_displayed_work 1st last_soc_full(0), cc_delta=0
+PMU: ricoh61x_displayed_work rrf= 0: cc_delta= 0: current_soc= 9986: rsoc_limit= 0: cc_delta_temp = 0:
+PMU: ricoh61x_displayed_work rrf= 0: cc_delta= 0: current_soc= 9986: rsoc_limit= 0:
+PMU: ricoh61x_displayed_work IBAT= 97: ibat_table[97%]= 107, ibat_table[98%]= 87: ibat_soc= 9700: ************
+PMU: cc_delta= 0: ibat_soc= 9700: full_rate= 11: 30: dsoc_var= 0: 0: IBAT= 97: DSOC= 9897: RSOC= 9986:
+PMU : set_current_time2register : second is 1796227044, hour is 498951
+PMU calc_capacity_in_period 1%FACAP(49860)[mAs], cc_sum(35306)[mAs], cc_sum_dec(35306)
+PMU: ricoh61x_displayed_work Half-Clear CC, init_pswr(99), cc_delta(70)
+PMU:STATUS= 6: IBAT= 97: VSYS= 4299500: VBAT= 4095175: DSOC= 9900: RSOC= 9900: cc_delta=70: rrf= 0
+IRQ gpio=0, IN_TEN_SYS=0xd1,PWR_ON_TIMES=0x5b,int_sts=0x40,when interrupt is comming
+PMU2: Watchdog timeout triggered. ===============
+PMU FG_RESET : calc_capacity : capacity 99 init_pswr 99 cc_delta 91
+PMU FG_RESET : calc_capacity_2 : capacity 9991 init_pswr 99 cc_delta 91
+PMU: ricoh61x_displayed_work rrf= 0: cc_delta= 5: current_soc= 9991: rsoc_limit= 0: cc_delta_temp = 0:
+PMU: ricoh61x_displayed_work rrf= 0: cc_delta= 5: current_soc= 9991: rsoc_limit= 0:
+PMU: ricoh61x_displayed_work IBAT= 86: ibat_table[98%]= 87, ibat_table[99%]= 68: ibat_soc= 9755: ************
+PMU: cc_delta= 5: ibat_soc= 9755: full_rate= 16: 30: dsoc_var= 1: 3: IBAT= 86: DSOC= 9903: RSOC= 9991:
+PMU : set_current_time2register : second is 1796227073, hour is 498951
+PMU calc_capacity_in_period 1%FACAP(49860)[mAs], cc_sum(37351)[mAs], cc_sum_dec(37351)
+PMU: ricoh61x_displayed_work Half-Clear CC, init_pswr(99), cc_delta(74)
+PMU:STATUS= 6: IBAT= 86: VSYS= 4296500: VBAT= 4087550: DSOC= 9900: RSOC= 9900: cc_delta=74: rrf= 0
+Subprocess finished
+
+--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+Last 2000 lines from the syslog (83281 bytes):
+Dec  2 18:55:00 syslogd started: BusyBox v1.31.1.kobo
+Dec  2 18:55:00 nickel: (     0.880 @ 0x39b4d40) FT_New_Face failed with index 0 : 0 
+Dec  2 18:55:00 nickel: (     0.885 @ 0x39b4d40) FT_New_Face failed with index 0 : 0 
+Dec  2 18:55:01 nickel: (     1.124 @ 0x39b4d40) FT_New_Face failed with index 0 : 0 
+Dec  2 18:55:01 nickel: (     1.127 @ 0x39b4d40) FT_New_Face failed with index 0 : 0 
+Dec  2 18:55:01 nickel: (     1.360 @ 0x39b4d40 / gyro.warning) KX122::exists()::<lambda()> 
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) initializing 'kobo-dotfile-hack' (version: d812a16)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... desc: Prevents Nickel from discovering and importing dotfiles/folders.
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) creating failsafe
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... failsafe: info: allocating memory
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... failsafe: info: finding filenames
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... failsafe: info: ensuring own lib remains in memory even if it is dlclosed after being loaded with a dlopen
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... failsafe: info: renaming /usr/local/Kobo/imageformats/libdfh.so to /usr/local/Kobo/imageformats/libdfh.so.failsafe
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) checking config
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) checking for uninstall flag '/mnt/onboard/kdh_uninstall'
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) loading libraries
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) resolving symbols
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) applying hooks
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) info: nh_hook: setting hook on ('libQt5Core.so.5', 'readdir') to (self, 'w_readdir') (optional)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: lib /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5 is mapped at 72934000
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x7298b2f0 plt_sz=1926186592 plt_ent_sz=2216 sym=(nil) str=0x8
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: error: could not find symbol
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... info: could not hook symbol, is optional so ignoring
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) info: nh_hook: setting hook on ('libQt5Core.so.5', 'readdir64') to (self, 'w_readdir64') (optional)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: lib /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5 is mapped at 72934000
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x7298b2f0 plt_sz=1926186592 plt_ent_sz=2216 sym=(nil) str=0x8
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: found symbol readdir64 (gotoff=0x3c0794 [mapped=0x72cf4794])
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: ensuring the symbol is loaded (to get the original address)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: successfully patched symbol readdir64 (orig=0x71848a10, new=0x6eeab945)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... info: redirected ('libQt5Core.so.5'=0x76f8d890, 'readdir64'=0x71848a10) to (self=0x3be34c8, 'w_readdir64'=0x6eeab945)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) info: nh_hook: setting hook on ('libQt5Core.so.5', 'readdir_r') to (self, 'w_readdir_r') (optional)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: lib /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5 is mapped at 72934000
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x7298b2f0 plt_sz=1926186592 plt_ent_sz=2216 sym=(nil) str=0x8
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: error: could not find symbol
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... info: could not hook symbol, is optional so ignoring
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) info: nh_hook: setting hook on ('libQt5Core.so.5', 'readdir64_r') to (self, 'w_readdir64_r') (optional)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: lib /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5 is mapped at 72934000
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x7298b2f0 plt_sz=1926186592 plt_ent_sz=2216 sym=(nil) str=0x8
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: error: could not find symbol
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... info: could not hook symbol, is optional so ignoring
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) info: nh_hook: setting hook on ('libQt5Core.so.5', 'opendir') to (self, 'w_opendir') (optional)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: lib /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5 is mapped at 72934000
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x7298b2f0 plt_sz=1926186592 plt_ent_sz=2216 sym=(nil) str=0x8
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: found symbol opendir (gotoff=0x3c07d0 [mapped=0x72cf47d0])
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: ensuring the symbol is loaded (to get the original address)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: successfully patched symbol opendir (orig=0x7184835c, new=0x6eeaba19)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... info: redirected ('libQt5Core.so.5'=0x76f8d890, 'opendir'=0x7184835c) to (self=0x3be34c8, 'w_opendir'=0x6eeaba19)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) info: nh_hook: setting hook on ('libQt5Core.so.5', 'fdopendir') to (self, 'w_fdopendir') (optional)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: lib /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5 is mapped at 72934000
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x7298b2f0 plt_sz=1926186592 plt_ent_sz=2216 sym=(nil) str=0x8
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: error: could not find symbol
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... info: could not hook symbol, is optional so ignoring
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) info: nh_hook: setting hook on ('libQt5Core.so.5', 'closedir') to (self, 'w_closedir') (optional)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: lib /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5 is mapped at 72934000
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x7298b2f0 plt_sz=1926186592 plt_ent_sz=2216 sym=(nil) str=0x8
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: found symbol closedir (gotoff=0x3c072c [mapped=0x72cf472c])
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: ensuring the symbol is loaded (to get the original address)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... dlhook: info: successfully patched symbol closedir (orig=0x71848378, new=0x6eeaba95)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... info: redirected ('libQt5Core.so.5'=0x76f8d890, 'closedir'=0x71848378) to (self=0x3be34c8, 'w_closedir'=0x6eeaba95)
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) destroying failsafe
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... failsafe: info: scheduling restore
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) done init
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... failsafe: info: restoring after 0 seconds
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... failsafe: info: renaming /usr/local/Kobo/imageformats/libdfh.so.failsafe to /usr/local/Kobo/imageformats/libdfh.so
+Dec  2 18:55:01 nickel: (kobo-dotfile-hack) (NickelHook) ... failsafe: info: freeing memory
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) initializing 'Kobalt' (version: v1.0-beta.11)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... desc: Native CREngine reader
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) creating failsafe
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... failsafe: info: allocating memory
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... failsafe: info: finding filenames
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... failsafe: info: ensuring own lib remains in memory even if it is dlclosed after being loaded with a dlopen
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... failsafe: info: renaming /tmp/kobalt-reader-0XrMsU/module/kobalt.so to /tmp/kobalt-reader-0XrMsU/kobalt.so.failsafe
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) checking config
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) checking for uninstall flag '/mnt/onboard/.adds/kobalt/uninstall-now'
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) checking for uninstall !flag '/mnt/onboard/.adds/kobalt/releases/uninstall'
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) loading libraries
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) resolving symbols
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) applying hooks
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN5Event12setExtraDataE4QMapI7QString8QVariantE') to (self, 'kobalt_event_set_extra_data') (desc: Retain recent whole sessions in native page history) (optional)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN5Event12setExtraDataE4QMapI7QString8QVariantE (gotoff=0x16bf22c [mapped=0x76bbd22c])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN5Event12setExtraDataE4QMapI7QString8QVariantE (orig=0x75e95225, new=0x6df01035)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN5Event12setExtraDataE4QMapI7QString8QVariantE'=0x75e95225) to (self=0x3be3e48, 'kobalt_event_set_extra_data'=0x6df01035)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN10PixmapView8setImageERK6QImageRK7QString') to (self, 'kobalt_tile_set_image') (desc: Reuse native tile covers during opening) (optional)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN10PixmapView8setImageERK6QImageRK7QString (gotoff=0x16be574 [mapped=0x76bbc574])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN10PixmapView8setImageERK6QImageRK7QString (orig=0x76602825, new=0x6df1036d)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN10PixmapView8setImageERK6QImageRK7QString'=0x76602825) to (self=0x3be3e48, 'kobalt_tile_set_image'=0x6df1036d)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN16VolumePixmapView10setContentERK6VolumeRK7QString') to (self, 'kobalt_tile_set_content') (desc: Reuse native tile covers during opening) (optional)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN16VolumePixmapView10setContentERK6VolumeRK7QString (gotoff=0x16bf9b8 [mapped=0x76bbd9b8])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN16VolumePixmapView10setContentERK6VolumeRK7QString (orig=0x76177d4d, new=0x6df10a69)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN16VolumePixmapView10setContentERK6VolumeRK7QString'=0x76177d4d) to (self=0x3be3e48, 'kobalt_tile_set_content'=0x6df10a69)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN13BookCoverView13onImageLoadedERK7QString') to (self, 'kobalt_tile_image_loaded') (desc: Reuse native tile covers during opening) (optional)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN13BookCoverView13onImageLoadedERK7QString (gotoff=0x16b3bcc [mapped=0x76bb1bcc])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN13BookCoverView13onImageLoadedERK7QString (orig=0x761757b9, new=0x6df10265)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN13BookCoverView13onImageLoadedERK7QString'=0x761757b9) to (self=0x3be3e48, 'kobalt_tile_image_loaded'=0x6df10265)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN16VolumePixmapView16loadDefaultCoverEv') to (self, 'kobalt_tile_default_cover') (desc: Reuse native tile covers during opening) (optional)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN16VolumePixmapView16loadDefaultCoverEv (gotoff=0x16c4a5c [mapped=0x76bc2a5c])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN16VolumePixmapView16loadDefaultCoverEv (orig=0x76178cdd, new=0x6df10dbd)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN16VolumePixmapView16loadDefaultCoverEv'=0x76178cdd) to (self=0x3be3e48, 'kobalt_tile_default_cover'=0x6df10dbd)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN10VirtualKey11repaintFastEb') to (self, 'kobalt_keyboard_repaint') (desc: Theme Kobalt keyboard key repaints) (optional)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN10VirtualKey11repaintFastEb (gotoff=0x16c47ac [mapped=0x76bc27ac])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN10VirtualKey11repaintFastEb (orig=0x762c7d79, new=0x6df03d6d)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN10VirtualKey11repaintFastEb'=0x762c7d79) to (self=0x3be3e48, 'kobalt_keyboard_repaint'=0x6df03d6d)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('/usr/local/Kobo/generic/libkevdevtouch.so', 'read') to (self, 'kobalt_touch_read') (desc: Track touch acquisition and cancel reader standby on late input) (optional)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/generic/libkevdevtouch.so is mapped at 6d987000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x6d98bd74 plt_sz=1296 plt_ent_sz=8 sym=0x6d987e00 str=0x6d988f70
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol read (gotoff=0x1fe84 [mapped=0x6d9a6e84])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol read (orig=0x71a7dfb0, new=0x6df2cecd)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('/usr/local/Kobo/generic/libkevdevtouch.so'=0x3be4fd0, 'read'=0x71a7dfb0) to (self=0x3be3e48, 'kobalt_touch_read'=0x6df2cecd)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libQt5Core.so.5', 'write') to (self, 'kobalt_power_write') (desc: Observe native power writes when diagnostics are enabled) (optional)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5 is mapped at 72934000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x7298b2f0 plt_sz=2216 plt_ent_sz=8 sym=0x7293b5ec str=0x729509ac
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol write (gotoff=0x3c09d0 [mapped=0x72cf49d0])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol write (orig=0x71a7df00, new=0x6df2dd01)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('libQt5Core.so.5'=0x76f8d890, 'write'=0x71a7df00) to (self=0x3be3e48, 'kobalt_power_write'=0x6df2dd01)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN17HomePageKeyFilter6filterEP7QObjectP9QKeyEvent') to (self, 'kobalt_home_key_filter') (desc: Save and close Kobalt before Home navigation) (optional)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN17HomePageKeyFilter6filterEP7QObjectP9QKeyEvent (gotoff=0x16bbffc [mapped=0x76bb9ffc])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN17HomePageKeyFilter6filterEP7QObjectP9QKeyEvent (orig=0x76275389, new=0x6df52bb1)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN17HomePageKeyFilter6filterEP7QObjectP9QKeyEvent'=0x76275389) to (self=0x3be3e48, 'kobalt_home_key_filter'=0x6df52bb1)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('/usr/local/Kobo/generic/libkevdevtouch.so', '_ZNK21QEvdevTouchScreenData13mapFromDeviceERK6QPoint') to (self, 'kobalt_touch_map_from_device') (desc: Scope the device touch orientation transform) (opti
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/generic/libkevdevtouch.so is mapped at 6d987000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x6d98bd74 plt_sz=1296 plt_ent_sz=8 sym=0x6d987e00 str=0x6d988f70
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZNK21QEvdevTouchScreenData13mapFromDeviceERK6QPoint (gotoff=0x1fc2c [mapped=0x6d9a6c2c])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZNK21QEvdevTouchScreenData13mapFromDeviceERK6QPoint (orig=0x6d990f4d, new=0x6df617b9)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('/usr/local/Kobo/generic/libkevdevtouch.so'=0x3be4fd0, '_ZNK21QEvdevTouchScreenData13mapFromDeviceERK6QPoint'=0x6d990f4d) to (self=0x3be3e48, 'kobalt_touch_map_from_device'=0x6df617b9)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('/usr/local/Kobo/generic/libkevdevtouch.so', '_ZNK10QTransform3mapERK6QPoint') to (self, 'kobalt_touch_transform') (desc: Correct Clara touch rotation while Kobalt owns the screen) (optional)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/generic/libkevdevtouch.so is mapped at 6d987000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x6d98bd74 plt_sz=1296 plt_ent_sz=8 sym=0x6d987e00 str=0x6d988f70
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZNK10QTransform3mapERK6QPoint (gotoff=0x1fddc [mapped=0x6d9a6ddc])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZNK10QTransform3mapERK6QPoint (orig=0x72f97d51, new=0x6df6184d)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('/usr/local/Kobo/generic/libkevdevtouch.so'=0x3be4fd0, '_ZNK10QTransform3mapERK6QPoint'=0x72f97d51) to (self=0x3be3e48, 'kobalt_touch_transform'=0x6df6184d)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN16ActionProxyMixin17setupBookListMenuEP28AbstractNickelMenuControllerRK6VolumeP15NickelTouchMenuRK7QStringS9_RK3Tab') to (self, 'kobalt_book_menu') (desc: Track the library bo
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN16ActionProxyMixin17setupBookListMenuEP28AbstractNickelMenuControllerRK6VolumeP15NickelTouchMenuRK7QStringS9_RK3Tab (gotoff=0x16bb0e8 [mapped=0x76bb90e8])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN16ActionProxyMixin17setupBookListMenuEP28AbstractNickelMenuControllerRK6VolumeP15NickelTouchMenuRK7QStringS9_RK3Tab (orig=0x76138cc5, new=0x6dee9081)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN16ActionProxyMixin17setupBookListMenuEP28AbstractNickelMenuControllerRK6VolumeP15NickelTouchMenuRK7QStringS9_RK3Tab'=0x76138cc5) to (self=0x3be3e48, 'kobalt_book_menu'=0x6dee
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN22N3PowerWorkflowManager6rebootEv') to (self, 'kobalt_reboot') (desc: Save and release Kobalt before Nickel reboots)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN22N3PowerWorkflowManager6rebootEv (gotoff=0x16c41bc [mapped=0x76bc21bc])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN22N3PowerWorkflowManager6rebootEv (orig=0x764456ed, new=0x6df0a669)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN22N3PowerWorkflowManager6rebootEv'=0x764456ed) to (self=0x3be3e48, 'kobalt_reboot'=0x6df0a669)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN22N3PowerWorkflowManager8powerOffEb') to (self, 'kobalt_power_off') (desc: Save and release Kobalt before Nickel powers off)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN22N3PowerWorkflowManager8powerOffEb (gotoff=0x16c25a0 [mapped=0x76bc05a0])
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN22N3PowerWorkflowManager8powerOffEb (orig=0x764450e9, new=0x6df0a645)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN22N3PowerWorkflowManager8powerOffEb'=0x764450e9) to (self=0x3be3e48, 'kobalt_power_off'=0x6df0a645)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN22N3PowerWorkflowManager13hideSleepViewEv') to (self, 'kobalt_hide_sleep_view') (desc: Keep the sleep frame until Kobalt completes authorized resume)
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:02 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN22N3PowerWorkflowManager13hideSleepViewEv (gotoff=0x16c1ca8 [mapped=0x76bbfca8])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN22N3PowerWorkflowManager13hideSleepViewEv (orig=0x76442f5d, new=0x6df07f55)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN22N3PowerWorkflowManager13hideSleepViewEv'=0x76442f5d) to (self=0x3be3e48, 'kobalt_hide_sleep_view'=0x6df07f55)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN27SubscriptionWorkflowManager13maybeExitBookERK6Volume') to (self, 'kobalt_authorization_exit_book') (desc: Apply Nickel subscription closure to the active Kobalt book)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN27SubscriptionWorkflowManager13maybeExitBookERK6Volume (gotoff=0x16c0554 [mapped=0x76bbe554])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN27SubscriptionWorkflowManager13maybeExitBookERK6Volume (orig=0x765a71c1, new=0x6df3e7c9)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN27SubscriptionWorkflowManager13maybeExitBookERK6Volume'=0x765a71c1) to (self=0x3be3e48, 'kobalt_authorization_exit_book'=0x6df3e7c9)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN13VolumeManager13volumeRemovedERK6Volume') to (self, 'kobalt_authorization_volume_removed') (desc: Release Kobalt content when Nickel removes its book)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN13VolumeManager13volumeRemovedERK6Volume (gotoff=0x16b7df0 [mapped=0x76bb5df0])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN13VolumeManager13volumeRemovedERK6Volume (orig=0x75f6b4d1, new=0x6df3e861)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN13VolumeManager13volumeRemovedERK6Volume'=0x75f6b4d1) to (self=0x3be3e48, 'kobalt_authorization_volume_removed'=0x6df3e861)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN19AccountSignOutMixin7signOutEv') to (self, 'kobalt_authorization_sign_out') (desc: Release Kobalt content before confirmed native sign-out)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN19AccountSignOutMixin7signOutEv (gotoff=0x16c35e0 [mapped=0x76bc15e0])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN19AccountSignOutMixin7signOutEv (orig=0x764e3ea5, new=0x6df3e8f9)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN19AccountSignOutMixin7signOutEv'=0x764e3ea5) to (self=0x3be3e48, 'kobalt_authorization_sign_out'=0x6df3e8f9)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN18Nickel3Application20finishInitializationEv') to (self, 'kobalt_finish_initialization') (desc: Wait for native initialization before creating Kobalt controllers)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN18Nickel3Application20finishInitializationEv (gotoff=0x16ba7d8 [mapped=0x76bb87d8])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN18Nickel3Application20finishInitializationEv (orig=0x763b43f9, new=0x6df52be5)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN18Nickel3Application20finishInitializationEv'=0x763b43f9) to (self=0x3be3e48, 'kobalt_finish_initialization'=0x6df52be5)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN22N3PowerWorkflowManager13showSleepViewEv') to (self, 'kobalt_show_sleep_view') (desc: Keep Kobalt visible until Nickel installs its sleep view)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN22N3PowerWorkflowManager13showSleepViewEv (gotoff=0x16c25cc [mapped=0x76bc05cc])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN22N3PowerWorkflowManager13showSleepViewEv (orig=0x76443b79, new=0x6df06ba9)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN22N3PowerWorkflowManager13showSleepViewEv'=0x76443b79) to (self=0x3be3e48, 'kobalt_show_sleep_view'=0x6df06ba9)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN12PowerManager13suspendDeviceERK7QString') to (self, 'kobalt_suspend_device') (desc: Trace native standby calls when diagnostics are enabled) (optional)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN12PowerManager13suspendDeviceERK7QString (gotoff=0x16c73c8 [mapped=0x76bc53c8])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN12PowerManager13suspendDeviceERK7QString (orig=0x75ca76d1, new=0x6df06cad)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN12PowerManager13suspendDeviceERK7QString'=0x75ca76d1) to (self=0x3be3e48, 'kobalt_suspend_device'=0x6df06cad)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN12PowerManager22suspendDeviceWithAlarmERK7QString') to (self, 'kobalt_suspend_device_with_alarm') (desc: Trace native alarm standby calls when diagnostics are enabled) (option
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN12PowerManager22suspendDeviceWithAlarmERK7QString (gotoff=0x16c332c [mapped=0x76bc132c])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN12PowerManager22suspendDeviceWithAlarmERK7QString (orig=0x75ca7f21, new=0x6df06d5d)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN12PowerManager22suspendDeviceWithAlarmERK7QString'=0x75ca7f21) to (self=0x3be3e48, 'kobalt_suspend_device_with_alarm'=0x6df06d5d)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN6IOUtil12stringToFileERK7QStringS2_') to (self, 'kobalt_power_string_to_file') (desc: Defer reader standby if input arrives during preparation) (optional)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN6IOUtil12stringToFileERK7QStringS2_ (gotoff=0x16c8140 [mapped=0x76bc6140])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN6IOUtil12stringToFileERK7QStringS2_ (orig=0x75c9cedd, new=0x6df353b1)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN6IOUtil12stringToFileERK7QStringS2_'=0x75c9cedd) to (self=0x3be3e48, 'kobalt_power_string_to_file'=0x6df353b1)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN12PowerManager10canSuspendEv') to (self, 'kobalt_can_suspend') (desc: Wait for Kobalt work to park before suspension)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN12PowerManager10canSuspendEv (gotoff=0x16b57cc [mapped=0x76bb37cc])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN12PowerManager10canSuspendEv (orig=0x75ca74d9, new=0x6df0777d)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN12PowerManager10canSuspendEv'=0x75ca74d9) to (self=0x3be3e48, 'kobalt_can_suspend'=0x6df0777d)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN19PlugWorkflowManager18onCancelAndConnectEv') to (self, 'kobalt_usb_workflow') (desc: Save Kobalt progress before the USB workflow starts)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN19PlugWorkflowManager18onCancelAndConnectEv (gotoff=0x16b7d70 [mapped=0x76bb5d70])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN19PlugWorkflowManager18onCancelAndConnectEv (orig=0x7643a495, new=0x6df09049)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN19PlugWorkflowManager18onCancelAndConnectEv'=0x7643a495) to (self=0x3be3e48, 'kobalt_usb_workflow'=0x6df09049)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN19PlugWorkflowManager14aboutToConnectEv') to (self, 'kobalt_usb_about_to_connect') (desc: Prepare Kobalt for confirmed USB connection)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN19PlugWorkflowManager14aboutToConnectEv (gotoff=0x16b9548 [mapped=0x76bb7548])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN19PlugWorkflowManager14aboutToConnectEv (orig=0x76439a79, new=0x6df0889d)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN19PlugWorkflowManager14aboutToConnectEv'=0x76439a79) to (self=0x3be3e48, 'kobalt_usb_about_to_connect'=0x6df0889d)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN11PlugManager16goGoGadgetDeviceEv') to (self, 'kobalt_usb_connect') (desc: Release Kobalt storage before USB connection)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN11PlugManager16goGoGadgetDeviceEv (gotoff=0x16beaa8 [mapped=0x76bbcaa8])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN11PlugManager16goGoGadgetDeviceEv (orig=0x75dd0629, new=0x6df089e1)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN11PlugManager16goGoGadgetDeviceEv'=0x75dd0629) to (self=0x3be3e48, 'kobalt_usb_connect'=0x6df089e1)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN19PlugWorkflowManager15onContinueUsingEv') to (self, 'kobalt_continue_using') (desc: Track the end of a declined USB connection)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN19PlugWorkflowManager15onContinueUsingEv (gotoff=0x16c0acc [mapped=0x76bbeacc])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN19PlugWorkflowManager15onContinueUsingEv (orig=0x76439a01, new=0x6df52d8d)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN19PlugWorkflowManager15onContinueUsingEv'=0x76439a01) to (self=0x3be3e48, 'kobalt_continue_using'=0x6df52d8d)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN19PlugWorkflowManager9unpluggedEv') to (self, 'kobalt_unplugged') (desc: Track the end of USB connection and processing)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN19PlugWorkflowManager9unpluggedEv (gotoff=0x16be0f4 [mapped=0x76bbc0f4])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN19PlugWorkflowManager9unpluggedEv (orig=0x7643bed5, new=0x6df52e15)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN19PlugWorkflowManager9unpluggedEv'=0x7643bed5) to (self=0x3be3e48, 'kobalt_unplugged'=0x6df52e15)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN23WirelessWorkflowManager23connectWirelessSilentlyEv') to (self, 'kobalt_connect_wireless_silently') (desc: Keep Nickel's background connections off while the Wi-Fi power save
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN23WirelessWorkflowManager23connectWirelessSilentlyEv (gotoff=0x16be940 [mapped=0x76bbc940])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN23WirelessWorkflowManager23connectWirelessSilentlyEv (orig=0x7665a355, new=0x6df12361)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN23WirelessWorkflowManager23connectWirelessSilentlyEv'=0x7665a355) to (self=0x3be3e48, 'kobalt_connect_wireless_silently'=0x6df12361)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libQt5Widgets.so.5', '_ZN13QBackingStore5flushERK7QRegionP7QWindowRK6QPointRK5QListI5QPairI5QRectyEE') to (self, 'kobalt_reader_flush') (desc: Submit completed Kobalt paints together) (optional)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Qt-5.2.1-arm/lib/libQt5Widgets.so.5 is mapped at 733e7000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x734aae88 plt_sz=15888 plt_ent_sz=8 sym=0x733f46c0 str=0x7341dd50
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: error: could not find symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: could not hook symbol, is optional so ignoring
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libQt5Widgets.so.5', '_ZN13QBackingStore5flushERK7QRegionP7QWindowRK6QPointRK5QListI5QPairI5QRectjEE') to (self, 'kobalt_reader_flush32') (desc: Submit completed Kobalt paints on older firmware) (opti
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Qt-5.2.1-arm/lib/libQt5Widgets.so.5 is mapped at 733e7000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x734aae88 plt_sz=15888 plt_ent_sz=8 sym=0x733f46c0 str=0x7341dd50
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN13QBackingStore5flushERK7QRegionP7QWindowRK6QPointRK5QListI5QPairI5QRectjEE (gotoff=0x4560e0 [mapped=0x7383d0e0])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN13QBackingStore5flushERK7QRegionP7QWindowRK6QPointRK5QListI5QPairI5QRectjEE (orig=0x72ecfdb5, new=0x6df5b379)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libQt5Widgets.so.5'=0x76f8fbf0, '_ZN13QBackingStore5flushERK7QRegionP7QWindowRK6QPointRK5QListI5QPairI5QRectjEE'=0x72ecfdb5) to (self=0x3be3e48, 'kobalt_reader_flush32'=0x6df5b379)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN24AbstractReadingViewMixin10showReaderERK6VolumeRK7QVectorI10ContentKeyEP25AbstractLibraryControllerIS0_ERK8Bookmark') to (self, 'kobalt_show_reader') (desc: Open supported pu
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN24AbstractReadingViewMixin10showReaderERK6VolumeRK7QVectorI10ContentKeyEP25AbstractLibraryControllerIS0_ERK8Bookmark (gotoff=0x16c54bc [mapped=0x76bc34bc])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN24AbstractReadingViewMixin10showReaderERK6VolumeRK7QVectorI10ContentKeyEP25AbstractLibraryControllerIS0_ERK8Bookmark (orig=0x760450cd, new=0x6df52cc1)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN24AbstractReadingViewMixin10showReaderERK6VolumeRK7QVectorI10ContentKeyEP25AbstractLibraryControllerIS0_ERK8Bookmark'=0x760450cd) to (self=0x3be3e48, 'kobalt_show_reader'=0x6
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) calling next init
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: error: could not find symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=196568 plt_ent_sz=8 sym=0x75556248 str=0x7566e778
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol _ZN16WirelessWatchdog13attemptToKillEv (gotoff=0x16c5c0c [mapped=0x76bc3c0c])
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol _ZN16WirelessWatchdog13attemptToKillEv (orig=0x766539f5, new=0x6df62fcd)
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) destroying failsafe after 3s
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... failsafe: info: scheduling restore
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) done init
+Dec  2 18:55:03 nickel: (Kobalt) (NickelHook) ... failsafe: info: restoring after 3 seconds
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) initializing 'kobrowse' (version: b42ea872719a)
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... desc: File manager for Kobo
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) creating failsafe
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... failsafe: info: allocating memory
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... failsafe: info: finding filenames
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... failsafe: info: ensuring own lib remains in memory even if it is dlclosed after being loaded with a dlopen
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... failsafe: info: renaming /usr/local/Kobo/imageformats/libkobrowse.so to /usr/local/Kobo/imageformats/libkobrowse.so.failsafe
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) checking config
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) loading libraries
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) resolving symbols
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) info: nh_dlsym: loading symbol '_ZN20MainWindowController14sharedInstanceEv' from RTLD_DEFAULT to 0x6d18646c (desc: ) (optional)
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) info: nh_dlsym: loading symbol '_ZNK20MainWindowController11currentViewEv' from RTLD_DEFAULT to 0x6d186470 (desc: ) (optional)
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) applying hooks
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) calling next init
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=1968529992 plt_ent_sz=196568 sym=(nil) str=0x8
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... dlhook: info: found symbol _ZN12PowerManager10canSuspendEv (gotoff=0x16b57cc [mapped=0x76bb37cc])
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... dlhook: info: ensuring the symbol is loaded (to get the original address)
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... dlhook: info: successfully patched symbol _ZN12PowerManager10canSuspendEv (orig=0x75ca74d9, new=0x6d111175)
+Dec  2 18:55:03 nickel: (kobrowse) watching /tmp/kobrowse.open
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) destroying failsafe after 10s
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... failsafe: info: scheduling restore
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) done init
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) initializing 'NickelMenu' (version: fork-v1.1)
+Dec  2 18:55:03 nickel: (kobrowse) (NickelHook) ... failsafe: info: restoring after 10 seconds
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... desc: Integrated launcher for Nickel.
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) creating failsafe
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... failsafe: info: allocating memory
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... failsafe: info: finding filenames
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... failsafe: info: ensuring own lib remains in memory even if it is dlclosed after being loaded with a dlopen
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... failsafe: info: renaming /usr/local/Kobo/imageformats/libnm.so to /usr/local/Kobo/imageformats/libnm.so.failsafe
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) checking config
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) checking for uninstall flag '/mnt/onboard/.adds/nm/uninstall'
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) loading libraries
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) resolving symbols
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN28AbstractNickelMenuController18createMenuTextItemEP5QMenuRK7QStringbbS4_' from RTLD_DEFAULT to 0x6c8e76f4
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN22AbstractMenuController12createActionEP5QMenuP7QWidgetbbb' from RTLD_DEFAULT to 0x6c8e76e8
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN25ConfirmationDialogFactory12showOKDialogERK7QStringS2_' from RTLD_DEFAULT to 0x6c8e76b4
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN20MainWindowController14sharedInstanceEv' from RTLD_DEFAULT to 0x6c8e76b8
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN20MainWindowController5toastERK7QStringS2_i' from RTLD_DEFAULT to 0x6c8e76bc
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN18LightMenuSeparatorC2EP7QWidget' from RTLD_DEFAULT to 0x6c8e76ec
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN17BoldMenuSeparatorC1EP7QWidget' from RTLD_DEFAULT to 0x6c8e76f0
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN13MainNavButtonC1EP7QWidget' from RTLD_DEFAULT to 0x6c8e770c (desc: bottom nav main menu button injection (15505+)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN13MainNavButton9setPixmapERK7QString' from RTLD_DEFAULT to 0x6c8e7700 (desc: bottom nav main menu button injection (15505+)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN13MainNavButton15setActivePixmapERK7QString' from RTLD_DEFAULT to 0x6c8e7704 (desc: bottom nav main menu button injection (15505+)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN13MainNavButton7setTextERK7QString' from RTLD_DEFAULT to 0x6c8e76fc (desc: bottom nav main menu button injection (15505+)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN13MainNavButton6tappedEv' from RTLD_DEFAULT to 0x6c8e7714 (desc: bottom nav main menu button injection (15505+)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN15NickelTouchMenuC2EP7QWidget18DecorationPosition' from RTLD_DEFAULT to 0x6c8e76c0 (desc: bottom nav main menu button injection (15505+)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN12MenuTextItemC1EP7QWidgetbb' from RTLD_DEFAULT to 0x6c8e76c4 (desc: bottom nav main menu button injection (15505+)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN12MenuTextItem7setTextERK7QString' from RTLD_DEFAULT to 0x6c8e76c8 (desc: bottom nav main menu button injection (15505+)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN12MenuTextItem22registerForTapGesturesEv' from RTLD_DEFAULT to 0x6c8e76cc (desc: bottom nav main menu button injection (15505+)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN17SelectionMenuView11addMenuItemEP12MenuTextItem' from RTLD_DEFAULT to 0x6c8e76d4 (desc: selection menu injection (14622+)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN23SelectionMenuController15lookupWikipediaEv' from RTLD_DEFAULT to 0x6c8e76b0 (desc: selection menu injection (14622+)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN23SelectionMenuController9lookupWebEv' from RTLD_DEFAULT to 0x6c8e76d8 (desc: selection menu injection (14622-18838)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN23SelectionMenuController12lookupGoogleEv' from RTLD_DEFAULT to 0x6c8e76dc (desc: selection menu injection (19086+, alt 1)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... info: could not load symbol: /usr/local/Kobo/imageformats/libnm.so: undefined symbol: _ZN23SelectionMenuController12lookupGoogleEv, is optional so ignoring
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN23SelectionMenuController11lookupBaiduEv' from RTLD_DEFAULT to 0x6c8e76e0 (desc: selection menu injection (19086+, alt 2)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_dlsym: loading symbol '_ZN23SelectionMenuController14onSearchInBookEv' from RTLD_DEFAULT to 0x6c8e7710 (desc: selection menu injection (14601+, parental controls enabled)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) applying hooks
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN28AbstractNickelMenuController18createMenuTextItemEP5QMenuRK7QStringbbS4_') to (self, '_nm_menu_hook')
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=1991972752 plt_ent_sz=196568 sym=(nil) str=0x8
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: found symbol _ZN28AbstractNickelMenuController18createMenuTextItemEP5QMenuRK7QStringbbS4_ (gotoff=0x16c02b4 [mapped=0x76bbe2b4])
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: ensuring the symbol is loaded (to get the original address)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: successfully patched symbol _ZN28AbstractNickelMenuController18createMenuTextItemEP5QMenuRK7QStringbbS4_ (orig=0x763ba211, new=0x6c8c9645)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN28AbstractNickelMenuController18createMenuTextItemEP5QMenuRK7QStringbbS4_'=0x763ba211) to (self=0x3bee860, '_nm_menu_hook'=0x6c8c9645)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN11MainNavViewC1EP7QWidget') to (self, '_nm_menu_hook2') (desc: bottom nav main menu button injection (15505+)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=1991972752 plt_ent_sz=196568 sym=(nil) str=0x8
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: found symbol _ZN11MainNavViewC1EP7QWidget (gotoff=0x16be81c [mapped=0x76bbc81c])
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: ensuring the symbol is loaded (to get the original address)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: successfully patched symbol _ZN11MainNavViewC1EP7QWidget (orig=0x763abc0d, new=0x6c8cc0ed)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN11MainNavViewC1EP7QWidget'=0x763abc0d) to (self=0x3bee860, '_nm_menu_hook2'=0x6c8cc0ed)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN12HomePageViewC1EP7QWidget') to (self, '_nm_homepageview_hook') (desc: home page widget hiding (15505+)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=1991972752 plt_ent_sz=196568 sym=(nil) str=0x8
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: found symbol _ZN12HomePageViewC1EP7QWidget (gotoff=0x16c195c [mapped=0x76bbf95c])
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: ensuring the symbol is loaded (to get the original address)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: successfully patched symbol _ZN12HomePageViewC1EP7QWidget (orig=0x76276675, new=0x6c8ca409)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN12HomePageViewC1EP7QWidget'=0x76276675) to (self=0x3bee860, '_nm_homepageview_hook'=0x6c8ca409)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN23SelectionMenuController11addMenuItemEP17SelectionMenuViewP12MenuTextItemPKc') to (self, '_nm_menu_hook3') (desc: selection menu injection) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=1991972752 plt_ent_sz=196568 sym=(nil) str=0x8
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: found symbol _ZN23SelectionMenuController11addMenuItemEP17SelectionMenuViewP12MenuTextItemPKc (gotoff=0x16c7e54 [mapped=0x76bc5e54])
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: ensuring the symbol is loaded (to get the original address)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: successfully patched symbol _ZN23SelectionMenuController11addMenuItemEP17SelectionMenuViewP12MenuTextItemPKc (orig=0x763e6e61, new=0x6c8c8db9)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN23SelectionMenuController11addMenuItemEP17SelectionMenuViewP12MenuTextItemPKc'=0x763e6e61) to (self=0x3bee860, '_nm_menu_hook3'=0x6c8c8db9)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) info: nh_hook: setting hook on ('libnickel.so.1.0.0', '_ZN18WebSearchMixinBase17doWikipediaSearchERK7QStringS2_') to (self, '_nm_menu_hook4') (desc: selection menu injection (wikipedia handler)) (optional)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/libnickel.so.1 is mapped at 754fe000
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x75b3323c plt_sz=1991972752 plt_ent_sz=196568 sym=(nil) str=0x8
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: found symbol _ZN18WebSearchMixinBase17doWikipediaSearchERK7QStringS2_ (gotoff=0x16b92a0 [mapped=0x76bb72a0])
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: ensuring the symbol is loaded (to get the original address)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... dlhook: info: successfully patched symbol _ZN18WebSearchMixinBase17doWikipediaSearchERK7QStringS2_ (orig=0x760ae2cd, new=0x6c8c9239)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... info: redirected ('libnickel.so.1.0.0'=0x76f90ad0, '_ZN18WebSearchMixinBase17doWikipediaSearchERK7QStringS2_'=0x760ae2cd) to (self=0x3bee860, '_nm_menu_hook4'=0x6c8c9239)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) calling next init
+Dec  2 18:55:03 nickel: (NickelMenu) feature: NM_UNINSTALL_CONFIGDIR: false (src/nickelmenu.cc:199)
+Dec  2 18:55:03 nickel: (NickelMenu) updating config (src/nickelmenu.cc:202)
+Dec  2 18:55:03 nickel: (NickelMenu) global: scanning for config files (src/config.c:923)
+Dec  2 18:55:03 nickel: (NickelMenu) config: skipping /mnt/onboard/.adds/nm/. because it's a special file (src/config.c:43)
+Dec  2 18:55:03 nickel: (NickelMenu) config: skipping /mnt/onboard/.adds/nm/.. because it's a special file (src/config.c:43)
+Dec  2 18:55:03 nickel: (NickelMenu) config: skipping /mnt/onboard/.adds/nm/.cog.png because it's a special file (src/config.c:43)
+Dec  2 18:55:03 nickel: (NickelMenu) global: changes detected (src/config.c:933)
+Dec  2 18:55:03 nickel: (NickelMenu) global: parsing new config (src/config.c:936)
+Dec  2 18:55:03 nickel: (NickelMenu) config: reading config file /mnt/onboard/.adds/nm/doc (src/config.c:249)
+Dec  2 18:55:03 nickel: (NickelMenu) config: reading config file /mnt/onboard/.adds/nm/kobrowse (src/config.c:249)
+Dec  2 18:55:03 nickel: (NickelMenu) config: reading config file /mnt/onboard/.adds/nm/menu.ini (src/config.c:249)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_MENU_ITEM) : 1:Файлы (src/config.c:367)
+Dec  2 18:55:03 nickel: (NickelMenu) ...cfg(NM_CONFIG_TYPE_MENU_ITEM) (on_success, on_failure) : 0x6c8c7335:quiet:touch /tmp/kobrowse.open (src/config.c:380)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_MENU_ITEM) : 4:Обновить список (src/config.c:367)
+Dec  2 18:55:03 nickel: (NickelMenu) ...cfg(NM_CONFIG_TYPE_MENU_ITEM) (on_success, on_failure) : 0x6c8c5a29:rescan_books_full (src/config.c:380)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_MENU_ITEM) : 4:Авто USB (src/config.c:367)
+Dec  2 18:55:03 nickel: (NickelMenu) ...cfg(NM_CONFIG_TYPE_MENU_ITEM) (on_success, on_failure) : 0x6c8c688d:toggle				:auto_usb_gadget (src/config.c:380)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_MENU_ITEM) : 1:Скриншоты (src/config.c:367)
+Dec  2 18:55:03 nickel: (NickelMenu) ...cfg(NM_CONFIG_TYPE_MENU_ITEM) (on_success, on_failure) : 0x6c8c688d:toggle :screenshots (src/config.c:380)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_MENU_ITEM) : 1:Перезапустить (src/config.c:367)
+Dec  2 18:55:03 nickel: (NickelMenu) ...cfg(NM_CONFIG_TYPE_MENU_ITEM) (on_success, on_failure) : 0x6c8c5c39:reboot (src/config.c:380)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_MENU_ITEM) : 1:Выключить (src/config.c:367)
+Dec  2 18:55:03 nickel: (NickelMenu) ...cfg(NM_CONFIG_TYPE_MENU_ITEM) (on_success, on_failure) : 0x6c8c5c39:shutdown (src/config.c:380)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : hide_home_row1col2_enabled:1 (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : hide_home_row2col2_enabled:1 (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : hide_home_row3_enabled:1 (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : menu_main_15505_0_enabled:1 (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : menu_main_15505_2_enabled:0 (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : menu_main_15505_2_label:Stats (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : menu_main_15505_3_enabled:0 (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : menu_main_15505_3_label:Notes (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : menu_main_15505_4_enabled:0 (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : menu_main_15505_5_enabled:1 (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : menu_main_15505_default:1 (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : menu_main_15505_enabled:1 (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : menu_main_15505_label:Опции (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) cfg(NM_CONFIG_TYPE_EXPERIMENTAL) : menu_main_15505_icon:/mnt/onboard/.adds/nm/.cog.png (src/config.c:399)
+Dec  2 18:55:03 nickel: (NickelMenu) global: config updated, freeing old config and replacing with new one (src/config.c:947)
+Dec  2 18:55:03 nickel: (NickelMenu) global: done swapping config (src/config.c:950)
+Dec  2 18:55:03 nickel: (NickelMenu) global: running generators (src/config.c:953)
+Dec  2 18:55:03 nickel: (NickelMenu) config: running generators (src/config.c:713)
+Dec  2 18:55:03 nickel: (NickelMenu) config: generated items (src/config.c:755)
+Dec  2 18:55:03 nickel: (NickelMenu) global: no generators updated (src/config.c:955)
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) destroying failsafe after 3s
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... failsafe: info: scheduling restore
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) done init
+Dec  2 18:55:03 nickel: (NickelMenu) (NickelHook) ... failsafe: info: restoring after 3 seconds
+Dec  2 18:55:03 nickel: (     3.953 @ 0x39b4d40) loadPlugin: loaded plugin for QFontEngine
+Dec  2 18:55:04 nickel: (     3.995 @ 0x39b4d40) loadPlugin: loaded plugin for QRawFont
+Dec  2 18:55:04 nickel: (     3.997 @ 0x39b4d40) Loading iType.. true 
+Dec  2 18:55:04 nickel: (     4.216 @ 0x39b4d40) loadPlugin: loaded plugin for QRasterPaintEngine
+Dec  2 18:55:04 nickel: (     4.317 @ 0x39b4d40 / ui.warning) "4.38.23852 (62e464b3df, 27.10.26)" 
+Dec  2 18:55:04 nickel: (NickelMenu) MainNavView::MainNavView(0x3b19098, (nil)) (src/nickelmenu.cc:321)
+Dec  2 18:55:04 nickel: (NickelMenu) Default main menu has 6 buttons (src/nickelmenu.cc:335)
+Dec  2 18:55:04 nickel: (NickelMenu) Main menu button 0 = homeButton (src/nickelmenu.cc:338)
+Dec  2 18:55:04 nickel: (NickelMenu) Main menu button 0 explicitly enabled (src/nickelmenu.cc:357)
+Dec  2 18:55:04 nickel: (NickelMenu) Main menu button 1 = booksButton (src/nickelmenu.cc:338)
+Dec  2 18:55:04 nickel: (NickelMenu) Main menu button 2 = activityButton (src/nickelmenu.cc:338)
+Dec  2 18:55:04 nickel: (NickelMenu) Main menu button 2 disabled (src/nickelmenu.cc:354)
+Dec  2 18:55:04 nickel: (NickelMenu) Main menu button 3 = notebooksButton (src/nickelmenu.cc:338)
+Dec  2 18:55:04 nickel: (NickelMenu) Main menu button 3 disabled (src/nickelmenu.cc:354)
+Dec  2 18:55:04 nickel: (NickelMenu) Main menu button 4 = discoverButton (src/nickelmenu.cc:338)
+Dec  2 18:55:04 nickel: (NickelMenu) Main menu button 4 disabled (src/nickelmenu.cc:354)
+Dec  2 18:55:04 nickel: (NickelMenu) Main menu button 5 = moreButton (src/nickelmenu.cc:338)
+Dec  2 18:55:04 nickel: (NickelMenu) Main menu button 5 explicitly enabled (src/nickelmenu.cc:357)
+Dec  2 18:55:04 nickel: (NickelMenu) Adding main menu button in tab bar for firmware 4.23.15505+. (src/nickelmenu.cc:369)
+Dec  2 18:55:04 nickel: (NickelMenu) nm_menu_pixmap: resized '/mnt/onboard/.adds/nm/.cog.png' to match ':/images/home/main_nav_more.png' (50x50): 50x50 (src/nickelmenu.cc:269)
+Dec  2 18:55:04 nickel: (NickelMenu) Added button. (src/nickelmenu.cc:489)
+Dec  2 18:55:04 nickel: (NickelMenu) HomePageView::HomePageView(0x3e2ca28, (nil)) (src/nickelmenu.cc:551)
+Dec  2 18:55:05 nickel: (NickelMenu) hiding home widget 'row1col2' by setting it invisible (src/nickelmenu.cc:526)
+Dec  2 18:55:05 nickel: (NickelMenu) hiding home widget 'row2col2' visually without collapsing layout space (src/nickelmenu.cc:542)
+Dec  2 18:55:05 nickel: (NickelMenu) hiding home widget 'row3' by setting it invisible (src/nickelmenu.cc:526)
+Dec  2 18:55:06 nickel: (     6.592 @ 0x3af557c / sync.warning) void AsyncCoverImageWorker::onImageParsed(const Volume&, const QImage&) image is null for volume "file:///mnt/onboard/Books/Борисов Олег - Без знаков препинания Дневник 1974-1994.fb2" 
+Dec  2 18:55:06 nickel: (Kobalt) (NickelHook) ... failsafe: info: renaming /tmp/kobalt-reader-0XrMsU/kobalt.so.failsafe to /tmp/kobalt-reader-0XrMsU/module/kobalt.so
+Dec  2 18:55:06 nickel: (Kobalt) (NickelHook) ... failsafe: info: freeing memory
+Dec  2 18:55:06 nickel: (Kobalt) reader: native controller ready
+Dec  2 18:55:06 nickel: (NickelMenu) (NickelHook) ... failsafe: info: renaming /usr/local/Kobo/imageformats/libnm.so.failsafe to /usr/local/Kobo/imageformats/libnm.so
+Dec  2 18:55:06 nickel: (NickelMenu) (NickelHook) ... failsafe: info: freeing memory
+Dec  2 18:55:09 nickel: (     9.863 @ 0x39b4d40 / ui.debug) using V2 blit API 
+Dec  2 18:55:13 nickel: (kobrowse) (NickelHook) ... failsafe: info: renaming /usr/local/Kobo/imageformats/libkobrowse.so.failsafe to /usr/local/Kobo/imageformats/libkobrowse.so
+Dec  2 18:55:13 nickel: (kobrowse) (NickelHook) ... failsafe: info: freeing memory
+Dec  2 18:55:15 nickel: (kobo-dotfile-hack) hid '.reading-history.lock'
+Dec  2 18:55:15 nickel: (kobo-dotfile-hack) hid '.cache'
+Dec  2 18:55:15 nickel: (kobo-dotfile-hack) hid '.blaze-cache-v1'
+Dec  2 18:55:15 nickel: (Kobalt) reader: loading 
+Dec  2 18:55:18 nickel: (Kobalt) (NickelHook) ... dlhook: info: lib /usr/local/Kobo/platforms/libkobo.so is mapped at 7152e000
+Dec  2 18:55:18 nickel: (Kobalt) (NickelHook) ... dlhook: info: DT_DYNAMIC: plt_is_rela=0 plt=0x7153e44c plt_sz=3544 plt_ent_sz=8 sym=0x7152ff5c str=0x7153399c
+Dec  2 18:55:18 nickel: (Kobalt) (NickelHook) ... dlhook: info: found symbol ioctl (gotoff=0x48844 [mapped=0x71576844])
+Dec  2 18:55:18 nickel: (Kobalt) (NickelHook) ... dlhook: info: resolving the original symbol
+Dec  2 18:55:18 nickel: (Kobalt) (NickelHook) ... dlhook: info: removing memory protection
+Dec  2 18:55:18 nickel: (Kobalt) (NickelHook) ... dlhook: info: patching symbol
+Dec  2 18:55:18 nickel: (Kobalt) (NickelHook) ... dlhook: info: successfully patched symbol ioctl (orig=0x7187a4e0, new=0x6df3c2c5)
+Dec  2 18:55:18 dbus[203]: [system] Activating service name='org.bluez' (using servicehelper)
+Dec  2 18:55:18 bluetoothd[1469]: Bluetooth daemon 5.63
+Dec  2 18:55:18 bluetoothd[1469]: src/main.c:check_options() Unknown key InitVolume for group General in /etc/bluetooth/main.conf
+Dec  2 18:55:18 dbus[203]: [system] Successfully activated service 'org.bluez'
+Dec  2 18:55:19 bluetoothd[1469]: Starting SDP server
+Dec  2 18:55:19 bluetoothd[1469]: src/rfkill.c:rfkill_init() Failed to open RFKILL control device
+Dec  2 18:55:19 bluetoothd[1469]: Bluetooth management interface 1.9 initialized
+Dec  2 18:55:20 nickel: (Kobalt) reader: reading 
+Dec  2 18:55:41 nickel: (    27.962 @ 0x3cf47d8 / input.warning) void QEvdevTouchScreenHandler::readData() woke up with wrong nfds 
+Dec  2 18:55:55 nickel: (    34.932 @ 0x3cf47d8 / input.warning) void QEvdevTouchScreenHandler::readData() woke up with wrong nfds 
+Dec  2 18:56:33 nickel: (    71.976 @ 0x3cf47d8 / input.warning) void QEvdevTouchScreenHandler::readData() woke up with wrong nfds 
+Dec  2 18:56:43 nickel: (    79.961 @ 0x3cf47d8 / input.warning) void QEvdevTouchScreenHandler::readData() woke up with wrong nfds 
+Dec  2 18:57:56 sickel: trying to kill nickel 
+Dec  2 18:57:56 nickel: (   152.573 @ 0x39b9ac8 / powermanager.warning) last suspend: QDateTime("2026-12-02 15:56:40.553 UTC Qt::UTC") 
+Dec  2 18:57:56 nickel: (   152.574 @ 0x39b9ac8 / powermanager.warning) last resume: QDateTime("2026-12-02 15:56:43.125 UTC Qt::UTC") 
+Dec  2 18:57:56 nickel: (   152.574 @ 0x39b9ac8 / powermanager.warning) total time spent asleep: 26524 
+Dec  2 18:57:56 nickel: (   152.574 @ 0x39b9ac8 / powermanager.warning) total time spent awake: 49004 
+
+
+END OF LOG
