@@ -2,7 +2,12 @@
 
 ## Current result
 
-**Implementation and scoped native/Qt5 CI verified; device acceptance pending.**
+**Implementation and scoped native/Qt5 CI verified; device acceptance partial.**
+
+Device upload3460536 confirms opening, cover and background counting, but exposes
+slow cold/reopening and a close/cancel/cache-save lifecycle mismatch. See the
+[current device review](beta11-large-fb2-device-3460536.md). The host evidence
+below is historical validation, not a claim that device reopening is fixed.
 
 - Runtime source: `6159b5e707ff61ae155082ea9d570b04ee369ded`, build **100096**.
 - [CI47421503215](https://github.com/Mutaracha/kobalt_ru/actions/runs/47421503215):

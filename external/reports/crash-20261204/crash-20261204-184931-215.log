@@ -1,0 +1,335 @@
+Kobalt crash report
+version: v1.0-beta.11
+commit: 53cd563b48a11aa4d43e90ba0844a20e1868a026
+build: Dec  4 2026 13:57:17
+qt: 5.2.1
+firmware: 4.38.23852
+hardware_uuid: 00000000-0000-0000-0000-000000000388
+time: 2026-12-04 18:49:31
+monotonic_ms: 190075
+pid: 215
+thread: 215 nickel
+signal: SIGSEGV (11)
+code: 0
+sender_pid: 1504
+sender_uid: 0
+
+last resource sample and recent events (monotonic_ms identifies sample age):
+{"available_kib": 348620,"data_kib": 152076,"fd_count": 47,"fd_hard_limit": 4096,"fd_highest": 46,"fd_soft_limit": 1024,"font_preview_bitmap_bytes": 0,"free_kib": 49292,"memory_pressure": false,"native_fallback_font_bytes": 0,"peak_rss_kib": 128412,"private_font_bytes": 1977056,"resource_sample_monotonic_ms": 167720,"rss_kib": 119428,"threads": 11,"virtual_kib": 300564}
+event=input-driver-read monotonic_ms=166717
+event=input-acquired monotonic_ms=166717
+event=input-driver-read monotonic_ms=166718
+event=input-acquired monotonic_ms=166718
+event=input-driver-read monotonic_ms=166718
+event=input-acquired monotonic_ms=166718
+event=input-driver-read monotonic_ms=166718
+event=input-acquired monotonic_ms=166718
+event=input-driver-read monotonic_ms=166718
+event=input-acquired monotonic_ms=166718
+event=input-driver-read monotonic_ms=166718
+event=input-acquired monotonic_ms=166718
+event=input-driver-read monotonic_ms=166719
+event=input-acquired monotonic_ms=166719
+event=input-driver-read monotonic_ms=166719
+event=input-acquired monotonic_ms=166719
+
+registers:
+  r0 0x3908e08
+  r1 0x7efc
+  r2 0xffe
+  r3 0x3906c58
+  r4 0x0
+  r5 0x8000
+  r6 0x21a
+  r7 0x7e9eafb8
+  r8 0x8000
+  r9 0x1000
+  r10 0x38d7730
+  fp 0x8000
+  ip 0x7fff
+  sp 0x7e9eafb8
+  lr 0x3906c58
+  pc 0x71a677b8
+  cpsr 0x80010030
+
+pc 0x71a677b8 /lib/libz.so.1.2.4+0x27b8
+lr 0x3906c58
+
+stack return-address candidates:
+  sp+0x0 0x7e9eb12c [anonymous]+0x1012c
+  sp+0x8 0x10000 /usr/local/Kobo/nickel+0x0
+  sp+0x48 0x7e9eb018 [anonymous]+0x10018
+  sp+0x5c 0x71a68369 /lib/libz.so.1.2.4+0x3369
+  sp+0x64 0x71a75fd0 /lib/libz.so.1.2.4+0x10fd0
+  sp+0x68 0x71a75fd0 /lib/libz.so.1.2.4+0x10fd0
+  sp+0x70 0x71a75de0 /lib/libz.so.1.2.4+0x10de0
+  sp+0x78 0x7e9eb0ec [anonymous]+0x100ec
+  sp+0x88 0x7e9eb058 [anonymous]+0x10058
+  sp+0x8c 0x7e9fb298 [anonymous]+0x20298
+  sp+0x98 0x7e9eb0f4 [anonymous]+0x100f4
+  sp+0x9c 0x71a68de5 /lib/libz.so.1.2.4+0x3de5
+  sp+0xb8 0x7e9fb298 [anonymous]+0x20298
+  sp+0xc4 0x7e9eb12c [anonymous]+0x1012c
+  sp+0xc8 0x7e9eb130 [anonymous]+0x10130
+  sp+0xcc 0x7e9fb298 [anonymous]+0x20298
+  sp+0xd8 0x7e9f312c [anonymous]+0x1812c
+  sp+0xdc 0x6eee2d3b /usr/local/Kobo/imageformats/libkobrowse.so+0x6cd3b
+  sp+0xe8 0x6eefd354 /usr/local/Kobo/imageformats/libkobrowse.so+0x87354
+  sp+0xf8 0x7e9eb0f4 [anonymous]+0x100f4
+  sp+0x104 0x7e9eb12c [anonymous]+0x1012c
+  sp+0x10c 0x7e9eb0ec [anonymous]+0x100ec
+  sp+0x118 0x7e9eb0f4 [anonymous]+0x100f4
+  sp+0x11c 0x7e9fb1b4 [anonymous]+0x201b4
+  sp+0x13c 0x7e9f312c [anonymous]+0x1812c
+  sp+0x148 0x7e9f95bc [anonymous]+0x1e5bc
+  sp+0x15c 0x71a70279 /lib/libz.so.1.2.4+0xb279
+  sp+0x160 0x71a7028d /lib/libz.so.1.2.4+0xb28d
+  sp+0x174 0x75343533 /usr/local/Kobo/librmsdk.so.1.0.0+0x733533
+  sp+0x18c 0x6d767437 [stack:1417]+0x2f9437
+  sp+0x1a0 0x6d655563 [stack:1417]+0x1e7563
+  sp+0x1a8 0x74306a57 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtWebKit.so.4.6.2+0xaf9a57
+  sp+0x1c0 0x70646a65 [stack:1357]+0x345a65
+  sp+0x1d0 0x69433157 [stack:1433]+0x4ae157
+  sp+0x1d4 0x746d4d58 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtWebKit.so.4.6.2+0xec7d58
+  sp+0x210 0x6d35646c /tmp/kobalt-reader-2kSHbc/module/kobalt.so+0xbb846c
+  sp+0x21c 0x6b526a33 [stack:1471]+0x587a33
+  sp+0x224 0x6b576a70 [stack:1471]+0x5d7a70
+  sp+0x234 0x72366d36 /usr/lib/libicudata.so.46.0+0x585d36
+  sp+0x250 0x6c434861 [stack:1466]+0x495861
+  sp+0x254 0x726a4b6b /usr/lib/libicudata.so.46.0+0x8c3b6b
+  sp+0x264 0x6b4c5168 [stack:1471]+0x526168
+  sp+0x278 0x744c4f37 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtWebKit.so.4.6.2+0xcb7f37
+  sp+0x2d0 0x72425039 /usr/lib/libicudata.so.46.0+0x644039
+  sp+0x2e0 0x726e4157 /usr/lib/libicudata.so.46.0+0x903157
+  sp+0x2e4 0x6b706241 [stack:1471]+0x767241
+  sp+0x2f4 0x6d2b2f2b /tmp/kobalt-reader-2kSHbc/module/kobalt.so+0xb14f2b
+  sp+0x304 0x7478672b /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtWebKit.so.4.6.2+0xf7972b
+  sp+0x33c 0x76476d36 /usr/local/Kobo/libnickel.so.1.0.0+0xfabd36
+  sp+0x344 0x69643674 [stack:1433]+0x6be674
+  sp+0x348 0x696e4136 [stack:1433]+0x75f136
+  sp+0x360 0x756c3776 /usr/local/Kobo/libnickel.so.1.0.0+0x1f8776
+  sp+0x38c 0x70645669 [stack:1357]+0x344669
+  sp+0x390 0x714b5448 [stack:1346]+0x7b9448
+  sp+0x3b4 0x72626c37 /usr/lib/libicudata.so.46.0+0x845c37
+  sp+0x3c0 0x75617150 /usr/local/Kobo/libnickel.so.1.0.0+0x14c150
+  sp+0x3e0 0x6f563863 [stack:1472]+0x462863
+  sp+0x408 0x6f775763 [stack:1472]+0x674763
+  sp+0x454 0x725a7164 /usr/lib/libicudata.so.46.0+0x7c6164
+  sp+0x480 0x6964584d [stack:1433]+0x6c084d
+  sp+0x4c4 0x7577466d /usr/local/Kobo/libnickel.so.1.0.0+0x2a966d
+  sp+0x4cc 0x7063466d [stack:1357]+0x33366d
+  sp+0x4f4 0x71444c45 [stack:1346]+0x748c45
+  sp+0x504 0x7341764d /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtWidgets.so.4.6.2+0x6364d
+
+executable mappings:
+  0x10000-0x1a03000 0x0 /usr/local/Kobo/nickel
+  0x68785000-0x68f84000 0x0 [stack:1463]
+  0x68f85000-0x69784000 0x0 [stack:1433]
+  0x69785000-0x69f84000 0x0 [stack:1464]
+  0x6a79f000-0x6af9e000 0x0 
+  0x6af9f000-0x6b79e000 0x0 [stack:1471]
+  0x6b79f000-0x6bf9e000 0x0 
+  0x6bf9f000-0x6c79e000 0x0 [stack:1466]
+  0x6c79e000-0x6d370000 0x0 /tmp/kobalt-reader-2kSHbc/module/kobalt.so
+  0x6d46e000-0x6dc6d000 0x0 [stack:1417]
+  0x6ee1a000-0x6ee1e000 0x0 /usr/local/Kobo/plugins/libaccessplugin.so
+  0x6ee2e000-0x6ee35000 0x0 /usr/local/Kobo/imageformats/librufont.so
+  0x6ee4a000-0x6ee65000 0x0 /usr/local/Kobo/imageformats/libnm.so
+  0x6ee76000-0x6ef0b000 0x0 /usr/local/Kobo/imageformats/libkobrowse.so
+  0x6ef1e000-0x6ef2e000 0x0 /usr/local/Kobo/generic/libkevdevtouch.so
+  0x6ef3e000-0x6ef4b000 0x0 /usr/local/Kobo/imageformats/libkobalt.so
+  0x6ef5c000-0x6ef61000 0x0 /usr/local/Kobo/imageformats/libdfh.so
+  0x6efb2000-0x6f00f000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/plugins/imageformats/libqtiff.so
+  0x6f022000-0x6f06d000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/plugins/imageformats/libqmng.so
+  0x6f101000-0x6f900000 0x0 [stack:1472]
+  0x6f901000-0x70100000 0x0 [stack:1363]
+  0x70209000-0x70219000 0x0 
+  0x70219000-0x7021e000 0x0 /usr/local/Kobo/imageformats/libkimg.so
+  0x7022e000-0x70232000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/plugins/imageformats/libqtga.so
+  0x70242000-0x70246000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/plugins/imageformats/libqsvg.so
+  0x70256000-0x7025e000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/plugins/imageformats/libqjpeg.so
+  0x7026e000-0x70273000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/plugins/imageformats/libqico.so
+  0x70284000-0x70289000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/plugins/imageformats/libqgif.so
+  0x70299000-0x702a2000 0x0 /usr/local/Kobo/sensors/libksensors.so
+  0x702e5000-0x702ef000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/plugins/sqldrivers/libqsqlite.so
+  0x70301000-0x70b00000 0x0 [stack:1357]
+  0x70c36000-0x70c37000 0x0 
+  0x70cdf000-0x70ce9000 0x0 /usr/local/Kobo/generic/libkeys.so
+  0x70cfc000-0x714fb000 0x0 [stack:1346]
+  0x714fb000-0x71532000 0x0 /usr/local/Kobo/platforms/libkobo.so
+  0x7154b000-0x715ed000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtMultimedia.so.4.6.2
+  0x71602000-0x716c0000 0x0 /usr/lib/libfreetype.so.6.6.2
+  0x716d4000-0x71756000 0x0 /usr/lib/libsqlcipher-3.11.0.so.0.8.6
+  0x71768000-0x7176b000 0x0 /lib/libattr.so.1.1.0
+  0x7177b000-0x718b2000 0x0 /lib/libc-2.11.1.so
+  0x718c7000-0x718ed000 0x0 /lib/libgcc_s.so.1
+  0x718fe000-0x71961000 0x0 /lib/libm-2.11.1.so
+  0x71972000-0x71a20000 0x0 /lib/libstdc++.so.6.0.12
+  0x71a3c000-0x71a52000 0x0 /lib/libpthread-2.11.1.so
+  0x71a65000-0x71a77000 0x0 /lib/libz.so.1.2.4
+  0x71a88000-0x71a8d000 0x0 /lib/librt-2.11.1.so
+  0x71a9e000-0x71aa0000 0x0 /lib/libdl-2.11.1.so
+  0x71ab1000-0x71aed000 0x0 /lib/libdbus-1.so.3.4.0
+  0x71afd000-0x71bd3000 0x0 /lib/libiconv.so.2.5.0
+  0x71be3000-0x71dc7000 0x0 /usr/lib/libicui18n.so.46.0
+  0x71de1000-0x72724000 0x0 /usr/lib/libicudata.so.46.0
+  0x72734000-0x72861000 0x0 /usr/lib/libicuuc.so.46.0
+  0x7287d000-0x728c2000 0x0 /lib/libjpeg.so.62.0.0
+  0x728d2000-0x728f1000 0x0 /lib/libpng12.so.0.43.0
+  0x72901000-0x72cad000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2
+  0x72cc4000-0x72fd4000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtGui.so.4.6.2
+  0x72ff0000-0x7301e000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtSql.so.4.6.2
+  0x73030000-0x73134000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtNetwork.so.4.6.2
+  0x73149000-0x73170000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtXml.so.4.6.2
+  0x73182000-0x732ca000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtScript.so.4.6.2
+  0x732f4000-0x7331c000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtSensors.so.4.6.2
+  0x7332e000-0x73332000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtConcurrent.so.4.6.2
+  0x73343000-0x733a2000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtDBus.so.4.6.2
+  0x733b4000-0x737e6000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtWidgets.so.4.6.2
+  0x7380d000-0x74a52000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtWebKit.so.4.6.2
+  0x74b38000-0x74b6d000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtSvg.so.4.6.2
+  0x74b7f000-0x74bbb000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtPrintSupport.so.4.6.2
+  0x74bce000-0x74bfd000 0x0 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtWebKitWidgets.so.4.6.2
+  0x74c10000-0x75425000 0x0 /usr/local/Kobo/librmsdk.so.1.0.0
+  0x754cb000-0x76620000 0x0 /usr/local/Kobo/libnickel.so.1.0.0
+  0x76620000-0x76621000 0x1155000 /usr/local/Kobo/libnickel.so.1.0.0
+  0x76621000-0x76aec000 0x1156000 /usr/local/Kobo/libnickel.so.1.0.0
+  0x76bc7000-0x76c04000 0x0 /usr/local/Kobo/libsunpinyin.so.3.0.0
+  0x76c1a000-0x76c24000 0x0 /lib/libudev.so.0.3.0
+  0x76c35000-0x76c45000 0x0 /lib/libkmod.so.2.3.3
+  0x76c46000-0x76c5c000 0x0 /usr/lib/libzip.so.1.0.0
+  0x76c6c000-0x76c78000 0x0 /usr/lib/libexslt.so.0.8.17
+  0x76c89000-0x76cad000 0x0 /usr/lib/libxslt.so.1.1.28
+  0x76cbe000-0x76d7f000 0x0 /usr/lib/libxml2.so.2.7.6
+  0x76d94000-0x76d98000 0x0 /usr/local/Kobo/libQtSolutions_IOCompressor-2.3.so.1.0.0
+  0x76da9000-0x76eb9000 0x0 /usr/lib/libcrypto.so.0.9.8
+  0x76ed0000-0x76f08000 0x0 /usr/lib/libssl.so.0.9.8
+  0x76f1d000-0x76f21000 0x0 /lib/libarmmem-v7l.so
+  0x76f31000-0x76f51000 0x0 /lib/ld-2.11.1.so
+  0x7e9db000-0x7e9fc000 0x0 
+  0x7ec75000-0x7ec76000 0x0 [sigpage]
+  0x7ec77000-0x7ec78000 0x0 [vdso]
+  0xffff0000-0xffff1000 0x0 [vectors]
+
+backtrace:
+  #0 0x6cce50ba /tmp/kobalt-reader-2kSHbc/module/kobalt.so+0x5470ba
+  #1 0x6cce5df6 /tmp/kobalt-reader-2kSHbc/module/kobalt.so+0x547df6
+  #2 0x717a9180 /lib/libc-2.11.1.so+0x2e180
+  #3 0x71a677b8 /lib/libz.so.1.2.4+0x27b8
+  #4 0x71a68368 /lib/libz.so.1.2.4+0x3368
+  #5 0x71a68de4 /lib/libz.so.1.2.4+0x3de4
+  #6 0x6eee2d3a /usr/local/Kobo/imageformats/libkobrowse.so+0x6cd3a
+  #7 0x6eee375c /usr/local/Kobo/imageformats/libkobrowse.so+0x6d75c
+  #8 0x6eee3f4a /usr/local/Kobo/imageformats/libkobrowse.so+0x6df4a
+  #9 0x6eed3676 /usr/local/Kobo/imageformats/libkobrowse.so+0x5d676
+  #10 0x6eed92c8 /usr/local/Kobo/imageformats/libkobrowse.so+0x632c8
+  #11 0x6eed9418 /usr/local/Kobo/imageformats/libkobrowse.so+0x63418
+  #12 0x72b086c4 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2+0x2076c4
+  #13 0x72b11b20 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2+0x210b20
+  #14 0x72b09488 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2+0x208488
+  #15 0x73486c2a /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtWidgets.so.4.6.2+0xd2c2a
+  #16 0x7348ba66 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtWidgets.so.4.6.2+0xd7a66
+  #17 0x7637fa54 /usr/local/Kobo/libnickel.so.1.0.0+0xeb4a54
+  #18 0x72ae78b8 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2+0x1e68b8
+  #19 0x72b2432c /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2+0x22332c
+  #20 0x72b230a6 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2+0x2220a6
+  #21 0x7152d24e /usr/local/Kobo/platforms/libkobo.so+0x3224e
+  #22 0x72ae61fa /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2+0x1e51fa
+  #23 0x72aeb0d8 /usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/libQtCore.so.4.6.2+0x1ea0d8
+  #24 0x20842 /usr/local/Kobo/nickel+0x10842
+  #25 0x717915d8 /lib/libc-2.11.1.so+0x165d8
+
+symbols:
+  0x71a677b8 /lib/libz.so.1+0x27b8
+  0x3906c58
+  0x6cce50ba /tmp/kobalt-reader-2kSHbc/module/kobalt.so+0x5470ba
+  0x6cce5df6 /tmp/kobalt-reader-2kSHbc/module/kobalt.so+0x547df6
+  0x717a9180 /lib/libc.so.6+0x2e180 __default_rt_sa_restorer_v2+0x0
+  0x71a677b8 /lib/libz.so.1+0x27b8
+  0x71a68368 /lib/libz.so.1+0x3368
+  0x71a68de4 /lib/libz.so.1+0x3de4 deflate+0xc7
+  0x6eee2d3a /usr/local/Kobo/imageformats/libkobrowse.so+0x6cd3a
+  0x6eee375c /usr/local/Kobo/imageformats/libkobrowse.so+0x6d75c
+  0x6eee3f4a /usr/local/Kobo/imageformats/libkobrowse.so+0x6df4a _Z16createZipArchiveRK7QStringS1_RK11QStringListRS_bb+0x509
+  0x6eed3676 /usr/local/Kobo/imageformats/libkobrowse.so+0x5d676 _ZN14KobrowseWindow15zipSelectedWorkEv+0x199
+  0x6eed92c8 /usr/local/Kobo/imageformats/libkobrowse.so+0x632c8 _ZZN14KobrowseWindowC4EP7QWidgetENKUlvE13_clEv+0x11b
+  0x6eed9418 /usr/local/Kobo/imageformats/libkobrowse.so+0x63418 _ZN9QtPrivate18QFunctorSlotObjectIZN14KobrowseWindowC4EP7QWidgetEUlvE13_Li0ENS_4ListIJEEEvE4implEiPNS_15QSlotObjectBaseEP7QObjectPPvPb+0x43
+  0x72b086c4 /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5+0x2076c4 _ZN11QMetaObject8activateEP7QObjectiiPPv+0x1db
+  0x72b11b20 /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5+0x210b20 _ZN6QTimer10timerEventEP11QTimerEvent+0x1f
+  0x72b09488 /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5+0x208488 _ZN7QObject5eventEP6QEvent+0xcf
+  0x73486c2a /usr/local/Qt-5.2.1-arm/lib/libQt5Widgets.so.5+0xd2c2a _ZN19QApplicationPrivate13notify_helperEP7QObjectP6QEvent+0x55
+  0x7348ba66 /usr/local/Qt-5.2.1-arm/lib/libQt5Widgets.so.5+0xd7a66 _ZN12QApplication6notifyEP7QObjectP6QEvent+0x421
+  0x7637fa54 /usr/local/Kobo/libnickel.so.1+0xeb4a54 _ZN18Nickel3Application6notifyEP7QObjectP6QEvent+0x73
+  0x72ae78b8 /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5+0x1e68b8 _ZN16QCoreApplication14notifyInternalEP7QObjectP6QEvent+0x83
+  0x72b2432c /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5+0x22332c _ZN14QTimerInfoList14activateTimersEv+0x3ff
+  0x72b230a6 /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5+0x2220a6 _ZN20QEventDispatcherUNIX13processEventsE6QFlagsIN10QEventLoop17ProcessEventsFlagEE+0xd5
+  0x7152d24e /usr/local/Kobo/platforms/libkobo.so+0x3224e
+  0x72ae61fa /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5+0x1e51fa _ZN10QEventLoop4execE6QFlagsINS_17ProcessEventsFlagEE+0xe5
+  0x72aeb0d8 /usr/local/Qt-5.2.1-arm/lib/libQt5Core.so.5+0x1ea0d8 _ZN16QCoreApplication4execEv+0x57
+  0x20842 /usr/local/Kobo/nickel+0x10842 main+0x1279
+  0x717915d8 /lib/libc.so.6+0x165d8 __libc_start_main+0x114
+  0x7e9eb12c
+  0x10000 /usr/local/Kobo/nickel+0x0
+  0x7e9eb018
+  0x71a68369 /lib/libz.so.1+0x3369
+  0x71a75fd0 /lib/libz.so.1+0x10fd0
+  0x71a75fd0 /lib/libz.so.1+0x10fd0
+  0x71a75de0 /lib/libz.so.1+0x10de0
+  0x7e9eb0ec
+  0x7e9eb058
+  0x7e9fb298
+  0x7e9eb0f4
+  0x71a68de5 /lib/libz.so.1+0x3de5 deflate+0xc8
+  0x7e9fb298
+  0x7e9eb12c
+  0x7e9eb130
+  0x7e9fb298
+  0x7e9f312c
+  0x6eee2d3b /usr/local/Kobo/imageformats/libkobrowse.so+0x6cd3b
+  0x6eefd354 /usr/local/Kobo/imageformats/libkobrowse.so+0x87354
+  0x7e9eb0f4
+  0x7e9eb12c
+  0x7e9eb0ec
+  0x7e9eb0f4
+  0x7e9fb1b4
+  0x7e9f312c
+  0x7e9f95bc
+  0x71a70279 /lib/libz.so.1+0xb279
+  0x71a7028d /lib/libz.so.1+0xb28d
+  0x75343533 /usr/local/Kobo/librmsdk.so.1+0x733533
+  0x6d767437
+  0x6d655563
+  0x74306a57 /usr/local/Qt-5.2.1-arm/lib/libQt5WebKit.so.5+0xaf9a57
+  0x70646a65
+  0x69433157
+  0x746d4d58 /usr/local/Qt-5.2.1-arm/lib/libQt5WebKit.so.5+0xec7d58
+  0x6d35646c /tmp/kobalt-reader-2kSHbc/module/kobalt.so+0xbb846c
+  0x6b526a33
+  0x6b576a70
+  0x72366d36 /usr/lib/libicudata.so.64+0x585d36 icudt64_dat+0x585816
+  0x6c434861
+  0x726a4b6b /usr/lib/libicudata.so.64+0x8c3b6b icudt64_dat+0x8c364b
+  0x6b4c5168
+  0x744c4f37 /usr/local/Qt-5.2.1-arm/lib/libQt5WebKit.so.5+0xcb7f37 JSObjectCallAsFunction+0x5b6
+  0x72425039 /usr/lib/libicudata.so.64+0x644039 icudt64_dat+0x643b19
+  0x726e4157 /usr/lib/libicudata.so.64+0x903157 icudt64_dat+0x902c37
+  0x6b706241
+  0x6d2b2f2b /tmp/kobalt-reader-2kSHbc/module/kobalt.so+0xb14f2b
+  0x7478672b /usr/local/Qt-5.2.1-arm/lib/libQt5WebKit.so.5+0xf7972b
+  0x76476d36 /usr/local/Kobo/libnickel.so.1+0xfabd36 _ZN22TasteProfileController17searchTextChangedERK7QString+0x135
+  0x69643674
+  0x696e4136
+  0x756c3776 /usr/local/Kobo/libnickel.so.1+0x1f8776
+  0x70645669
+  0x714b5448
+  0x72626c37 /usr/lib/libicudata.so.64+0x845c37 icudt64_dat+0x845717
+  0x75617150 /usr/local/Kobo/libnickel.so.1+0x14c150
+  0x6f563863
+  0x6f775763
+  0x725a7164 /usr/lib/libicudata.so.64+0x7c6164 icudt64_dat+0x7c5c44
+  0x6964584d
+  0x7577466d /usr/local/Kobo/libnickel.so.1+0x2a966d
+  0x7063466d
+  0x71444c45
+  0x7341764d /usr/local/Qt-5.2.1-arm/lib/libQt5Widgets.so.5+0x6364d
+end

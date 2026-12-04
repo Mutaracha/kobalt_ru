@@ -27,7 +27,7 @@ SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный ups
 
 ## Новая задача: большая FB2 с изображениями
 
-**B11-LARGE-FB2 — in progress / reader implementation and scoped native/Qt5 CI verified; device pending.**
+**B11-LARGE-FB2 — in progress / device opening and background count confirmed; slow reopen/cache lifecycle unresolved.**
 Слой055 подключает local raw FB2 >32MiB к отделённой XML-структуре и seekable
 #id image access; shared decoded cache16MiB, source-generation guards и preview.
 Raw file recognition до256MiB; EPUB/глобальные64/32MiB budgets и Hybrid tuning прежние.
@@ -39,10 +39,18 @@ Page/cover/text/pixel parity, preview/#id, seek/cancel, mutation, cache eviction
 fresh/rebind и parsed-cache/position reopen tests PASS; локально SHA/export9,
 source/test/CMake parity и19 beta11 +6 scripts PASS.
 [Результаты, ссылки на пакеты и ограничения](doc/reports/beta11-fb2-reader-integration.md).
-Следующий шаг — **устройство**: открыть неизменённый оригинал, проверить читаемые
-страницы/картинки/главы, saved position/reopen/cancel и измерить память на Kobo.
-CI/host RSS не являются device acceptance. Не заменять книгу облегчённой и
-не возвращать принятые сноски/сон в pending без нового воспроизведения.
+Устройство, upload3460536/runtime6159b5e7: пользователь подтвердил открытие,
+обложку и фоновый подсчёт. Диагностика: первый запуск70.312s (Hybrid prefix),
+повторный91.137s (saved position → whole layout); оба cache miss и saved=false
+при закрытии. Найден конфликт normal close/cancelSource → BinaryDocument.valid
+→ resourceError → отказ cache save; текущий native test сохранял с active lease
+и не проверял реальный session close. [Разбор устройства](doc/reports/beta11-large-fb2-device-3460536.md).
+Следующий шаг: session regression close/cancel/save/reopen, безопасный checkpoint
+без восстановления отозванного read access; затем устранение лишних full scans
+и повторный замер. Меньший prefix не убирает ~38s index/resource + ~11s inspect.
+Остальные картинки/TOC navigation/exact saved position/cancel — ещё не приняты.
+Старые unrelated crashes рассмотрены [отдельно](doc/reports/beta11-separate-crashes-3460536.md);
+не смешивать их с текущим тестом, принятые сноски/сон не возвращать в pending.
 
 **done / repository policy:** upload-only external/docs не запускают Actions;
 проверка по commit message заменена path allowlists, смешанный code/upload commit
