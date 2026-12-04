@@ -63,3 +63,26 @@ source-layout PASS; diff-check вне patch PASS. CMake source-checks **FAIL**:
 На импортированной базе bce11cc0 CI beta11 и ordered-series завершились success,
 но Russian overlay checks завершились failure; новый runtime этими прогонами
 не проверен.
+
+
+## CI текущего runtime
+
+Runtime `046b3aac1eab8acd005a050ee7f42d6d16ff4da1`, сборка **100073**.
+[Beta11 CI47337766672](https://github.com/Mutaracha/kobalt_ru/actions/runs/47337766672)
+завершён SUCCESS: audit18s, updater safety1m38s, Qt5/package4m54s,
+Linux выбранные native regressions7m16s. Выполнен fb2-engine с новыми label/EPUB
+fixtures и прежним cache test, selected lifecycle/engine-activity/standby-input,
+locale/presentation и прочие scoped наборы workflow. Это не полный native suite
+и не аппаратная приёмка.
+
+[Полный Qt5 пакет](https://github.com/Mutaracha/kobalt_ru/actions/runs/47337766672/artifacts/15843745292),
+`Kobalt-ru-beta11-candidate-qt5-UNVERIFIED`, 48438633 bytes. Это artifact с полным
+installer ZIP, SHA256SUMS/provenance/INSTALL-RU, не audit artifact. Отдельный
+reader library artifact15843690437 не является самостоятельным установщиком.
+Резервная копия профиля перед установкой обязательна. Для физической проверки:
+FB2 номер/пунктуация/малый надстрочный кегль и неизменный текст; EPUB прежний вид;
+повторное открытие книги; длительный Hybrid count с диагностикой. Сон остаётся
+открытым дефектом — успешный gate regression не заменяет его исправление.
+
+Отдельный локальный source-check FAIL, описанный выше, CI success не отменяет.
+Документирующий следующий commit не является новым runtime/пакетом.

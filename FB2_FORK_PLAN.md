@@ -1,8 +1,9 @@
 # Текущий аудит после a5fe3e5
 
-**in progress:** FB2-only нормализация индекса в030 реализована, без flatten
+**in progress / device validation pending:** FB2-only нормализация индекса в030 реализована, без flatten
 текста/пробелов/IDs; EPUB marking/styles восстановлены к upstream. Кегль0.6rem
-и новые native FB2/EPUB fixtures требуют CI и устройства. Остаточное повышение
+и новые native FB2/EPUB fixtures: CI47337766672 PASS (runtime046b3aac,
+сборка100073); устройство ещё не проверено. Остаточное повышение
 rendering_version28 убрано:27 как в upstream, новых номеров/очисток нет.
 [Реализация и cache-аудит](doc/reports/beta11-fb2-label-scope.md).
 

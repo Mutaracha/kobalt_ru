@@ -34,3 +34,10 @@ arena/526c6b4a-kobrowse. В доступных двух ZIP нет новых ca
 standby и kernel-suspend-result; различить вызов из Kobrowse/другого плагина,
 окно между проверкой и стартом работы и реальный обход. Не менять three-turn/
 quiet gate и ручной сон на основании одной гипотезы.
+
+
+Проверка runtime046b3aac: CI47337766672 SUCCESS, Qt5 compile/link/package и
+выбранные Linux native lifecycle/engine-activity/standby-input PASS.
+Caller/chain поля на настоящем устройстве пока не проверены; новых аппаратных
+логов этого runtime нет. Сборка100073 позволяет собрать их, но не объявляется
+исправлением сна.
