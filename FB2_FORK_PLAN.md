@@ -49,13 +49,16 @@ source/test/CMake parity и19 beta11 +6 scripts PASS.
 source; Revoked/changed/poisoned остаются запрещены, binary read не возобновляется.
 Добавлен реальный separated ReaderSession close/save/reopen regression и проверки
 cancelled read/revoked save. Локально SHA/export10 +19 beta11/6 scripts PASS;
-**native/Qt5 CI47432668188 PASS** (717add33/build100097), device retest pending.
+**native/Qt5 CI47432668188 PASS** (717add33/build100097), device close/cache reuse подтверждены03ed6e6.
 Реальный session close/cancel/save/new-session cache-hit test прошёл; старый
 cancelled read остаётся запрещён, Revoked save запрещён.
 [Изменение и границы](doc/reports/beta11-fb2-close-checkpoint.md).
-Следующий шаг: device close/reopen с новым build100097 (после завершения фонового
-подсчёта): saved=true/cache_hit=true, позиция и обложка; затем устранение лишних
-full scans и повторный замер. Ускорение устройства ещё не измерено. Меньший prefix не убирает ~38s index/resource + ~11s inspect.
+Device03ed6e6: saved=true (2/1ms), оба завершённых открытия model_cache_hit=true;
+layout принят. Total72196/62501ms; первое включает interrupted attempt и не cold.
+Повтор: ~37.7s resource/index +11.2s inspect, pagination11ms.
+[Разбор и границы принятия](doc/reports/beta11-fb2-device-03ed6e6.md).
+Следующий шаг: устранить повторные full inspect/index scans без ослабления
+source identity/revocation, затем повторить замер оригинала на устройстве.
 Остальные картинки/TOC navigation/exact saved position/cancel — ещё не приняты.
 Старые unrelated crashes рассмотрены [отдельно](doc/reports/beta11-separate-crashes-3460536.md);
 не смешивать их с текущим тестом, принятые сноски/сон не возвращать в pending.
