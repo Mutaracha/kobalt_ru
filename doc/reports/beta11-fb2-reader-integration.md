@@ -95,3 +95,15 @@ body image in the parity fixture and verifies that the preview can resolve its
 retained #id image stream. This is a test setup correction, not a relaxation of
 page/pixel equality. Cache-generation/reopen assertions later in the suite still
 await the next complete pass.
+
+## Generation fixture bound correction
+
+[CI47420238216](https://github.com/Mutaracha/kobalt_ru/actions/runs/47420238216),
+sourcee3ff72a6: Qt5 PASS; separated preview/image access and seek/cancel now also
+pass. Original reader repeats1728 pages/55 chapters,11520ms,75036KiB Linux peak.
+The native gate stops at the generation fixture: its single128KiB padding
+comment violates BinaryIndex's documented64KiB token limit. The fixture now
+uses three32KiB comments to cross the parsed-cache threshold without broadening
+that parser safety bound. Mutation/rebind/cache-reopen assertions still need a
+complete pass. The workflow now publishes original reader measurements on
+successful runs too, not only in failure diagnostics.

@@ -180,6 +180,22 @@ jobs:
                 ctest --test-dir /work/build/kobo-qt5 --output-on-failure --no-tests=error -R "^pewter[.]qt5-refresh$"
               fi
             ' 2>&1 | tee "$RUNNER_TEMP/beta11-build.log"
+      - name: Report original reader measurements
+        if: always() && matrix.sdk == 'linux'
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import os
+          path = Path(os.environ['RUNNER_TEMP']) / 'beta11-build.log'
+          lines = path.read_text(errors='replace').splitlines() if path.exists() else []
+          measurements = [line for line in lines if line.startswith('ORIGINAL_READER ')]
+          for line in measurements:
+              print('::notice::' + line.replace('%', '%25').replace('\r', '%0D'))
+          if measurements:
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+                  summary.write('Host original FB2 reader probe (Linux peak RSS in KiB; not device acceptance):\n\n')
+                  summary.write('```\n' + '\n'.join(measurements) + '\n```\n')
+          PYCODE
       - name: Report candidate failure details
         if: failure()
         run: |

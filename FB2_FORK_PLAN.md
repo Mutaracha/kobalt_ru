@@ -49,7 +49,10 @@ original1728 pages/55 chapters,11548ms,74924KiB Linux. Native остановил
 preview assertion: тест запрашивал preview с обложки, где нет body section.
 Тест исправлен: явный body anchor, body image и проверка retained #id stream.
 Generated66MiB cache-eviction/revocation tests прошли ранний native target.
-**Следующий полный native/Qt5 CI pending**.
+CI47420238216 (e3ff72a6): также прошли separated preview/#id и seek/cancel;
+native остановился на generation fixture: единый128KiB comment превышал
+документированный64KiB token bound. Padding исправлен на3×32KiB comments;
+защитный лимит не расширяется. **Следующий полный native/Qt5 CI pending**.
 Следующий шаг — повторный native/Qt5 CI с исходным FB2; устранить failures,
 затем device opening/pages/images/chapters/position/cancel и измерение памяти.
 [Описание интеграции и границы](doc/reports/beta11-fb2-reader-integration.md).

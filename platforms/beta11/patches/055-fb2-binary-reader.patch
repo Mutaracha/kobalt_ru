@@ -793,7 +793,7 @@ index 058f4666..d0cd5ac2 100644
      const auto original = qgetenv("KOBALT_LARGE_FB2");
      if (!original.isEmpty()) {
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
-index 15232554..367607b9 100644
+index 15232554..b03925c8 100644
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
 @@ -8,6 +8,8 @@
@@ -890,7 +890,7 @@ index 15232554..367607b9 100644
      require(test::writeBook(root.path(), "control.epub", test::songbook(3)), "write control EPUB");
      QFile epub(root.filePath("control.epub"));
      require(epub.open(QIODevice::ReadOnly), "read control EPUB");
-@@ -647,6 +711,127 @@ void cachedFictionBook()
+@@ -647,6 +711,129 @@ void cachedFictionBook()
          require(!document.openedFromCache(), "FB2 cache eviction left the mapped book available");
      }
  }
@@ -899,8 +899,10 @@ index 15232554..367607b9 100644
 +    QTemporaryDir root;
 +    require(root.isValid(), "separated cache directory");
 +    auto bytes = utf8FictionBook();
-+    bytes.replace("</FictionBook>", QByteArray("<!--") + QByteArray(128 * 1024, 'x')
-+                  + "--></FictionBook>");
++    // Cross the parsed-cache threshold without violating the index's64KiB
++    // per-token safety bound (a single128KiB comment is unsupported).
++    const auto padding = (QByteArray("<!--") + QByteArray(32 * 1024, 'x') + "-->").repeated(3);
++    bytes.replace("</FictionBook>", padding + "</FictionBook>");
 +    const auto path = root.filePath("generation.fb2");
 +    QFile file(path);
 +    require(file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size(), "write generation fixture");
@@ -1018,7 +1020,7 @@ index 15232554..367607b9 100644
  void coldPrefixExperiment()
  {
      qputenv("KOBALT_FB2_HYBRID", "1");
-@@ -1073,6 +1258,10 @@ void tocChapterBoundaryRegression()
+@@ -1073,6 +1260,10 @@ void tocChapterBoundaryRegression()
  int main(int argc, char **argv)
  {
      QGuiApplication app(argc, argv);
@@ -1029,7 +1031,7 @@ index 15232554..367607b9 100644
      if (qEnvironmentVariableIsSet("KOBALT_FB2_PUBLICATION_BOOK")) {
          chapterCountBeforeAdoption();
          return 0;
-@@ -1091,6 +1280,7 @@ int main(int argc, char **argv)
+@@ -1091,6 +1282,7 @@ int main(int argc, char **argv)
      publisherCapabilitiesRoundTrip();
      engineAndResources();
      cachedFictionBook();
