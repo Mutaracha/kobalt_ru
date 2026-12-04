@@ -28,3 +28,23 @@ this evidence tool, not the native reader.
 
 Findings and the minimal next implementation boundary:
 `doc/reports/beta11-large-fb2-source-review.md`.
+
+## Binary separation experiment
+
+`separate_binary.py` is a host-only experiment, not an app dependency/importer.
+It builds a byte-range index and a small XML projection from a **scratch copy**
+of the reconstructed raw UTF-8 FB2, keeping binary element shells/IDs and all
+other bytes. Resources decode on demand from the unchanged original.
+
+```sh
+python3 external/reports/large-fb2/separate_binary.py \
+  --book build/large-review/original.fb2 \
+  --work build/large-review/separated-new --verify-all
+```
+
+The work directory must not exist. Never install the projected XML as a book:
+without a native binary resolver its empty shells cannot supply images.
+`binary-separation.json` records the all188-resources verification against an
+independent per-resource baseline, without retaining decoded images. Both tools
+plus separation tests total18 passing host tests; this is not layout validation.
+See `doc/reports/beta11-fb2-binary-separation.md` for the remaining integration.

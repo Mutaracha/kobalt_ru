@@ -27,18 +27,21 @@ SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный ups
 
 ## Новая задача: большая FB2 с изображениями
 
-**B11-LARGE-FB2 — in progress / source blockers identified, not fixed.**
-Оригинал XML203MiB/188 images проверен повторно. В текущем коде raw FB2 recognizer
-ограничен64MiB: эта книга до XML/image parse не доходит. Второй барьер после снятия
-первого — весь XML как один ресурс в32MiB cache; current Hybrid prefix выбирается
-уже после LoadDocument и этого не исправляет. OOM не установлен.
-[Source review, ограничения и следующий этап](doc/reports/beta11-large-fb2-source-review.md).
-Следующее действие: связанная реализация file-backed seekable FB2 с lease,
-fingerprint/freshness, retained probe и bounded memory без увеличения EPUB/cache
-лимитов; затем native32/64MiB boundaries и opt-in оригинал с peak RSS/device.
-Host-probe на оригинале и5 тестов evidence-tool PASS; runtime/CI/device-open ещё
-не выполнены. Секционная модель пока deferred, не первый шаг.
-[Отложенные направления](doc/reports/beta11-large-fb2-roadmap.md).
+**B11-LARGE-FB2 — in progress / binary separation prototype verified, not integrated.**
+Source blockers64MiB recognizer и32MiB whole-resource cache подтверждены;
+текущий Hybrid prefix выбирается после LoadDocument, его уменьшение не решает
+этот отказ. Эксперимент на оригинале: структура без binary interiors501999 bytes
+вместо212896551, все элементы/атрибуты/текст вне binary и image href совпали.
+Все188 ресурсов совпали с независимым decode по SHA-256/размеру;18 host tests PASS.
+[Эксперимент и интеграционные границы](doc/reports/beta11-fb2-binary-separation.md).
+Следующее действие — native binary-aware file-backed import: сохранить полный
+текст/ID и пагинацию, выдать #id resolver с истинными image dimensions до layout,
+lease/freshness/seek/retained/cache reopen. Просто file stream без отделения
+base64 от DOM не гарантирует bounded memory. Native/Qt5/page parity/device-open
+и peak RSS ещё не выполнены; runtime не менялся, дефект не закрыт.
+Не менять prefix/three-turn/quiet и не вводить секционный движок ради этого теста.
+[Первый source-review](doc/reports/beta11-large-fb2-source-review.md),
+[отложенные направления](doc/reports/beta11-large-fb2-roadmap.md).
 
 **done / repository policy:** upload-only external/docs не запускают Actions;
 проверка по commit message заменена path allowlists, смешанный code/upload commit

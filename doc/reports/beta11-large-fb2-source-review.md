@@ -1,5 +1,13 @@
 # Большая FB2: подтверждённые барьеры до вёрстки
 
+## Уточнение после binary-separation эксперимента
+
+[Host-прототип](beta11-fb2-binary-separation.md) подтвердил отделимость188 ресурсов
+без изменения XML-структуры/ссылок:501999 bytes структуры против203MiB исходника.
+Следующий кандидат — binary-aware file-backed import/resolver, а не только
+поток всего XML в прежний DOM. Это уточняет следующий этап ниже, не отменяет
+подтверждённые64/32MiB барьеры. Runtime-пагинация ещё не проверена.
+
 ## Статус и источник
 
 **Source diagnosis complete; implementation/device validation pending.**
