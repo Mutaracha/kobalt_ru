@@ -1,5 +1,9 @@
 # Текущий аудит после a5fe3e5
 
+Правило выдачи пакета обновлено в AGENTS.md: при совместимом Bootstrap и
+неизменном необходимом payload основная ссылка — малый reader-library overlay.
+Документирующая правка, новый runtime/CI не требуется.
+
 **in progress / device validation pending:** FB2-only нормализация индекса в030 реализована, без flatten
 текста/пробелов/IDs; EPUB marking/styles восстановлены к upstream. Кегль0.6rem
 и новые native FB2/EPUB fixtures: CI47337766672 PASS (runtime046b3aac,

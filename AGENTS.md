@@ -88,6 +88,15 @@ newer overloads such as the two-argument `QScopedValueRollback` constructor.
 - Run available offline checks: `git diff --check`, the shared EN/RU string and
   placeholder checks (`platforms/strings.cmake`, `platforms/strings-test.cmake`),
   and `bash platforms/ci/test.sh` when its dependencies exist. Report missing tools.
+- Beta11 CI produces two device artifacts: the full installer and the small
+  reader-library overlay. When the installed Bootstrap is compatible and does
+  not need updating, give the small artifact link
+  (`Kobalt-ru-beta11-reader-library-qt5`) as the primary download, not the full
+  installer. Check whether changed assets or other non-library payload files
+  also require the full package; the small overlay omits those files. Use the
+  full installer for a required Bootstrap/payload update or an initial install.
+  If installed compatibility is unknown, explain the prerequisite rather than
+  assuming the overlay is sufficient. State which package is linked and why.
 - For device handoff give build number, runtime source, artifact and test scope;
   physical validation remains separate. Follow the full-profile backup/schema
   contract before installing or rolling back a migrated profile. Do not restore an old binary
