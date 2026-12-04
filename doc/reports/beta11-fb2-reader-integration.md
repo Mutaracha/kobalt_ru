@@ -78,3 +78,20 @@ not prove original-cover visual parity or target safety. Repeat CI includes the
 correction, cache-key isolation, an ordinary-cache rejection assertion and early
 QtCore tests reading all11 generated resources through the16MiB cache, rereading
 an evicted resource, mid-index cancellation and revoked-cache denial.
+
+## Cover fix confirmed; preview fixture correction
+
+[CI47418869255](https://github.com/Mutaracha/kobalt_ru/actions/runs/47418869255),
+source0662eb580a23ebd04ed1b0e090217a92d1252635: Qt5 PASS. The small fixture now
+passes page count, excerpts, cover pixels and every page's pixel comparison.
+Original reader:1728 pages (cover restored),55 chapters,1186ms inspection,
+11548ms total,74924KiB Linux peak RSS (about73.17MiB).
+The generated BinaryDocument budget/eviction/cancellation tests passed before
+the renderer build. The overall native gate still fails: its new preview check
+requested a preview at the initial cover position, which has no body section.
+
+The test now explicitly selects Table cell text before previewing, includes a
+body image in the parity fixture and verifies that the preview can resolve its
+retained #id image stream. This is a test setup correction, not a relaxation of
+page/pixel equality. Cache-generation/reopen assertions later in the suite still
+await the next complete pass.

@@ -44,7 +44,12 @@ Qt5 compile/package PASS; original reader open PASS (1727 pages,55 chapters,
 page parity fixture — ранний cover probe запоминал missing image до resolver.
 Исправление подключает resolver внутри ParseDocument до probe; также отделены
 одноразовые cache keys ordinary/separated без engine cache-version bump.
-Добавлены generated66MiB cache-eviction/revocation tests. **Повторный CI pending**.
+CI47418869255 (0662eb58): Qt5 PASS; page/text/cover/pixel parity теперь PASS;
+original1728 pages/55 chapters,11548ms,74924KiB Linux. Native остановился на
+preview assertion: тест запрашивал preview с обложки, где нет body section.
+Тест исправлен: явный body anchor, body image и проверка retained #id stream.
+Generated66MiB cache-eviction/revocation tests прошли ранний native target.
+**Следующий полный native/Qt5 CI pending**.
 Следующий шаг — повторный native/Qt5 CI с исходным FB2; устранить failures,
 затем device opening/pages/images/chapters/position/cancel и измерение памяти.
 [Описание интеграции и границы](doc/reports/beta11-fb2-reader-integration.md).

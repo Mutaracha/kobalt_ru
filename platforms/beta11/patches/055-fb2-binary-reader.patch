@@ -793,7 +793,7 @@ index 058f4666..d0cd5ac2 100644
      const auto original = qgetenv("KOBALT_LARGE_FB2");
      if (!original.isEmpty()) {
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
-index 15232554..151abd01 100644
+index 15232554..367607b9 100644
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
 @@ -8,6 +8,8 @@
@@ -816,7 +816,17 @@ index 15232554..151abd01 100644
  #include "engine/blaze/adapter/column_view.h"
  #include <lvrend.h>
  #include <lvtinydom.h>
-@@ -595,6 +601,54 @@ void engineAndResources()
+@@ -523,7 +529,8 @@ void publisherCapabilitiesRoundTrip()
+ 
+ void engineAndResources()
+ {
+-    const auto bytes = utf8FictionBook();
++    auto bytes = utf8FictionBook();
++    bytes.replace("<p>Filler paragraph 0", "<image l:href=\"#cover.png\"/><p>Filler paragraph 0");
+     QString error;
+     EngineDocument document(test::readerFonts());
+     require(!EngineDocument::supportedArchive(bytes, &error), "Raw FB2 passed the EPUB archive gate");
+@@ -595,6 +602,63 @@ void engineAndResources()
          require(streamed.openResources(cache, publication.sizes(), {600, 800}, {}, &error), qPrintable(error));
          require(streamed.title() == document.title() && streamed.pages() > 0, "Resource-backed FB2 load");
      }
@@ -843,9 +853,18 @@ index 15232554..151abd01 100644
 +            require(separated.image(page) == ordinary.image(page),
 +                    "Separated FB2 changed page pixels");
 +        }
++        // Opening starts on the cover, which intentionally has no section
++        // preview. Select actual body text before asking for one.
++        const auto anchor = separated.searchText("Table cell", {}, 10);
++        require(!anchor.hits.isEmpty() && separated.goTo(anchor.hits.first().start),
++                "Cannot select separated preview body anchor");
 +        EngineDocument preview(test::readerFonts());
-+        require(preview.openPreview(separated, {600, 800}, &error), qPrintable(error));
++        const bool previewOpened = preview.openPreview(separated, {600, 800}, &error);
++        require(previewOpened, qPrintable(error));
 +        require(preview.pages() > 0, "Separated FB2 preview failed");
++        auto *previewDom = ReaderLocationProbe::dom(preview);
++        require(previewDom && !previewDom->getObjectImageStream(U"#cover.png").isNull(),
++                "Separated preview did not retain binary image access");
 +        auto binary = cache->binaryDocument();
 +        require(bool(binary) && !binary->ids().isEmpty(), "Separated FB2 binary access missing");
 +        const auto id = binary->ids().first();
@@ -871,7 +890,7 @@ index 15232554..151abd01 100644
      require(test::writeBook(root.path(), "control.epub", test::songbook(3)), "write control EPUB");
      QFile epub(root.filePath("control.epub"));
      require(epub.open(QIODevice::ReadOnly), "read control EPUB");
-@@ -647,6 +701,127 @@ void cachedFictionBook()
+@@ -647,6 +711,127 @@ void cachedFictionBook()
          require(!document.openedFromCache(), "FB2 cache eviction left the mapped book available");
      }
  }
@@ -999,7 +1018,7 @@ index 15232554..151abd01 100644
  void coldPrefixExperiment()
  {
      qputenv("KOBALT_FB2_HYBRID", "1");
-@@ -1073,6 +1248,10 @@ void tocChapterBoundaryRegression()
+@@ -1073,6 +1258,10 @@ void tocChapterBoundaryRegression()
  int main(int argc, char **argv)
  {
      QGuiApplication app(argc, argv);
@@ -1010,7 +1029,7 @@ index 15232554..151abd01 100644
      if (qEnvironmentVariableIsSet("KOBALT_FB2_PUBLICATION_BOOK")) {
          chapterCountBeforeAdoption();
          return 0;
-@@ -1091,6 +1270,7 @@ int main(int argc, char **argv)
+@@ -1091,6 +1280,7 @@ int main(int argc, char **argv)
      publisherCapabilitiesRoundTrip();
      engineAndResources();
      cachedFictionBook();
