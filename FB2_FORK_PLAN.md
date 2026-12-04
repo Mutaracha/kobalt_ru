@@ -11,8 +11,8 @@ canSuspend при активном background build, сохранив three-turn
 запускавшиеся `platform.native-lifecycle`, `platform.standby-input`,
 `model.engine-activity` в CI обоих профилей; результат ждёт прогона.
 [Отчёт](doc/reports/beta11-standby-count-regression.md).
-Добавлена диагностика `036-suspend-decision-diagnostics`: причина каждого
-решения о сне, ответ Nickel и признак «гейт не спрашивали».
+Диагностика сна (причина каждого решения, ответ Nickel и признак «гейт не
+спрашивали») вложена в тот же слой `035`, отдельного патча у неё нет.
 [Отчёт](doc/reports/beta11-suspend-decision-diagnostics.md).
 
 ## Версионные источники и внешние материалы

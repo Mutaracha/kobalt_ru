@@ -112,9 +112,12 @@ https://github.com/Mutaracha/kobalt_ru/actions/runs/46303420510 — оба jobs 
 
 ## Полный кандидат
 
-`series.json` содержит семь перенесённых слоёв; статусы prepared означают полный
-кандидат, но ещё не приёмку устройства. `prepare_candidate.py` экспортирует все
-семь поверх pristine beta11 и добавляет source/provenance/build identity.
+`series.json` содержит восемь перенесённых слоёв (семь исходных плюс
+`035-standby-count-regression`); статусы prepared означают полный кандидат, но ещё
+не приёмку устройства. `prepare_candidate.py` экспортирует всю серию поверх
+pristine beta11 и добавляет source/provenance/build identity. Всё, что появлялось
+после переноса, вложено в свой слой, а не лежит отдельным номером: разметка сносок
+и стили номера — в `030-engine-integration`, диагностика сна — в `035`.
 `collect_candidate.py` проверяет новый bootstrap + reader layout, ARM ABI,
 полноту manifest, размеры и SHA256 всех payload files и fork provenance.
 Выдаётся только полный ZIP с инструкцией установки и SHA256SUMS.
