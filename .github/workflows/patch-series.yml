@@ -1,0 +1,162 @@
+name: Ordered patch series
+on:
+  push:
+    paths:
+      - 'platforms/patch-series/**'
+      - 'external/examples/**'
+      - 'scripts/**'
+      - 'upstream.lock.json'
+      - 'platforms/control-beta10/ru.patch'
+      - '.github/workflows/patch-series.yml'
+  pull_request:
+    paths:
+      - 'platforms/patch-series/**'
+      - 'external/examples/**'
+      - 'scripts/**'
+      - 'upstream.lock.json'
+      - 'platforms/control-beta10/ru.patch'
+      - '.github/workflows/patch-series.yml'
+  workflow_dispatch:
+concurrency:
+  group: ordered-patch-series-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  # A hand-added file, such as a book from "Add files via upload", is not a
+  # change to the series. Only such files are ignored here; a commit that also
+  # touches the series, scripts or this workflow still builds.
+  uploaded-files-only:
+    name: Nothing to build for uploaded files
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Test whether the commit only adds files
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          BASE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          skip=false
+          if [[ "$EVENT" == "push" && "$MESSAGE" == "Add files via upload" ]]; then
+            if [[ "$BASE" =~ ^0+$ ]]; then
+              files=$(git show --name-only --pretty=format: "$GITHUB_SHA")
+            else
+              files=$(git diff --name-only "$BASE" "$GITHUB_SHA")
+            fi
+            build=$(printf '%s\n' "$files" | grep -E '^(src/|platforms/|scripts/|tests/|doc/|assets/|\.github/workflows/)' || true)
+            if [[ -z "$build" ]]; then
+              skip=true
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+  check-ready-prefix:
+    needs: uploaded-files-only
+    if: needs.uploaded-files-only.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch fixed comparison objects
+        run: |
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 1796a32559dbb2912bd565990d1c7a0ca7ac4e52 be47258850ffdc3295257475afdf8b8f6cb53176
+          git fetch --no-tags origin ca50dd358386e9fccc5122b464f74003caa51e75
+      - name: Series validation tests
+        run: python3 -m unittest discover -s platforms/patch-series -p 'test_*.py' -v
+      - name: Verify complete ready series
+        run: python3 platforms/patch-series/apply.py --output build/verified-full-series
+      - name: Reproduce inventory
+        run: |
+          python3 platforms/patch-series/inventory.py --output build/patch-inventory
+          diff -u doc/reports/patch-series/inventory.tsv build/patch-inventory/inventory.tsv
+          diff -u doc/reports/patch-series/summary.json build/patch-inventory/summary.json
+  compile-prepared-prefix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [linux, qt5]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch upstream and export complete ready series
+        run: |
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 1796a32559dbb2912bd565990d1c7a0ca7ac4e52
+          python3 scripts/prepare_source.py --version beta10 --offline --output "$PWD/build/prepared-prefix"
+          cmake -DROOT="$PWD/build/prepared-prefix" -P platforms/control-beta10/validate.cmake
+      - name: Prepare reported FB2 preview source
+        if: matrix.sdk == 'linux'
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import zipfile
+          with zipfile.ZipFile('external/examples/fb2-034/FB2-034-test-inputs.zip') as z:
+              out = Path('build/prepared-prefix/build/preview-input.fb2')
+              out.parent.mkdir(parents=True, exist_ok=True)
+              out.write_bytes(z.read('034-2-ACCURATE.fb2'))
+          PYCODE
+      - name: Compile complete ordered series (hardware unverified)
+        env:
+          SDK: ${{ matrix.sdk }}
+        run: |
+          set -euo pipefail
+          root="$PWD/build/prepared-prefix"
+          image=$(sh "$root/platforms/sdk-image.sh" "$SDK")
+          docker pull "$image"
+          mkdir -p "$RUNNER_TEMP/prefix-dependencies"
+          log="$RUNNER_TEMP/prefix-build.log"
+          set +e
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" \
+            -v "$root:/work" -v "$RUNNER_TEMP/prefix-dependencies:/dependency-cache" \
+            -w /work "$image" bash -euc '
+              if [[ "$SDK" == linux ]]; then
+                cd platforms/desktop
+                cmake --preset linux -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+                cmake --build --preset linux --parallel 4 --target kobalt-highlight-store-tests kobalt-diagnostics-tests kobalt-local-resources-tests kobalt-zip-resource-tests kobalt-plain-archive-tests kobalt-fb2-engine-tests kobalt-fb2-cache-session-tests kobalt-nickel-book-menu-tests kobalt-appearance-settings-tests kobalt-comics-layout-tests kobalt-comics-tests kobalt-resource-cache-tests kobalt-comics-ui-tests kobalt-reader-controls-tests kobalt-strings-locale-tests kobalt-debug-language-ui-tests kobalt-fork-presentation-tests kobalt-text-presets-tests kobalt-ru-control-ui-tests kobalt-columns-tests kobalt-chapter-parity-tests kobalt-font-sources-tests kobalt-system-fonts-tests kobalt-reader-lifecycle-tests kobalt-power-screen-tests kobalt-native-lifecycle-tests kobalt-engine-activity-tests kobalt-standby-input-tests
+                for test in highlight-store diagnostics local-resources zip-resource plain-archive fb2-engine; do
+                  QT_QPA_PLATFORM=offscreen "/work/build/desktop-linux/kobalt-$test-tests"
+                done
+                QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-ru-control-ui-tests en
+                if KOBALT_PREVIEW_REPLAY_SOURCE=/work/build/preview-input.fb2 QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error -R "^lifecycle\.(closedReaderSavesOnlyCoverBackdrop|usbDoesNotSaveSleepScreen|fb2ComicsPreviewRoundTrip|readingMenuStatusToggle|readingTimeStatsVisibility|readingTimeStatus|sleepLetterPreservesLiteralPlaceholders)$" > /tmp/menu-tests.log 2>&1; then
+                  cat /tmp/menu-tests.log
+                else
+                  cat /tmp/menu-tests.log
+                  grep -A 2 "FAIL!" /tmp/menu-tests.log | sed "s/^/::error::/" || true
+                  exit 1
+                fi
+                QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error -R "^(platform[\.](native-lifecycle|standby-input)|model[\.]engine-activity)$"
+                QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-reader-lifecycle-tests sleepDesignsRepaintOnlyTheirStatus:letter-light sleepDesignsRepaintOnlyTheirStatus:letter-dark
+                QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error -R "^((model|platform)\.(font-sources|system-fonts|nickel-book-menu|kobo-power-screen|appearance-settings|resource-cache|fb2-cache-session|strings-locale|text-presets)|engine\.(comics-layout|comics|columns|chapter-parity)|component\.(comics-ui|reader-controls|debug-language-ui|fork-presentation|ru-control-ui))$"
+              else
+                cd platforms/kobo
+                cmake --preset qt5 -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_VERBOSE_DIAGNOSTICS=OFF -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+                cmake --build --preset qt5 --parallel 4
+                cmake --build --preset qt5 --target check-package kobalt-qt5-refresh-tests
+                ctest --test-dir /work/build/kobo-qt5 --output-on-failure --no-tests=error -R "^pewter[.]qt5-refresh$"
+              fi
+            ' 2>&1 | tee "$log"
+          result=${PIPESTATUS[0]}
+          set -e
+          if [[ "$result" != 0 ]]; then
+            message=$(tail -n 18 "$log" | cut -c 1-200)
+            message=${message//'%'/'%25'}
+            message=${message//$'\n'/'%0A'}
+            echo "::error::$message"
+          fi
+          exit "$result"
+      - name: Collect verified complete-series hardware test package
+        if: matrix.sdk == 'qt5'
+        run: python3 platforms/patch-series/package.py collect build/prepared-prefix build/series-device-artifact
+      - name: Upload complete series (hardware unverified)
+        if: matrix.sdk == 'qt5'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Kobalt-ru-beta10-series-qt5
+          path: build/series-device-artifact/
+          if-no-files-found: error
+          retention-days: 30

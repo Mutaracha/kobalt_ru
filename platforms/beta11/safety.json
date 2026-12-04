@@ -1,0 +1,6 @@
+{
+  "upstream": "9f74370fb41571bc3a338cf979699077067d9c0d",
+  "status": "safety-gate-only-not-installable",
+  "patch": "platforms/beta11/patches/000-disable-upstream-updates.patch",
+  "sha256": "88e151dda557011ddaaf4c163c31ca799fc4f1d857d6750bdc57d298ae98e18c"
+}

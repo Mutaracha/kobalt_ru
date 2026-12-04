@@ -1,0 +1,750 @@
+{
+  "config": {
+    "schema": 1,
+    "status": "audit-only-not-installable",
+    "beta10_fork": "65d656cb5058d3af2a905b99823e84083392e92e",
+    "beta10_upstream": "1796a32559dbb2912bd565990d1c7a0ca7ac4e52",
+    "beta11_upstream": "9f74370fb41571bc3a338cf979699077067d9c0d",
+    "series": "platforms/patch-series/series.json"
+  },
+  "installable": false,
+  "counts": {
+    "text-merge-needs-review": 68,
+    "fork-only": 88,
+    "conflict-text": 27
+  },
+  "files": [
+    {
+      "path": "assets/CMakeLists.txt",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "assets/acknowledgments.json",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "assets/en.strings",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "assets/export/annotations.css",
+      "status": "fork-only"
+    },
+    {
+      "path": "assets/fonts/NotoSerifDisplay_Condensed-Italic.ttf",
+      "status": "fork-only"
+    },
+    {
+      "path": "assets/fonts/NotoSerifDisplay_Condensed-Regular.ttf",
+      "status": "fork-only"
+    },
+    {
+      "path": "assets/fonts/ShantellSans-BoldItalic.ttf",
+      "status": "fork-only"
+    },
+    {
+      "path": "assets/fonts/ShantellSans-Italic.ttf",
+      "status": "fork-only"
+    },
+    {
+      "path": "assets/fonts/ebook-supplemental.json",
+      "status": "conflict-text"
+    },
+    {
+      "path": "assets/fonts/ebook-supplemental/KF_Sable-Bold.ttf",
+      "status": "fork-only"
+    },
+    {
+      "path": "assets/fonts/ebook-supplemental/KF_Sable-BoldItalic.ttf",
+      "status": "fork-only"
+    },
+    {
+      "path": "assets/fonts/ebook-supplemental/KF_Sable-Italic.ttf",
+      "status": "fork-only"
+    },
+    {
+      "path": "assets/fonts/ebook-supplemental/KF_Sable-Regular.ttf",
+      "status": "fork-only"
+    },
+    {
+      "path": "assets/manifest.json",
+      "status": "conflict-text"
+    },
+    {
+      "path": "assets/notices/Fluent-MIT",
+      "status": "fork-only"
+    },
+    {
+      "path": "assets/notices/NotoSerifDisplay-OFL",
+      "status": "fork-only"
+    },
+    {
+      "path": "assets/notices/Sable-OFL",
+      "status": "fork-only"
+    },
+    {
+      "path": "assets/notices/ShantellSans-OFL",
+      "status": "fork-only"
+    },
+    {
+      "path": "assets/ru.strings",
+      "status": "fork-only"
+    },
+    {
+      "path": "platforms/android/CMakeLists.txt",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "platforms/android/main.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "platforms/desktop/CMakeLists.txt",
+      "status": "conflict-text"
+    },
+    {
+      "path": "platforms/desktop/main.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "platforms/kobo/CMakeLists.txt",
+      "status": "conflict-text"
+    },
+    {
+      "path": "platforms/kobo/common/book_menu.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "platforms/kobo/common/home_sleep_screen.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "platforms/kobo/common/reader_coordinator.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "platforms/kobo/nickel-qt5/native_publication.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "platforms/kobo/nickel-qt5/reader_controller.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "platforms/kobo/nickel-qt5/refresh.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "platforms/kobo/nickel-qt6/native_publication.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "platforms/kobo/nickel-qt6/reader_controller.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "platforms/kobo/package.cmake",
+      "status": "conflict-text"
+    },
+    {
+      "path": "platforms/shared-inputs.cmake",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "platforms/source-info.cmake",
+      "status": "conflict-text"
+    },
+    {
+      "path": "platforms/strings-test.cmake",
+      "status": "fork-only"
+    },
+    {
+      "path": "platforms/strings.cmake",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/about/about_page.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/app/about/fork_about.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/about/fork_about.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/library/library_view.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/panels/activity_view.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/panels/bookmark_list.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/panels/chapter_contents.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/panels/chapter_graph.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/panels/choice_screen.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/app/reader/panels/search_panel.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/panels/stats_cell.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/panels/word_list.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/settings/acknowledgments.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/settings/appearance_panel.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/app/reader/settings/appearance_panel.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/reader/settings/button_controls.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/settings/debug_language_dialog.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/reader/settings/debug_language_dialog.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/reader/settings/header_footer_panel.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/settings/interface_style.h",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/app/reader/settings/settings_panel.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/app/reader/settings/sleep_editor.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/settings/sleep_gallery.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/settings/style_illustrations.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/reader/settings/text_presets_panel.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/views/fork_navigation.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/reader/views/fork_navigation.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/reader/views/image_viewer.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/views/navigation.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/app/reader/views/navigation.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/views/opening.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/views/reading_page.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/views/reading_page.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/views/sleep_designs.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/reader/views/sleep_letter_text.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/reader/views/sleep_ribbon_text.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/reader/views/sleep_screen.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/reader/views/sleep_screen.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/reader/window/fork_reader_actions.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/app/reader/window/reader.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/window/reader_annotations.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/app/reader/window/reader_build.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/app/reader/window/reader_dialogs.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/window/reader_p.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/window/reader_refresh.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/app/reader/window/reader_settings.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/app/reader/window/reader_text_presets.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/assets/bundled_fonts.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/assets/font_catalog.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/engine/blaze/adapter/column_view.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/engine/blaze/adapter/column_view_comics.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/engine/blaze/adapter/engine_document.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/engine/blaze/adapter/engine_document.h",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/engine/blaze/adapter/engine_document_comics.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/engine/blaze/adapter/page_draw_buffer.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_alignment.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_beautifier.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_comics.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_comics.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_fb2.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_fb2.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_fork_styles.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_fork_styles.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_links.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_page_layout.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_slices.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_source.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_source.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/engine/blaze/adapter/reader_styles.h.in",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/engine/blaze/crengine/include/lvfntman.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/engine/blaze/crengine/include/lvtinydom.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/engine/blaze/crengine/src/lvdocview.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/engine/blaze/crengine/src/lvfntman.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/engine/blaze/crengine/src/lvtinydom.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/engine/blaze/extensions/chapter_layout.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/engine/engine.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/engine/font_defaults.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/publication/fb2.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/publication/fb2_resources.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/publication/fb2_resources.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/publication/image_request_trace.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/publication/local_resources.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/publication/publication.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/publication/publication.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/publication/publication_fb2.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/publication/resource_cache.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/publication/resource_cache.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/reading/appearance_settings.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/reading/appearance_settings.h",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/reading/features.h",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/reading/fork_text_preset_names.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/reading/locale_font_roles.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/reading/menu_status.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/reading/opening_job.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/reading/reader_session.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "src/reading/style_sample.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/reading/text_presets.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/storage/annotation_export.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/support/build_info.h.in",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/support/debug_language.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/support/debug_language.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/support/locale.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/support/locale.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/support/percentage_text.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/support/string_locale.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/support/string_table.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/support/strings.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/ui/controls/buttons.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/ui/controls/buttons.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/ui/controls/fork_icon_geometry.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/ui/controls/fork_icon_geometry.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/ui/controls/highlight_palette.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/ui/controls/icons.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/ui/controls/icons.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/ui/controls/options.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/ui/controls/options.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/ui/controls/panels.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/ui/controls/return_title_text.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/ui/controls/rows.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/ui/style/fonts.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/ui/style/fonts.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/ui/style/locale_text.h",
+      "status": "fork-only"
+    },
+    {
+      "path": "src/ui/style/private_text.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "src/ui/style/styles.h",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "tests/kobo_power_screen.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "tests/model/appearance_settings.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "tests/model/comics.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "tests/model/comics_layout.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "tests/model/comics_ui.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "tests/model/debug_language_ui.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "tests/model/diagnostics.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "tests/model/fb2_cache_session.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "tests/model/fb2_engine.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "tests/model/font_sources.cpp",
+      "status": "conflict-text"
+    },
+    {
+      "path": "tests/model/fork_presentation.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "tests/model/highlight_store.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "tests/model/local_resources.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "tests/model/nickel_book_menu.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "tests/model/reader_controls.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "tests/model/resource_cache.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "tests/model/ru_control_ui.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "tests/model/strings_locale.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "tests/model/text_presets.cpp",
+      "status": "fork-only"
+    },
+    {
+      "path": "tests/pewter/refresh_qt5.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "tests/reader_lifecycle.cpp",
+      "status": "text-merge-needs-review"
+    },
+    {
+      "path": "tests/support/reader_source_index_probe.h",
+      "status": "fork-only"
+    }
+  ]
+}

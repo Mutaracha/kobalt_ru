@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "upstream": "9f74370fb41571bc3a338cf979699077067d9c0d",
+  "fork_source": "65d656cb5058d3af2a905b99823e84083392e92e",
+  "policy": "ordered-full-stack",
+  "patches": [
+    {
+      "id": "010-ru-localization",
+      "path": "platforms/beta11/patches/010-ru-localization.patch",
+      "status": "prepared",
+      "sha256": "05a6d753742407c2120bf5b68e07af458bc1af84f959f2f3f8649b3ef17214b1",
+      "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests. Standalone historical control overlay remains separate.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
+      "id": "020-publication-resources",
+      "path": "platforms/beta11/patches/020-publication-resources.patch",
+      "status": "prepared",
+      "sha256": "58c78a6e2f4e2bf83f9d1c91a2caf0542933dcc2536126f84fda843d0febea0e",
+      "scope": "FB2 inspection/raw resource and Kobo routing integration, publication tests.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
+      "id": "030-engine-integration",
+      "path": "platforms/beta11/patches/030-engine-integration.patch",
+      "status": "prepared",
+      "sha256": "ce5bcc85566f6990ec097d3d82f106b2978f30bb286edb779b0a00f68ea62667",
+      "scope": "Final FB2/comics engine, rendering/cache/font identity integration and tests; includes post-R09 zero-fraction startup, anchored-preview fixes, notes found by reference whatever the book names its note bodies, and one note-number element with one style for FB2 and EPUB.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
+      "id": "034-session-hybrid",
+      "path": "platforms/beta11/patches/034-session-hybrid.patch",
+      "status": "prepared",
+      "sha256": "cc1ddc56e0d3d1c331322711d755053de8d9c02a5a483527116feaa5a6c4aba8",
+      "scope": "Session/resource cache lifecycle, initial FB2 Hybrid and observation/replay/cancellation/note/image tests.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
+      "id": "035-standby-count-regression",
+      "path": "platforms/beta11/patches/035-standby-count-regression.patch",
+      "status": "prepared",
+      "sha256": "dd25fbd2d53b9118436e39e8561e14ba7daaecf1087bc0b73400c1db7159364c",
+      "scope": "Standby: a running engine job (whole-book count) must keep the device out of sleep, and the gate records why it answered as it did \u2014 the decision, its engine state, Nickel's own answer and whether the suspend write asked the gate at all. The regression itself stays a test; the recording is diagnostics only.",
+      "validation": "desktop model/platform CI; device behaviour unchanged"
+    },
+    {
+      "id": "040-reader-controls-settings",
+      "path": "platforms/beta11/patches/040-reader-controls-settings.patch",
+      "status": "prepared",
+      "sha256": "d6bd6339fb7c09cef4ec839e9b04bca3c39dd23d1880387abacb4d2d77046945",
+      "scope": "Final reader window/host wiring, swipe/toolbar/settings/menu-status integration and tests.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
+      "id": "050-presentation",
+      "path": "platforms/beta11/patches/050-presentation.patch",
+      "status": "prepared",
+      "sha256": "b0c28313d2c1be6437666cf55b81c700f81da25f1a6832706c128a8f9c3ab6a2",
+      "scope": "Shared UI/brand/sleep/annotation presentation and tests; no superseded intermediate fonts.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
+      "id": "060-build-integration",
+      "path": "platforms/beta11/patches/060-build-integration.patch",
+      "status": "prepared",
+      "sha256": "3c47295b20809b68b5b734081e14b9a82306b6db218fa3911fef8e8b724bc3ea",
+      "scope": "Final CMake/packaging/CI source integration and validation support.",
+      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    }
+  ]
+}

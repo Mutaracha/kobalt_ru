@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "upstream": "1796a32559dbb2912bd565990d1c7a0ca7ac4e52",
+  "fork_source": "ca50dd358386e9fccc5122b464f74003caa51e75",
+  "policy": "ordered-full-stack",
+  "patches": [
+    {
+      "id": "010-ru-localization",
+      "path": "platforms/patch-series/patches/010-ru-localization.patch",
+      "status": "ready",
+      "sha256": "b0e6147bf1c4c10e1c52082b865ced0b15f7049c819f5a96b958affc5b8a0c0a",
+      "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests. Standalone historical control overlay remains separate.",
+      "validation": "R06: separate tri-state file cmap inspection from picker/cache policy; unreadable/mixed-family native regressions added. CI/device pending."
+    },
+    {
+      "id": "020-publication-resources",
+      "path": "platforms/patch-series/patches/020-publication-resources.patch",
+      "status": "ready",
+      "sha256": "ebe7e5ffa07c43611b921c74400635198d3768358da4281f7539a9720d714e3d",
+      "scope": "FB2 inspection/raw resource and Kobo routing integration, publication tests.",
+      "validation": "CI45692070662 on f0df8c4e: full seven-layer export/equivalence, selected native regressions, archived FB2 replay and Qt5 package PASS; runtime bytes/modes match 5b45f2c7."
+    },
+    {
+      "id": "030-engine-integration",
+      "path": "platforms/patch-series/patches/030-engine-integration.patch",
+      "status": "ready",
+      "sha256": "dc86ea8957cda76931f10e2c5b5ecaaa5acacf6dcfa96dc38cbcb325e54b1780",
+      "scope": "Final FB2/comics engine, rendering/cache/font identity integration and tests; includes post-R09 zero-fraction startup and anchored-preview fixes.",
+      "validation": "CI45860538561 on 1894d058: full seven-layer export, selected native regressions including real FB2 Layout replay, archived FB2/font replay and Qt5 package PASS. User accepted Hybrid opening of a new book and comics preview round-trip. See doc/reports/patch-series/069-fb2-preview-and-zero-fraction-fixes.md."
+    },
+    {
+      "id": "034-session-hybrid",
+      "path": "platforms/patch-series/patches/034-session-hybrid.patch",
+      "status": "ready",
+      "sha256": "fdc73ae19bcf7742c8df8e9b4c090294088aa434c181f3e1916b5b925ccd3622",
+      "scope": "Session/resource cache lifecycle, initial FB2 Hybrid and observation/replay/cancellation/note/image tests.",
+      "validation": "CI45860538561 on 1894d058: full seven-layer export, selected native regressions including real FB2 Layout replay, archived FB2/font replay and Qt5 package PASS. User accepted Hybrid opening of a new book and comics preview round-trip. See doc/reports/patch-series/069-fb2-preview-and-zero-fraction-fixes.md."
+    },
+    {
+      "id": "040-reader-controls-settings",
+      "path": "platforms/patch-series/patches/040-reader-controls-settings.patch",
+      "status": "ready",
+      "sha256": "599a384ab6374d1f3b8f7a686f3e968323751056a825b76ec6d481f581157d45",
+      "scope": "Final reader window/host wiring, swipe/toolbar/settings/menu-status integration and tests.",
+      "validation": "CI45860538561 on 1894d058: full seven-layer export, selected native regressions including real FB2 Layout replay, archived FB2/font replay and Qt5 package PASS. User accepted Hybrid opening of a new book and comics preview round-trip. See doc/reports/patch-series/069-fb2-preview-and-zero-fraction-fixes.md."
+    },
+    {
+      "id": "050-presentation",
+      "path": "platforms/patch-series/patches/050-presentation.patch",
+      "status": "ready",
+      "sha256": "02d31088cd9ae4680721bd6d5dc0fc251a8b9bf94a9ff327aa4c5937bfba8416",
+      "scope": "Shared UI/brand/sleep/annotation presentation and tests; no superseded intermediate fonts.",
+      "validation": "R08 CI/device accepted. R09: isolate StatsCell text selection/wrapping, frozen old algorithm and widget integration regression; CI/device pending."
+    },
+    {
+      "id": "060-build-integration",
+      "path": "platforms/patch-series/patches/060-build-integration.patch",
+      "status": "ready",
+      "sha256": "4c6eed5bb24b233004b1bc9f710f3d4e18621ec8b5e879ec4c6023b7718dde04",
+      "scope": "Final CMake/packaging/CI source integration and validation support.",
+      "validation": "CI45860538561 on 1894d058: full seven-layer export, selected native regressions including real FB2 Layout replay, archived FB2/font replay and Qt5 package PASS. User accepted Hybrid opening of a new book and comics preview round-trip. See doc/reports/patch-series/069-fb2-preview-and-zero-fraction-fixes.md."
+    }
+  ]
+}
