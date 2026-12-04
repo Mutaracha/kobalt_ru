@@ -4454,7 +4454,7 @@ diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,1086 @@
+@@ -0,0 +1,1099 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "publisher_capability_fixture.h"
@@ -4787,9 +4787,22 @@ new file mode 100644
 +    auto *dom = ReaderLocationProbe::dom(document);
 +    auto *note = dom->getElementById(U"n1");
 +    require(note, "Missing titled note");
-+    auto *title = note->findChildElement(LXML_NS_NONE, el_title, 0);
++    // Layout may box/reparent run-in nodes. Search the rendered subtree,
++    // rather than assuming the original direct-child topology survives layout.
++    const auto descendant = [](ldomNode *root, const char *name) {
++        QVector<ldomNode *> pending{root};
++        while (!pending.isEmpty()) {
++            auto *node = pending.takeLast();
++            if (node->isNodeName(name))
++                return node;
++            for (int i = node->getChildCount() - 1; i >= 0; --i)
++                pending.append(node->getChildNode(i));
++        }
++        return static_cast<ldomNode *>(nullptr);
++    };
++    auto *title = descendant(note, "title");
 +    require(title, "Missing note title");
-+    auto *paragraph = title->findChildElement(LXML_NS_NONE, el_p, 0);
++    auto *paragraph = descendant(title, "p");
 +    require(paragraph, "Missing note title paragraph");
 +    auto *label = paragraph->getFirstChild();
 +    require(label && label->isNodeName("span")
@@ -4798,7 +4811,7 @@ new file mode 100644
 +    require(title->getStyle()->display == css_d_run_in, "The numeric title is not run-in");
 +    require(paragraph->getStyle()->display == css_d_inline,
 +            "The title paragraph still forces a separate note-number line");
-+    auto *definition = note->findChildElement(LXML_NS_NONE, el_p, 0);
++    auto *definition = descendant(note, "p");
 +    require(definition, "Missing note definition");
 +    const int rootPx = lengthToPx(definition, css_length_t(css_val_rem, 256), 0, 0);
 +    const int textPx = lengthToPx(definition, definition->getStyle()->font_size, 0, 0);
