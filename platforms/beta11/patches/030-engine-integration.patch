@@ -2082,7 +2082,7 @@ new file mode 100644
 +        // Earlier builds put a host-owned span directly in the section and
 +        // emptied its title. Repair that cached shape without changing any
 +        // source text/IDs or inventing a cache version.
-+        if (node->isNodeName("section")) {
++        if (node->isNodeName("section") && !node->getAttributeValue(note).empty()) {
 +            QVector<ldomNode *> candidates{node};
 +            while (!candidates.isEmpty()) {
 +                auto *old = candidates.takeLast();
