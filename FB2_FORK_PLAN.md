@@ -4,10 +4,12 @@
 неизменном необходимом payload основная ссылка — малый reader-library overlay.
 Документирующая правка, новый runtime/CI не требуется.
 
-**in progress:** device046b3aac выявил отдельную строку номера при title/p
+**in progress / device validation pending:** device046b3aac выявил отдельную строку номера при title/p
 и отсутствие отступа. Исправлены inline-host/run-in и repair старой cached формы;
 разрешённое уменьшение текста FB2 по EPUB:0.64rem, индекс0.512rem с CSS-отступом.
-Локальные19 Python tests/export8 PASS; новые native assertions и Qt5 ждут CI.
+Локальные19 Python tests/export8 PASS; CI47348113473 (runtime53cd563b,
+сборка100079): новые native assertions и Qt5/package PASS.
+Device-проверка новой дельты не выполнена.
 EPUB/upstream cache versions/Bootstrap не меняются; выдавать малый пакет.
 [Дельта и доказательства](doc/reports/beta11-device-046b3aac-review.md).
 
@@ -15,7 +17,8 @@ EPUB/upstream cache versions/Bootstrap не меняются; выдавать �
 feac87a. Подтверждена цепочка Nickel→Kobrowse→Kobalt→libnickel. В этом прогоне
 первый сон был ДО startup-opener/reader, а не во время Full document;
 последующие — после ready. Старый overlap не воспроизведён, исправленным не
-объявляется. Далее исследовать startup/handoff до первого открытия, сохраняя
+объявляется. Первое open-end относится к завершённому preload ready=true, не к зависшему
+явному открытию. Для старого дефекта нет нового воспроизведения; сохранять
 three-turn/quiet/manual sleep. Новые hooks по недоказанной гипотезе не вводятся.
 
 Импортированная база857d9eb и исходный аудит:

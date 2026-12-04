@@ -107,3 +107,27 @@ CI47346907381: fresh title/run-in/inline/уменьшенный text assertions 
 обходить boxing nodes, а не только тест. Исправлен логический поиск через
 getUnboxedParent и обход title/p. Assertion ремонта и повторной идемпотентности
 сохранены; обход теста/ручная очистка кэша не применялись. Повторный CI ожидается.
+
+
+## Итог CI новой дельты
+
+Runtime **53cd563b48a11aa4d43e90ba0844a20e1868a026**, сборка **100079**.
+[CI47348113473](https://github.com/Mutaracha/kobalt_ru/actions/runs/47348113473)
+SUCCESS: audit24s, safety PASS, Qt5 compile/package4m14s, Linux выбранные native
+наборы5m25s. Пройдены fresh title/run-in/inline/кегль, repair cached формы и
+идемпотентность, paragraph labels/nested source markup/ID, EPUB no-label-marker,
+cache reopen и остальные scoped regressions workflow. Это не full native suite
+и не визуальная приёмка устройства. Предыдущие failed/cancelled прогоны
+superseded этим результатом, assertions не убраны.
+
+[Малый пакет](https://github.com/Mutaracha/kobalt_ru/actions/runs/47348113473/artifacts/15850680038)
+`Kobalt-ru-beta11-reader-library-qt5`,6949142 bytes. Bootstrap, шрифты и внешние
+ресурсы текущая дельта не меняет, для существующей совместимой установки основной
+handoff — этот overlay. Полный artifact15849051523 существует, но для этой дельты
+не нужен. Соблюдать INSTALL-RU и резервную копию профиля. Следующий docs-only
+commit не является новой сборкой.
+
+Проверка на устройстве: оба вида FB2-сносок (title и начало абзаца), кегль текста
+и индекса/отступ против неизменного EPUB, затем повторное открытие уже
+кэшированной книги. Для сна новый runtime не содержит дополнительных изменений
+относительно046b3aac; нет оснований называть его исправлением прежнего overlap.
