@@ -1,18 +1,3 @@
-diff --git a/platforms/cache-policy.cmake b/platforms/cache-policy.cmake
-index 7b13af1..ef0f0aa 100644
---- a/platforms/cache-policy.cmake
-+++ b/platforms/cache-policy.cmake
-@@ -30,7 +30,9 @@ set(layout_policy "849b421de582bf6b89f84263eab8e27dabd97cc0a8cfc807504f170a6ac35
- # and stale metrics in font fallback, the style of the final element at a node-part boundary,
- # footnotes in expanded full-page tables and the legacy HTML font size clamp.
- # Version 27: repaginate oversized keep-together groups with widow and orphan protection.
--set(rendering_version 27)
-+# Version 28: repaginate with the notes that a note reference points at, so in-page footnotes
-+# are drawn under the page that refers to them whatever name the book gives its note body.
-+set(rendering_version 28)
- file(GLOB cache_patterns CONFIGURE_DEPENDS
-     "${KOBALT_ROOT}/assets/hyph/*.pattern" "${KOBALT_ROOT}/assets/hyph/*.khg")
- set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${cache_patterns})
 diff --git a/platforms/kobo/nickel-qt5/refresh.cpp b/platforms/kobo/nickel-qt5/refresh.cpp
 index dc8739b..c6c7ab3 100644
 --- a/platforms/kobo/nickel-qt5/refresh.cpp
@@ -314,7 +299,6 @@ index 0000000..f2907e5
 +}
 +} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
-index 75d1f6f..e1fda97 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp
 +++ b/src/engine/blaze/adapter/engine_document.cpp
 @@ -1,3 +1,7 @@
@@ -325,7 +309,7 @@ index 75d1f6f..e1fda97 100644
  #include "column_view.h"
  #include "assets/bundled_fonts.h"
  #include <cmath>
-@@ -67,261 +71,6 @@ lString32 cre(const QString &s)
+@@ -67,261 +71,6 @@
      return Utf8ToUnicode(s.toUtf8().constData());
  }
  
@@ -587,7 +571,7 @@ index 75d1f6f..e1fda97 100644
  QVector<QRect> colorTileRegions(const QVector<uchar> &tiles, int columns, int rows,
                                  const QSize &size)
  {
-@@ -412,6 +161,7 @@ EngineDocument::~EngineDocument()
+@@ -412,6 +161,7 @@
  {
      searchText_.reset();
      sourceIndex_.reset();
@@ -595,10 +579,12 @@ index 75d1f6f..e1fda97 100644
      engine_.reset();
      source_.reset();
      // Document work and destruction run on the engine worker. A preview may
-@@ -470,6 +220,26 @@ bool EngineDocument::initializeFonts()
+@@ -468,6 +218,26 @@
+                 ShutdownFontManager();
+                 return false;
              }
-         }
-     }
++        }
++    }
 +    // Firmware copies live under a new private directory on every launch.
 +    // Hash their actual decoded bytes, never the random pathname or a basename.
 +    // Restrict this to registered systemFiles: other font sources retain their
@@ -617,12 +603,10 @@ index 75d1f6f..e1fda97 100644
 +            const auto identity = QByteArray("kobalt-system-sha256:") + hash.result().toHex();
 +            fontMan->SetFontFileIdentity(lString8(path.toUtf8().constData()),
 +                                        lString8(identity.constData()));
-+        }
-+    }
+         }
+     }
      // The generic monospace family for code, also under a chosen reading font,
-     // and fallback faces for characters that a reading font lacks. The picker
-     // offers script fallbacks when they match the document language.
-@@ -609,28 +379,31 @@ void EngineDocument::setDocumentCache(QString directory, QByteArray fingerprint,
+@@ -609,28 +379,31 @@
  
  QByteArray EngineDocument::documentCachePolicy() const
  {
@@ -659,7 +643,7 @@ index 75d1f6f..e1fda97 100644
          return false;
      auto *document = engine_->getDocument();
      DocumentCacheScope cache(cacheDirectory_);
-@@ -651,13 +424,15 @@ bool EngineDocument::saveDocumentCache()
+@@ -651,13 +424,15 @@
  
  bool EngineDocument::saveDocumentCacheStep(int milliseconds)
  {
@@ -676,7 +660,7 @@ index 75d1f6f..e1fda97 100644
          return true;
      auto *document = engine_->getDocument();
      if (document->koblazeCacheMapped() && !document->isCacheFileStale())
-@@ -691,7 +466,8 @@ bool EngineDocument::saveDocumentCacheStep(int milliseconds)
+@@ -691,7 +466,8 @@
  bool EngineDocument::removeDocumentCache(bool allBooks)
  {
      const auto directory = cacheDirectory_;
@@ -686,7 +670,7 @@ index 75d1f6f..e1fda97 100644
      if (directory.isEmpty() || (!allBooks && name.isEmpty()))
          return false;
      // A mapped document keeps its cache file open and writes to it. Every
-@@ -759,6 +535,8 @@ void EngineDocument::activateFontParameters() const
+@@ -759,6 +535,8 @@
  void EngineDocument::configure(QSize size, const QJsonObject &settings)
  {
      auto saved = settings;
@@ -695,7 +679,7 @@ index 75d1f6f..e1fda97 100644
      appearance::migrateLineSpacing(saved);
      // Outline thickness must not affect layout-time italic overhang measurements.
      setExtraFontWeight(0);
-@@ -833,9 +611,9 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+@@ -833,9 +611,9 @@
          bionic_ = "bold";
      if (bionic_ != "bold")
          bionic_ = "off";
@@ -707,7 +691,7 @@ index 75d1f6f..e1fda97 100644
      alignment_ = saved.value("text_alignment").toString("left");
      if (!validAlignment(alignment_))
          alignment_ = "publisher";
-@@ -844,9 +622,9 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+@@ -844,9 +622,9 @@
          const auto family = saved.value(appearance::fallbackFontKeys[index]).toString();
          fallbackFaces_[index] = faces.contains(family) ? family : QString();
      }
@@ -719,7 +703,7 @@ index 75d1f6f..e1fda97 100644
      if (!face_.isEmpty() && !faces.contains(face_))
          face_ = defaultFace_;
      const auto axis = weightAxis();
-@@ -862,6 +640,10 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+@@ -862,6 +640,10 @@
      twoColumnsLandscape_ = saved.value("two_columns_landscape").toBool(false);
      columns_ = twoColumnsLandscape_ ? (size.width() > size.height() ? 2 : 1)
                                      : qBound(1, saved.value("columns").toInt(1), 2);
@@ -730,7 +714,7 @@ index 75d1f6f..e1fda97 100644
      columnSpacing_ = qBound(0, saved.value("column_spacing").toInt(readingPixels(60)),
                              maximumMarginPixels());
      columnSpacingPercent_ = saved.value("column_spacing_percent").toInt(0);
-@@ -878,6 +660,7 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+@@ -878,6 +660,7 @@
      landmarks_.clear();
      engine_ = std::make_unique<ColumnView>();
      engine_->setHangingPunctuation(hangingPunctuation_);
@@ -738,7 +722,7 @@ index 75d1f6f..e1fda97 100644
      engine_->setColumns(columns_);
      engine_->setColumnSpacing(columnSpacing_);
      // CREngine defaults to a 72-pixel cap. Use the same physical limits as the controls.
-@@ -941,11 +724,11 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+@@ -941,11 +724,11 @@
                                                                         : 0,
                                  verticalSpacingScope_ == "protection");
      engine_->setDefaultFontFace(
@@ -752,7 +736,7 @@ index 75d1f6f..e1fda97 100644
      engine_->setPageHeaderInfo(0);
      engine_->setShowCover(false);
      engine_->setBackgroundColor(0xffffff);
-@@ -1150,7 +933,11 @@ bool EngineDocument::goTo(const QString &position)
+@@ -1150,7 +933,11 @@
              return false;
      }
  #endif
@@ -765,7 +749,7 @@ index 75d1f6f..e1fda97 100644
          return false;
      engine_->goToBookmark(pointer);
      anchor_ = position;
-@@ -1210,6 +997,9 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1210,6 +997,9 @@
              settings.value("beautifier_initials").toBool(beautifierInitials_);
      const bool beautifierSpacing = settings.value("beautifier_spacing").toBool(beautifierSpacing_);
      const bool beautifierIndent = settings.value("beautifier_indent").toBool(beautifierIndent_);
@@ -775,7 +759,7 @@ index 75d1f6f..e1fda97 100644
      const int margin = settings.value("margin_pixels").toInt(margin_);
      const int topMargin = settings.value("top_margin_pixels").toInt(topMargin_);
      const int bottomMargin = settings.value("bottom_margin_pixels").toInt(bottomMargin_);
-@@ -1265,9 +1055,12 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1265,9 +1055,12 @@
          size = size_;
      const bool landscapeColumns =
              settings.value("two_columns_landscape").toBool(twoColumnsLandscape_);
@@ -790,7 +774,7 @@ index 75d1f6f..e1fda97 100644
      const int gapPercent = settings.value("column_spacing_percent").toInt(columnSpacingPercent_);
      const int columnSpacing = gapPercent ? qRound(pixels * gapPercent / 100.0)
                                           : settings.value("column_spacing").toInt(columnSpacing_);
-@@ -1316,7 +1109,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1316,7 +1109,7 @@
      const bool bionicChanged = bionic != bionic_;
      // Outline thickness changes pixels only. Keep the formatted page and its anchors.
      const bool thicknessChanged = weight != weight_;
@@ -799,7 +783,7 @@ index 75d1f6f..e1fda97 100644
              || normalizeLightWeights != normalizeLightWeights_
              || inpageFootnotes != inpageFootnotes_ || beautifierInitials != beautifierInitials_
              || beautifierSpacing != beautifierSpacing_ || beautifierIndent != beautifierIndent_
-@@ -1335,6 +1128,10 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1335,6 +1128,10 @@
                  || chapterStartsSpread != chapterStartsSpread_);
      chapterStartsSpread_ = chapterStartsSpread;
      const bool resized = size != size_ || columns != columns_ || columnSpacing != columnSpacing_;
@@ -810,7 +794,7 @@ index 75d1f6f..e1fda97 100644
      twoColumnsLandscape_ = landscapeColumns;
      columnSpacingPercent_ = gapPercent;
      if (!verticalChanged && !styled && !resized && weight == weight_ && dark == darkMode_
-@@ -1412,7 +1209,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1412,7 +1209,7 @@
          setExtraFontWeight(0);
          auto properties = LVCreatePropsContainer();
          properties->setInt(PROP_FONT_BASE_WEIGHT, LVRendGetBaseFontWeight());
@@ -819,7 +803,7 @@ index 75d1f6f..e1fda97 100644
          properties->setInt(PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT, justificationTracking_);
          properties->setInt(PROP_FLOATING_PUNCTUATION, hangingPunctuation_);
          properties->setInt(PROP_RENDER_BLOCK_RENDERING_FLAGS,
-@@ -1422,17 +1219,18 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1422,17 +1219,18 @@
          engine_->propsApply(properties);
          engine_->requestRender();
          applyPublisherFontFallbacks();
@@ -843,7 +827,7 @@ index 75d1f6f..e1fda97 100644
          engine_->getDocument()->getProps()->setInt("kobalt.bionic.mode", bionic_ == "bold" ? 1 : 0);
          engine_->requestRender();
      }
-@@ -1445,6 +1243,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1445,6 +1243,7 @@
          engine_->Resize(size.width(), size.height());
      }
      cache_.clear();
@@ -851,7 +835,7 @@ index 75d1f6f..e1fda97 100644
      spareImage_ = {};
      damage_.clear();
      if (thicknessChanged) {
-@@ -1474,6 +1273,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1474,6 +1273,7 @@
              alternateViewport_ = {};
          }
      }
@@ -859,7 +843,7 @@ index 75d1f6f..e1fda97 100644
      if (slices()) {
          // Slice starts belong to the old pagination. Rebuild them from the
          // chapter start before locating the reading position in the new layout.
-@@ -1511,6 +1311,7 @@ bool EngineDocument::renderLayout()
+@@ -1511,6 +1311,7 @@
      engine_->Render();
  #endif
      engine_->groupColumns(hideNonlinearFragments_, chapterStartsSpread_);
@@ -867,7 +851,7 @@ index 75d1f6f..e1fda97 100644
      cutSlice();
      return true;
  }
-@@ -1568,11 +1369,11 @@ void EngineDocument::applyPublisherFontFallbacks()
+@@ -1568,11 +1369,11 @@
      const bool publisher = face_.isEmpty();
      const bool useDefaults = publisher && embeddedFontCount() == 0;
      const auto defaultSans =
@@ -881,7 +865,7 @@ index 75d1f6f..e1fda97 100644
                                             : fallbackFaces_[0])
              : QString();
      const auto sans = publisher
-@@ -1588,7 +1389,7 @@ void EngineDocument::applyPublisherFontFallbacks()
+@@ -1588,7 +1389,7 @@
                                                              : FONT_LIGHT_WEIGHTS_REGULAR);
      engine_->propsApply(properties);
      const auto fallback =
@@ -890,7 +874,7 @@ index 75d1f6f..e1fda97 100644
      engine_->setDefaultFontFace(lString8((publisher ? fallback : face_).toUtf8().constData()));
  }
  
-@@ -1639,8 +1440,8 @@ void EngineDocument::applyStyleSheet()
+@@ -1639,8 +1440,8 @@
      // font size of the element that sets it, and children inherit the result, so
      // each block that holds text, table cells and captions included, sets its own.
      overrides +=
@@ -901,7 +885,7 @@ index 75d1f6f..e1fda97 100644
      {
          const QString prose =
                  "p[data-kobalt-beautify=\"body\"], p[data-kobalt-beautify=\"opening\"], p[data-kobalt-beautify=\"first-letter\"]";
-@@ -1667,19 +1468,25 @@ void EngineDocument::applyStyleSheet()
+@@ -1667,19 +1468,26 @@
                  QString("[data-kobalt-prose=\"1\"], [data-kobalt-prose=\"1\"] span { text-align:%1 !important; text-align-last:auto !important; }")
                          .arg(alignment_);
      if (inpageFootnotes_) {
@@ -926,12 +910,13 @@ index 75d1f6f..e1fda97 100644
  [data-kobalt-page-note="extend"] { -cr-hint: extend-footnote-inpage; }
 -/* Dedicated note groups must not paint their original box around moved notes. */
 +)css";
-+        overrides += forkstyles::noteLabelsCss();
++        if (fb2Document_)
++            overrides += forkstyles::noteLabelsCss();
 +        overrides += R"css(/* Dedicated note groups must not paint their original box around moved notes. */
  [data-kobalt-page-note="box"], ._idFootnotes {
      -cr-hint: late;
      margin: 0 !important;
-@@ -1718,9 +1525,13 @@ blockquote {
+@@ -1718,9 +1526,13 @@
  }
  )css";
      }
@@ -948,7 +933,7 @@ index 75d1f6f..e1fda97 100644
  }
  
  void EngineDocument::resize(QSize size)
-@@ -1818,7 +1629,8 @@ bool EngineDocument::loadNextImage()
+@@ -1818,7 +1630,8 @@
  {
      if (!source_ || !source_->resources)
          return false;
@@ -958,7 +943,7 @@ index 75d1f6f..e1fda97 100644
      return refreshImages();
  }
  
-@@ -1832,6 +1644,7 @@ void EngineDocument::releaseImages()
+@@ -1832,6 +1645,7 @@
      if (engine_)
          engine_->getDocument()->clearAlternateLayout();
      alternateViewport_ = {};
@@ -966,7 +951,7 @@ index 75d1f6f..e1fda97 100644
      cache_.clear();
      spareImage_ = {};
      damage_.clear();
-@@ -1868,7 +1681,9 @@ QImage EngineDocument::imageFromAnchor(bool stayInChapter)
+@@ -1868,7 +1682,9 @@
      auto *document = engine_->getDocument();
      auto *list = engine_->getPageList();
      const auto anchor = document->createXPointer(cre(anchor_));
@@ -977,7 +962,7 @@ index 75d1f6f..e1fda97 100644
          return image(current);
      const int pageIndex = engine_->getBookmarkPage(anchor);
      if (pageIndex < 0 || pageIndex >= list->length()
-@@ -1903,6 +1718,11 @@ QImage EngineDocument::imageFromAnchor(bool stayInChapter)
+@@ -1903,6 +1719,11 @@
      }
      // Stop after the last whole line, the same way that a page break does.
      int height = qMin(screen, chapterLimits.second - start);
@@ -989,7 +974,7 @@ index 75d1f6f..e1fda97 100644
      const auto last = document->createXPointer(lvPoint(0, start + height - 1),
                                                 PT_DIR_SCAN_BACKWARD_LOGICAL_FIRST);
      lvRect box;
-@@ -1927,6 +1747,17 @@ QImage EngineDocument::imageFromAnchor(bool stayInChapter)
+@@ -1927,6 +1748,17 @@
      if (!kept.isNull())
          cache_.insert(pageIndex, kept);
      damage_ = keptDamage;
@@ -1007,7 +992,7 @@ index 75d1f6f..e1fda97 100644
      return result;
  }
  
-@@ -1948,6 +1779,13 @@ QImage EngineDocument::image(int pageNumber)
+@@ -1948,6 +1780,13 @@
      if (result.isNull())
          return {};
      PageDrawBuffer buffer(result, darkMode_, true, normalizeTextColors_, &imageInversion_);
@@ -1021,7 +1006,7 @@ index 75d1f6f..e1fda97 100644
      if (columns_ == 1) {
          engine_->drawColumn(buffer, pageNumber, 0);
      } else {
-@@ -1978,6 +1816,8 @@ QImage EngineDocument::image(int pageNumber)
+@@ -1978,6 +1817,8 @@
                  buffer.imageRegions.append(region.translated(x, 0));
          }
      }
@@ -1030,7 +1015,7 @@ index 75d1f6f..e1fda97 100644
      // CREngine composites into 0x00RRGGBB. Qt's opaque RGB32 contract requires
      // 0xffRRGGBB, including when a painter uses this image as a source.
      bool hasColor = false;
-@@ -2167,6 +2007,10 @@ quint64 EngineDocument::layoutSignature() const
+@@ -2167,6 +2008,10 @@
      mix(quint64(quintptr(engine_->getDocument())));
      mix(engine_->getDocumentRenderingHash(true));
      mix(columns_);
@@ -1041,7 +1026,7 @@ index 75d1f6f..e1fda97 100644
      mix(columns_ > 1 && hideNonlinearFragments_);
      mix(columns_ > 1 && chapterStartsSpread_);
      mix(verticalSpacing_ == "center" ? 2 : verticalSpacing_ == "expand" ? 1 : 0);
-@@ -2222,7 +2066,7 @@ const EngineDocument::ChapterIndex &EngineDocument::chapterIndex(ChapterIndex &i
+@@ -2222,7 +2067,7 @@
      const auto &pointers = *index.positions;
      index.sorted = true;
      for (int i = 0; i < index.links.size(); ++i) {
@@ -1050,7 +1035,7 @@ index 75d1f6f..e1fda97 100644
              continue;
          if (pointers[i].isNull())
              continue;
-@@ -2344,7 +2188,14 @@ QVector<ChapterLink> EngineDocument::tocChapters(ChapterPositions *positions) co
+@@ -2344,7 +2189,14 @@
              return;
          for (int i = 0; i < item->getChildCount() && result.size() < maximumChapterEntries; ++i) {
              auto *child = item->getChild(i);
@@ -1066,7 +1051,7 @@ index 75d1f6f..e1fda97 100644
              const int start = pointer.isNull() || pointer.toPoint().y < 0
                      ? -1
                      : engine_->getBookmarkPage(pointer);
-@@ -2499,7 +2350,7 @@ ChapterSelection EngineDocument::chapterAround(const QVector<ChapterLink> &links
+@@ -2499,7 +2351,7 @@
      }
      ldomXPointerEx start, end;
      for (int i = 0; i < links.size(); ++i) {
@@ -1075,7 +1060,7 @@ index 75d1f6f..e1fda97 100644
              continue;
          const auto pointer = cachedPositions
                  ? cachedPositions->at(i)
-@@ -2528,7 +2379,7 @@ PageInfo EngineDocument::pageInfo() const
+@@ -2528,7 +2380,7 @@
      if (!engine_ || total <= 0)
          return info;
      const LayoutGeneration generation{ 0, layoutSignature() };
@@ -1084,7 +1069,7 @@ index 75d1f6f..e1fda97 100644
          // The window can start or end inside a contents entry. Its page
          // indexes describe neither the entire chapter nor the entire book.
          info.bookPage = info.bookPages = Query<int>::pending(generation);
-@@ -2562,7 +2413,11 @@ ChapterProgress EngineDocument::chapterProgress() const
+@@ -2562,7 +2414,11 @@
  
  ChapterProgress EngineDocument::chapterPageCount(const std::function<bool()> &current) const
  {
@@ -1097,7 +1082,7 @@ index 75d1f6f..e1fda97 100644
          return {};
      if (fullDocumentReady()) {
          const int page = full_->pagesOf({ anchor_ }, false, nullptr, current).value(0, -1);
-@@ -2574,10 +2429,12 @@ ChapterProgress EngineDocument::chapterPageCount(const std::function<bool()> &cu
+@@ -2574,10 +2430,12 @@
              }
          }
      }
@@ -1111,7 +1096,7 @@ index 75d1f6f..e1fda97 100644
      // The chapter must start at the beginning of its item. A heading
      // lower on the first screen of the next item can share that screen
      // with this chapter, even when both anchors map to spine-start pages.
-@@ -2640,6 +2497,8 @@ QString EngineDocument::textFontFace() const
+@@ -2640,6 +2498,8 @@
  
  int EngineDocument::embeddedFontCount() const
  {
@@ -1120,7 +1105,7 @@ index 75d1f6f..e1fda97 100644
      if (source_ && source_->embeddedFonts >= 0) {
          return source_->embeddedFonts;
      }
-@@ -2705,7 +2564,8 @@ QJsonObject EngineDocument::settingsState() const
+@@ -2705,7 +2565,8 @@
                { "reduce_chapter_spacing", reduceChapterSpacing_ },
                { "vertical_justification", verticalSpacing_ },
                { "vertical_spacing_scope", verticalSpacingScope_ },
@@ -1131,10 +1116,9 @@ index 75d1f6f..e1fda97 100644
                { "chapter_starts_spread", chapterStartsSpread_ },
                { "column_spacing_percent", columnSpacingPercent_ },
 diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
-index 7d6aa54..973d2e2 100644
 --- a/src/engine/blaze/adapter/engine_document.h
 +++ b/src/engine/blaze/adapter/engine_document.h
-@@ -32,6 +32,7 @@ struct ldomNode;
+@@ -32,6 +32,7 @@
  
  namespace kobalt {
  class ColumnView;
@@ -1142,7 +1126,7 @@ index 7d6aa54..973d2e2 100644
  
  namespace nickel {
  class NickelPositionCodec;
-@@ -225,7 +226,7 @@ public:
+@@ -225,7 +226,7 @@
  
      double bookFraction() const override;
  
@@ -1151,7 +1135,7 @@ index 7d6aa54..973d2e2 100644
  
      RoughPages roughPages() const override;
      QVector<int> wholeBookPages(const QStringList &positions,
-@@ -259,7 +260,7 @@ public:
+@@ -259,7 +260,7 @@
  
      bool continuesAfter() const override
      {
@@ -1160,7 +1144,7 @@ index 7d6aa54..973d2e2 100644
                  && ((slices() && sliceEnd_ < spineItemText()) || adjacentSpineItem(1) >= 0);
      }
  
-@@ -305,6 +306,7 @@ public:
+@@ -305,6 +306,7 @@
                              const std::function<bool()> &current = {},
                              const QStringList &bookmarkPositions = {},
                              bool adoptingFullDocument = false) override;
@@ -1168,7 +1152,7 @@ index 7d6aa54..973d2e2 100644
      // One screen that starts at the reading position instead of a page break. With
      // stayInChapter, it starts earlier near a chapter's end, so that a full screen stays in
      // the chapter. Without it, the text continues past the chapter to fill the screen.
-@@ -389,6 +391,13 @@ private:
+@@ -389,6 +391,13 @@
      enum class AppearanceAction { Validate, Apply };
      bool updateAppearance(const appearance::Patch &patch, QSize size, OpeningProgress progress,
                            AppearanceAction action);
@@ -1182,7 +1166,15 @@ index 7d6aa54..973d2e2 100644
      // Sets the current and next entries of `links` around `position`.
      ChapterSelection chapterAround(const QVector<ChapterLink> &links,
                                     const QString &position) const;
-@@ -462,6 +471,8 @@ private:
+@@ -403,6 +412,7 @@
+     enum class PageNoteLayout { Chapters, WholeBook, Interrupted };
+     PageNoteLayout pageNoteLayout();
+     void markPageNotes();
++    void markFb2PageNotes();
+     EngineFontInputs fonts_;
+     friend class nickel::NickelPositionCodec;
+     // The chapter files that NickelPositionCodec parsed last, released with
+@@ -462,6 +472,8 @@
      QPair<int, qint64> sourceIndexUsage() const;
      int columns_ = 1, columnSpacing_ = readingPixels(60), columnSpacingPercent_ = 0;
      bool twoColumnsLandscape_ = false, chapterStartsSpread_ = false;
@@ -1191,7 +1183,7 @@ index 7d6aa54..973d2e2 100644
      QSize size_;
      QString anchor_;
      std::function<bool()> interrupt_;
-@@ -527,7 +538,8 @@ private:
+@@ -527,7 +539,8 @@
      // True when the one spine item of the window is laid out in slices.
      bool slices() const
      {
@@ -1201,7 +1193,7 @@ index 7d6aa54..973d2e2 100644
      }
  
      // The characters of text in one slice, for the current font and page.
-@@ -749,6 +761,11 @@ private:
+@@ -749,6 +762,11 @@
      qint64 cacheBytes_ = 0;
      bool openedFromCache_ = false;
      bool bypassDocumentCache_ = false;
@@ -1213,7 +1205,7 @@ index 7d6aa54..973d2e2 100644
      QVector<ChapterLink> contents_, graph_;
      // Native chapter metadata is separate from a graph derived from the DOM.
      bool externalChapters_ = false;
-@@ -786,8 +803,8 @@ private:
+@@ -786,8 +804,8 @@
      quint64 layoutSignature() const;
      const ChapterIndex &chapterIndex(ChapterIndex &index, const QVector<ChapterLink> &source,
                                       bool toc) const;
@@ -1224,7 +1216,7 @@ index 7d6aa54..973d2e2 100644
      std::array<QString, 3> fallbackFaces_;
      QString alignment_ = "left";
      int pixels_ = defaultFontPixels(), spacing_ = defaultLineSpacing, paragraphSpacing_ = -1,
-@@ -825,6 +842,7 @@ private:
+@@ -825,6 +843,7 @@
      int alternateColumns_ = 1, alternateColumnSpacing_ = 0, layoutPpi_ = 0;
      QByteArray layoutCss_;
      QMap<int, QImage> cache_;
@@ -1232,7 +1224,7 @@ index 7d6aa54..973d2e2 100644
      // One retired page, owned only by this document. Never retain client images.
      QImage spareImage_;
      quint64 imageRevision_ = 0;
-@@ -852,6 +870,7 @@ private:
+@@ -852,6 +871,7 @@
                      QString *error, OpeningProgress progress = {}, OpeningResult *result = nullptr,
                      std::function<void()> coverReady = {}, QSet<QString> skippedFonts = {},
                      std::function<void()> cacheReady = {}, int widened = 0);
@@ -1891,10 +1883,9 @@ index 0000000..b7a88fe
 +} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/reader_fb2.cpp b/src/engine/blaze/adapter/reader_fb2.cpp
 new file mode 100644
-index 0000000..dfa58ac
 --- /dev/null
 +++ b/src/engine/blaze/adapter/reader_fb2.cpp
-@@ -0,0 +1,405 @@
+@@ -0,0 +1,395 @@
 +#include "engine_document.h"
 +#include "reader_fb2.h"
 +#include "column_view.h"
@@ -1969,100 +1960,90 @@ index 0000000..dfa58ac
 +// first run of text, <p>1. Text</p>; more often the label is a leading run of
 +// emphasis, <p><strong>1.</strong>Text</p>. Both forms are read here, and the
 +// caller keeps the mark only when the run is a number.
-+QString leadingLabel(ldomNode *node)
-+{
-+    for (int i = 0; i < node->getChildCount(); ++i) {
-+        auto *child = node->getChildNode(i);
-+        const auto run = qstring(child->getText()).trimmed();
-+        if (child->isText() || child->getNodeId() == el_strong || child->getNodeId() == el_b
-+            || child->getNodeId() == el_em || child->getNodeId() == el_i
-+            || child->getNodeId() == el_span) {
-+            if (!run.isEmpty())
-+                return run;
-+            continue;
-+        }
-+        break;
-+    }
-+    return QString();
-+}
-+
 +// The number a note label starts with, written as "1", "[1]", "1." or glued to
 +// the note text ("10Text"). Books spell the label all these ways, and the digits
 +// are what the raise applies to, so only the digits are read here.
 +QString leadingNumber(const QString &label)
 +{
 +    QString text = label.trimmed();
-+    while (!text.isEmpty() && (text.at(0) == '[' || text.at(0) == '('))
++    while (!text.isEmpty() && (text.at(0) == '[' || text.at(0) == '(' || text.at(0) == '{'))
 +        text.remove(0, 1);
 +    int digits = 0;
-+    while (digits < text.size() && digits < 16 && text.at(digits).isDigit())
++    while (digits < text.size() && text.at(digits).isDigit())
 +        ++digits;
 +    return text.left(digits);
 +}
 +
-+// A note that shares one section with the others is labelled in its own
-+// paragraph. The number gets an element of its own, because the label rule
-+// raises that element and nothing else. Books write the label three ways, and
-+// all three end up the same:
-+//   <strong>1.</strong>Text   the number is its own run — that run is the label
-+//   <strong>1</strong>Text    same, but the run has to lose nothing
-+//   <strong>1</strong>  or  <strong>12</strong>Text  inside one run
-+//   plain "1.Text"           the number is bare text — a <span> is inserted
-+// The element keeps the source's own name, so its weight and font still apply,
-+// and the note text stays where it was.
++// Strip only the numeric prefix from its text nodes. Keep the surrounding DOM:
++// IDs, links, emphasis and whitespace in the note text belong to the book.
 +bool markNoteLabel(ldomNode *node, const QString &number)
 +{
 +    if (!node || number.isEmpty())
 +        return false;
-+    const auto label = node->getDocument()->getAttrNameIndex("data-kobalt-note-label");
-+    // The number sits in the first non-empty run of the block. Whatever the source
-+    // wrapped it in, that run is replaced by one element of our own: the note then
-+    // draws its number from one rule, not from the size and weight the publication
-+    // happened to choose for the run that holds it.
-+    for (int i = 0; i < node->getChildCount(); ++i) {
-+        auto *run = node->getChildNode(i);
-+        if (!run || qstring(run->getText()).trimmed().isEmpty())
-+            continue;
-+        if (!run->getAttributeValue(0, label).empty()) {
-+            // Marked by this pass already: the number is alone in the element.
-+            if (qstring(run->getText()).trimmed() == number)
-+                return false;
-+            // Left by an older pass, which marked a run that still held note text.
-+            run->setAttributeValue(0, label, U"");
++    // FB2 section titles wrap the label in a paragraph.
++    if (node->isNodeName("title")) {
++        for (int i = 0; i < node->getChildCount(); ++i) {
++            auto *child = node->getChildNode(i);
++            if (child->isElement() && !qstring(child->getText()).trimmed().isEmpty())
++                return markNoteLabel(child, number);
 +        }
-+        const auto whole = qstring(run->getText());
-+        int lead = 0;
-+        while (lead < whole.size() && whole.at(lead).isSpace())
-+            ++lead;
-+        // A label may be written as "[12]" or "(12)" as well as "12.".
-+        int start = lead;
-+        while (start < whole.size() && (whole.at(start) == '[' || whole.at(start) == '('))
-+            ++start;
-+        if (!whole.mid(start).startsWith(number))
-+            return false;
-+        auto rest = whole.mid(start + number.size());
-+        const auto punctuation = QStringLiteral(".,;:)]}\\]}-\u2013\u2014");
-+        while (!rest.isEmpty() && punctuation.contains(rest.at(0)))
-+            rest.remove(0, 1);
-+        rest = rest.trimmed();
-+        // Everything the run held besides the number stays as plain text behind
-+        // the label. The paragraph's indentation stays in front of the label.
-+        int index = i;
-+        node->removeChild(index);
-+        if (lead > 0)
-+            node->insertChildText(index++, cre(whole.left(lead)));
-+        auto *labelNode = node->insertChildElement(index++, LXML_NS_NONE, el_span);
-+        if (!labelNode)
-+            return false;
-+        labelNode->insertChildText(0, cre(number));
-+        labelNode->setAttributeValue(0, label, U"1");
-+        // The gap belongs to the label: one space, whatever the source wrote.
-+        node->insertChildText(index++, cre(QStringLiteral(" ")));
-+        if (!rest.isEmpty())
-+            node->insertChildText(index, cre(rest));
-+        return true;
 +    }
-+    return false;
++    const auto label = node->getDocument()->getAttrNameIndex("data-kobalt-note-label");
++    QVector<ldomNode *> textNodes;
++    QVector<ldomNode *> pending{ node };
++    while (!pending.isEmpty()) {
++        auto *current = pending.takeLast();
++        if (current->isText()) {
++            textNodes.append(current);
++            continue;
++        }
++        // A host-owned numeric span is already normalized. An older source-run
++        // marker is not enough: it can still contain note text/formatting.
++        if (current->isNodeName("span") && !current->getAttributeValue(0, label).empty()
++            && qstring(current->getText()) == number)
++            return false;
++        // Clear obsolete source-run markers, without discarding the run itself.
++        if (!current->getAttributeValue(0, label).empty())
++            current->setAttributeValue(0, label, U"");
++        for (int i = current->getChildCount() - 1; i >= 0; --i)
++            pending.append(current->getChildNode(i));
++    }
++    const auto whole = qstring(node->getText());
++    int lead = 0;
++    while (lead < whole.size() && whole.at(lead).isSpace())
++        ++lead;
++    int start = lead;
++    while (start < whole.size()
++           && (whole.at(start) == '[' || whole.at(start) == '(' || whole.at(start) == '{'))
++        ++start;
++    if (!whole.mid(start).startsWith(number))
++        return false;
++    int end = start + number.size();
++    const auto punctuation = QStringLiteral(".,;:)]}-\u2013\u2014");
++    while (end < whole.size() && punctuation.contains(whole.at(end)))
++        ++end;
++    auto *labelNode = node->insertChildElement(0, LXML_NS_NONE, el_span);
++    if (!labelNode)
++        return false;
++    labelNode->insertChildText(0, cre(number));
++    labelNode->setAttributeValue(0, label, U"1");
++    // Remove [lead,end), not the rest of any source run. Empty elements stay
++    // in place deliberately: their IDs may be backlink/position targets.
++    int offset = 0;
++    for (auto *text : textNodes) {
++        const auto value = qstring(text->getText());
++        const int from = qMax(0, lead - offset);
++        const int to = qMin(value.size(), end - offset);
++        if (to > from) {
++            auto kept = value;
++            kept.remove(from, to - from);
++            text->setText(cre(kept));
++        }
++        offset += value.size();
++        if (offset >= end)
++            break;
++    }
++    return true;
 +}
 +
 +bool fb2::markNumericNoteTitles(ldomNode *root)
@@ -2089,7 +2070,7 @@ index 0000000..dfa58ac
 +        bool numeric = false;
 +        QString number;
 +        if (labelled) {
-+            number = leadingNumber(title ? qstring(node->getText()) : leadingLabel(node));
++            number = leadingNumber(qstring(node->getText()));
 +            numeric = !number.isEmpty();
 +        }
 +        // A mark left by an older pass is cleared and set again below, so a book
@@ -2335,10 +2316,9 @@ index 0000000..988afd0
 +} // namespace kobalt::fb2
 diff --git a/src/engine/blaze/adapter/reader_fork_styles.cpp b/src/engine/blaze/adapter/reader_fork_styles.cpp
 new file mode 100644
-index 0000000..5dd671c
 --- /dev/null
 +++ b/src/engine/blaze/adapter/reader_fork_styles.cpp
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,34 @@
 +#include "reader_fork_styles.h"
 +
 +namespace kobalt::forkstyles {
@@ -2349,16 +2329,12 @@ index 0000000..5dd671c
 +
 +const char *noteLabelsCss()
 +{
-+    return R"css(/* One number, one look, in every book and in both formats. The mark is on the
-+   element that holds the digits alone: for FB2 the host builds that element from
-+   the number, for EPUB it is the note's own anchor. Nothing below depends on the
-+   size, weight or decoration the publication gave the run that held the number,
-+   and no word of the note is raised. */
++    return R"css(/* FB2 only: normalize the numeric label, never the note text or EPUB. */
 +[data-kobalt-note-label="1"] {
 +    -cr-hint: late;
 +    -cr-only-if: inside-inpage-footnote;
 +    vertical-align: super !important;
-+    font-size: 0.7rem !important;
++    font-size: 0.6rem !important;
 +    font-weight: normal !important;
 +    font-style: normal !important;
 +    text-decoration: none !important;
@@ -2379,7 +2355,6 @@ index 0000000..5dd671c
 +} // namespace kobalt::forkstyles
 diff --git a/src/engine/blaze/adapter/reader_fork_styles.h b/src/engine/blaze/adapter/reader_fork_styles.h
 new file mode 100644
-index 0000000..b863d55
 --- /dev/null
 +++ b/src/engine/blaze/adapter/reader_fork_styles.h
 @@ -0,0 +1,9 @@
@@ -2389,11 +2364,10 @@ index 0000000..b863d55
 +// These fragments are spliced into the common stylesheet at explicit boundaries.
 +// Preserve their bytes and ordering: this extraction must not invalidate caches.
 +const char *fb2LineHeightSelectors();
-+// Includes the accepted EPUB anchor labels as well as numeric FB2 run-in titles.
++// Numeric FB2 labels only; EPUB keeps the upstream stylesheet.
 +const char *noteLabelsCss();
 +} // namespace kobalt::forkstyles
 diff --git a/src/engine/blaze/adapter/reader_links.cpp b/src/engine/blaze/adapter/reader_links.cpp
-index 52b18d3..b55b24e 100644
 --- a/src/engine/blaze/adapter/reader_links.cpp
 +++ b/src/engine/blaze/adapter/reader_links.cpp
 @@ -6,9 +6,11 @@
@@ -2408,7 +2382,7 @@ index 52b18d3..b55b24e 100644
  #include <QUrl>
  #include <QXmlStreamReader>
  
-@@ -619,16 +621,27 @@ bool noteHtml(ldomNode *node, QString &html, NoteBudget &budget, int depth = 0)
+@@ -619,16 +621,27 @@
                  + "]";
          return html.size() <= noteHtmlLimit;
      }
@@ -2446,7 +2420,7 @@ index 52b18d3..b55b24e 100644
      if (!output.isEmpty())
          html += "<" + output + ">";
      for (int i = 0; i < node->getChildCount(); ++i)
-@@ -779,14 +792,86 @@ EngineDocument::PageNoteLayout EngineDocument::pageNoteLayout()
+@@ -779,8 +792,194 @@
      return PageNoteLayout::Chapters;
  }
  
@@ -2516,44 +2490,42 @@ index 52b18d3..b55b24e 100644
 +    return any;
 +}
 +
- void EngineDocument::markPageNotes()
- {
-     auto *document = engine_->getDocument();
--    if (document->getProps()->getIntDef("kobalt.page-notes.version", 0) == 1)
++void EngineDocument::markFb2PageNotes()
++{
++    auto *document = engine_->getDocument();
 +    // The version is upstream's. Any value it writes means the notes are marked,
 +    // so this pass reads it as "done" and never puts a number of its own there:
 +    // a fork value above the base's would hide the base's next pass.
 +    if (document->getProps()->getIntDef("kobalt.page-notes.version", 0) >= 1)
-         return;
-     const auto marker = document->getAttrNameIndex("data-kobalt-page-note");
++        return;
++    const auto marker = document->getAttrNameIndex("data-kobalt-page-note");
 +    const auto region = document->getAttrNameIndex("data-kobalt-note");
-+    const auto labelMark = document->getAttrNameIndex("data-kobalt-note-label");
-     bool changed = false;
-     QVector<ldomNode *> groups;
++    bool changed = false;
 +    QVector<ldomNode *> references;
-     QVector<ldomNode *> pending{ document->getRootNode() };
-     while (!pending.isEmpty()) {
-         stopPoint();
-@@ -799,13 +884,92 @@ void EngineDocument::markPageNotes()
-             node->setAttributeValue(0, marker, U"");
-             changed = true;
-         }
++    QVector<ldomNode *> pending{ document->getRootNode() };
++    while (!pending.isEmpty()) {
++        stopPoint();
++        engineActivity().checkpoint();
++        auto *node = pending.takeLast();
++        if (!node || !node->isElement())
++            continue;
++        // Source-supplied markers must not turn ordinary text into page notes.
++        if (node->hasAttribute(marker)) {
++            node->setAttributeValue(0, marker, U"");
++            changed = true;
++        }
 +        if (node->hasAttribute(region)) {
 +            node->setAttributeValue(0, region, U"");
 +            changed = true;
 +        }
-         auto *parent = node->getParentNode();
-         if (node->isNodeName("div") && token(node, "class", "footnote") && parent
-             && token(parent, "class", "footnotes"))
-             groups.append(node);
 +        if (node->isNodeName("a") && noteReference(node) == NoteMatch::Explicit)
 +            references.append(node);
 +        // The analysis below asks only about the note regions and the
 +        // references, so the book is walked backwards and the collections are
 +        // reversed to keep them in reading order.
-         for (int i = node->getChildCount() - 1; i >= 0; --i)
-             pending.append(node->getChildNode(i));
-     }
++        for (int i = node->getChildCount() - 1; i >= 0; --i)
++            pending.append(node->getChildNode(i));
++    }
 +    std::reverse(references.begin(), references.end());
 +    // The link handler turns a reference into a footnote from these very
 +    // attributes, so a note is what a reference points at, whatever the
@@ -2624,37 +2596,26 @@ index 52b18d3..b55b24e 100644
 +        changed = true;
 +    }
 +
-     // Gutenberg sometimes puts several notes in one .footnote container.
-     // A labeled backlink starts each note; unlabeled paragraphs continue it.
-     for (auto *group : groups) {
-@@ -821,8 +985,16 @@ void EngineDocument::markPageNotes()
-                 auto *child = children.takeLast();
-                 const auto href = child->getAttributeValue("href");
-                 if (child->isNodeName("a") && token(child, "class", "label")
--                    && !child->getAttributeValue("id").empty() && !href.empty() && href[0] == '#')
-+                    && !child->getAttributeValue("id").empty() && !href.empty() && href[0] == '#') {
-                     label = true;
-+                    // The EPUB note number is this anchor, so it is marked the same
-+                    // way an FB2 label is: one selector then gives the number one
-+                    // look in both formats.
-+                    if (child->getAttributeValue(0, labelMark).empty()) {
-+                        child->setAttributeValue(0, labelMark, U"1");
-+                        changed = true;
-+                    }
-+                }
-                 for (int j = 0; j < child->getChildCount(); ++j)
-                     children.append(child->getChildNode(j));
-             }
-@@ -835,6 +1007,8 @@ void EngineDocument::markPageNotes()
-             }
-         }
-     }
 +    // Never above upstream: the marker set this pass writes must not make the
 +    // document look newer than the base's own pass would.
-     document->getProps()->setInt("kobalt.page-notes.version", 1);
-     document->setCacheFileStale(true);
-     if (changed) {
-@@ -1059,8 +1233,11 @@ LinkDetails EngineDocument::inspectLink(const QString &source, bool preview,
++    document->getProps()->setInt("kobalt.page-notes.version", 1);
++    document->setCacheFileStale(true);
++    if (changed) {
++        document->forceReinitStyles();
++        engine_->requestRender();
++    }
++}
++
+ void EngineDocument::markPageNotes()
+ {
++    if (fb2Document_) {
++        markFb2PageNotes();
++        return;
++    }
+     auto *document = engine_->getDocument();
+     if (document->getProps()->getIntDef("kobalt.page-notes.version", 0) == 1)
+         return;
+@@ -1059,8 +1258,11 @@
      }
      bool contained = false;
      int ancestors = 0;
@@ -4444,10 +4405,9 @@ index 0000000..69bccbe
 +}
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
-index 0000000..75b88d2
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,997 @@
+@@ -0,0 +1,1043 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "publisher_capability_fixture.h"
@@ -4645,26 +4605,25 @@ index 0000000..75b88d2
 +    // run glued to the note text, and bare text; all four have to end up with the
 +    // digits raised and the note text untouched. Only a note a reference points
 +    // at becomes a page note, so each paragraph gets its own reference.
-+    const auto references = QByteArray(
-+            "<p>Notes <a l:href=\"#n2\" type=\"note\">[2]</a>"
-+            " <a l:href=\"#n3\" type=\"note\">[3]</a>"
-+            " <a l:href=\"#n4\" type=\"note\">[4]</a>.</p>");
++    const auto references = QByteArray("<p>Notes <a l:href=\"#n2\" type=\"note\">[2]</a>"
++                                       " <a l:href=\"#n3\" type=\"note\">[3]</a>"
++                                       " <a l:href=\"#n4\" type=\"note\">[4]</a>.</p>");
 +    require(book.contains("<p>Regular paragraph"), "The note fixture lost its body");
-+    book.replace("<p>Regular paragraph",
-+                 references + "<p>Regular paragraph");
-+    const auto labelled = QByteArray("<section>"
-+                                     "<p id=\"n1\"><strong>1.</strong>First <strong>note</strong> paragraph.</p>"
-+                                     "<p id=\"n2\"><strong>2</strong>Second note paragraph.</p>"
-+                                     "<p id=\"n3\"><strong>3</strong>Third note paragraph glued to its number.</p>"
-+                                     "<p id=\"n4\">4. Fourth note paragraph written as bare text.</p>"
-+                                     "</section>");
++    book.replace("<p>Regular paragraph", references + "<p>Regular paragraph");
++    const auto labelled = QByteArray(
++            "<section>"
++            "<p id=\"n1\"><strong>1.</strong>First <strong>note</strong> paragraph.</p>"
++            "<p id=\"n2\"><emphasis>(2).</emphasis>Second note paragraph.</p>"
++            "<p id=\"n3\"><strong id=\"label-source\"><emphasis id=\"note-text\">3Third note paragraph glued to its number.</emphasis></strong></p>"
++            "<p id=\"n4\">4. Fourth note paragraph written as bare text.</p>"
++            "</section>");
 +    require(book.contains(titled), "The note fixture lost its note section");
 +    book.replace(titled, labelled);
 +    EngineDocument document(test::readerFonts());
 +    QString error;
 +    require(document.open(book, { 900, 1100 },
-+                          { { "hide_nonlinear_fragments", false },
-+                            { "inpage_footnotes", true } }, &error),
++                          { { "hide_nonlinear_fragments", false }, { "inpage_footnotes", true } },
++                          &error),
 +            qPrintable(error));
 +    auto *dom = ReaderLocationProbe::dom(document);
 +    require(dom, "The FB2 note fixture has no document");
@@ -4687,14 +4646,17 @@ index 0000000..75b88d2
 +    require(label->isNodeName("span"),
 +            qPrintable("The note label is the source's own run: "
 +                       + ReaderLocationProbe::qstring(label->getNodeName())));
-+    // The gap between the number and the note text is the label's own, so it does
-+    // not depend on whether the source wrote one, a nbsp, or nothing at all.
++    // Source spacing and emphasis after the numeric prefix are not normalized.
 +    const auto gap = ReaderLocationProbe::qstring(first->getText());
-+    require(gap.contains("First"), "The note lost the text that followed its label");
-+    require(!gap.contains(QChar(0x00a0)),
-+            "The note kept the source's own gap between the number and the text");
-+    require(gap.contains("1 First"),
-+            qPrintable("The note number is not followed by one space: " + gap));
++    require(gap.contains("1First note paragraph."),
++            qPrintable("The note text or source spacing changed: " + gap));
++    auto *sourceRun = dom->getElementById(U"label-source");
++    auto *sourceText = dom->getElementById(U"note-text");
++    require(sourceRun && sourceRun->isNodeName("strong"), "The source run/ID was removed");
++    require(sourceText && sourceText->isNodeName("emphasis"), "The note emphasis/ID was removed");
++    require(ReaderLocationProbe::qstring(sourceText->getText())
++                    == "Third note paragraph glued to its number.",
++            "The source note text was flattened or rewritten");
 +    // The note text after the number is still there, and still the note's own.
 +    require(ReaderLocationProbe::qstring(first->getText()).contains("First note paragraph."),
 +            qPrintable("The note lost the text that followed its label: "
@@ -4714,10 +4676,10 @@ index 0000000..75b88d2
 +    const auto labelPx = lengthToPx(label, style->font_size, 0, 0);
 +    const auto rootPx = lengthToPx(label, css_length_t(css_val_rem, 256), 0, 0);
 +    require(labelPx > 0 && rootPx > 0, "The note label has no size");
-+    require(labelPx < rootPx,
-+            qPrintable("The note label is not smaller than the text: "
-+                       + QString::number(labelPx) + "px against "
-+                       + QString::number(rootPx) + "px"));
++    require(labelPx * 100 >= rootPx * 55 && labelPx * 100 <= rootPx * 65,
++            qPrintable("The FB2 index did not retain the old small size: "
++                       + QString::number(labelPx) + "px against " + QString::number(rootPx)
++                       + "px"));
 +    // The acceptance is that every book draws the number the same way, so what
 +    // matters is that the four spellings agree, not what the value happens to be
 +    // on this platform: the size is taken from the root, never from the ratio of
@@ -4729,7 +4691,8 @@ index 0000000..75b88d2
 +    const auto numbers = QStringList{ "2", "3", "4" };
 +    const auto ids = QStringList{ "n2", "n3", "n4" };
 +    for (int i = 0; i < ids.size(); ++i) {
-+        auto *note = dom->getElementById(Utf8ToUnicode(lString8(ids.at(i).toUtf8().constData())).c_str());
++        auto *note = dom->getElementById(
++                Utf8ToUnicode(lString8(ids.at(i).toUtf8().constData())).c_str());
 +        require(note, qPrintable("The note fixture lost " + ids.at(i)));
 +        ldomNode *raised = nullptr;
 +        for (int j = 0; j < note->getChildCount() && !raised; ++j) {
@@ -4762,6 +4725,48 @@ index 0000000..75b88d2
 +                qPrintable("The note " + ids.at(i) + " lost the text after its label: "
 +                           + ReaderLocationProbe::qstring(note->getText())));
 +    }
++}
++
++// EPUB labels belong to upstream. In particular the Gutenberg anchor must not
++// acquire the FB2 marker or have its punctuation/text/markup normalized.
++void epubNoteLabelRemainsUpstream()
++{
++    QTemporaryDir root;
++    require(root.isValid(), "EPUB note directory");
++    auto files = test::songbook(3);
++    files["songs.xhtml"].replace(
++            "</body>",
++            "<p><a href='#up-note' role='doc-noteref'>note</a></p>"
++            "<div class='footnotes'><div class='footnote'>"
++            "<p id='up-note'><a class='label' id='up-label' href='#song1'>[10].</a>"
++            " <em id='up-text'>Unchanged note text.</em></p>"
++            "</div></div></body>");
++    require(test::writeBook(root.path(), "notes.epub", files), "Write EPUB notes");
++    QFile file(root.filePath("notes.epub"));
++    require(file.open(QIODevice::ReadOnly), "Read EPUB notes");
++    EngineDocument document(test::readerFonts());
++    QString error;
++    require(document.open(file.readAll(), { 900, 1100 }, { { "inpage_footnotes", true } }, &error),
++            qPrintable(error));
++    auto *dom = ReaderLocationProbe::dom(document);
++    require(dom, "EPUB note document");
++    int labels = 0;
++    QVector<ldomNode *> pending{ dom->getRootNode() };
++    while (!pending.isEmpty()) {
++        auto *node = pending.takeLast();
++        if (!node->isElement())
++            continue;
++        require(node->getAttributeValue("data-kobalt-note-label").empty(),
++                "An EPUB node acquired the FB2 numeric label marker");
++        if (node->isNodeName("a") && node->getAttributeValue("class") == U"label") {
++            ++labels;
++            require(ReaderLocationProbe::qstring(node->getText()) == "[10].",
++                    "The EPUB label text was normalized");
++        }
++        for (int i = 0; i < node->getChildCount(); ++i)
++            pending.append(node->getChildNode(i));
++    }
++    require(labels == 1, "Missing EPUB source label");
 +}
 +
 +// A parsed cache written by a build that had no note labels restores a DOM with
@@ -5435,6 +5440,7 @@ index 0000000..75b88d2
 +    noteNavigationRoundTrip();
 +    hiddenNoteBodyPages();
 +    noteLabelWithoutStop();
++    epubNoteLabelRemainsUpstream();
 +    cachedNoteLabelIsMarked();
 +    publisherCapabilitiesRoundTrip();
 +    engineAndResources();

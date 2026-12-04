@@ -1,15 +1,20 @@
 # Текущий аудит после a5fe3e5
 
-**in progress:** импортирована база 857d9eb из arena/9e626d86-kobalt-ru
-в назначенную arena/83c6bb75-kobalt-ru. Исправление FB2 пользователь проверил;
-остаётся вернуть прежний меньший индекс и доказать отсутствие регрессии EPUB.
-Блокировка сна при Hybrid **не исправлена**: 035 добавляет проверки/диагностику.
-Следующий шаг — FB2-only размер + baseline/fresh/cache/EPUB fixtures, затем
-корреляция suspend и regression реальной последовательности. Three-turn/quiet
-и ручной сон сохраняются. Native/Qt5/device для импорта не выполнялись.
-[Аудит, найденные пробелы тестов и проверки](doc/reports/beta11-post-a5fe3e5-audit.md).
-Нижележащие pending/«текущий шаг» перенесены как исторический контекст 857d9eb,
-не заменяют эту очередь; их консолидация выполняется после технического аудита.
+**in progress:** FB2-only нормализация индекса в030 реализована, без flatten
+текста/пробелов/IDs; EPUB marking/styles восстановлены к upstream. Кегль0.6rem
+и новые native FB2/EPUB fixtures требуют CI и устройства. Остаточное повышение
+rendering_version28 убрано:27 как в upstream, новых номеров/очисток нет.
+[Реализация и cache-аудит](doc/reports/beta11-fb2-label-scope.md).
+
+**in progress / sleep unresolved:** изучен Kobrowse019df2c2; добавлены caller/
+chain поля диагностики, устранён ложный вывод gate_asked и восстановлен
+short-circuit. Новых caller-aware логов в доступных ZIP нет. Это не исправление
+сна. Следующий шаг — реальные события/регрессия полного пути suspend, сохраняя
+three-turn/quiet и ручной сон. [Диагностика](doc/reports/beta11-suspend-decision-diagnostics.md).
+
+Импортированная база857d9eb и исходный аудит:
+[отчёт](doc/reports/beta11-post-a5fe3e5-audit.md).
+Нижележащие pending/«текущий шаг» — исторический контекст, не активная очередь.
 
 ---
 

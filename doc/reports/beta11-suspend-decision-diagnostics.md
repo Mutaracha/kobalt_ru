@@ -1,54 +1,36 @@
-> Уточнение аудита: `gate_asked=false` не доказывает отсутствие более раннего
-> вызова гейта: счётчик снимается внутри power-write hook. Снимок engine state
-> также сделан после boolean-проверки. Утверждение ниже о полном отсутствии
-> поведенческой дельты требует проверки callback при nickel=false.
-> См. [аудит](beta11-post-a5fe3e5-audit.md). Это диагностика, не исправление сна.
+# Диагностика решений о сне — текущие границы
 
-# Диагностика решений о сне (036)
+Реализация находится в слое035. Она не устраняет сон во время Hybrid count.
+Существующие active EngineJob/standby/checkpoint regressions не воспроизводят
+полную реальную последовательность Nickel → hook → kernel suspend.
 
-Цель: по следующему журналу отличить три разных случая, которые сейчас
-выглядят одинаково:
+`can-suspend` содержит reason/allowed и состояние engine, прочитанное ПОСЛЕ
+проверки quiescent. Это не атомарный снимок причины принятого решения.
 
-1. Nickel вообще не спросил наш гейт и уснул сам;
-2. Nickel спросил, его собственный `canSuspend` ответил `false`;
-3. гейт ответил `true` при активной работе движка — то есть ошибка наша.
+`can-suspend-answer` теперь содержит:
+- previous: ответ следующей функции в цепочке (не обязательно Nickel);
+- allowed: итоговый ответ; kobalt_checked: был ли вызван наш gate;
+- caller_module/caller_symbol: адрес возврата непосредственного вызывающего;
+- chain_module/chain_symbol: владелец следующей функции через dladdr.
 
-Поведение не меняется: добавлены только события.
+Восстановлено исходное short-circuit: при previous=false наш canSuspend не
+вызывается, поскольку beforeStandby — callback, а не чистое наблюдение.
+Attribution выполняется только при включённой диагностике; dladdr может вернуть
+unknown, а символ может отсутствовать в stripped бинарнике. Это не изменение
+владельцев GOT и не механизм сцепления чужих перехватчиков.
 
-## Что теперь пишется
+В kernel-suspend-result прежнее неоднозначное gate_asked переименовано в
+`gate_answer_during_power_write`; добавлено gate_answers_before_write, сохранено
+общее gate_answers. Нулевое изменение означает только отсутствие ответа МЕЖДУ
+входом и выходом power-write hook, но НЕ отсутствие более раннего вопроса.
+По одному false нельзя делать вывод, что Nickel обошёл Kobalt.
 
-- **`can-suspend`** — на каждый ответ `NativeLifecycle::canSuspend()`, вместе с
-  причиной: `engine-busy`, `sleep-save`, `sleep-view-check`, `usb`,
-  `powering-off`, `opening`, `draining`, `opening-drain`, `reader-pending`,
-  `idle`, `no-lifecycle`. Поля: `allowed`, `reason`, `engine_active`,
-  `engine_parked`, `drains`, `engine_paused`, а также `asleep`, `draining`,
-  `usb_pending`, `saving_before_sleep`.
-- **`can-suspend-answer`** — на каждый вызов перехватчика: `nickel` (ответ самого
-  Nickel) и `kobalt` (наш гейт). Разделяет случаи 2 и 3.
-- **`kernel-suspend-result`** — добавлены `gate_asked` и `gate_answers`. Если с
-  момента входа в попытку счётчик не изменился, запись в `/sys/power/state`
-  прошла без вопроса к гейту — это случай 1.
+Источник идеи caller/chain: Mutaracha/Kobrowse, ревизия019df2c2, ветка
+arena/526c6b4a-kobrowse. В доступных двух ZIP нет новых caller-aware строк;
+они не устанавливают причину дефекта Kobalt. Происхождение и байты архивов:
+[external](../../external/reports/kobrowse-sleep/README.md).
 
-Счётчик ответов живёт в `standby_input`, поэтому `native_lifecycle` и
-`standby_input` не приобрели взаимной зависимости, а тесты `standby_input` и
-`touch_rotation`, которые компилируют один файл, по-прежнему собираются.
-
-## Как читать следующий журнал
-
-Взять длинный сон, пересекающийся с `Full document`, и посмотреть:
-
-| наблюдение | вывод |
-|---|---|
-| есть `can-suspend-answer` перед сном, `kobalt=false` | Nickel уснул против нашего ответа |
-| есть `can-suspend-answer`, `nickel=false` | отказ был на стороне Nickel |
-| `can-suspend` с `reason=engine-busy` и `allowed=true` | ошибка учёта в гейте |
-| `gate_asked=false` и нет `can-suspend` перед сном | Nickel не спрашивал |
-
-## Тесты
-
-- `platform.native-lifecycle`: `can-suspend` пишется с причиной `engine-busy`
-  при активном job, с `idle` после его завершения, и наблюдаемость не меняет
-  ответ гейта.
-- Оба CI-профиля уже собирают и запускают этот набор (патч 035).
-
-CI и устройство ещё не подтверждали это изменение.
+Далее: сопоставить реальный порядок can-suspend-answer, начала EngineJob,
+standby и kernel-suspend-result; различить вызов из Kobrowse/другого плагина,
+окно между проверкой и стартом работы и реальный обход. Не менять three-turn/
+quiet gate и ручной сон на основании одной гипотезы.

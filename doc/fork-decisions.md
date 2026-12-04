@@ -20,12 +20,18 @@ wide/prose/standalone center; numbering/bookmarks/hits используют ту
 
 ## D03 — FB2 и Hybrid
 
-Canonical inpage_footnotes default false, форматные notes/comments и native
-run-in numeric titles; текст, IDs, anchors и корректная геометрия сохраняются.
+Canonical inpage_footnotes default false. Нижние сноски FB2 определяются по
+ссылкам, независимо от имени тела; popup и нижний поток используют те же цели.
+Нормализуется только индекс: уменьшенное надстрочное число без оформления и
+пунктуации источника. Текст/пробелы/вложенная разметка примечания не переделываются.
+EPUB сноски остаются upstream. Уточнение — прямое указание пользователя в текущем
+аудите; supersedes прежнюю общую нормализацию номера FB2/EPUB из отчёта075.
+Upstream версии кэша не повышать; [проверка и реализация](reports/beta11-fb2-label-scope.md).
 Hybrid 034 разрешён как эксперимент начального префикса с фоновым full layout
 и безопасным fallback. Prefix не сохраняется под ключом полного документа.
 Не ослаблять fingerprint/name/source guards ради кэша. EPUB slicing/adoption/fallback
-не менять ради FB2. Скорость, счётчик, кэш и lifecycle принимаются раздельно.
+не менять ради FB2. Three-turn/quiet gate и ручной сон сохраняются.
+Скорость, счётчик, кэш и lifecycle принимаются раздельно.
 
 ## D04 — RU и оформление
 
