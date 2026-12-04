@@ -13,13 +13,15 @@ Device-проверка новой дельты не выполнена.
 EPUB/upstream cache versions/Bootstrap не меняются; выдавать малый пакет.
 [Дельта и доказательства](doc/reports/beta11-device-046b3aac-review.md).
 
-**in progress / sleep unresolved:** получены новые sleep.log и diagnostics
-feac87a. Подтверждена цепочка Nickel→Kobrowse→Kobalt→libnickel. В этом прогоне
-первый сон был ДО startup-opener/reader, а не во время Full document;
-последующие — после ready. Старый overlap не воспроизведён, исправленным не
-объявляется. Первое open-end относится к завершённому preload ready=true, не к зависшему
-явному открытию. Для старого дефекта нет нового воспроизведения; сохранять
-three-turn/quiet/manual sleep. Новые hooks по недоказанной гипотезе не вводятся.
+**in progress / automatic standby validation:** новый upload5e0008e/runtime53cd563b:
+запрос19:41:13.679 попал в Full document и получил engine-busy/false;
+цепочка сохранила отказ, kernel suspend внутри работы нет. После завершения
+idle/true — ожидаемо. Наблюдаемый veto подтверждён на устройстве; старый overlap
+и полный набор long-operation сценариев ещё не закрыты. Ручной сон проверять
+отдельно; caller=Nickel/Kobrowse не устанавливает намерение пользователя.
+Следующий шаг — раздельная маркировка automatic-only и manual-control опыта,
+не новый hook по гипотезе. [Разбор](doc/reports/beta11-automatic-standby-5e0008e.md),
+[методика](doc/validation/automatic-standby.md). Новая сборка не требуется.
 
 Импортированная база857d9eb и исходный аудит:
 [отчёт](doc/reports/beta11-post-a5fe3e5-audit.md).
