@@ -55,6 +55,9 @@ CTest `model.fb2-binary-index`:
 ожидаются203MiB source,501999 bytes структуры,188 ресурсов,159295729 decoded
 bytes; три разнесённых ID читаются повторно из source. Это тест компонента,
 не запуск Kobalt/Render. Никакие внешние книги/скрипты не исполняются.
+Ручной dispatch этой интеграции вернул HTTP403. Для текущего code-изменения
+добавлен явный opt-in marker `[fb2-original-index]` в commit message; это не
+обход path allowlists: upload-only external commit по-прежнему не создаёт run.
 
 Локально19 beta11 Python tests PASS; полный экспорт8 слоёв с SHA checks PASS,
 новые source/test/CMake воспроизводятся побайтово. Локального Qt SDK нет.

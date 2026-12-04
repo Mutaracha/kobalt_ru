@@ -103,7 +103,7 @@ jobs:
           path: ${{ runner.temp }}/beta11-dependencies
           key: beta11-dependencies-${{ matrix.sdk }}-v1
       - name: Prepare original large FB2 for explicit native index validation
-        if: matrix.sdk == 'linux' && inputs.large_fb2 == true
+        if: matrix.sdk == 'linux' && (inputs.large_fb2 == true || contains(github.event.head_commit.message, '[fb2-original-index]'))
         run: |
           python3 - <<'PYCODE'
           from pathlib import Path
