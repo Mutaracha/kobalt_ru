@@ -16,7 +16,7 @@
       "id": "020-publication-resources",
       "path": "platforms/beta11/patches/020-publication-resources.patch",
       "status": "prepared",
-      "sha256": "491a3dbf17b1654175fe6e5d783e88ed6ce073a3474af084239213b8d5e09f39",
+      "sha256": "e4af66038cad80456a661b8ba5c2cb4adc6d267d721a29eb75005286e10a27d4",
       "scope": "FB2 inspection/raw resource and Kobo routing integration, publication tests. Native BinaryIndex building block and tests (not yet wired to reader); no change to existing FB2 size policy.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },

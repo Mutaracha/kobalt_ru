@@ -55,7 +55,15 @@ class WorkflowTriggerTests(unittest.TestCase):
             text = (ROOT / f'.github/workflows/{name}.yml').read_text()
             self.assertIn('  workflow_dispatch:', text)
             self.assertNotIn('uploaded-files-only', text)
-            self.assertNotIn('github.event.head_commit.message', text)
+            self.assertNotIn('Add files via upload', text)
+            # A named opt-in may select an EXTRA fixture step after a build
+            # input triggered CI. It must not gate jobs or recreate the old
+            # commit-message upload classifier.
+            message_uses = [line for line in text.splitlines()
+                            if 'github.event.head_commit.message' in line]
+            expected = (["        if: matrix.sdk == 'linux' && (inputs.large_fb2 == true || contains(github.event.head_commit.message, '[fb2-original-index]'))"]
+                        if name == 'beta11' else [])
+            self.assertEqual(message_uses, expected)
             events = automatic_paths(text)
             self.assertEqual(set(events), {'push', 'pull_request'})
             for patterns in events.values():

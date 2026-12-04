@@ -680,12 +680,12 @@ diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_i
 new file mode 100644
 --- /dev/null
 +++ b/src/publication/fb2_binary_index.cpp
-@@ -0,0 +1,297 @@
+@@ -0,0 +1,301 @@
 +#include "fb2_binary_index.h"
 +#include <QCryptographicHash>
 +#include <QXmlStreamReader>
 +#include <QtEndian>
-+#include <cstring>
++#include <utility>
 +
 +namespace kobalt::fb2 {
 +namespace {
@@ -864,6 +864,10 @@ new file mode 100644
 +        if (token.isEmpty())
 +            return fail(input.interrupted ? Error::Cancelled : Error::Invalid);
 +        if (token.startsWith("<!--") || token.startsWith("<?")) {
++            if (token.startsWith("<!--")) {
++                const auto body = token.mid(4, token.size() - 7);
++                if (body.contains("--") || body.endsWith('-')) return fail(Error::Invalid);
++            }
 +            if (binary && token.startsWith("<?")) return fail(Error::Unsupported);
 +            if (!binary && !append(token)) return fail(Error::Limit);
 +            continue;
@@ -982,7 +986,7 @@ diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/model/fb2_binary_index.cpp
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,140 @@
 +#include "check.h"
 +#include "publication/fb2_binary_index.h"
 +#include <QBuffer>
@@ -1073,6 +1077,15 @@ new file mode 100644
 +    bytes.replace("utf-8", "iso-8859-1");
 +    require(!index.build(source, fingerprint(source)), "encoding subset must fail closed");
 +
++    // Valid padding and arbitrary bytes spanning multiple input blocks.
++    for (const auto &data : {QByteArray("a"), QByteArray("ab"), QByteArray(70001, char(0xff))}) {
++        bytes = book(data.toBase64());
++        require(index.build(source, fingerprint(source)) && index.readBinary(source, "pic") == data,
++                "padding and resource block boundaries");
++    }
++    bytes = book("YW<!--bad--comment-->Jj");
++    require(!index.build(source, fingerprint(source)), "malformed XML comment hidden in binary");
++
 +    // Generated >64MiB input; no huge repository fixture or whole-book QByteArray.
 +    QTemporaryFile large;
 +    require(large.open(), "temporary large FB2");
@@ -1090,8 +1103,9 @@ new file mode 100644
 +    require(index.structure().size() < 4096 && index.entries().size() == 11,
 +            "large resources must not enter structure");
 +    const auto decoded = index.readBinary(large, "p10");
-+    require(decoded.size() == 96 * block.size() / 4 * 3 && decoded.startsWith("ABCABC")
-+                && decoded.endsWith("ABCABC"), "read generated large resource");
++    require(decoded.size() == 96 * block.size() / 4 * 3
++                && decoded == QByteArray("ABC").repeated(decoded.size() / 3),
++            "read generated large resource");
 +
 +    // Explicit opt-in only: the original is not required for normal CI.
 +    const auto original = qgetenv("KOBALT_LARGE_FB2");
