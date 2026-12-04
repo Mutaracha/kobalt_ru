@@ -26,3 +26,20 @@ local page before the final book fragment, and rejects an early finish offer.
 The saved library percentage must equal ReaderSession's whole-book percentage,
 not the local chapter percentage. This is independent of a device finish-dialog
 check and does not verify the native save-epoch lifecycle.
+
+## Separated FB2 metadata reuse (beta11 layer057)
+
+`model.fb2-binary-index` checks bounded one-entry metadata reuse only after a fresh
+full-file fingerprint check: cold/warm structure and lazy bytes, stale key with
+same-size mutation rejected, changed-key rebuild, warm cancellation, revoked
+lease denial, old cancelled stream denial, replacement and oversized metadata.
+The original-book opt-in also checks a warm BinaryDocument on the unchanged
+original. No source bytes or image buffers are retained in the memo.
+
+[Candidate evidence and package](../reports/beta11-fb2-index-memo.md) records
+CI47440203511/runtimebd2c02bd/build100098. Device verification remains pending:
+open/close/reopen in one process, capture fb2-binary-index metadata_reused and
+elapsed_ms plus session total, verify model-cache hit, cover/position/TOC. Cold
+opening or process/library restart cannot reuse this process-local memo; remaining
+Publication inspections still scan the source. This is not a persistent cache
+format change or a substitute for source authorization.

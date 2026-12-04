@@ -34,7 +34,7 @@ are independent.
 ## Validation
 
 Local SHA/export11-layer source/test parity PASS; beta11 tooling19 and script6
-unit tests PASS. No local Qt/CMake/Docker SDK. Native/Qt5 CI pending.
+unit tests PASS. No local Qt/CMake/Docker SDK. Native/Qt5 CI PASS; details below.
 
 The existing focused CI includes added binary-index regressions: cold/warm exact
 structure and lazy bytes, old cancelled access denied, explicit revoke denied,
@@ -47,3 +47,33 @@ read. Existing real session close/cache regressions remain enabled.
 Device follow-up pending: same original, one uninterrupted open/close/reopen in
 the same process; compare fb2-binary-index timing and total, exact position,
 cover/images/TOC, plus cancel/new session. Do not reduce/reencode the book.
+
+## Verified build and device handoff
+
+Runtimebd2c02bda9b25548e413c12c118d6be8c2e0fabe, build100098:
+[CI47440203511](https://github.com/Mutaracha/kobalt_ru/actions/runs/47440203511)
+all four jobs PASS (safety audit, updater safety, focused Linux, Kobo Qt5).
+Linux runs the added memo/cancellation/mutation/budget assertions and original
+cold/warm equality/reuse/lazy-read assertions, plus the existing session/cache,
+reader lifecycle and focused compatibility checks. This is not the full desktop
+suite or physical-device acceptance.
+
+Original Linux opening probe:1728 pages,55 chapters,1179ms inspect,11189ms total,
+peak76124KiB. It is a cold reader opening, not a device warm-opening speed claim.
+The standalone test prints ORIGINAL_INDEX cold/warm timings, but raw CI log download
+failed with EOF in this environment; those numeric timings were not retrieved and
+are not reported. Successful test status and the original-index check annotation
+are available through GitHub checks. No device speedup is established yet.
+
+Primary package for compatible installed Bootstrap/resources:
+[small reader-library overlay, 6,967,553 bytes](https://github.com/Mutaracha/kobalt_ru/actions/runs/47440203511/artifacts/15896997171).
+Bootstrap/resources/font/UI payload unchanged. Initial install or incompatible
+Bootstrap/resources only:
+[full candidate, 48,457,318 bytes](https://github.com/Mutaracha/kobalt_ru/actions/runs/47440203511/artifacts/15898586636).
+Use the existing profile backup/schema contract; no storage migration is added.
+
+Retest the original without process restart between first open and close/reopen.
+Keep both fb2-binary-index diagnostic entries: first may be cold, second should
+be metadata_reused=true. Record total and elapsed_ms, confirm model-cache hit,
+cover, exact position and navigation. A false metadata_reused after process/library
+restart is expected; this candidate does not accelerate across restarts.
