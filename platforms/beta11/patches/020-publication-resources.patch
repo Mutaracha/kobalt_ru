@@ -990,7 +990,7 @@ diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/model/fb2_binary_index.cpp
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,148 @@
 +#include "check.h"
 +#include "publication/fb2_binary_index.h"
 +#include <QBuffer>
@@ -1130,7 +1130,8 @@ new file mode 100644
 +                    && index.entries().size() == 188 && decodedTotal == 159295729,
 +                "original structure/resource totals");
 +        const auto ids = index.entries().keys();
-+        for (int at : {0, ids.size() / 2, ids.size() - 1}) {
++        const int count = int(ids.size()); // bounded by Limits::resources
++        for (int at : {0, count / 2, count - 1}) {
 +            const auto data = index.readBinary(file, ids[at]);
 +            require(!data.isEmpty() && index.error() == Index::Error::None, "original lazy binary");
 +        }

@@ -84,3 +84,9 @@ commit message в workflow policy test; classifier не возвращался, 
 audit/safety PASS, Linux configure потребовал зарегистрировать area label нового
 native test. Добавлена reading area (не отключена проверка полноты labels).
 Native итог фиксируется после успешного повторного прогона.
+
+CI47410443646: Qt5 compile/package PASS, Linux выявил только Qt6 qsizetype/int
+mismatch в opt-in test initializer list. Исправлен тип индексов (bounded resource
+count); importer compile не был причиной этого отказа. Test выделен в QtCore-only
+link для ранней проверки до renderer build, относится к integration lane120s,
+поскольку читает generated66MiB, а не к fast30s. Все content assertions сохранены.

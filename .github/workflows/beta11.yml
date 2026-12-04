@@ -153,11 +153,13 @@ jobs:
               if [[ "$SDK" == linux ]]; then
                 cd platforms/desktop
                 cmake --preset linux -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
-                cmake --build --preset linux --parallel 4 --target kobalt-fb2-binary-index-tests kobalt-chapter-parity-tests kobalt-format-semantics-tests kobalt-alignment-tests kobalt-beautifier-tests kobalt-fb2-engine-tests kobalt-fb2-cache-session-tests kobalt-reader-lifecycle-tests kobalt-power-screen-tests kobalt-strings-locale-tests kobalt-ru-control-ui-tests kobalt-comics-ui-tests kobalt-comics-tests kobalt-font-sources-tests kobalt-appearance-settings-tests kobalt-native-lifecycle-tests kobalt-engine-activity-tests kobalt-standby-input-tests
+                cmake --build --preset linux --parallel 4 --target kobalt-fb2-binary-index-tests
                 QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error -R "^model[.]fb2-binary-index$"
                 if [[ -f /work/build/large-original.fb2 ]]; then
                   KOBALT_LARGE_FB2=/work/build/large-original.fb2 QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-fb2-binary-index-tests
+                  echo "::notice::Native FB2 index verified: original203MiB, structure501999 bytes,188 resources and sampled lazy reads"
                 fi
+                cmake --build --preset linux --parallel 4 --target kobalt-chapter-parity-tests kobalt-format-semantics-tests kobalt-alignment-tests kobalt-beautifier-tests kobalt-fb2-engine-tests kobalt-fb2-cache-session-tests kobalt-reader-lifecycle-tests kobalt-power-screen-tests kobalt-strings-locale-tests kobalt-ru-control-ui-tests kobalt-comics-ui-tests kobalt-comics-tests kobalt-font-sources-tests kobalt-appearance-settings-tests kobalt-native-lifecycle-tests kobalt-engine-activity-tests kobalt-standby-input-tests
                 QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-chapter-parity-tests "whole-book words"
                 QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-chapter-parity-tests "exclusive endpoints"
                 QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-chapter-parity-tests "contents list"

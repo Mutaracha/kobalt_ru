@@ -16,7 +16,7 @@
       "id": "020-publication-resources",
       "path": "platforms/beta11/patches/020-publication-resources.patch",
       "status": "prepared",
-      "sha256": "f492288e3f9fbce30253e1c5c2308eecbbb49ae98334668f6c058fffed6c9607",
+      "sha256": "7d7e74bcd7dec57f9d311a073a925d506a91a94555bfd1f8520d23f59a35c8a0",
       "scope": "FB2 inspection/raw resource and Kobo routing integration, publication tests. Native BinaryIndex building block and tests (not yet wired to reader); no change to existing FB2 size policy.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
@@ -64,7 +64,7 @@
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",
-      "sha256": "e4c22ed23806485798354d9cbc8b4585aa9ffc495145c4eb0c41c34777ff918d",
+      "sha256": "b3f31d5ee64b5e8234fa9272282f955afb50c9e9d9af7aed75867e85e7f4bb94",
       "scope": "Final CMake/packaging/CI source integration and validation support.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     }
