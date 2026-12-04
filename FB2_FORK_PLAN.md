@@ -57,16 +57,17 @@ Device03ed6e6: saved=true (2/1ms), оба завершённых открыти�
 layout принят. Total72196/62501ms; первое включает interrupted attempt и не cold.
 Повтор: ~37.7s resource/index +11.2s inspect, pagination11ms.
 [Разбор и границы принятия](doc/reports/beta11-fb2-device-03ed6e6.md).
-in progress:057 сохраняет один bounded metadata-index (2MiB accounting) в процессе;
-новый доступ всегда с новым lease/file и full-byte SHA проверкой перед reuse.
-Старые revoked/cancelled потоки не оживают. Cold/restart без ускорения;
-повторные Publication inspections ещё не убраны. Локально11-layer parity +19/6 PASS.
-Native/Qt5 CI47440203511 PASS (bd2c02bd/build100098), device timing pending.
-[Механизм и проверки](doc/reports/beta11-fb2-index-memo.md).
-Original cold/warm equality/reuse/lazy-read и cancellation/mutation/budget PASS.
-Следующий шаг: замер original close/reopen без рестарта процесса (metadata_reused
-и elapsed_ms), позиция/обложка/навигация; после него следующий этап full scans.
-Cold/restart и повторные inspections этим кандидатом не ускорены.
+in progress:058 заменяет process-only057 persistent disk metadata-index для
+реального close Kobalt/new launch. Один sidecar2MiB accounted/4MiB encoded,
+атомарная запись, bounded corruption fallback, full source SHA при новом lease.
+Ускорен Decoder: bounded output buffer вместо per-byte QByteArray append.
+Cache-aware подготовка выполнена до readability probe, который иначе строил бы
+индекс раньше передачи cache path. Локально12-layer parity +19/6 PASS;
+native/Qt5 CI pending, device restart/reopen timing pending.
+[Механизм, границы и проверки](doc/reports/beta11-fb2-persistent-index.md).
+Следующий шаг: native/Qt5, затем original close Kobalt/new launch retest;
+повторные full Publication inspections ещё не устранены, нужны отдельный
+source-generation contract и замер.057 не считать подходящим device fix.
 Остальные картинки/TOC navigation/exact saved position/cancel — ещё не приняты.
 Старые unrelated crashes рассмотрены [отдельно](doc/reports/beta11-separate-crashes-3460536.md);
 не смешивать их с текущим тестом, принятые сноски/сон не возвращать в pending.
