@@ -34,7 +34,7 @@
   будут отдельно связаны с production source generation; это не замена lease.
 
 Параметризованные предохранители компонента:256MiB source,16MiB structure,
-16MiB decoded resource,4096 resources и16384 ranges/resource. Это ещё не
+16MiB decoded resource,4096 resources и16384 ranges суммарно на все resources. Это ещё не
 включённая новая runtime format policy. Целевой оригинал укладывается; уточнение
 общего поддерживаемого набора потребует интеграционных fixtures.
 
@@ -76,3 +76,11 @@ per-resource reuse, а не ослабление fingerprint до size/mtime.
 Отдельно: полноценный decoded seek API/ресурсный cache, XML compatibility за
 пределами UTF-8 subset, native page/pixel parity, memory measurement, затем
 оригинал на Kobo. Время открытия не оценено; общие EPUB/prefix/сноски не менялись.
+
+
+Первые CI:47408942720 остановлен на слишком широком запрете использования
+commit message в workflow policy test; classifier не возвращался, разрешён
+только явный fixture-step marker при неизменных path allowlists.47409445780:
+audit/safety PASS, Linux configure потребовал зарегистрировать area label нового
+native test. Добавлена reading area (не отключена проверка полноты labels).
+Native итог фиксируется после успешного повторного прогона.

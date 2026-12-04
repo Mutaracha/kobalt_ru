@@ -619,7 +619,7 @@ diff --git a/src/publication/fb2_binary_index.h b/src/publication/fb2_binary_ind
 new file mode 100644
 --- /dev/null
 +++ b/src/publication/fb2_binary_index.h
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,57 @@
 +#pragma once
 +#include <QByteArray>
 +#include <QIODevice>
@@ -641,6 +641,7 @@ new file mode 100644
 +        int structure = 16 * 1024 * 1024;
 +        int resource = 16 * 1024 * 1024;
 +        int resources = 4096;
++        int ranges = 16384; // total across all resources, not per-resource
 +    };
 +    struct Range { qint64 offset = 0, length = 0; };
 +    struct Entry {
@@ -680,7 +681,7 @@ diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_i
 new file mode 100644
 --- /dev/null
 +++ b/src/publication/fb2_binary_index.cpp
-@@ -0,0 +1,301 @@
+@@ -0,0 +1,304 @@
 +#include "fb2_binary_index.h"
 +#include <QCryptographicHash>
 +#include <QXmlStreamReader>
@@ -823,7 +824,7 @@ new file mode 100644
 +    structure_.clear(); entries_.clear(); fingerprint_.clear(); sourceSize_ = 0;
 +    error_ = Error::None;
 +    if (cancelled && cancelled()) return fail(Error::Cancelled);
-+    if (limits.source < 0 || limits.structure < 0 || limits.resource < 0 || limits.resources < 0)
++    if (limits.source < 0 || limits.structure < 0 || limits.resource < 0 || limits.resources < 0 || limits.ranges < 0)
 +        return fail(Error::Limit);
 +    if (source.isSequential() || source.size() < 0 || source.size() > limits.source)
 +        return fail(Error::Unsupported);
@@ -837,6 +838,8 @@ new file mode 100644
 +    int depth = 0;
 +    bool binary = false;
 +    Entry entry;
++    int ranges = 0;
++    bool rangeLimit = false;
 +    auto append = [&](const QByteArray &bytes) {
 +        if (bytes.size() > limits.structure - structure.size()) return false;
 +        structure += bytes;
@@ -845,7 +848,8 @@ new file mode 100644
 +    auto content = [&](qint64 offset, const QByteArray &bytes) {
 +        if (!decoder.feed(bytes, limits.resource)) return false;
 +        if (!bytes.isEmpty()) {
-+            if (entry.ranges.size() >= 16384) return false;
++            if (ranges >= limits.ranges) { rangeLimit = true; return false; }
++            ++ranges;
 +            entry.ranges.append(Range{offset, bytes.size()});
 +        }
 +        return true;
@@ -856,7 +860,7 @@ new file mode 100644
 +        if (ch != '<') {
 +            const auto text = input.text();
 +            if (binary && !content(begin, text))
-+                return fail(decoder.overLimit ? Error::Limit : Error::Invalid);
++                return fail(decoder.overLimit || rangeLimit ? Error::Limit : Error::Invalid);
 +            if (!binary && !append(text)) return fail(Error::Limit);
 +            continue;
 +        }
@@ -874,7 +878,7 @@ new file mode 100644
 +        }
 +        if (token.startsWith("<![CDATA[")) {
 +            if (binary && !content(begin + 9, token.mid(9, token.size() - 12)))
-+                return fail(decoder.overLimit ? Error::Limit : Error::Invalid);
++                return fail(decoder.overLimit || rangeLimit ? Error::Limit : Error::Invalid);
 +            if (!binary && !append(token)) return fail(Error::Limit);
 +            continue;
 +        }
@@ -986,7 +990,7 @@ diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/model/fb2_binary_index.cpp
-@@ -0,0 +1,140 @@
+@@ -0,0 +1,147 @@
 +#include "check.h"
 +#include "publication/fb2_binary_index.h"
 +#include <QBuffer>
@@ -1014,6 +1018,7 @@ new file mode 100644
 +           "<binary id=\"pic\" content-type=\"image/png\" data-test=\"a>b\">" + payload + "</binary>" + extra + "</FictionBook>";
 +}
 +}
++// Checks byte-preserving binary separation, resource access, cancellation and freshness bounds.
 +int main(int argc, char **argv)
 +{
 +    QCoreApplication app(argc, argv);
@@ -1085,6 +1090,12 @@ new file mode 100644
 +    }
 +    bytes = book("YW<!--bad--comment-->Jj");
 +    require(!index.build(source, fingerprint(source)), "malformed XML comment hidden in binary");
++
++    bytes = book("YW<![CDATA[Jj]]>");
++    small = {};
++    small.ranges = 1;
++    require(!index.build(source, fingerprint(source), {}, small) && index.error() == Index::Error::Limit,
++            "total resource-range metadata budget");
 +
 +    // Generated >64MiB input; no huge repository fixture or whole-book QByteArray.
 +    QTemporaryFile large;
