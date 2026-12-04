@@ -1885,7 +1885,7 @@ diff --git a/src/engine/blaze/adapter/reader_fb2.cpp b/src/engine/blaze/adapter/
 new file mode 100644
 --- /dev/null
 +++ b/src/engine/blaze/adapter/reader_fb2.cpp
-@@ -0,0 +1,433 @@
+@@ -0,0 +1,441 @@
 +#include "engine_document.h"
 +#include "reader_fb2.h"
 +#include "column_view.h"
@@ -2047,6 +2047,21 @@ new file mode 100644
 +    return true;
 +}
 +
++// Rendered parsed caches may contain engine boxing nodes. Match logical names
++// through those wrappers instead of assuming the source's direct-child layout.
++ldomNode *noteDescendant(ldomNode *root, const char *name)
++{
++    QVector<ldomNode *> pending{root};
++    while (!pending.isEmpty()) {
++        auto *node = pending.takeLast();
++        if (node->isNodeName(name))
++            return node;
++        for (int i = node->getChildCount() - 1; i >= 0; --i)
++            pending.append(node->getChildNode(i));
++    }
++    return nullptr;
++}
++
 +bool fb2::markNumericNoteTitles(ldomNode *root)
 +{
 +    if (!root)
@@ -2068,33 +2083,26 @@ new file mode 100644
 +        // emptied its title. Repair that cached shape without changing any
 +        // source text/IDs or inventing a cache version.
 +        if (node->isNodeName("section")) {
-+            for (int i = 0; i < node->getChildCount(); ++i) {
-+                auto *old = node->getChildNode(i);
++            QVector<ldomNode *> candidates{node};
++            while (!candidates.isEmpty()) {
++                auto *old = candidates.takeLast();
 +                if (!old->isNodeName("span")
-+                    || old->getAttributeValue("data-kobalt-note-label").empty())
++                    || old->getAttributeValue("data-kobalt-note-label").empty()
++                    || old->getUnboxedParent() != node) {
++                    for (int i = old->getChildCount() - 1; i >= 0; --i)
++                        candidates.append(old->getChildNode(i));
 +                    continue;
-+                ldomNode *target = nullptr;
-+                for (int j = 0; j < node->getChildCount() && !target; ++j) {
-+                    auto *child = node->getChildNode(j);
-+                    if (child->isNodeName("p"))
-+                        target = child;
-+                    else if (child->isNodeName("title")) {
-+                        for (int k = 0; k < child->getChildCount() && !target; ++k) {
-+                            auto *paragraph = child->getChildNode(k);
-+                            if (paragraph->isNodeName("p"))
-+                                target = paragraph;
-+                        }
-+                    }
 +                }
++                auto *title = noteDescendant(node, "title");
++                auto *target = noteDescendant(title ? title : node, "p");
 +                if (!target)
 +                    break;
 +                auto *replacement = target->insertChildElement(0, LXML_NS_NONE, el_span);
 +                if (!replacement)
 +                    break;
 +                replacement->insertChildText(0, old->getText());
-+                replacement->setAttributeValue(
-+                        0, document->getAttrNameIndex("data-kobalt-note-label"), U"1");
-+                node->removeChild(i);
++                replacement->setAttributeValue(0, document->getAttrNameIndex("data-kobalt-note-label"), U"1");
++                old->getParentNode()->removeChild(old->getNodeIndex());
 +                changed = true;
 +                break;
 +            }

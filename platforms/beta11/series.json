@@ -24,7 +24,7 @@
       "id": "030-engine-integration",
       "path": "platforms/beta11/patches/030-engine-integration.patch",
       "status": "prepared",
-      "sha256": "2f2501fadb3a7010f3231b44a880af162c5b17643233b9963ca7057c32a0c663",
+      "sha256": "056a614e49017ebb7afa9a246cf33fac914186591923ac16457e3f4a74fcd646",
       "scope": "FB2/comics engine integration; reference-based FB2 notes and numeric-only small FB2 labels; EPUB page-note marking/styles remain upstream. No upstream cache version bump.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
