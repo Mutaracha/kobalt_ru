@@ -41,7 +41,7 @@
       "path": "platforms/beta11/patches/035-standby-count-regression.patch",
       "status": "prepared",
       "sha256": "940d8ad98ef9c31ba1b267a97b57e972ce8f1006e4e87d2c070684660b636eb8",
-      "scope": "Standby: a running engine job (whole-book count) must keep the device out of sleep, and the gate records why it answered as it did — the decision, its engine state, Nickel's own answer and whether the suspend write asked the gate at all. The regression itself stays a test; the recording is diagnostics only.",
+      "scope": "Standby: a running engine job (whole-book count) must keep the device out of sleep, and the gate records why it answered as it did \u2014 the decision, its engine state, Nickel's own answer and whether the suspend write asked the gate at all. The regression itself stays a test; the recording is diagnostics only.",
       "validation": "desktop model/platform CI; device behaviour unchanged"
     },
     {
@@ -61,10 +61,18 @@
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     },
     {
+      "id": "055-fb2-binary-reader",
+      "path": "platforms/beta11/patches/055-fb2-binary-reader.patch",
+      "status": "prepared",
+      "sha256": "f369fbe0ef2133816ef67345324f822eef2a8fde6760a7b412da5a60b176940f",
+      "scope": "Local raw FB2 streaming binary access, generation guards, bounded decoded cache, runtime #id resolver and reader/preview/cache tests. Original-book reader/RSS opt-in validation.",
+      "validation": "integration candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",
-      "sha256": "b3f31d5ee64b5e8234fa9272282f955afb50c9e9d9af7aed75867e85e7f4bb94",
+      "sha256": "fc87ec78fa1175bad85ba5bb66f198510c6492c727713ff52ead9ac5b2c31f41",
       "scope": "Final CMake/packaging/CI source integration and validation support.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
     }

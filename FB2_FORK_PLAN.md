@@ -27,29 +27,23 @@ SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный ups
 
 ## Новая задача: большая FB2 с изображениями
 
-**B11-LARGE-FB2 — in progress / native component and scoped CI verified, reader integration pending.**
-Host-прототип подтвердил501999 bytes структуры вместо203MiB XML и совпадение
-всех188 ресурсов. Теперь в020 реализован C++/Qt BinaryIndex: bounded scan,
-полная структура без binary interiors, ID/ranges/decoded hashes, отмена и
-fingerprint guard;060 подключает native test с generated66MiB input.
-[Реализация, ограничения и проверки](doc/reports/beta11-fb2-native-binary-index.md).
-[CI47411763804](https://github.com/Mutaracha/kobalt_ru/actions/runs/47411763804),
-source41a3ff57: все4 jobs PASS, включая native66MiB/original203MiB index и
-Qt5 compile/package; локально19 beta11 +6 scripts tests/export8 PASS.
-Компонент **ещё не подключён к reader** и не исправляет открытие книги сам по себе.
-Подготовлен [непоставляемый integration draft](external/reports/large-fb2/reader-integration-draft.patch)
-относительно runtime0b00cac1: worker-owned BinaryDocument, shared16MiB decoded cache,
-seekable #id resolver до cover/layout и передача доступа в preview. Добавлены
-нативные assertions page/cover pixel parity, seek и cancel. **Не собран и не запущен**;
-канонические020/060 и последний проверенный CI остаются index-only.
-Draft сохранён отдельно, чтобы ревью не превращало его в поставляемый runtime.
-Следующее действие: закрыть generation/reopen/cache cases и fingerprint у direct
-callers, перенести в ordered series, проверить экспорт и запустить native/Qt5 CI.
-Следующий этап — source-generation lifetime, bounded resource reuse/seek и #id resolver
-до cover/layout; затем fresh/rebind, старый cache, page/pixel parity и device/RSS.
-Не увеличивать глобальные64/32MiB budgets и не менять prefix/three-turn/quiet.
-[Host-эксперимент](doc/reports/beta11-fb2-binary-separation.md),
-[отложенные направления](doc/reports/beta11-large-fb2-roadmap.md).
+**B11-LARGE-FB2 — in progress / reader integration implemented, native/Qt5 CI pending.**
+Host/index-only evidence:501999 bytes структуры,188 exact resources; source41a3ff57,
+[CI47411763804](https://github.com/Mutaracha/kobalt_ru/actions/runs/47411763804) PASS.
+Теперь новый слой055 подключает BinaryDocument к local raw FB2 >32MiB:
+worker-owned authorized file/lease, generation guards, shared16MiB decoded cache,
+seekable #id resolver до cover/layout и доступ из preview;060 регистрирует source.
+Raw local recognition поднят до256MiB; EPUB и глобальные64/32MiB budgets прежние.
+Нативные assertions добавлены для page/cover pixel parity, seek/cancel, same-size
+mutation, fresh/rebind и parsed-cache/position reopen. Для исходного203MiB FB2
+добавлен opt-in **reader** open, sampled pages/cover/TOC и process peak RSS.
+Локально: SHA/export9 layers PASS, source/test/CMake byte parity PASS,
+19 beta11 +6 scripts tests PASS. **Новая C++ интеграция ещё не скомпилирована**;
+предыдущий CI не является доказательством её работоспособности.
+Следующий шаг — native/Qt5 CI с исходным FB2; устранить реальные failures,
+затем device opening/pages/images/chapters/position/cancel и измерение памяти.
+[Описание интеграции и границы](doc/reports/beta11-fb2-reader-integration.md).
+Не менять prefix/three-turn/quiet и не заменять оригинальную книгу облегчённой.
 
 **done / repository policy:** upload-only external/docs не запускают Actions;
 проверка по commit message заменена path allowlists, смешанный code/upload commit
