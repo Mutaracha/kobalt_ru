@@ -69,6 +69,14 @@
       "validation": "integration candidate; native/Qt5 CI and device acceptance required"
     },
     {
+      "id": "056-fb2-close-checkpoint",
+      "path": "platforms/beta11/patches/056-fb2-close-checkpoint.patch",
+      "status": "prepared",
+      "sha256": "7ce940c0d31d9ab7c54025b20b2c84fb47a2be7a02061d25ae4e06753fffdd90",
+      "scope": "Metadata-only parsed DOM checkpoint after normal session cancellation; binary read access stays cancelled. Reject changed/revoked/poisoned sources. Real separated ReaderSession close/reopen regression.",
+      "validation": "native/Qt5 CI pending; device slow-reopen retest required"
+    },
+    {
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",

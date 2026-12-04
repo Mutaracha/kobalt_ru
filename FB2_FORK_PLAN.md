@@ -45,7 +45,13 @@ source/test/CMake parity и19 beta11 +6 scripts PASS.
 при закрытии. Найден конфликт normal close/cancelSource → BinaryDocument.valid
 → resourceError → отказ cache save; текущий native test сохранял с active lease
 и не проверял реальный session close. [Разбор устройства](doc/reports/beta11-large-fb2-device-3460536.md).
-Следующий шаг: session regression close/cancel/save/reopen, безопасный checkpoint
+Реализован кандидат056: metadata-only checkpoint после Cancelled для неизменного
+source; Revoked/changed/poisoned остаются запрещены, binary read не возобновляется.
+Добавлен реальный separated ReaderSession close/save/reopen regression и проверки
+cancelled read/revoked save. Локально SHA/export10 +19 beta11/6 scripts PASS;
+**native/Qt5 CI pending, device retest pending**.
+[Изменение и границы](doc/reports/beta11-fb2-close-checkpoint.md).
+Следующий шаг: native regression close/cancel/save/reopen, безопасный checkpoint
 без восстановления отозванного read access; затем устранение лишних full scans
 и повторный замер. Меньший prefix не убирает ~38s index/resource + ~11s inspect.
 Остальные картинки/TOC navigation/exact saved position/cancel — ещё не приняты.
