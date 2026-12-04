@@ -4454,7 +4454,7 @@ diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/model/fb2_engine.cpp
-@@ -0,0 +1,1085 @@
+@@ -0,0 +1,1086 @@
 +// Covers raw FB2 engine loading, resources, EPUB reuse, reflow, preview and cache lifecycle.
 +#include "book_fixtures.h"
 +#include "publisher_capability_fixture.h"
@@ -4475,6 +4475,7 @@ new file mode 100644
 +#include "engine/blaze/adapter/column_view.h"
 +#include <lvrend.h>
 +#include <lvtinydom.h>
++#include <fb2def.h>
 +
 +using namespace kobalt;
 +namespace kobalt {

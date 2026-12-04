@@ -89,3 +89,7 @@ Native/Qt5 CI и визуальная проверка этой новой де�
 Предыдущий локальный source-check FAIL остаётся известным отдельным результатом;
 allowlists этой правкой не менялись. Полный installer не требуется: изменены
 только код библиотеки, встроенные CSS и tests, Bootstrap/external assets прежние.
+
+Первый CI47345053126: Linux compile нового теста выявил отсутствующий include
+fb2def.h для el_title/el_p (production код уже включает его). Include добавлен;
+это correction тестового harness, не runtime. Повторный результат ожидается.
