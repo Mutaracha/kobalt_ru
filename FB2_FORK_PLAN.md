@@ -37,6 +37,14 @@ fingerprint guard;060 подключает native test с generated66MiB input.
 source41a3ff57: все4 jobs PASS, включая native66MiB/original203MiB index и
 Qt5 compile/package; локально19 beta11 +6 scripts tests/export8 PASS.
 Компонент **ещё не подключён к reader** и не исправляет открытие книги сам по себе.
+Подготовлен [непоставляемый integration draft](external/reports/large-fb2/reader-integration-draft.patch)
+относительно runtime0b00cac1: worker-owned BinaryDocument, shared16MiB decoded cache,
+seekable #id resolver до cover/layout и передача доступа в preview. Добавлены
+нативные assertions page/cover pixel parity, seek и cancel. **Не собран и не запущен**;
+канонические020/060 и последний проверенный CI остаются index-only.
+Draft сохранён отдельно, чтобы ревью не превращало его в поставляемый runtime.
+Следующее действие: закрыть generation/reopen/cache cases и fingerprint у direct
+callers, перенести в ordered series, проверить экспорт и запустить native/Qt5 CI.
 Следующий этап — source-generation lifetime, bounded resource reuse/seek и #id resolver
 до cover/layout; затем fresh/rebind, старый cache, page/pixel parity и device/RSS.
 Не увеличивать глобальные64/32MiB budgets и не менять prefix/three-turn/quiet.

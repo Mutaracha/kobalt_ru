@@ -1,0 +1,717 @@
+diff --git a/platforms/desktop/CMakeLists.txt b/platforms/desktop/CMakeLists.txt
+index a0b3b1cb..13f82516 100644
+--- a/platforms/desktop/CMakeLists.txt
++++ b/platforms/desktop/CMakeLists.txt
+@@ -113,6 +113,7 @@ add_library(kobalt-core OBJECT ${shared} display.cpp ../standalone/native_image.
+     "${source}/publication/publication_fb2.cpp"
+     "${source}/publication/fb2_resources.cpp"
+     "${source}/publication/fb2_binary_index.cpp"
++    "${source}/publication/fb2_binary_document.cpp"
+     "${source}/publication/zip_resource_file.cpp"
+     "${source}/publication/resource_cache.cpp" "${source}/publication/local_resources.cpp"
+     "${source}/publication/image_policy.cpp"
+@@ -685,7 +686,8 @@ if(BUILD_TESTING)
+             endif()
+             if(check STREQUAL "fb2_binary_index")
+                 # No renderer/UI dependencies: exercise the importer before building them.
+-                target_sources(kobalt-${name}-tests PRIVATE "${source}/publication/fb2_binary_index.cpp")
++                target_sources(kobalt-${name}-tests PRIVATE "${source}/publication/fb2_binary_index.cpp"
++                    "${source}/publication/fb2_binary_document.cpp")
+                 target_include_directories(kobalt-${name}-tests PRIVATE "${source}")
+                 target_link_libraries(kobalt-${name}-tests PRIVATE Qt6::Core)
+             elseif(check STREQUAL "native_sync_network")
+diff --git a/src/engine/blaze/adapter/reader_fb2.cpp b/src/engine/blaze/adapter/reader_fb2.cpp
+index 96d3422c..24ba8ef8 100644
+--- a/src/engine/blaze/adapter/reader_fb2.cpp
++++ b/src/engine/blaze/adapter/reader_fb2.cpp
+@@ -1,5 +1,6 @@
+ #include "engine_document.h"
+ #include "reader_fb2.h"
++#include "reader_source.h"
+ #include "column_view.h"
+ #include "support/strings.h"
+ #include "engine/engine_activity.h"
+@@ -379,8 +380,14 @@ bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString
+     auto settings = source.state();
+     settings.remove("position");
+     userStyleSheet_ = source.userStyleSheet_;
+-    if (!open(previewBytes, size, settings, error))
+-        return false;
++    if (source.source_ && source.source_->fb2Binary) {
++        auto preview = std::make_shared<ReaderSource>();
++        preview->parent = source.source_;
++        preview->isFb2 = true;
++        preview->bytes = previewBytes;
++        preview->fb2Binary = source.source_->fb2Binary;
++        if (!openSource(std::move(preview), size, settings, error)) return false;
++    } else if (!open(previewBytes, size, settings, error)) return false;
+     ldomNode *block = nullptr;
+     pending = {engine_->getDocument()->getRootNode()};
+     while (!pending.isEmpty()) {
+diff --git a/src/engine/blaze/adapter/reader_fb2_binary.cpp b/src/engine/blaze/adapter/reader_fb2_binary.cpp
+new file mode 100644
+index 00000000..7ec09dbb
+--- /dev/null
++++ b/src/engine/blaze/adapter/reader_fb2_binary.cpp
+@@ -0,0 +1,73 @@
++#include "reader_fb2_binary.h"
++#include "publication/fb2_binary_document.h"
++#include <lvstring.h>
++
++namespace kobalt {
++namespace {
++class BinaryStream final : public LVNamedStream
++{
++    std::shared_ptr<fb2::BinaryDocument> document;
++    QString id;
++    qint64 position = 0;
++public:
++    BinaryStream(std::shared_ptr<fb2::BinaryDocument> document, QString id)
++        : document(std::move(document)), id(std::move(id)) {
++        SetName(Utf8ToUnicode(this->id.toUtf8().constData()).c_str());
++    }
++    lvopen_mode_t GetMode() override { return LVOM_READ; }
++    lvsize_t GetSize() override { return lvsize_t(qMax(qint64(0), document->size(id))); }
++    lverror_t GetSize(lvsize_t *out) override {
++        const auto size = document->size(id);
++        if (size < 0) return LVERR_FAIL;
++        *out = lvsize_t(size); return LVERR_OK;
++    }
++    lverror_t Seek(lvoffset_t offset, lvseek_origin_t origin, lvpos_t *result) override {
++        const auto size = document->size(id);
++        if (size < 0 || (origin != LVSEEK_SET && origin != LVSEEK_CUR && origin != LVSEEK_END))
++            return LVERR_FAIL;
++        const qint64 base = origin == LVSEEK_SET ? 0 : origin == LVSEEK_CUR ? position : size;
++        // No signed overflow on an untrusted engine seek offset.
++        if (offset < -base || offset > size - base) return LVERR_FAIL;
++        position = base + offset;
++        if (result) *result = lvpos_t(position);
++        return LVERR_OK;
++    }
++    lverror_t Read(void *out, lvsize_t count, lvsize_t *read) override {
++        if (read) *read = 0;
++        const auto size = document->size(id);
++        if (size < 0) return LVERR_FAIL;
++        const auto n = document->read(id, position, out,
++            qint64(qMin(count, lvsize_t(size - position))));
++        if (n < 0) return LVERR_FAIL;
++        position += n;
++        if (read) *read = lvsize_t(n);
++        return LVERR_OK;
++    }
++    lverror_t SetSize(lvsize_t) override { return LVERR_FAIL; }
++    lverror_t Write(const void *, lvsize_t, lvsize_t *written) override {
++        if (written) *written = 0;
++        return LVERR_FAIL;
++    }
++    bool Eof() override { const auto size = document->size(id); return size < 0 || position == size; }
++};
++class BinaryContainer final : public LVNamedContainer
++{
++    std::shared_ptr<fb2::BinaryDocument> document;
++public:
++    explicit BinaryContainer(std::shared_ptr<fb2::BinaryDocument> document)
++        : document(std::move(document)) { SetName(U"fb2-binary"); }
++    LVContainer *GetParentContainer() override { return nullptr; }
++    lverror_t GetSize(lvsize_t *size) override { *size = 0; return LVERR_OK; }
++    LVStreamRef OpenStream(const lChar32 *name, lvopen_mode_t mode) override {
++        const auto bytes = UnicodeToUtf8(lString32(name));
++        const auto id = QString::fromUtf8(bytes.c_str(), bytes.length());
++        if (mode != LVOM_READ || document->size(id) < 0) return {};
++        return LVStreamRef(new BinaryStream(document, id));
++    }
++};
++}
++LVContainerRef fb2BinaryContainer(std::shared_ptr<fb2::BinaryDocument> document)
++{
++    return LVContainerRef(new BinaryContainer(std::move(document)));
++}
++} // namespace kobalt
+diff --git a/src/engine/blaze/adapter/reader_fb2_binary.h b/src/engine/blaze/adapter/reader_fb2_binary.h
+new file mode 100644
+index 00000000..cd3c5c1e
+--- /dev/null
++++ b/src/engine/blaze/adapter/reader_fb2_binary.h
+@@ -0,0 +1,7 @@
++#pragma once
++#include <lvstream.h>
++#include <memory>
++namespace kobalt {
++namespace fb2 { class BinaryDocument; }
++LVContainerRef fb2BinaryContainer(std::shared_ptr<fb2::BinaryDocument> document);
++}
+diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
+index a37afaca..9fe714ad 100644
+--- a/src/engine/blaze/adapter/reader_source.cpp
++++ b/src/engine/blaze/adapter/reader_source.cpp
+@@ -8,6 +8,8 @@
+ #include "engine_document.h"
+ #include "reader_source.h"
+ #include "reader_fb2.h"
++#include "reader_fb2_binary.h"
++#include "publication/fb2_binary_document.h"
+ #include "publication/fb2.h"
+ #include "kobo_styles.h"
+ #include "reader_render_callback.h"
+@@ -600,6 +602,14 @@ bool EngineDocument::openResources(std::shared_ptr<ResourceCache> resources,
+     source->sizes = sizes;
+     source->isFb2 = sizes.size() == 1
+             && sizes.contains(QString::fromLatin1(Publication::singleFb2ResourceName));
++    if (source->isFb2) {
++        source->fb2Binary = source->resources->binaryDocument();
++        if (!source->resources->error().isEmpty()) {
++            if (error) *error = source->resources->error();
++            if (result) *result = OpeningResult::failed(OpeningFailureKind::Io, "opening.resource-read");
++            return false;
++        }
++    }
+     source->container = LVContainerRef(new ResourceContainer(source->resources, sizes));
+     return openSource(std::move(source), size, saved, error, std::move(progress), result,
+                       std::move(coverReady), {}, std::move(cacheReady));
+@@ -611,6 +621,9 @@ bool EngineDocument::rebindResources(const std::shared_ptr<ResourceCache> &resou
+     // A spine item that was opened ahead holds the source too. It reads
+     // through the old access, so it goes, with every other side document.
+     dropSideDocuments();
++    // A separated document owns a descriptor and source-generation resolver.
++    // Reopen it through fresh access rather than retaining a revoked endpoint.
++    if (source_ && source_->fb2Binary) return false;
+     // Previews retain ReaderSource as their parent. Do not change their access
+     // underneath them, even if the main reader itself has already closed.
+     if (!source_ || source_.use_count() != 1 || !source_->resources || source_->sizes != sizes
+@@ -621,6 +634,8 @@ bool EngineDocument::rebindResources(const std::shared_ptr<ResourceCache> &resou
+ 
+ QString EngineDocument::resourceError() const
+ {
++    if (source_ && source_->fb2Binary && !source_->fb2Binary->valid())
++        return strings::get("error.a_book_resource_changed_during_reading");
+     return source_ && source_->resources ? source_->resources->error() : QString();
+ }
+ 
+@@ -851,6 +866,11 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+         return fail(OpeningFailureKind::InvalidContent,
+                     strings::key("error.saved_reading_position_no_longer_exists"));
+     }
++    if (source_->fb2Binary) {
++        if (!source_->fb2Binary->valid())
++            return fail(OpeningFailureKind::Io, "opening.resource-read");
++        engine_->getDocument()->setFb2BinaryContainer(fb2BinaryContainer(source_->fb2Binary));
++    }
+     if (coverReady)
+         coverReady();
+     source_->embeddedFonts = fb2Document_ ? 0
+diff --git a/src/engine/blaze/adapter/reader_source.h b/src/engine/blaze/adapter/reader_source.h
+index fae55fd9..889cdb6c 100644
+--- a/src/engine/blaze/adapter/reader_source.h
++++ b/src/engine/blaze/adapter/reader_source.h
+@@ -17,6 +17,7 @@ struct ReaderSource
+     // The full publication count also governs a preview of a font-free chapter.
+     int embeddedFonts = -1;
+     bool isFb2 = false;
++    std::shared_ptr<fb2::BinaryDocument> fb2Binary;
+     // -1 before checking the spine for in-page note bodies.
+     int hasLinkedPageNotes = -1;
+     QByteArray bytes;
+diff --git a/src/engine/blaze/crengine/include/lvtinydom.h b/src/engine/blaze/crengine/include/lvtinydom.h
+index cdc62479..b60957a9 100644
+--- a/src/engine/blaze/crengine/include/lvtinydom.h
++++ b/src/engine/blaze/crengine/include/lvtinydom.h
+@@ -2910,6 +2910,7 @@ private:
+     lString32 _docStylesheetFileName;
+ 
+     LVContainerRef _container;
++    LVContainerRef _fb2BinaryContainer;
+ 
+     LVHashTable<lUInt32, ListNumberingPropsRef> lists;
+ 
+@@ -3044,6 +3045,8 @@ public:
+ 
+ #if BUILD_LITE!=1
+     /// returns object image stream
++    // Runtime-only FB2 access: never serialized into a parsed/layout cache.
++    void setFb2BinaryContainer(LVContainerRef container) { _fb2BinaryContainer = container; }
+     LVStreamRef getObjectImageStream( lString32 refName );
+     /// returns object image source
+     LVImageSourceRef getObjectImageSource( lString32 refName, ldomNode * node=NULL, bool assume_valid=false );
+diff --git a/src/engine/blaze/crengine/src/lvtinydom.cpp b/src/engine/blaze/crengine/src/lvtinydom.cpp
+index 413d1789..40626913 100644
+--- a/src/engine/blaze/crengine/src/lvtinydom.cpp
++++ b/src/engine/blaze/crengine/src/lvtinydom.cpp
+@@ -23535,6 +23535,12 @@ LVStreamRef ldomDocument::getObjectImageStream( lString32 refName )
+         }
+         return ref;
+     }
++    // Runtime access is installed only by the raw-FB2 adapter. A bounded
++    // preview can omit binary shells while retaining the original #id links.
++    if (!_fb2BinaryContainer.isNull()) {
++        ref = _fb2BinaryContainer->OpenStream(refName.c_str() + 1, LVOM_READ);
++        if (!ref.isNull()) return ref;
++    }
+     lUInt32 refValueId = findAttrValueIndex( refName.c_str() + 1 );
+     if ( refValueId == (lUInt32)-1 ) {
+         return ref;
+diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
+new file mode 100644
+index 00000000..4136e833
+--- /dev/null
++++ b/src/publication/fb2_binary_document.cpp
+@@ -0,0 +1,85 @@
++#include "fb2_binary_document.h"
++#include <cstring>
++#ifdef Q_OS_UNIX
++#include <sys/stat.h>
++#endif
++
++namespace kobalt::fb2 {
++QVector<qint64> BinaryDocument::identity() const
++{
++#ifdef Q_OS_UNIX
++    struct stat descriptor{}, path{};
++    if (file_.handle() < 0 || ::fstat(file_.handle(), &descriptor)
++        || ::stat(QFile::encodeName(path_).constData(), &path)) return {};
++    const auto values = [](const struct stat &s) -> QVector<qint64> {
++#ifdef Q_OS_DARWIN
++        const auto modified = s.st_mtimespec, changed = s.st_ctimespec;
++#else
++        const auto modified = s.st_mtim, changed = s.st_ctim;
++#endif
++        return {qint64(s.st_dev), qint64(s.st_ino), qint64(s.st_size),
++                qint64(modified.tv_sec), qint64(modified.tv_nsec),
++                qint64(changed.tv_sec), qint64(changed.tv_nsec)};
++    };
++    const auto value = values(descriptor);
++    return value == values(path) ? value : QVector<qint64>{};
++#else
++    return {}; // No unsafe size/mtime-only fallback on an unimplemented host.
++#endif
++}
++std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64 size,
++        const QByteArray &fingerprint, std::shared_ptr<SourceLease> lease)
++{
++    if (!lease || lease->revoked()) return {};
++    auto result = std::make_shared<BinaryDocument>();
++    result->path_ = path;
++    result->lease_ = std::move(lease);
++    result->file_.setFileName(path);
++    if (!result->file_.open(QIODevice::ReadOnly) || result->file_.size() != size) return {};
++    result->identity_ = result->identity();
++    if (result->identity_.isEmpty()
++        || !result->index_.build(result->file_, fingerprint,
++                                 [&] { return result->lease_->revoked(); })
++        || !result->valid()) return {};
++    return result;
++}
++bool BinaryDocument::valid()
++{
++    if (failed_) return false;
++    if (!lease_ || lease_->revoked() || identity_.isEmpty() || identity() != identity_) {
++        failed_ = true;
++        cache_.clear();
++        file_.close();
++    }
++    return !failed_;
++}
++qint64 BinaryDocument::size(const QString &id)
++{
++    if (!valid()) return -1;
++    const auto at = index_.entries().constFind(id);
++    return at == index_.entries().cend() ? -1 : at->decodedSize;
++}
++qint64 BinaryDocument::read(const QString &id, qint64 offset, void *out, qint64 count)
++{
++    const auto length = size(id);
++    if (length < 0 || offset < 0 || offset > length || count < 0 || (count && !out)) return -1;
++    count = qMin(count, length - offset);
++    if (!count) return 0;
++    auto *data = cache_.object(id);
++    if (!data) {
++        auto bytes = index_.readVerified(file_, id, [&] { return lease_->revoked(); });
++        if (index_.error() != BinaryIndex::Error::None || bytes.size() != length || !valid()) {
++            failed_ = true;
++            cache_.clear();
++            file_.close();
++            return -1;
++        }
++        const auto cost = qMax(1, int(bytes.size()));
++        cache_.insert(id, new QByteArray(std::move(bytes)), cost);
++        data = cache_.object(id);
++        if (!data) return -1;
++    }
++    std::memcpy(out, data->constData() + offset, size_t(count));
++    return valid() ? count : -1;
++}
++} // namespace kobalt::fb2
+diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
+new file mode 100644
+index 00000000..d2b599b8
+--- /dev/null
++++ b/src/publication/fb2_binary_document.h
+@@ -0,0 +1,33 @@
++#pragma once
++#include "fb2_binary_index.h"
++#include "source_lease.h"
++#include <QCache>
++#include <QFile>
++#include <QStringList>
++#include <memory>
++
++namespace kobalt::fb2 {
++// Worker-only, authorized source generation. Live image streams keep this access,
++// not their own resource QByteArrays, so retaining streams cannot pin all images.
++class BinaryDocument
++{
++public:
++    static std::shared_ptr<BinaryDocument> open(const QString &path, qint64 size,
++            const QByteArray &fingerprint, std::shared_ptr<SourceLease> lease);
++    bool valid();
++    const QByteArray &structure() const { return index_.structure(); }
++    QStringList ids() const { return index_.entries().keys(); }
++    qint64 size(const QString &id);
++    qint64 read(const QString &id, qint64 offset, void *out, qint64 count);
++    int cachedBytes() const { return cache_.totalCost(); }
++private:
++    BinaryIndex index_;
++    QFile file_;
++    QString path_;
++    std::shared_ptr<SourceLease> lease_;
++    QVector<qint64> identity_;
++    QCache<QString, QByteArray> cache_{16 * 1024 * 1024};
++    bool failed_ = false;
++    QVector<qint64> identity() const;
++};
++} // namespace kobalt::fb2
+diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
+index 35306bc7..e4e9f157 100644
+--- a/src/publication/fb2_binary_index.cpp
++++ b/src/publication/fb2_binary_index.cpp
+@@ -280,6 +280,16 @@ QByteArray BinaryIndex::readBinary(QIODevice &source, const QString &id, const C
+     if (verify.interrupted) return abort(Error::Cancelled);
+     if (verify.io || verify.position != sourceSize_) return abort(Error::Io);
+     if (verify.hash.result().toHex() != fingerprint_) return abort(Error::Changed);
++    return readVerified(source, id, cancelled);
++}
++
++QByteArray BinaryIndex::readVerified(QIODevice &source, const QString &id, const Cancelled &cancelled)
++{
++    error_ = Error::None;
++    auto abort = [&](Error error) { fail(error); return QByteArray(); };
++    if (cancelled && cancelled()) return abort(Error::Cancelled);
++    if (fingerprint_.isEmpty() || !entries_.contains(id)) return abort(Error::Invalid);
++    if (source.isSequential() || source.size() != sourceSize_) return abort(Error::Changed);
+     Decoder decoder;
+     QByteArray out;
+     const auto &entry = entries_[id];
+diff --git a/src/publication/fb2_binary_index.h b/src/publication/fb2_binary_index.h
+index a90890a9..3cc44a21 100644
+--- a/src/publication/fb2_binary_index.h
++++ b/src/publication/fb2_binary_index.h
+@@ -47,6 +47,8 @@ public:
+     Error error() const { return error_; }
+ 
+ private:
++    friend class BinaryDocument;
++    QByteArray readVerified(QIODevice &source, const QString &id, const Cancelled &cancelled);
+     QByteArray structure_, fingerprint_;
+     QMap<QString, Entry> entries_;
+     qint64 sourceSize_ = 0;
+diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
+index c77e3575..1596a7fb 100644
+--- a/src/publication/local_resources.cpp
++++ b/src/publication/local_resources.cpp
+@@ -1,5 +1,6 @@
+ #include "support/diagnostics.h"
+ #include "fb2_resources.h"
++#include "fb2_binary_document.h"
+ #include "local_resources.h"
+ 
+ #include "image_policy.h"
+@@ -17,6 +18,18 @@ class LocalResources
+ {
+ public:
+     QString path, systemFont;
++    QByteArray fingerprint;
++    bool separateBinary = false;
++    std::shared_ptr<fb2::BinaryDocument> binary;
++    std::shared_ptr<fb2::BinaryDocument> prepare(QString *error) {
++        if (!binary) binary = fb2::BinaryDocument::open(path,
++            sizes.value(QString::fromLatin1(Publication::singleFb2ResourceName)), fingerprint, lease);
++        if (!binary || !binary->valid()) {
++            if (error) *error = strings::get("error.a_book_resource_changed_during_reading");
++            return {};
++        }
++        return binary;
++    }
+     QMap<QString, qint64> sizes;
+     std::shared_ptr<SourceLease> lease;
+     std::shared_ptr<std::atomic_bool> contentRejected;
+@@ -72,6 +85,16 @@ private:
+         }
+         // A real EPUB may contain a member with this spelling. Only a raw
+         // FB2 inspection produces a one-member virtual resource map.
++        if (separateBinary && name == QLatin1String(Publication::singleFb2ResourceName)) {
++            const auto document = prepare(error);
++            if (!document) return false;
++            const auto &structure = document->structure();
++            for (int at = 0; at < structure.size(); at += ResourceCache::blockBytes) {
++                if (!document->valid() || !sink(structure.constData() + at,
++                    qMin(qint64(ResourceCache::blockBytes), qint64(structure.size()) - at))) return false;
++            }
++            return document->valid();
++        }
+         if (sizes.size() == 1 && name == QLatin1String(Publication::singleFb2ResourceName))
+             return fb2::transferFile(path, sizes.value(name), lease, sink, error, sinkNs);
+         ZipResource stream;
+@@ -169,13 +192,17 @@ private:
+ };
+ } // namespace
+ 
+-ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease> lease)
++ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease> lease, QByteArray fingerprint)
+ {
+     return [path = std::move(path),
+-            lease = std::move(lease)](const QMap<QString, qint64> &sizes, const QString &systemFont,
++            lease = std::move(lease), fingerprint = std::move(fingerprint)](const QMap<QString, qint64> &sizes, const QString &systemFont,
+                                       std::shared_ptr<std::atomic_bool> contentRejected) {
+         auto access = std::make_shared<LocalResources>();
+         access->path = path;
++        access->fingerprint = fingerprint;
++        access->separateBinary = sizes.size() == 1
++            && sizes.contains(QString::fromLatin1(Publication::singleFb2ResourceName))
++            && (sizes.first() > ResourceCache::budgetBytes || qgetenv("KOBALT_FB2_BINARY") == "1");
+         access->systemFont = systemFont;
+         access->sizes = sizes;
+         access->lease = lease;
+@@ -194,11 +221,13 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
+             access->read(name, [](const char *, qint64) { return true; }, &error, &dimensions);
+             return dimensions;
+         };
++        std::function<std::shared_ptr<fb2::BinaryDocument>(QString *)> binary;
++        if (access->separateBinary) binary = [access](QString *error) { return access->prepare(error); };
+         return std::make_shared<ResourceCache>(
+                 sizes.keys(),
+                 ResourceCache::Access{ std::move(load), [access] { return access->cancelled(); },
+                                        [access] { return access->statistics(); },
+-                                       std::move(probe) });
++                                       std::move(probe), std::move(binary) });
+     };
+ }
+ 
+@@ -207,7 +236,8 @@ namespace {
+ class LocalPublication final : public PublicationEndpoint
+ {
+ public:
+-    explicit LocalPublication(QString path) : path_(std::move(path)) { }
++    explicit LocalPublication(QString path, QByteArray fingerprint)
++        : path_(std::move(path)), fingerprint_(std::move(fingerprint)) { }
+ 
+     int port() const override { return 0; }
+ 
+@@ -215,11 +245,12 @@ public:
+ 
+     ResourceFactory resources(std::shared_ptr<SourceLease> lease) const override
+     {
+-        return localResourceFactory(path_, std::move(lease));
++        return localResourceFactory(path_, std::move(lease), fingerprint_);
+     }
+ 
+ private:
+     QString path_;
++    QByteArray fingerprint_;
+ };
+ } // namespace
+ 
+@@ -233,7 +264,7 @@ std::unique_ptr<PublicationEndpoint> openLocalPublication(const QString &path, Q
+     }
+     if (!publication.inspect(file, error))
+         return {};
+-    return std::make_unique<LocalPublication>(path);
++    return std::make_unique<LocalPublication>(path, publication.fingerprint());
+ }
+ } // namespace native
+ } // namespace kobalt
+diff --git a/src/publication/local_resources.h b/src/publication/local_resources.h
+index a968972d..4b27f2ac 100644
+--- a/src/publication/local_resources.h
++++ b/src/publication/local_resources.h
+@@ -7,7 +7,8 @@
+ namespace kobalt {
+ // The factory owns values only. Each ZIP stream is opened, read and closed on
+ // the engine worker, with cancellation checked before every input block.
+-ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease> lease);
++ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease> lease,
++                                     QByteArray fingerprint = {});
+ 
+ namespace native {
+ // Inspect the unencrypted archive before accepting the opening. The endpoint
+diff --git a/src/publication/publication.h b/src/publication/publication.h
+index b773fc96..ce81c68e 100644
+--- a/src/publication/publication.h
++++ b/src/publication/publication.h
+@@ -35,6 +35,7 @@ public:
+     bool append(const QString &name, const QByteArray &data, QString *error);
+     QByteArray finish(QString *error);
+     static constexpr int maxBytes = 64 * 1024 * 1024;
++    static constexpr qint64 maxFileFb2Bytes = 256LL * 1024 * 1024;
+     static constexpr int maxResource = 16 * 1024 * 1024;
+ 
+     // A raw FB2 uses one virtual member in the existing resource pipeline.
+diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
+index 32b6b319..50af6c7f 100644
+--- a/src/publication/publication_fb2.cpp
++++ b/src/publication/publication_fb2.cpp
+@@ -21,7 +21,7 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+     };
+     // Recognize single-file FB2 before the ZIP end-of-directory scan. A raw
+     // XML stream has no ZIP record, so the EPUB checks below must not run first.
+-    if (length >= 32 && length <= qint64(maxBytes)) {
++    if (length >= 32 && length <= maxFileFb2Bytes) {
+         if (!source.seek(0))
+             return fail(strings::key("error.cannot_read_publication_directory"));
+         const auto head = source.read(qMin(length, qint64(65536)));
+diff --git a/src/publication/resource_cache.cpp b/src/publication/resource_cache.cpp
+index 6f5ccfac..1e6c3c0d 100644
+--- a/src/publication/resource_cache.cpp
++++ b/src/publication/resource_cache.cpp
+@@ -24,6 +24,7 @@ ResourceCache::ResourceCache(QStringList names, Access access)
+       loader_(std::move(access.loader)),
+       transferStatistics_(std::move(access.statistics)),
+       imageProbe_(std::move(access.imageProbe)),
++      binaryDocument_(std::move(access.binaryDocument)),
+       cancelled_(std::move(access.cancelled))
+ {
+ }
+@@ -40,7 +41,7 @@ bool ResourceCache::contains(const QString &name) const
+ std::shared_ptr<ResourceCache> ResourceCache::fresh() const
+ {
+     auto result = std::make_shared<ResourceCache>(
+-            names_, Access{ loader_, cancelled_, transferStatistics_, imageProbe_ });
++            names_, Access{ loader_, cancelled_, transferStatistics_, imageProbe_, binaryDocument_ });
+     result->fingerprints_ = fingerprints_;
+     return result;
+ }
+@@ -62,6 +63,7 @@ bool ResourceCache::rebind(const ResourceCache &fresh)
+     cancelled_ = fresh.cancelled_;
+     transferStatistics_ = fresh.transferStatistics_;
+     imageProbe_ = fresh.imageProbe_;
++    binaryDocument_ = fresh.binaryDocument_;
+     error_.clear();
+     failure_ = Failure::None;
+     loadNs_ = 0;
+@@ -70,6 +72,14 @@ bool ResourceCache::rebind(const ResourceCache &fresh)
+     return true;
+ }
+ 
++std::shared_ptr<fb2::BinaryDocument> ResourceCache::binaryDocument()
++{
++    if (!binaryDocument_) return {};
++    auto document = binaryDocument_(&error_);
++    if (!document) failure_ = Failure::Transfer;
++    return document;
++}
++
+ QSize ResourceCache::deferredImageSize(const QString &name)
+ {
+     if ((cancelled_ && cancelled_()) || !imageProbe_ || !contains(name))
+diff --git a/src/publication/resource_cache.h b/src/publication/resource_cache.h
+index 4c9a8236..aaabdb87 100644
+--- a/src/publication/resource_cache.h
++++ b/src/publication/resource_cache.h
+@@ -13,6 +13,7 @@
+ #include <vector>
+ 
+ namespace kobalt {
++namespace fb2 { class BinaryDocument; }
+ // Streams keep names and offsets, never pointers into cache storage. Evicting a
+ // resource therefore releases its bytes even while the engine retains a stream.
+ class ResourceCache
+@@ -32,6 +33,7 @@ public:
+         std::function<bool()> cancelled;
+         Statistics statistics;
+         ImageProbe imageProbe;
++        std::function<std::shared_ptr<fb2::BinaryDocument>(QString *)> binaryDocument = {};
+     };
+ 
+     ResourceCache(QStringList names, Access access);
+@@ -43,6 +45,7 @@ public:
+     std::shared_ptr<ResourceCache> fresh() const;
+     ResourceCache(QStringList names, Loader loader, std::shared_ptr<std::atomic_bool> cancelled,
+                   Statistics transferStatistics = {}, ImageProbe imageProbe = {});
++    std::shared_ptr<fb2::BinaryDocument> binaryDocument();
+     QSize deferredImageSize(const QString &name);
+     bool imageReady(const QString &name);
+     bool loadNextImage();
+@@ -89,6 +92,7 @@ private:
+     Loader loader_;
+     Statistics transferStatistics_;
+     ImageProbe imageProbe_;
++    std::function<std::shared_ptr<fb2::BinaryDocument>(QString *)> binaryDocument_;
+     QMap<QString, QSize> imageSizes_;
+     QSet<QString> readyImages_;
+     QStringList pendingImages_;
+diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
+index 15232554..43a0efd0 100644
+--- a/tests/model/fb2_engine.cpp
++++ b/tests/model/fb2_engine.cpp
+@@ -8,6 +8,8 @@
+ #include "engine/blaze/adapter/reader_fb2.h"
+ #include "publication/local_resources.h"
+ #include "publication/publication.h"
++#include "publication/fb2_binary_document.h"
++#include "engine/blaze/adapter/reader_fb2_binary.h"
+ #include "support/qt_compat.h"
+ #include <QGuiApplication>
+ #include <QFile>
+@@ -595,6 +597,54 @@ void engineAndResources()
+         require(streamed.openResources(cache, publication.sizes(), {600, 800}, {}, &error), qPrintable(error));
+         require(streamed.title() == document.title() && streamed.pages() > 0, "Resource-backed FB2 load");
+     }
++    {
++        // Exercise the same small fixture via the production separated path.
++        // Restore the environment before any subsequent test or failure checks.
++        const auto previous = qgetenv("KOBALT_FB2_BINARY");
++        qputenv("KOBALT_FB2_BINARY", "1");
++        auto lease = std::make_shared<SourceLease>();
++        auto cache = localResourceFactory(path, lease, publication.fingerprint())(
++                publication.sizes(), {}, std::make_shared<std::atomic_bool>(false));
++        if (previous.isNull()) qunsetenv("KOBALT_FB2_BINARY");
++        else qputenv("KOBALT_FB2_BINARY", previous);
++        EngineDocument separated(test::readerFonts());
++        require(separated.openResources(cache, publication.sizes(), {600, 800}, {}, &error), qPrintable(error));
++        EngineDocument ordinary(test::readerFonts());
++        require(ordinary.open(bytes, {600, 800}, {}, &error), qPrintable(error));
++        require(separated.pages() == ordinary.pages(), "Separated FB2 changed pagination");
++        require(separated.coverImage({120, 180}) == ordinary.coverImage({120, 180}),
++                "Separated FB2 changed cover pixels");
++        for (int page = 0; page < ordinary.pages(); ++page) {
++            require(separated.pageExcerpt(page) == ordinary.pageExcerpt(page),
++                    "Separated FB2 changed page text");
++            require(separated.image(page) == ordinary.image(page),
++                    "Separated FB2 changed page pixels");
++        }
++        EngineDocument preview(test::readerFonts());
++        require(preview.openPreview(separated, {600, 800}, &error), qPrintable(error));
++        require(preview.pages() > 0, "Separated FB2 preview failed");
++        auto binary = cache->binaryDocument();
++        require(bool(binary) && !binary->ids().isEmpty(), "Separated FB2 binary access missing");
++        const auto id = binary->ids().first();
++        auto container = fb2BinaryContainer(binary);
++        const auto name = Utf8ToUnicode(id.toUtf8().constData());
++        auto stream = container->OpenStream(name.c_str(), LVOM_READ);
++        require(!stream.isNull(), "Cannot open lazy FB2 stream");
++        const auto length = stream->GetSize();
++        QByteArray decoded(int(length), '\0');
++        lvsize_t read = 0;
++        require(stream->Read(decoded.data(), length, &read) == LVERR_OK && read == length,
++                "Cannot read lazy FB2 stream");
++        require(stream->Seek(-1, LVSEEK_END, nullptr) == LVERR_OK, "FB2 stream end seek");
++        char last = 0;
++        require(stream->Read(&last, 1, &read) == LVERR_OK && read == 1 && last == decoded.at(decoded.size() - 1),
++                "FB2 stream seek returned wrong bytes");
++        require(binary->cachedBytes() <= 16 * 1024 * 1024, "FB2 decoded cache exceeded budget");
++        lease->cancel();
++        require(stream->Read(&last, 1, &read) == LVERR_FAIL && read == 0,
++                "Cancelled FB2 stream retained access");
++        require(!binary->valid() && binary->cachedBytes() == 0, "Cancelled FB2 cache retained bytes");
++    }
+     require(test::writeBook(root.path(), "control.epub", test::songbook(3)), "write control EPUB");
+     QFile epub(root.filePath("control.epub"));
+     require(epub.open(QIODevice::ReadOnly), "read control EPUB");
