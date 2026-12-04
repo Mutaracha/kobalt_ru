@@ -27,13 +27,18 @@ SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный ups
 
 ## Новая задача: большая FB2 с изображениями
 
-**B11-LARGE-FB2 — planned / diagnosis.** Пользователь сообщил отказ открытия книги
-из `external/examples/large FB2/`. Семь zip-частей составляют один архив, XML203MiB,
-188 image resources, decoded payload151.9MiB. Потоковый XML/base64 host-анализ
-успешен; открытие в Kobalt и пик RSS ещё не проверены, OOM — только гипотеза.
-Следующий шаг: локализовать стадию отказа и измерить память; затем выбрать узкое
-исправление. Секционная модель не утверждается заранее как решение.
-[Факты, критерии и применимость отложенных оптимизаций](doc/reports/beta11-large-fb2-roadmap.md).
+**B11-LARGE-FB2 — in progress / source blockers identified, not fixed.**
+Оригинал XML203MiB/188 images проверен повторно. В текущем коде raw FB2 recognizer
+ограничен64MiB: эта книга до XML/image parse не доходит. Второй барьер после снятия
+первого — весь XML как один ресурс в32MiB cache; current Hybrid prefix выбирается
+уже после LoadDocument и этого не исправляет. OOM не установлен.
+[Source review, ограничения и следующий этап](doc/reports/beta11-large-fb2-source-review.md).
+Следующее действие: связанная реализация file-backed seekable FB2 с lease,
+fingerprint/freshness, retained probe и bounded memory без увеличения EPUB/cache
+лимитов; затем native32/64MiB boundaries и opt-in оригинал с peak RSS/device.
+Host-probe на оригинале и5 тестов evidence-tool PASS; runtime/CI/device-open ещё
+не выполнены. Секционная модель пока deferred, не первый шаг.
+[Отложенные направления](doc/reports/beta11-large-fb2-roadmap.md).
 
 **done / repository policy:** upload-only external/docs не запускают Actions;
 проверка по commit message заменена path allowlists, смешанный code/upload commit

@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "mode": "source-path-analysis-not-native-execution",
+  "joined_zip_bytes": 159999312,
+  "xml_bytes": 212896551,
+  "xml_sha256": "c2f094ad9810b80895de04a15dcec4bd73663a96501cd551efa4668e640c7e55",
+  "xml_well_formed": true,
+  "zip_crc_read_to_eof": true,
+  "source_limits": {
+    "raw_fb2_recognition_max_bytes": 67108864,
+    "resource_cache_budget_bytes": 33554432
+  },
+  "findings": {
+    "raw_fb2_skips_recognition_due_to_size": true,
+    "memory_inspection_rejects_due_to_size": true,
+    "whole_resource_cannot_fit_cache": true
+  },
+  "parts": [
+    {
+      "name": "Cat_Cat - Техногенные катастрофы I.zip.001",
+      "bytes": 25165824,
+      "sha256": "1334d8b0f17a5a1dda22059f08477ce66a80d34ecb1522ef131b211e9bbccd1b"
+    },
+    {
+      "name": "Cat_Cat - Техногенные катастрофы I.zip.002",
+      "bytes": 25165824,
+      "sha256": "ce42639714bbfc0f56fb92dc9c9bd56ba5922160d9a03dbc141465984f00449e"
+    },
+    {
+      "name": "Cat_Cat - Техногенные катастрофы I.zip.003",
+      "bytes": 25165824,
+      "sha256": "1e124d1e5f9a5dcf77a32b8b8028b0a9afebeffb4c2e0036118ad388f74bbeef"
+    },
+    {
+      "name": "Cat_Cat - Техногенные катастрофы I.zip.004",
+      "bytes": 25165824,
+      "sha256": "eea3ab7952b57c18a6178048e22492cde0c7c2bec610959fd4d21ca366734a2e"
+    },
+    {
+      "name": "Cat_Cat - Техногенные катастрофы I.zip.005",
+      "bytes": 25165824,
+      "sha256": "91a4f1a7c2526546b23bf3e23bbbd37f14497b03ede0ee0210f2e6d534e3bf55"
+    },
+    {
+      "name": "Cat_Cat - Техногенные катастрофы I.zip.006",
+      "bytes": 25165824,
+      "sha256": "6113610b24f8b49395da7113d3c67b4b7cee3f01bf2b62ad650431c3dc2698a5"
+    },
+    {
+      "name": "Cat_Cat - Техногенные катастрофы I.zip.007",
+      "bytes": 9004368,
+      "sha256": "81f0101230fe4d4b0bef88822ff64e94e0241c98d705553005464a20724b8d55"
+    }
+  ]
+}

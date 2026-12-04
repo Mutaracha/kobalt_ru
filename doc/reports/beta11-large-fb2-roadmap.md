@@ -1,5 +1,15 @@
 # Большие FB2: новый отказ открытия и отложенные направления
 
+## Продолжение: source blockers установлены
+
+[Разбор текущего кода](beta11-large-fb2-source-review.md): подтверждены preflight
+64MiB и whole-resource cache32MiB барьеры; текущий Hybrid prefix начинается после
+полного LoadDocument. Это обновляет прежнее «стадия отказа неизвестна» ниже для
+текущего source-пути восстановленного raw FB2. OOM и реальный device trace пока
+не установлены. Следующий этап — отдельный file-backed stream с сохранением
+lease/freshness, не глобальное увеличение бюджетов. Исходный host-анализ ниже
+сохранён; implementation/device acceptance остаются открытыми.
+
 ## Что известно
 
 Пользователь добавил `external/examples/large FB2/` и сообщил, что книга с
@@ -42,7 +52,7 @@ Kobalt должен получать восстановленный FB2/подд
 
 ## Что делать первым: B11-LARGE-FB2
 
-**planned / diagnosis, no runtime fix yet.** Сохранить оригинал как regression
+**in progress / source blockers identified, no runtime fix yet.** Сохранить оригинал как regression
 input; не подключать книгу203MiB к каждому CI и не отправлять её в installer.
 
 1. Установить точный файл и runtime неудачного открытия. Для воспроизведения
