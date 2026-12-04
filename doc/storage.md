@@ -398,3 +398,17 @@ current expression still matches that receipt; user changes, invalid expressions
 and already sufficient dot-folder exclusions are preserved. Back up this native
 configuration file too when testing installation/removal. This is Nickel's library
 scan exclusion, not KOSync account or document-progress state.
+
+## Separated FB2 binary metadata (beta11)
+
+`<documentCachePath>.fb2-index` is one disposable sidecar beside the parsed cache
+(e.g. `.cache.fb2-index`), never inside Blaze's foreign-file-evicting directory.
+It stores only separated structure and binary metadata, not decoded/encoded image
+payloads. Accounted metadata is limited to2MiB and encoded file to4MiB; atomic
+replacement keeps one entry per configured cache root. Full source SHA checking
+is still required under fresh access when the file is reused after relaunch.
+Missing, corrupt, unsupported or oversized cache rebuilds; write failure does not
+prevent reading. It carries no bookmarks/settings and introduces no user-data or
+DOM-cache version migration. It may be deleted independently; removing only the
+parsed-cache directory does not delete its sibling sidecar. See
+[persistent index verification](reports/beta11-fb2-persistent-index.md).

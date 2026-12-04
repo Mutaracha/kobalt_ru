@@ -1,5 +1,10 @@
 # Separated FB2 index reuse candidate
 
+**Superseded by layer058.** This same-process mechanism does not cover the user’s
+normal book-close/Kobalt-close lifecycle. Its static memo is removed by
+[persistent index work](beta11-fb2-persistent-index.md). Packages below are
+historical evidence, not the recommended next device test.
+
 ## Implementation and limits
 
 Layer057 targets repeated37.7s binary index construction observed in device

@@ -63,9 +63,11 @@ in progress:058 заменяет process-only057 persistent disk metadata-index 
 Ускорен Decoder: bounded output buffer вместо per-byte QByteArray append.
 Cache-aware подготовка выполнена до readability probe, который иначе строил бы
 индекс раньше передачи cache path. Локально12-layer parity +19/6 PASS;
-native/Qt5 CI pending, device restart/reopen timing pending.
+native/Qt5 CI47443428994 PASS (4ffca513/build100101), device restart/reopen
+ timing pending. Original host index cold5299/warm1192ms, metadata654567B;
+ subprocess persistence/engine cache-hit/mutation/corruption/empty/IO tests PASS.
 [Механизм, границы и проверки](doc/reports/beta11-fb2-persistent-index.md).
-Следующий шаг: native/Qt5, затем original close Kobalt/new launch retest;
+Следующий шаг: original close Kobalt/new launch retest с build100101;
 повторные full Publication inspections ещё не устранены, нужны отдельный
 source-generation contract и замер.057 не считать подходящим device fix.
 Остальные картинки/TOC navigation/exact saved position/cancel — ещё не приняты.

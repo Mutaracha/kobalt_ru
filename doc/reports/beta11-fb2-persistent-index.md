@@ -53,10 +53,10 @@ Removing the parsed cache directory alone leaves the sibling sidecar in place;
 full cache cleanup should include both. Checksums/schema changes invalidate only
 this file, not user data. No artwork/font/layout/UI changes.
 
-## Validation (pending native/Qt5)
+## Validation
 
 Local12-layer SHA/export source/test parity PASS,19 beta11 tooling and6 script
-unit tests PASS; no local Qt/CMake/Docker SDK. Native/Qt5 CI pending. Tests include
+unit tests PASS; no local Qt/CMake/Docker SDK. Native/Qt5 CI PASS (see below). Tests include
 actual subprocess reuse after parent creation (no shared memory), corruption and
 recomputed-checksum malformed headers/lengths/trailing data, stale same-length
 source rejection on the cache-hit path, changed-key replacement, cancellation,
@@ -70,3 +70,34 @@ Device retest must close Kobalt and start it again with the same original. Compa
 fb2-binary-index metadata_reused/elapsed_ms and opening total, confirm model cache,
 position/cover/TOC/images and cancellation. First open under058 creates the sidecar;
 second launch should reuse it. Existing profile backup contract still applies.
+
+## Verified candidate and handoff
+
+Runtime4ffca5138504700626c469cda2d1eb1daec06d7f / build100101:
+[CI47443428994](https://github.com/Mutaracha/kobalt_ru/actions/runs/47443428994)
+all four jobs PASS. Focused Linux includes the subprocess persistence test,
+corruption/length/version/empty metadata/source mutation/cancellation/budget/IO
+assertions, engine persistent-hit regression, existing real session close/cache
+coverage and focused compatibility gates. Qt5 compile/package PASS. This is not
+the full desktop suite or a device performance/visual acceptance.
+
+Original host probe (same unchanged203MiB input):
+- index cold5299ms, disk-metadata warm1192ms; accounted metadata654567 bytes;
+- original reader1728 pages,55 chapters, inspect1180ms, total11231ms,
+  peak75388KiB. The reader probe is cold and not a reboot/reopen device benchmark.
+
+The warm index path is demonstrated; the cold decoder change has no isolated
+before/after timing here. Do not attribute all host timing to that optimization
+or extrapolate the approximately4.4x index-stage ratio to Kobo total opening.
+Initial CI47442921299 failed in nested workflow shell quoting while adding
+measurement reporting; corrected before this passing run. No failed run is
+counted as runtime validation.
+
+Primary package with compatible installed Bootstrap/resources:
+[reader-library overlay, 6,977,263 bytes](https://github.com/Mutaracha/kobalt_ru/actions/runs/47443428994/artifacts/15899147100).
+No Bootstrap/assets/font/UI payload changes. Initial install/incompatible
+Bootstrap/resources only:
+[full candidate, 48,466,981 bytes](https://github.com/Mutaracha/kobalt_ru/actions/runs/47443428994/artifacts/15899152012).
+Both remain device-unverified for this change. Install using the existing backup
+contract. Open original once to create the sidecar, close Kobalt, open it anew;
+collect both index diagnostics and session totals plus position/cover/navigation.

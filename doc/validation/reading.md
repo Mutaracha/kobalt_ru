@@ -27,19 +27,22 @@ The saved library percentage must equal ReaderSession's whole-book percentage,
 not the local chapter percentage. This is independent of a device finish-dialog
 check and does not verify the native save-epoch lifecycle.
 
-## Separated FB2 metadata reuse (beta11 layer057)
+## Separated FB2 persistent metadata (beta11 layer058)
 
-`model.fb2-binary-index` checks bounded one-entry metadata reuse only after a fresh
-full-file fingerprint check: cold/warm structure and lazy bytes, stale key with
-same-size mutation rejected, changed-key rebuild, warm cancellation, revoked
-lease denial, old cancelled stream denial, replacement and oversized metadata.
-The original-book opt-in also checks a warm BinaryDocument on the unchanged
-original. No source bytes or image buffers are retained in the memo.
+Layer058 supersedes057's process-only memo: closing a book closes Kobalt in the
+normal Kobo workflow. Test a new process/library instance, not only a new document.
+`model.fb2-binary-index` launches a subprocess to require disk metadata reuse,
+and checks corruption, malformed envelope lengths/version/trailing bytes, empty
+resources/types, stale same-size source, changed-key replacement, cancellation,
+revocation, metadata budget and unwritable cache fallback. Fresh access still
+hashes every source byte and has its own lease/descriptor/decoded cache.
+`engine.fb2-engine` checks persistent binary hit on a second opening in addition
+to parsed-cache pages/cover/position and cancel-before-save coverage.
 
-[Candidate evidence and package](../reports/beta11-fb2-index-memo.md) records
-CI47440203511/runtimebd2c02bd/build100098. Device verification remains pending:
-open/close/reopen in one process, capture fb2-binary-index metadata_reused and
-elapsed_ms plus session total, verify model-cache hit, cover/position/TOC. Cold
-opening or process/library restart cannot reuse this process-local memo; remaining
-Publication inspections still scan the source. This is not a persistent cache
-format change or a substitute for source authorization.
+[Current candidate and evidence](../reports/beta11-fb2-persistent-index.md).
+Device check: original first opening creates sidecar; close Kobalt and relaunch,
+then inspect fb2-binary-index metadata_reused/elapsed_ms, parsed model-cache hit
+and session total. Confirm cover/exact position/TOC/images and cancellation. The
+readability probe now prepares binary access before ordinary resource transfer,
+so its cost is in the index diagnostic rather than old resource request_ms alone.
+No claim that remaining full Publication scans are removed.
