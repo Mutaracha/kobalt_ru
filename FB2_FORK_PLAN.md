@@ -27,15 +27,17 @@ SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный ups
 
 ## Новая задача: большая FB2 с изображениями
 
-**B11-LARGE-FB2 — in progress / native component implemented, CI pending.**
+**B11-LARGE-FB2 — in progress / native component and scoped CI verified, reader integration pending.**
 Host-прототип подтвердил501999 bytes структуры вместо203MiB XML и совпадение
 всех188 ресурсов. Теперь в020 реализован C++/Qt BinaryIndex: bounded scan,
 полная структура без binary interiors, ID/ranges/decoded hashes, отмена и
 fingerprint guard;060 подключает native test с generated66MiB input.
 [Реализация, ограничения и проверки](doc/reports/beta11-fb2-native-binary-index.md).
-Native/Qt5 CI и opt-in original-index прогон ожидаются;19 Python tests/export8 PASS.
+[CI47411763804](https://github.com/Mutaracha/kobalt_ru/actions/runs/47411763804),
+source41a3ff57: все4 jobs PASS, включая native66MiB/original203MiB index и
+Qt5 compile/package; локально19 beta11 +6 scripts tests/export8 PASS.
 Компонент **ещё не подключён к reader** и не исправляет открытие книги сам по себе.
-После CI — source-generation lifetime, bounded resource reuse/seek и #id resolver
+Следующий этап — source-generation lifetime, bounded resource reuse/seek и #id resolver
 до cover/layout; затем fresh/rebind, старый cache, page/pixel parity и device/RSS.
 Не увеличивать глобальные64/32MiB budgets и не менять prefix/three-turn/quiet.
 [Host-эксперимент](doc/reports/beta11-fb2-binary-separation.md),

@@ -1,5 +1,12 @@
 # FB2: отделить binary от структуры, не разрезая книгу на страницы
 
+## Продолжение: нативный компонент проверен
+
+[Этап1 C++/Qt](beta11-fb2-native-binary-index.md) реализован в020/060,
+CI47411763804 PASS на source41a3ff57: generated66MiB и оригинал203MiB,
+Qt5 compilation/package и scoped regressions. Это уже не только Python host
+proof, но reader/resolver/Render ещё не подключены и device-open не заявлен.
+
 ## Ответ на уточнение пользователя
 
 Для текущей книги уменьшение начального фрагмента не устраняет найденные

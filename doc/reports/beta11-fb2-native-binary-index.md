@@ -61,7 +61,16 @@ bytes; три разнесённых ID читаются повторно из s
 
 Локально19 beta11 Python tests PASS; полный экспорт8 слоёв с SHA checks PASS,
 новые source/test/CMake воспроизводятся побайтово. Локального Qt SDK нет.
-Native/Qt5 CI нового компонента: **pending** до результата workflow.
+Native/Qt5 CI нового компонента: **PASS**, source41a3ff57b6f7638fc8d895a0d17be6fd7f498b7a,
+[CI47411763804](https://github.com/Mutaracha/kobalt_ru/actions/runs/47411763804).
+Все4 jobs SUCCESS: audit50s, safety1m25s, Qt5 compile/package4m29s,
+Linux focused native5m48s. Это не full native suite и не device acceptance.
+Native index test прошёл generated66MiB fixture и явный original203MiB прогон;
+CI notice подтверждает501999 bytes структуры,188 ресурсов и sampled lazy reads.
+Все188 проверены/хешированы при bounded streaming build; на запрос повторно
+прочитаны3 разнесённых ID. Это base64 decode, не bitmap/image decode или Render.
+Никакие content assertions не отключены. Прежние промежуточные отказы ниже
+superseded этим результатом; новый docs-only commit не меняет проверенный код.
 
 ## Следующая связанная дельта
 
@@ -90,3 +99,13 @@ mismatch в opt-in test initializer list. Исправлен тип индекс
 count); importer compile не был причиной этого отказа. Test выделен в QtCore-only
 link для ранней проверки до renderer build, относится к integration lane120s,
 поскольку читает generated66MiB, а не к fast30s. Все content assertions сохранены.
+
+
+## Итог этапа1
+
+Нативный компонент и его scoped CI завершены. Компонент намеренно не выбран
+reader, поэтому установка созданного CI overlay **не исправит** открытие книги:
+не предлагать этот пакет как device handoff задачи B11-LARGE-FB2. Следующий этап
+остаётся source lifetime/reuse + binary resolver/точные dimensions, затем
+Render/page/pixel parity и memory/device на оригинале. Большой вход не превращён
+в обязательный fixture для каждого push; текущая проверка была явной opt-in.
