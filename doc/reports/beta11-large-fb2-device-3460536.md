@@ -85,7 +85,9 @@ source. Keep cancel/revocation permanent for binary streams; do not solve this
 by extending the lease indefinitely or skipping fingerprint validation. Add an
 explicit diagnostic rejection reason. Then assess authorized index reuse and
 remove redundant scans without accepting a changed source. No runtime fix is
-included in this review.
+included in this review. Follow-up layer056 and its native/Qt5 verification are
+recorded in [close checkpoint](beta11-fb2-close-checkpoint.md); device repeat
+remains pending.
 
 ## Memory and sleep: not the historical crash
 
