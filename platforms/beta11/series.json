@@ -64,7 +64,7 @@
       "id": "055-fb2-binary-reader",
       "path": "platforms/beta11/patches/055-fb2-binary-reader.patch",
       "status": "prepared",
-      "sha256": "f369fbe0ef2133816ef67345324f822eef2a8fde6760a7b412da5a60b176940f",
+      "sha256": "607e00b186aef0f42890786c81d968f20fca3c0fe75f9a0250a8cec8bf2da5e1",
       "scope": "Local raw FB2 streaming binary access, generation guards, bounded decoded cache, runtime #id resolver and reader/preview/cache tests. Original-book reader/RSS opt-in validation.",
       "validation": "integration candidate; native/Qt5 CI and device acceptance required"
     },

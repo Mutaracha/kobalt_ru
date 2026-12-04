@@ -38,9 +38,14 @@ Raw local recognition поднят до256MiB; EPUB и глобальные64/32
 mutation, fresh/rebind и parsed-cache/position reopen. Для исходного203MiB FB2
 добавлен opt-in **reader** open, sampled pages/cover/TOC и process peak RSS.
 Локально: SHA/export9 layers PASS, source/test/CMake byte parity PASS,
-19 beta11 +6 scripts tests PASS. **Новая C++ интеграция ещё не скомпилирована**;
-предыдущий CI не является доказательством её работоспособности.
-Следующий шаг — native/Qt5 CI с исходным FB2; устранить реальные failures,
+19 beta11 +6 scripts tests PASS. Первый integration CI47417455775 (e97ee1fe):
+Qt5 compile/package PASS; original reader open PASS (1727 pages,55 chapters,
+11455ms incl inspection, peak RSS73880KiB Linux). Общий native gate **FAIL**:
+page parity fixture — ранний cover probe запоминал missing image до resolver.
+Исправление подключает resolver внутри ParseDocument до probe; также отделены
+одноразовые cache keys ordinary/separated без engine cache-version bump.
+Добавлены generated66MiB cache-eviction/revocation tests. **Повторный CI pending**.
+Следующий шаг — повторный native/Qt5 CI с исходным FB2; устранить failures,
 затем device opening/pages/images/chapters/position/cancel и измерение памяти.
 [Описание интеграции и границы](doc/reports/beta11-fb2-reader-integration.md).
 Не менять prefix/three-turn/quiet и не заменять оригинальную книгу облегчённой.

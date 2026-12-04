@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       large_fb2:
-        description: 'Opt-in native binary-index test on original large FB2 (not reader-open acceptance)'
+        description: 'Opt-in original FB2 native index/reader/RSS checks (not device acceptance)'
         type: boolean
         required: false
         default: false

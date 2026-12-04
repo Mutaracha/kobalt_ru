@@ -25,13 +25,17 @@ an immutable snapshot/race-proof guarantee against concurrent writers**.
 
 Streams retain document access plus offsets, not independent decoded payloads.
 All share a16MiB decoded QCache. The cap does not bound bitmap/renderer/DOM RSS.
-The runtime-only DOM resolver attaches after parse/cache load and before cover
-callback/layout. Original href IDs and binary shells are preserved; bounded FB2
+The runtime-only DOM resolver is supplied to LVDocView::LoadDocument as a
+separate fourth argument (third remains EPUB-only). ParseDocument installs it
+before cold/warm cover probes; installing only after LoadDocument is too late
+because NodeImageProxy caches a missing cover as invalid. Original href IDs and binary shells are preserved; bounded FB2
 preview retains access even though its serialization omits binary shells. EPUB
-resolver behavior and cache versions are unchanged. Suspended-source rebind is
+resolver behavior and cache versions are unchanged. The disposable cache checksum
+adds an external-binary suffix so the separated reader cannot reuse an ordinary
+parsed DOM containing full base64 payloads; user data and settings are untouched. Suspended-source rebind is
 refused for a live separated EngineDocument; a fresh reader is required.
 
-## Checks added (native execution pending)
+## Checks added (repeat native execution pending)
 
 The existing fb2-engine test now compares ordinary/separated page count, excerpts,
 page images and cover pixels; exercises preview, end-relative seek and permanent
@@ -56,3 +60,21 @@ Qt/CMake/Docker are unavailable locally; no new native result yet.
 The last successful run47411763804 is **index-only**, not evidence for layer055.
 Next: new native/Qt5 CI, inspect original reader/RSS result, then target opening,
 images/chapters, saved position, cancellation/reopen and memory validation.
+
+## First integration CI and correction
+
+[CI47417455775](https://github.com/Mutaracha/kobalt_ru/actions/runs/47417455775),
+source e97ee1fe0d68d4e20ff0224d222607853a956a60:
+- audit/updater gates and Qt5 compile/package PASS;
+- native original reader probe PASS:1727 pages,55 chapters,1189ms inspection,
+  11455ms total, peak RSS73880KiB (about72.15MiB) on Linux;
+- the full native gate FAILS on the small fixture pagination comparison.
+  The early cover probe ran before resolver attachment and cached a missing
+  cover; the fix moves attachment inside ParseDocument, before cold/warm probes.
+  This explanation still needs the repeat parity test to confirm it.
+
+The original reader measurement predates that cover-cache correction and does
+not prove original-cover visual parity or target safety. Repeat CI includes the
+correction, cache-key isolation, an ordinary-cache rejection assertion and early
+QtCore tests reading all11 generated resources through the16MiB cache, rereading
+an evicted resource, mid-index cancellation and revoked-cache denial.
