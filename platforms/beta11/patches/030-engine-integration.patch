@@ -1885,7 +1885,7 @@ diff --git a/src/engine/blaze/adapter/reader_fb2.cpp b/src/engine/blaze/adapter/
 new file mode 100644
 --- /dev/null
 +++ b/src/engine/blaze/adapter/reader_fb2.cpp
-@@ -0,0 +1,428 @@
+@@ -0,0 +1,433 @@
 +#include "engine_document.h"
 +#include "reader_fb2.h"
 +#include "column_view.h"
@@ -2078,8 +2078,13 @@ new file mode 100644
 +                    auto *child = node->getChildNode(j);
 +                    if (child->isNodeName("p"))
 +                        target = child;
-+                    else if (child->isNodeName("title"))
-+                        target = child->findChildElement(LXML_NS_NONE, el_p, 0);
++                    else if (child->isNodeName("title")) {
++                        for (int k = 0; k < child->getChildCount() && !target; ++k) {
++                            auto *paragraph = child->getChildNode(k);
++                            if (paragraph->isNodeName("p"))
++                                target = paragraph;
++                        }
++                    }
 +                }
 +                if (!target)
 +                    break;
