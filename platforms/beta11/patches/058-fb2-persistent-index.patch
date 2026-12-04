@@ -394,7 +394,7 @@ index 3a1fd824..02675086 100644
      // A deferred image failure or changed user CSS requires a fresh
      // layout, even when the publication and appearance are unchanged.
 diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
-index f5cf9f82..7fc1e9ac 100644
+index f5cf9f82..349a5847 100644
 --- a/tests/model/fb2_binary_index.cpp
 +++ b/tests/model/fb2_binary_index.cpp
 @@ -4,6 +4,8 @@
@@ -427,7 +427,7 @@ index f5cf9f82..7fc1e9ac 100644
      QByteArray bytes = book(" YW<!--comment--><![CDATA[Jj]]>\n");
      QBuffer source(&bytes);
      require(source.open(QIODevice::ReadOnly), "open buffer");
-@@ -154,54 +170,97 @@ int main(int argc, char **argv)
+@@ -154,58 +170,120 @@ int main(int argc, char **argv)
      // Memo is immutable metadata, not a retained access generation. Full-byte
      // verification is mandatory even for a same-size source and matching key.
      {
@@ -533,7 +533,30 @@ index f5cf9f82..7fc1e9ac 100644
              require(doc && !doc->reusedIndex(), "oversized metadata persisted in memo");
          }
      }
-@@ -224,14 +283,17 @@ int main(int argc, char **argv)
+ 
++    {
++        // QDataStream distinguishes null and empty QByteArray. A valid omitted
++        // content-type / empty binary must round-trip without rebuilding forever.
++        QTemporaryDir root;
++        QTemporaryFile local;
++        auto input = book({}, "<binary id=\"empty\"/>");
++        input.replace(" content-type=\"image/png\"", "");
++        require(root.isValid() && local.open() && local.write(input) == input.size()
++                    && local.flush(), "empty metadata fixture");
++        const auto key = fingerprint(local);
++        const auto cacheFile = root.filePath("last.idx");
++        for (int i = 0; i < 2; ++i) {
++            const auto doc = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
++                std::make_shared<SourceLease>(), {}, cacheFile);
++            require(doc && doc->reusedIndex() == (i != 0) && doc->size("empty") == 0,
++                    "empty resource/type metadata did not persist");
++        }
++    }
++
+     // Explicit opt-in only: the original is not required for normal CI.
+     const auto original = qgetenv("KOBALT_LARGE_FB2");
+     if (!original.isEmpty()) {
+@@ -224,14 +302,17 @@ int main(int argc, char **argv)
              require(!data.isEmpty() && index.error() == Index::Error::None, "original lazy binary");
          }
          const auto key = fingerprint(file);

@@ -88,7 +88,7 @@
       "id": "058-fb2-persistent-index",
       "path": "platforms/beta11/patches/058-fb2-persistent-index.patch",
       "status": "prepared",
-      "sha256": "4b78630edce4bf51e3ae3b4795b130b3ffa4b67482d68014a482155ab5c6a0ae",
+      "sha256": "70860aa6600744b33f8b8685215b4d46bd7117526e17f6a7209f3babd82062a9",
       "scope": "Bounded atomic disk binary metadata cache with fresh full-file SHA verification across process restarts; corruption fallback, independent leases, batched decoder output. Supersedes process-local057 memo.",
       "validation": "native/Qt5 CI pending; device timing required"
     },
