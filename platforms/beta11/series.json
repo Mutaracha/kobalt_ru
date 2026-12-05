@@ -93,6 +93,14 @@
       "validation": "native/Qt5 CI pending; device timing required"
     },
     {
+      "id": "059-fb2-preload-inspection",
+      "path": "platforms/beta11/patches/059-fb2-preload-inspection.patch",
+      "status": "prepared",
+      "sha256": "b335ba00a0ce406f40fe580d3820a83a54563b09f8e582b5316eefaef6d4f81b",
+      "scope": "Forward worker inspection fingerprint to keyless preload resource access; reject stale endpoint keys, retain full source verification. Detailed binary rejection and actual session preload-factory regression.",
+      "validation": "native/Qt5 CI pending; device preload follow-up required"
+    },
+    {
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",

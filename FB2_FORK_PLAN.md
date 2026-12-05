@@ -74,9 +74,16 @@ Disk reuse подтверждён; успешная пара в одном start
 новый OS process между ними). Ещё два background preload ready=false с index
 elapsed0ms/generic readable error и одно cancelled opening; причина мгновенного
 отказа пока не установлена. [Разбор](doc/reports/beta11-fb2-device-f17c339.md).
-Следующий шаг: source trace + regression реального preload и диагностика guard;
-затем общий authorized source-generation contract для удаления лишних full
-Publication/hash проходов (~11s preparation +11s worker inspect +11s index verify).
+in progress:059 исправляет подтверждённый source defect preload: keyless
+localResourceFactory не получал уже вычисленный OpeningJob fingerprint.
+Добавлен optional inspection bind до readability/binary probe; чужой endpoint key
+отклоняется, full-byte verify/lease guards остаются. Реальный ReaderSession test
+cold/warm через preload factory + normal endpoint; диагностика точного reject.
+Локально apply +19/6 PASS, native/Qt5 CI pending; device preload pending.
+[Контракт и проверки](doc/reports/beta11-fb2-preload-inspection.md).
+Следующий шаг: CI и device preload ready=true, затем общий authorized
+source-generation contract для удаления лишних full Publication/hash проходов
+(~11s preparation +11s worker inspect +11s index verify). Scans пока не удалены.
 057 не считать подходящим device fix. Общая задача пока не done.
 Остальные картинки/TOC navigation/exact saved position/cancel — ещё не приняты.
 Старые unrelated crashes рассмотрены [отдельно](doc/reports/beta11-separate-crashes-3460536.md);

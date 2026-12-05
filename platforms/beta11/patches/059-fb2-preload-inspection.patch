@@ -1,0 +1,270 @@
+diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
+index 19a4377c..ed393232 100644
+--- a/src/publication/fb2_binary_document.cpp
++++ b/src/publication/fb2_binary_document.cpp
+@@ -29,27 +29,38 @@ QVector<qint64> BinaryDocument::identity() const
+ }
+ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64 size,
+         const QByteArray &fingerprint, std::shared_ptr<SourceLease> lease,
+-        const BinaryIndex::Cancelled &cancelled, const QString &cacheFile)
++        const BinaryIndex::Cancelled &cancelled, const QString &cacheFile, QString *rejection)
+ {
+-    if (!lease || lease->revoked() || (cancelled && cancelled())) return {};
++    if (rejection) rejection->clear();
++    const auto reject = [rejection](const QString &reason) -> std::shared_ptr<BinaryDocument> {
++        if (rejection) *rejection = reason;
++        return {};
++    };
++    if (!lease || lease->revoked()) return reject(QStringLiteral("lease-ended-or-missing"));
++    if (cancelled && cancelled()) return reject(QStringLiteral("cancelled-before-open"));
++    if (fingerprint.size() != 64) return reject(QStringLiteral("missing-inspection-fingerprint"));
+     auto result = std::make_shared<BinaryDocument>();
+     result->path_ = path;
+     result->lease_ = std::move(lease);
+     result->file_.setFileName(path);
+-    if (!result->file_.open(QIODevice::ReadOnly) || result->file_.size() != size) return {};
++    if (!result->file_.open(QIODevice::ReadOnly)) return reject(QStringLiteral("file-open"));
++    if (result->file_.size() != size) return reject(QStringLiteral("source-size"));
+     result->identity_ = result->identity();
+-    if (result->identity_.isEmpty()) return {};
++    if (result->identity_.isEmpty()) return reject(QStringLiteral("source-identity"));
+     const auto stopped = [&] { return result->lease_->revoked() || (cancelled && cancelled()); };
+     // The cache is disposable metadata, not an authorization grant. A cache
+     // hit still hashes all bytes of this fresh descriptor under the new lease.
+     result->reusedIndex_ = result->index_.loadCache(cacheFile, fingerprint, size);
+     if (!(result->reusedIndex_ ? result->index_.matchesSource(result->file_, stopped)
+-            : result->index_.build(result->file_, fingerprint, stopped))
+-        || stopped() || !result->valid()) return {};
++            : result->index_.build(result->file_, fingerprint, stopped)))
++        return reject((result->reusedIndex_ ? QStringLiteral("cache-source-verification-")
++                                           : QStringLiteral("index-build-"))
++                      + QString::number(int(result->index_.error())));
++    if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-index"));
+     // Corrupt/missing cache rebuilds from the source; inability to write it is
+     // not a reading failure. A fingerprint mismatch during verification is.
+     if (!result->reusedIndex_ && !cacheFile.isEmpty()) result->index_.saveCache(cacheFile);
+-    if (stopped() || !result->valid()) return {};
++    if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-cache-write"));
+     return result;
+ }
+ bool BinaryDocument::canCheckpoint()
+diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
+index 0d1cff7b..155ddae0 100644
+--- a/src/publication/fb2_binary_document.h
++++ b/src/publication/fb2_binary_document.h
+@@ -13,7 +13,7 @@ class BinaryDocument
+ {
+ public:
+     static std::shared_ptr<BinaryDocument> open(const QString &path, qint64 size,
+-            const QByteArray &fingerprint, std::shared_ptr<SourceLease> lease, const BinaryIndex::Cancelled &cancelled = {}, const QString &cacheFile = {});
++            const QByteArray &fingerprint, std::shared_ptr<SourceLease> lease, const BinaryIndex::Cancelled &cancelled = {}, const QString &cacheFile = {}, QString *rejection = nullptr);
+     bool valid();
+     bool reusedIndex() const { return reusedIndex_; }
+     // Metadata-only checkpoint eligibility, never read authorization. Normal
+diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
+index 026c112d..f02aad2e 100644
+--- a/src/publication/local_resources.cpp
++++ b/src/publication/local_resources.cpp
+@@ -25,11 +25,12 @@ public:
+         if (!binary) {
+             QElapsedTimer timer;
+             timer.start();
++            QString rejection;
+             binary = fb2::BinaryDocument::open(path,
+-                sizes.value(QString::fromLatin1(Publication::singleFb2ResourceName)), fingerprint, lease, cancelled, cacheFile);
++                sizes.value(QString::fromLatin1(Publication::singleFb2ResourceName)), fingerprint, lease, cancelled, cacheFile, &rejection);
+             diagnostic("fb2-binary-index", {{"success", bool(binary)},
+                 {"metadata_reused", binary && binary->reusedIndex()},
+-                {"elapsed_ms", double(timer.elapsed())}});
++                {"elapsed_ms", double(timer.elapsed())}, {"rejection", rejection}});
+         }
+         if (!binary || !binary->valid()) {
+             if (error) *error = strings::get("error.a_book_resource_changed_during_reading");
+@@ -236,7 +237,15 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
+                 sizes.keys(),
+                 ResourceCache::Access{ std::move(load), [access] { return access->cancelled(); },
+                                        [access] { return access->statistics(); },
+-                                       std::move(probe), std::move(binary) });
++                                       std::move(probe), std::move(binary),
++                                       [access](const QByteArray &inspected) {
++                                           if (!access->separateBinary) return true;
++                                           if (access->cancelled() || inspected.size() != 64
++                                               || (!access->fingerprint.isEmpty() && access->fingerprint != inspected))
++                                               return false;
++                                           access->fingerprint = inspected;
++                                           return true;
++                                       } });
+     };
+ }
+ 
+diff --git a/src/publication/resource_cache.cpp b/src/publication/resource_cache.cpp
+index 81e11d91..42c4b517 100644
+--- a/src/publication/resource_cache.cpp
++++ b/src/publication/resource_cache.cpp
+@@ -25,6 +25,7 @@ ResourceCache::ResourceCache(QStringList names, Access access)
+       transferStatistics_(std::move(access.statistics)),
+       imageProbe_(std::move(access.imageProbe)),
+       binaryDocument_(std::move(access.binaryDocument)),
++      inspectedFingerprint_(std::move(access.inspectedFingerprint)),
+       cancelled_(std::move(access.cancelled))
+ {
+ }
+@@ -41,7 +42,7 @@ bool ResourceCache::contains(const QString &name) const
+ std::shared_ptr<ResourceCache> ResourceCache::fresh() const
+ {
+     auto result = std::make_shared<ResourceCache>(
+-            names_, Access{ loader_, cancelled_, transferStatistics_, imageProbe_, binaryDocument_ });
++            names_, Access{ loader_, cancelled_, transferStatistics_, imageProbe_, binaryDocument_, inspectedFingerprint_ });
+     result->fingerprints_ = fingerprints_;
+     return result;
+ }
+@@ -64,6 +65,7 @@ bool ResourceCache::rebind(const ResourceCache &fresh)
+     transferStatistics_ = fresh.transferStatistics_;
+     imageProbe_ = fresh.imageProbe_;
+     binaryDocument_ = fresh.binaryDocument_;
++    inspectedFingerprint_ = fresh.inspectedFingerprint_;
+     error_.clear();
+     failure_ = Failure::None;
+     loadNs_ = 0;
+@@ -72,6 +74,17 @@ bool ResourceCache::rebind(const ResourceCache &fresh)
+     return true;
+ }
+ 
++bool ResourceCache::bindInspectedFingerprint(const QByteArray &fingerprint)
++{
++    if ((cancelled_ && cancelled_())
++        || (inspectedFingerprint_ && !inspectedFingerprint_(fingerprint))) {
++        failure_ = (cancelled_ && cancelled_()) ? Failure::Cancelled : Failure::Changed;
++        error_ = strings::get("error.a_book_resource_changed_during_reading");
++        return false;
++    }
++    return true;
++}
++
+ std::shared_ptr<fb2::BinaryDocument> ResourceCache::binaryDocument(const std::function<bool()> &cancelled, const QString &cacheFile)
+ {
+     if (!binaryDocument_) return {};
+diff --git a/src/publication/resource_cache.h b/src/publication/resource_cache.h
+index 39b32dd9..1ef2c1d5 100644
+--- a/src/publication/resource_cache.h
++++ b/src/publication/resource_cache.h
+@@ -36,6 +36,7 @@ public:
+         Statistics statistics;
+         ImageProbe imageProbe;
+         BinaryAccess binaryDocument = {};
++        std::function<bool(const QByteArray &)> inspectedFingerprint = {};
+     };
+ 
+     ResourceCache(QStringList names, Access access);
+@@ -48,6 +49,9 @@ public:
+     ResourceCache(QStringList names, Loader loader, std::shared_ptr<std::atomic_bool> cancelled,
+                   Statistics transferStatistics = {}, ImageProbe imageProbe = {});
+     std::shared_ptr<fb2::BinaryDocument> binaryDocument(const std::function<bool()> &cancelled = {}, const QString &cacheFile = {});
++    // Worker inspection supplies a content key, not an authorization grant.
++    // Local binary access still verifies all source bytes under its own lease.
++    bool bindInspectedFingerprint(const QByteArray &fingerprint);
+     QSize deferredImageSize(const QString &name);
+     bool imageReady(const QString &name);
+     bool loadNextImage();
+@@ -95,6 +99,7 @@ private:
+     Statistics transferStatistics_;
+     ImageProbe imageProbe_;
+     BinaryAccess binaryDocument_;
++    std::function<bool(const QByteArray &)> inspectedFingerprint_;
+     QMap<QString, QSize> imageSizes_;
+     QSet<QString> readyImages_;
+     QStringList pendingImages_;
+diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
+index 02675086..2174ebb8 100644
+--- a/src/reading/opening_job.cpp
++++ b/src/reading/opening_job.cpp
+@@ -104,6 +104,12 @@ void bindResources(OpeningJob &job, OpeningState &state)
+     if (!state.resources)
+         state.outcome = OpeningResult::failed(OpeningFailureKind::HostUnavailable,
+                                               strings::key("error.cannot_read_the_publication"));
++    if (state.resources && !state.resources->bindInspectedFingerprint(state.digest)) {
++        state.outcome = job.cancelled() ? job.interrupted() : OpeningResult::failed(
++            OpeningFailureKind::Io, "opening.resource-generation-mismatch");
++        diagnostic("resource-inspection-rejected", {{"reason", "generation-mismatch-or-cancelled"}});
++        return;
++    }
+     // The readability probe below may prepare the separated binary source
+     // before EngineDocument sees it. Supply its disk-cache path first; otherwise
+     // that probe would rebuild the index without the persistent cache.
+diff --git a/tests/model/fb2_cache_session.cpp b/tests/model/fb2_cache_session.cpp
+index 66dc1cc0..feb89d59 100644
+--- a/tests/model/fb2_cache_session.cpp
++++ b/tests/model/fb2_cache_session.cpp
+@@ -70,7 +70,7 @@ void drain()
+     waitUntil([&] { return done; });
+ }
+ QJsonObject cycle(const QString &path, const QString &cache, QJsonObject saved, bool expectHit,
+-                  QJsonObject *observed = nullptr, QSize size = {600, 800})
++                  QJsonObject *observed = nullptr, QSize size = {600, 800}, bool preloadFactory = false)
+ {
+     QJsonObject state;
+     {
+@@ -88,9 +88,15 @@ QJsonObject cycle(const QString &path, const QString &cache, QJsonObject saved,
+         if (!settingsPath.isEmpty())
+             request.temporaryAppearance = readJson(settingsPath);
+         request.lease = lease;
+-        auto endpoint = native::openLocalPublication(path);
+-        require(bool(endpoint), "Cannot authorize session source");
+-        request.resources = endpoint->resources(lease);
++        if (preloadFactory) {
++            // ReaderCoordinator::startPreload has no endpoint inspection key:
++            // OpeningJob must forward its own freshly inspected generation.
++            request.resources = localResourceFactory(path, lease);
++        } else {
++            auto endpoint = native::openLocalPublication(path);
++            require(bool(endpoint), "Cannot authorize session source");
++            request.resources = endpoint->resources(lease);
++        }
+         request.documentCachePath = cache;
+         request.positions = {
+             [](const Engine &, const QString &anchor, QString *) { return anchor; },
+@@ -386,9 +392,11 @@ int main(int argc, char **argv)
+         require(QDir(cache).removeRecursively(), "clear separated test cache");
+         const auto previous = qgetenv("KOBALT_FB2_BINARY");
+         qputenv("KOBALT_FB2_BINARY", "1");
+-        saved = cycle(path, cache, {}, false);
++        saved = cycle(path, cache, {}, false, nullptr, {600, 800}, true);
+         require(!QDir(cache).entryList({"*.cr3"}, QDir::Files).isEmpty(),
+-                "cancel-before-save lost separated session cache");
++                "cancel-before-save lost separated preload session cache");
++        require(QFile::exists(cache + ".fb2-index"), "preload did not create persistent index");
++        saved = cycle(path, cache, saved, true, nullptr, {600, 800}, true);
+         cycle(path, cache, saved, true);
+         if (previous.isNull()) qunsetenv("KOBALT_FB2_BINARY");
+         else qputenv("KOBALT_FB2_BINARY", previous);
+diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
+index b7bb3017..97c3d702 100644
+--- a/tests/model/fb2_engine.cpp
++++ b/tests/model/fb2_engine.cpp
+@@ -732,6 +732,26 @@ void separatedGenerationAndCache()
+                                      [] { return true; }), "Cancelled index was published");
+     auto binary = fb2::BinaryDocument::open(path, bytes.size(), publication.fingerprint(), lease);
+     require(bool(binary), "Cannot open generation fixture");
++    {
++        const auto previous = qgetenv("KOBALT_FB2_BINARY");
++        qputenv("KOBALT_FB2_BINARY", "1");
++        auto local = localResourceFactory(path, lease)(publication.sizes(), {}, std::make_shared<std::atomic_bool>(false));
++        require(local->bindInspectedFingerprint(publication.fingerprint()), "preload inspection bind failed");
++        require(bool(local->fresh()->binaryDocument()), "fresh resources lost inspection binding");
++        auto stale = localResourceFactory(path, lease, QByteArray(64, '0'))(
++            publication.sizes(), {}, std::make_shared<std::atomic_bool>(false));
++        require(!stale->bindInspectedFingerprint(publication.fingerprint()) && !stale->error().isEmpty(),
++                "inspection silently replaced stale endpoint fingerprint");
++        auto ended = std::make_shared<SourceLease>();
++        auto revoked = localResourceFactory(path, ended)(publication.sizes(), {}, std::make_shared<std::atomic_bool>(false));
++        ended->revoke();
++        require(!revoked->bindInspectedFingerprint(publication.fingerprint()), "revoked source accepted inspection");
++        QString rejection;
++        require(!fb2::BinaryDocument::open(path, bytes.size(), {}, lease, {}, {}, &rejection)
++                    && rejection == "missing-inspection-fingerprint", "missing-key rejection was not diagnosed");
++        if (previous.isNull()) qunsetenv("KOBALT_FB2_BINARY");
++        else qputenv("KOBALT_FB2_BINARY", previous);
++    }
+     const auto id = binary->ids().first();
+     char first = 0;
+     require(binary->read(id, 0, &first, 1) == 1, "Cannot prime generation cache");
