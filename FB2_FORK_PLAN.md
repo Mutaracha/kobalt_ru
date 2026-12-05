@@ -164,8 +164,15 @@ Scoped CI47556562943 (run110, 57c7925) все4 PASS — первая ревиз�
 падала на Linux нулевым сплитом 4MiB-теста (truncation fix выше). Overlay
 reader-library6977841B + candidate48467717B из run110, device unverified.
 [Handoff и чеклист](doc/reports/beta11-run110-device-handoff.md).
-Следующий шаг: device замер split (I/O vs CPU) и acceptance checklist со
-smoke малых книг на сборке run110.
+Device итог (лог 3389637): сплит ненулевой — read 325–1028мс (прогрев кэша),
+hash ~10.9–11.3с стабильно, сумма ниже directory на 27–40мс (внетаймерный
+head/identity/hex по прогнозу). Вердикт: CPU-bound ~97%, цель — SHA-путь.
+Preload ready=true/13616мс на 059e-рантайме (pending 059b-preload закрыт на
+новом рантайме); BINIDX skipped x3, регрессий нет; варнинги только
+Nickel-семейства. Smoke малых книг в логе нет — остаётся открыт.
+[Разбор](doc/reports/beta11-fb2-device-57c7925.md).
+Следующий шаг: решить слой по CPU-вердикту (SHA-путь vs latency hiding) +
+добрать smoke малых книг; turns/TOC/cancel открыты.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
