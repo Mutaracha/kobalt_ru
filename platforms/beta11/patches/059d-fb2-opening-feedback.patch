@@ -1,0 +1,352 @@
+diff --git a/assets/en.strings b/assets/en.strings
+index fd054c5..2d2e2f9 100644
+--- a/assets/en.strings
++++ b/assets/en.strings
+@@ -702,6 +702,7 @@
+ "opening.preparing" = "Preparing your book";
+ "opening.reopening" = "Reopening your book";
+ "opening.may_take_a_while" = "This may take a while";
++"opening.verifying" = "Verifying your book";
+ "closing.failed" = "Couldn't save your progress";
+ "closing.failed_detail" = "Your progress couldn’t be saved, so the book is still open. Please try again. If this keeps happening, back up your data.";
+ "closing.timeout" = "Saving is taking longer than usual";
+diff --git a/assets/ru.strings b/assets/ru.strings
+index 5a5b30e..ae2a29e 100644
+--- a/assets/ru.strings
++++ b/assets/ru.strings
+@@ -1057,6 +1057,7 @@
+ "opening.storage_failed" = "Сохранённые данные недоступны";
+ "opening.storage_failed_detail" = "Не удалось прочитать данные или перенести их в резервную копию. Возможна неисправность накопителя. Исправьте файловую систему или сбросьте устройство. Kobalt закроется.";
+ "opening.try_native" = "Попробовать встроенный ридер";
++"opening.verifying" = "Проверка книги";
+ "reader.align_left" = "По левому краю";
+ "reader.alignment" = "Выравнивание";
+ "reader.already_default_font" = "%1 уже является вашим шрифтом по умолчанию.";
+diff --git a/platforms/kobo/common/reader_coordinator.cpp b/platforms/kobo/common/reader_coordinator.cpp
+index ebda9bf..75f97dc 100644
+--- a/platforms/kobo/common/reader_coordinator.cpp
++++ b/platforms/kobo/common/reader_coordinator.cpp
+@@ -678,6 +678,7 @@ void ReaderCoordinator::prepareOpeningControls()
+     run.openingStage = OpeningStage::Content;
+     run.openingPercent = -1;
+     run.progressPainted = -1000;
++    run.openingCaption = false;
+     updateOpening(OpeningStage::Content, 0);
+     const auto epoch = generation;
+     step("controls");
+@@ -818,6 +819,11 @@ void ReaderCoordinator::updateOpening(kobalt::OpeningStage stage, int percent)
+ {
+     if (!run.loading || int(stage) < int(run.openingStage))
+         return;
++    if (stage == kobalt::OpeningStage::Content && !run.openingCaption) {
++        // Name the check exactly once; later stages keep the preparing hint.
++        run.openingCaption = true;
++        run.loading->setStageText(strings::get("opening.verifying"));
++    }
+     percent = qBound(0, percent, 100);
+     const bool changedStage = stage != run.openingStage;
+     if (!changedStage && percent <= run.openingPercent)
+diff --git a/platforms/kobo/common/reader_coordinator.h b/platforms/kobo/common/reader_coordinator.h
+index 1640df5..17333c0 100644
+--- a/platforms/kobo/common/reader_coordinator.h
++++ b/platforms/kobo/common/reader_coordinator.h
+@@ -136,6 +136,7 @@ private:
+         kobalt::OpeningStage openingStage = kobalt::OpeningStage::Content;
+         int openingPercent = -1;
+         qint64 progressPainted = -1000;
++        bool openingCaption = false;
+     } run;
+ 
+     // A cancelled opening can retain its reader and failed checkpoint until unlock.
+diff --git a/src/app/reader/views/opening.cpp b/src/app/reader/views/opening.cpp
+index 82705a5..0320d21 100644
+--- a/src/app/reader/views/opening.cpp
++++ b/src/app/reader/views/opening.cpp
+@@ -376,6 +376,16 @@ public:
+             hint->setText(QLocale().toUpper(strings::get("opening.reopening")));
+     }
+ 
++    void setStageText(const QString &text)
++    {
++        // The slow-open reassurance and the fallback keep their own text;
++        // repeating the same stage caption must not repaint e-ink.
++        if (!hint || fallback || delayed || text.isEmpty() || text == stageText)
++            return;
++        stageText = text;
++        hint->setText(QLocale().toUpper(text));
++    }
++
+     void refreshFonts()
+     {
+         setFont(ui::interfaceFont());
+@@ -628,6 +638,7 @@ private:
+     QLabel *brand = nullptr;
+     QLabel *label = nullptr;
+     QLabel *hint = nullptr;
++    QString stageText;
+     OpeningRedirect *redirect = nullptr;
+     ui::ChoiceModal *failureDialog = nullptr;
+     bool storageFailure = false;
+@@ -708,6 +719,12 @@ public:
+             dialog->setReopening();
+     }
+ 
++    void setStageText(const QString &text) override
++    {
++        if (dialog)
++            dialog->setStageText(text);
++    }
++
+     void prepareControls(const QJsonObject &preferences) override
+     {
+         if (dialog)
+diff --git a/src/app/reader_interface.h b/src/app/reader_interface.h
+index df071cf..18eefed 100644
+--- a/src/app/reader_interface.h
++++ b/src/app/reader_interface.h
+@@ -18,6 +18,7 @@ public:
+     virtual QDialog *window() const = 0;
+     virtual void setProgress(int percent) = 0;
+     virtual void setReopening() = 0;
++    virtual void setStageText(const QString &text) = 0;
+     virtual void setCover(QImage cover) = 0;
+     // Decode an existing host cover without waiting for publication opening.
+     virtual void loadCover(const QString &path) = 0;
+diff --git a/src/publication/publication.cpp b/src/publication/publication.cpp
+index 3b5c595..59b7dfd 100644
+--- a/src/publication/publication.cpp
++++ b/src/publication/publication.cpp
+@@ -328,7 +328,8 @@ bool supportedFontMetadata(QIODevice &source, const QMap<QString, qint64> &sizes
+ }
+ } // namespace
+ 
+-bool Publication::inspect(const QByteArray &source, QString *error, OpeningResult *result)
++bool Publication::inspect(const QByteArray &source, QString *error, OpeningResult *result,
++                           const InspectionProgress &progress)
+ {
+     if (result)
+         *result = {};
+@@ -340,10 +341,11 @@ bool Publication::inspect(const QByteArray &source, QString *error, OpeningResul
+     QBuffer buffer;
+     buffer.setData(source);
+     buffer.open(QIODevice::ReadOnly);
+-    return inspect(buffer, error, result);
++    return inspect(buffer, error, result, progress);
+ }
+ 
+-bool Publication::inspect(QIODevice &source, QString *error, OpeningResult *result)
++bool Publication::inspect(QIODevice &source, QString *error, OpeningResult *result,
++                           const InspectionProgress &progress)
+ {
+     if (result)
+         *result = {};
+@@ -354,6 +356,8 @@ bool Publication::inspect(QIODevice &source, QString *error, OpeningResult *resu
+     directory_.clear();
+     fingerprint_.clear();
+     inspectedIdentity_.clear();
++    inspectedReadMs_ = 0;
++    inspectedHashMs_ = 0;
+     received_ = 0;
+     protected_ = false;
+     zip64_ = false;
+@@ -362,7 +366,7 @@ bool Publication::inspect(QIODevice &source, QString *error, OpeningResult *resu
+     if (source.isSequential() || length < 22)
+         return inspectionFailure(error, result, OpeningFailureKind::Unsupported,
+                                  strings::key("error.unsupported_publication_size"));
+-    const auto singleFile = inspectFb2(source, length, error, result);
++    const auto singleFile = inspectFb2(source, length, error, result, progress);
+     if (singleFile != Fb2Inspection::NotMatched)
+         return singleFile == Fb2Inspection::Accepted;
+     zip::Directory contents;
+diff --git a/src/publication/publication.h b/src/publication/publication.h
+index 91c1675..dd1fce8 100644
+--- a/src/publication/publication.h
++++ b/src/publication/publication.h
+@@ -6,8 +6,11 @@
+ #include <QIODevice>
+ #include <QMap>
+ #include <QSet>
++#include <functional>
+ 
+ namespace kobalt {
++// Percent callback for the single-file FB2 full-content hash, 0 to 100.
++using InspectionProgress = std::function<void(int)>;
+ // Lists archive members and checks decoded obfuscated fonts with FreeType.
+ // Other payloads come from the selected resource adapter.
+ class Publication
+@@ -18,8 +21,10 @@ public:
+     bool zip64() const { return zip64_; }
+     bool protectedBook() const { return protected_; }
+ 
+-    bool inspect(const QByteArray &source, QString *error, OpeningResult *result = nullptr);
+-    bool inspect(QIODevice &source, QString *error, OpeningResult *result = nullptr);
++    bool inspect(const QByteArray &source, QString *error, OpeningResult *result = nullptr,
++                 const InspectionProgress &progress = {});
++    bool inspect(QIODevice &source, QString *error, OpeningResult *result = nullptr,
++                 const InspectionProgress &progress = {});
+ 
+     const QMap<QString, qint64> &sizes() const { return sizes_; }
+ 
+@@ -40,6 +45,13 @@ public:
+     // without the fingerprint above.
+     const QVector<qint64> &inspectedIdentity() const { return inspectedIdentity_; }
+ 
++    // Read/hash split of the single-file FB2 full-content hash above, in
++    // milliseconds; zero when the last inspection was not an accepted raw
++    // file. Diagnostics only: which side dominates decides whether a slow
++    // open wants less reading or a faster hash.
++    qint64 inspectedReadMs() const { return inspectedReadMs_; }
++    qint64 inspectedHashMs() const { return inspectedHashMs_; }
++
+     bool append(const QString &name, const QByteArray &data, QString *error);
+     QByteArray finish(QString *error);
+     static constexpr int maxBytes = 64 * 1024 * 1024;
+@@ -51,7 +63,8 @@ public:
+ 
+ private:
+     enum class Fb2Inspection { NotMatched, Accepted, Failed };
+-    Fb2Inspection inspectFb2(QIODevice &source, qint64 length, QString *error, OpeningResult *result);
++    Fb2Inspection inspectFb2(QIODevice &source, qint64 length, QString *error,
++                             OpeningResult *result, const InspectionProgress &progress);
+     PublicationFormat format_ = PublicationFormat::Epub;
+     bool protected_ = false, zip64_ = false;
+     QStringList names_;
+@@ -59,6 +72,7 @@ private:
+     QSet<QString> skippedFonts_;
+     QByteArray archive_, directory_, fingerprint_;
+     QVector<qint64> inspectedIdentity_;
++    qint64 inspectedReadMs_ = 0, inspectedHashMs_ = 0;
+     int received_ = 0;
+ };
+ } // namespace kobalt
+diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
+index 32ffebc..4cefac1 100644
+--- a/src/publication/publication_fb2.cpp
++++ b/src/publication/publication_fb2.cpp
+@@ -2,13 +2,15 @@
+ #include "fb2.h"
+ #include "fb2_binary_document.h"
+ #include "support/strings.h"
++#include <QElapsedTimer>
+ #include <QFile>
+ #include <QCryptographicHash>
+ #include <QtEndian>
+ 
+ namespace kobalt {
+ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 length, QString *error,
+-                                                   OpeningResult *result)
++                                                   OpeningResult *result,
++                                                   const InspectionProgress &progress)
+ {
+     const auto fail = [error, result](const char *reason) {
+         if (result)
+@@ -49,12 +51,31 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+             append32(sizePrefix, quint32(length));
+             append32(sizePrefix, quint32(quint64(length) >> 32));
+             hash.addData(sizePrefix);
++            // Time the read and the hash separately: the split tells a slow
++            // open apart without changing the bytes it verifies. Report the
++            // fraction hashed so the loader moves during a long file.
++            QElapsedTimer tick;
++            tick.start();
++            qint64 readNs = 0, hashNs = 0, hashed = 0;
++            int previousPercent = -1;
+             while (!source.atEnd()) {
+                 const auto chunk = source.read(64 * 1024);
++                readNs += tick.restart();
+                 if (chunk.isEmpty())
+                     return fail(strings::key("error.incomplete_publication_directory"));
+                 hash.addData(chunk);
++                hashNs += tick.restart();
++                hashed += chunk.size();
++                if (progress) {
++                    const int percent = int(hashed * 100 / length);
++                    if (percent != previousPercent) {
++                        progress(percent);
++                        previousPercent = percent;
++                    }
++                }
+             }
++            inspectedReadMs_ = readNs / 1000000;
++            inspectedHashMs_ = hashNs / 1000000;
+             fingerprint_ = hash.result().toHex();
+             const auto after = backing
+                     ? fb2::fileIdentity(*backing, backing->fileName())
+diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
+index 16944a6..a4f56de 100644
+--- a/src/reading/opening_job.cpp
++++ b/src/reading/opening_job.cpp
+@@ -177,9 +177,9 @@ void inspectSource(OpeningJob &job, OpeningState &state)
+     else if (!file.open(QIODevice::ReadOnly))
+         state.outcome = OpeningResult::failed(OpeningFailureKind::Io,
+                                               strings::key("error.cannot_read_the_publication"));
+-    else if (!state.publication.inspect(
+-                     file, nullptr,
+-                     &state.outcome)) { /* The inspector supplies the typed failure. */
++    else if (!state.publication.inspect(file, nullptr, &state.outcome, [&](int percent) {
++                     job.report(OpeningStage::Content, percent);
++                 })) { /* The inspector supplies the typed failure. */
+     } else if (!file.seek(0))
+         state.outcome = OpeningResult::failed(OpeningFailureKind::Io,
+                                               strings::key("error.cannot_read_the_publication"));
+@@ -344,6 +344,8 @@ void logOpeningPhases(const OpeningJob &job, const OpeningState &state)
+     const auto &outcome = state.outcome;
+     diagnostic("opening-phases",
+                { { "directory_ms", double(state.directoryMs) },
++                 { "directory_read_ms", double(state.publication.inspectedReadMs()) },
++                 { "directory_hash_ms", double(state.publication.inspectedHashMs()) },
+                  { "hash_ms", double(state.hashMs) },
+                  { "model_load_ms", double(state.modelMs) },
+                  { "retained_book_hit", state.retainedHit },
+diff --git a/tests/desktop.cpp b/tests/desktop.cpp
+index 6e718f7..c4a0233 100644
+--- a/tests/desktop.cpp
++++ b/tests/desktop.cpp
+@@ -23265,6 +23265,12 @@ private slots:
+         baseline->window()->raise();
+         QVERIFY(baseline->window()->findChild<QLabel *>("openingBrand")->isVisible());
+         QVERIFY(capture(fixture, name + "-loading-no-cover", baseline->window()));
++        baseline->setStageText(strings::get("opening.verifying"));
++        QCOMPARE(baseline->window()->findChild<QLabel *>("openingHint")->text(),
++                 QLocale().toUpper(strings::get("opening.verifying")));
++        baseline->setStageText({});
++        QCOMPARE(baseline->window()->findChild<QLabel *>("openingHint")->text(),
++                 QLocale().toUpper(strings::get("opening.verifying")));
+         baseline.reset();
+         auto logo = createOpeningSurface(reader, dark, desktop::readerHostServices().presentation);
+         logo->window()->setGeometry(reader->rect());
+diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
+index 2e53de3..a1b2459 100644
+--- a/tests/model/local_resources.cpp
++++ b/tests/model/local_resources.cpp
+@@ -9,6 +9,7 @@
+ #include <QCoreApplication>
+ #include <QFile>
+ #include <QTemporaryDir>
++#include <QVector>
+ #include <QtEndian>
+ 
+ #include <thread>
+@@ -121,10 +122,22 @@ int main(int argc, char **argv)
+         xml.replace(xml.indexOf(char(0xdf)), 1, QByteArray(1, char(0xde)));
+         require(book.inspect(xml, &error) && book.fingerprint() != fingerprint,
+                 "Same-length FB2 edits must invalidate the fingerprint");
++        QVector<int> percents;
++        require(book.inspect(xml, &error, nullptr,
++                             [&](int percent) { percents.append(percent); }),
++                qPrintable(error));
++        require(!percents.isEmpty() && percents.last() == 100,
++                "FB2 inspection must report its hashed fraction");
++        for (int i = 1; i < percents.size(); ++i)
++            require(percents[i] >= percents[i - 1], "FB2 inspection progress moved backwards");
++        require(book.inspectedReadMs() >= 0 && book.inspectedHashMs() >= 0,
++                "FB2 inspection must split its read and hash time");
+         require(!book.inspect(QByteArray("<rss>not a FictionBook document</rss>"), &error)
+                         && book.format() == Publication::PublicationFormat::Epub
+                         && book.names().isEmpty() && book.fingerprint().isEmpty(),
+                 "Failed reinspection retained previous FB2 state");
++        require(book.inspectedReadMs() == 0 && book.inspectedHashMs() == 0,
++                "Failed inspection must clear its read/hash split");
+     }
+     QTemporaryDir directory;
+     require(directory.isValid(), "temporary directory");

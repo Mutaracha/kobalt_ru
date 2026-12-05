@@ -125,6 +125,14 @@
       "validation": "native/Qt5 CI pending; device log follow-up required"
     },
     {
+      "id": "059d-fb2-opening-feedback",
+      "path": "platforms/beta11/patches/059d-fb2-opening-feedback.patch",
+      "status": "prepared",
+      "sha256": "c7dd775b6c9add91a2b2bd97a754fb373a02761f7d2881a2581ebdc256624c72",
+      "scope": "Slow-inspection feedback: read/hash split in opening-phases, Content progress through the worker hash, one loader caption for the check; no cache, schema or routing change.",
+      "validation": "native/Qt5 CI pending; device timing and caption check required"
+    },
+    {
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",

@@ -1,0 +1,48 @@
+# Slow-inspection feedback: read/hash split, hash progress, loader caption (059d)
+
+## Observation
+
+Device log4316077 warms the 203MiB original in ~14-17s, of which ~11-12s is
+one silent worker hash (`opening-phases directory_ms`, no progress between
+`open-start` and `Content 100`). The loading bar maps the Content stage to
+0-3% and the hint says "Preparing…" (then "This may take a while"), so the
+loader looks frozen for the whole check. Triage could not tell whether the
+11s is storage or CPU.
+
+## Remedy
+
+Layer059d, no cache/schema/routing/behavior change:
+
+- (c) `Publication` times the FB2 content hash as read vs hash milliseconds
+  (`QElapsedTimer` around `read`/`addData`; ~50ns overhead per 64KiB chunk)
+  and exposes the split. `opening-phases` gains `directory_read_ms` and
+  `directory_hash_ms` (zero for archives). One device open now decides the
+  next step: I/O-bound means only latency hiding can help; CPU-bound means
+  the SHA path itself is the target.
+- (b1) The hash loop reports its hashed fraction through a new optional
+  `Publication::inspect` callback (defaulted; every other caller is
+  untouched). `OpeningJob` maps it to `OpeningStage::Content` reports over
+  the existing worker-to-GUI marshalled progress path, throttled for e-ink
+  as before. The Content bar window is unchanged.
+- (b2) The loader names the check once: `ReaderOpeningView::setStageText`
+  drives the existing hint label (uppercase, as today), called by the Kobo
+  coordinator on the first Content report. Later stages keep "Preparing…",
+  the 4s slow-open reassurance and the fallback/reopening texts win as
+  before, repeats never repaint. New caption `opening.verifying`:
+  "Verifying your book" / "Проверка книги" (wording approved 2026-12-05,
+  scope Content-only).
+
+## Tests
+
+`model.local-resources` (runs in beta11 CI) asserts the progress sequence
+ends at 100 without moving backwards, the split is present, and a failed
+inspection clears it. The desktop `loadingScreens` check asserts the caption
+reaches the hint uppercased and empty text keeps it; it adds no captures, so
+the gallery is unchanged. UI coverage runs in the full suite, not beta11 CI.
+
+## Validation
+
+Native/Qt5 CI pending. Device follow-up on the next log: read/hash split
+values, a moving bar during the check, and the verifying caption (RU:
+"ПРОВЕРКА КНИГИ"). No reduced-book substitute; host timings remain
+non-evidence.

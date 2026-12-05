@@ -134,6 +134,16 @@ b/c анализ готов: worker hash ~11s идёт без прогресса
 замера: read/hash split в opening-phases, diagnostic-only, следующим слоем.
 Следующий шаг: согласовать (b) UI-границы и (c) instrumentation; затем
 acceptance checklist + smoke малых книг на сборке run108.
+in progress:059d несёт согласованное: (c) read/hash split в opening-phases,
+(b1) Content прогресс сквозь worker hash по существующему marshalled пути,
+(b2) подпись opening.verifying «Verifying your book» / «Проверка книги»,
+scope Content-only, окно Content не тронуто. Новых виджетов/раскладки нет,
+только существующий hint. Тесты: local-resources прогресс/split/reset (идёт
+в beta11 CI), loadingScreens caption assert без новых капч (full suite).
+Локально17-layer parity +19 beta11 PASS + strings parity1935; CI pending.
+[Механизм и границы](doc/reports/beta11-fb2-opening-feedback.md).
+Следующий шаг: дождаться059d CI; затем device замер split + caption check
+и acceptance checklist со smoke малых книг.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
