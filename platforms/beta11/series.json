@@ -136,7 +136,7 @@
       "id": "059e-fb2-opening-standard",
       "path": "platforms/beta11/patches/059e-fb2-opening-standard.patch",
       "status": "prepared",
-      "sha256": "b2ab47326a2311d43a143597681b545caa84b54524989df5065fa9d822eb31e6",
+      "sha256": "40b9e5badc60c5d73a7eb654860112a966fabff8d2a0e8c0711c7530318313db",
       "scope": "Restore the standard loader: drop the 059d verifying caption and Content progress callback; fix the read/hash split to milliseconds. Split instrumentation and opening-phases fields stay, diagnostics only.",
       "validation": "native/Qt5 CI pending; device split check required"
     },

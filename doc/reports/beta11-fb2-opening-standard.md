@@ -25,9 +25,11 @@ to the pre-059d loader:
   `OpeningJob` Content lambda are removed. `inspectSource` again reports
   Content once at 100 (the pre-existing legacy-hash loop keeps its own
   reports); the worker-to-GUI marshalled path itself is untouched.
-- The split accumulates `QElapsedTimer::restart()` as milliseconds and
-  assigns them directly; a comment records that `restart()` already reports
-  ms so the division cannot come back. Getters, fields, reset and the
+- The split accumulates `QElapsedTimer::nsecsElapsed()` per chunk and
+  divides once by 1e6. Summing per-chunk `restart()` milliseconds would
+  truncate every fast chunk to zero (caught by CI on the fast Linux runner,
+  where 4MiB hashed to a zero split); nanosecond accumulation keeps both
+  the CI assert and slow-device precision. Getters, fields, reset and the
   `opening-phases` read/hash fields stay as 059d added them.
 
 ## Tests

@@ -189,7 +189,7 @@ index dd1fce8..641dd04 100644
      bool protected_ = false, zip64_ = false;
      QStringList names_;
 diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
-index 4cefac1..94bce8a 100644
+index 4cefac1..474225f 100644
 --- a/src/publication/publication_fb2.cpp
 +++ b/src/publication/publication_fb2.cpp
 @@ -9,8 +9,7 @@
@@ -202,25 +202,28 @@ index 4cefac1..94bce8a 100644
  {
      const auto fail = [error, result](const char *reason) {
          if (result)
-@@ -52,30 +51,21 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+@@ -52,27 +51,20 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
              append32(sizePrefix, quint32(quint64(length) >> 32));
              hash.addData(sizePrefix);
              // Time the read and the hash separately: the split tells a slow
 -            // open apart without changing the bytes it verifies. Report the
 -            // fraction hashed so the loader moves during a long file.
-+            // open apart without changing the bytes it verifies. restart()
-+            // already reports milliseconds, so the sums below are final.
++            // open apart without changing the bytes it verifies. Accumulate
++            // nanoseconds per chunk: summing per-chunk restart()
++            // milliseconds would truncate every fast chunk to zero.
              QElapsedTimer tick;
-             tick.start();
+-            tick.start();
 -            qint64 readNs = 0, hashNs = 0, hashed = 0;
 -            int previousPercent = -1;
-+            qint64 readMs = 0, hashMs = 0;
++            qint64 readNs = 0, hashNs = 0;
              while (!source.atEnd()) {
++                tick.start();
                  const auto chunk = source.read(64 * 1024);
 -                readNs += tick.restart();
-+                readMs += tick.restart();
++                readNs += tick.nsecsElapsed();
                  if (chunk.isEmpty())
                      return fail(strings::key("error.incomplete_publication_directory"));
++                tick.start();
                  hash.addData(chunk);
 -                hashNs += tick.restart();
 -                hashed += chunk.size();
@@ -231,15 +234,10 @@ index 4cefac1..94bce8a 100644
 -                        previousPercent = percent;
 -                    }
 -                }
-+                hashMs += tick.restart();
++                hashNs += tick.nsecsElapsed();
              }
--            inspectedReadMs_ = readNs / 1000000;
--            inspectedHashMs_ = hashNs / 1000000;
-+            inspectedReadMs_ = readMs;
-+            inspectedHashMs_ = hashMs;
-             fingerprint_ = hash.result().toHex();
-             const auto after = backing
-                     ? fb2::fileIdentity(*backing, backing->fileName())
+             inspectedReadMs_ = readNs / 1000000;
+             inspectedHashMs_ = hashNs / 1000000;
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
 index a4f56de..4f05b96 100644
 --- a/src/reading/opening_job.cpp
@@ -275,7 +273,7 @@ index c4a0233..6e718f7 100644
          auto logo = createOpeningSurface(reader, dark, desktop::readerHostServices().presentation);
          logo->window()->setGeometry(reader->rect());
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index a1b2459..cb65250 100644
+index a1b2459..025145c 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
 @@ -9,7 +9,6 @@
@@ -300,10 +298,10 @@ index a1b2459..cb65250 100644
 -            require(percents[i] >= percents[i - 1], "FB2 inspection progress moved backwards");
 -        require(book.inspectedReadMs() >= 0 && book.inspectedHashMs() >= 0,
 -                "FB2 inspection must split its read and hash time");
-+        // Milliseconds, not nanoseconds: restart() already reports ms, so a
++        // The split is milliseconds with nanosecond accumulation, so a
 +        // multi-megabyte hash must land above zero in at least one side. A
-+        // host that hashes 4MiB in under a millisecond does not exist, which
-+        // keeps this deterministic without any timing threshold.
++        // host that reads and hashes 4MiB in under a millisecond does not
++        // exist, which keeps this deterministic without any timing threshold.
 +        QByteArray slow = xml;
 +        slow.append(QByteArray(4 * 1024 * 1024, ' '));
 +        require(book.inspect(slow, &error), qPrintable(error));
