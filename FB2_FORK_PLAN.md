@@ -173,6 +173,9 @@ Nickel-семейства. Smoke малых книг в логе нет — ос
 [Разбор](doc/reports/beta11-fb2-device-57c7925.md).
 Следующий шаг: решить слой по CPU-вердикту (SHA-путь vs latency hiding) +
 добрать smoke малых книг; turns/TOC/cancel открыты.
+Согласовано 2026-12-05: RU about.by_author → «Nico Verbruggen», подпись
+«Сделано с ♥ Nico Verbruggen» (EN апстримный без изменений, авторство
+сохранено); implementation — вложением в следующий runtime-слой, не отдельно.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
