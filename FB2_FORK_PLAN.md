@@ -8,8 +8,8 @@
 
 beta11 upstream9f74370fb41571bc3a338cf979699077067d9c0d, patch-only repository;
 профили beta10/beta11 закреплены в upstream.lock.json. Установленный runtime
-**4ffca5138504700626c469cda2d1eb1daec06d7f / build100101**, подтверждено
-startup в upload f17c339. [CI47443428994](https://github.com/Mutaracha/kobalt_ru/actions/runs/47443428994)
+**3bdb6d4ebbb3ed024764ae8fdf1c611a89c404a8 / build100102**, подтверждено
+startup в upload ee4aaae. [CI47513951413](https://github.com/Mutaracha/kobalt_ru/actions/runs/47513951413)
 SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный upstream suite.
 Последующее обновление документов — не новая сборка.
 
@@ -82,10 +82,15 @@ cold/warm через preload factory + normal endpoint; диагностика �
 Локально13-layer SHA/export parity +19/6 PASS;
 native/Qt5 CI47513951413 PASS (3bdb6d4e/build100102); device preload pending.
 [Контракт и проверки](doc/reports/beta11-fb2-preload-inspection.md).
-Следующий шаг: device preload ready=true (или законная отмена без missing-key),
-затем общий authorized
-source-generation contract для удаления лишних full Publication/hash проходов
-(~11s preparation +11s worker inspect +11s index verify). Scans пока не удалены.
+Device ee4aaae: обычный FB2 preload ready=true/1157ms, но574661B/76 chapters
+и без binary-index event — не считать проверкой separated preload оригинала.
+Оригинал: total40099/36068ms, оба disk binary + model cache hit, saved=true/9,1ms;
+rejection пуст, failed open-end нет. Повтор фактически прежние36s, не новое ускорение.
+[Разбор и границы](doc/reports/beta11-fb2-device-ee4aaae.md).
+Следующий шаг: общий authorized source-generation contract для удаления лишних
+full Publication/hash проходов (~11s preparation +11s worker inspect +11s index
+verify). Scans пока не удалены. Separated large-book preload device check
+остаётся отдельным, ordinary preload его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
 Остальные картинки/TOC navigation/exact saved position/cancel — ещё не приняты.
 Старые unrelated crashes рассмотрены [отдельно](doc/reports/beta11-separate-crashes-3460536.md);
