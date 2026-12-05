@@ -42,7 +42,16 @@ the gallery is unchanged. UI coverage runs in the full suite, not beta11 CI.
 
 ## Validation
 
-Native/Qt5 CI pending. Device follow-up on the next log: read/hash split
-values, a moving bar during the check, and the verifying caption (RU:
-"ПРОВЕРКА КНИГИ"). No reduced-book substitute; host timings remain
+Scoped CI47548803875 (run109, 9e84d08) all-4 PASS. Device check FAILED on all
+three goals; root causes traced to 059d's own code, not to cache/schema/routing:
+see [device triage](beta11-fb2-device-9e84d08.md). In short: (c) `restart()`
+returns milliseconds but the split divides by 1e6, so read/hash are always 0
+(the host test only asserted >= 0); (b2) the caption is dropped three times —
+`!hint` race on the deferred path (4x `opening-controls-late`), the 4s `delayed`
+latch, and the timer overwrite with MAY_TAKE_A_WHILE (exactly the screenshot
+text), while the desktop test covered prepared controls without the timer. (b1)
+verdict revised: `opening-stage` logs only stage changes and 100% by pre-existing
+design, and STAGE 0 100 in all four GUI opens proves worker-to-GUI delivery
+works — intermediates reached `setProgress` but stay invisible inside the frozen
+0-3% Content window. No reduced-book substitute; host timings remain
 non-evidence.
