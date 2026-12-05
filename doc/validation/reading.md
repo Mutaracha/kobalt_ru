@@ -62,3 +62,27 @@ Device follow-up: observe normal automatic preload at Home and opening of the
 original; inspect book-preload-end ready plus binary success/rejection and model
 cache. Legitimate cancellation remains allowed. No new device timing acceptance
 or removal of duplicate inspection scans is implied by these tests.
+
+## Raw FB2 worker preflight (beta11 layer059a)
+
+Kobo foreground and last-book preflight use openLocalPublicationForWorker. Only
+recognized raw FB2 takes a bounded64KiB head probe; OpeningJob must then inspect
+and hash the source before any cache/layout use. EPUB/ZIP/unknown inputs retain
+eager protection checks. The eager openLocalPublication API remains available to
+callers that do not run OpeningJob. A raw-head-only endpoint supplies no content
+key and cannot authorize separated BinaryDocument by itself.
+
+`model.local-resources` asserts the diagnostic probe bound in an initialized,
+in-memory diagnostic context and checks ordinary/protected EPUB with a decoy FB2
+member. The focused CI explicitly builds/runs it. `model.fb2-cache-session` uses
+the deferred endpoint for cold/warm and existing subprocess checks; replacing the
+input after probing must fail despite existing caches. Engine tests assert the
+unbound endpoint is denied until inspection binding. The original opt-in compares
+eager/deferred endpoint timings separately from its normal reader timing.
+
+[Implementation and CI47520644194 evidence](../reports/beta11-fb2-worker-preflight.md):
+all four jobs PASS on run104/b496c295; host original reader11502ms, endpoint
+eager1200/deferred0ms, index cold5396/warm1195ms (not device timing).
+Device acceptance pending: endpoint raw-head-only/probe_bytes<=65536, unchanged
+original prepare/total, worker directory/index verification, model cache and
+cover/position/navigation/cancellation. Two full worker passes still remain.

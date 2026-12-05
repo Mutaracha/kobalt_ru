@@ -32,17 +32,33 @@ Diagnostic local-publication-inspection reports mode=raw-head-only, probe_bytes
 and worker_inspection_required=true, or mode=full on the original inspection.
 Head recognition itself is not opening success or authorization.
 
-## Validation plan
+## Validation
 
-Local patch application and19 beta11/6 script tests PASS; native/Qt5 CI pending
-(no local Qt/CMake/Docker SDK). Focused Linux now also runs model.local-resources:
-bounded64KiB raw probe, ordinary EPUB, protected EPUB containing a decoy FB2 member,
-missing input, plus its existing CRC/transport/cancellation checks. Engine fixture
-asserts a head-only separated endpoint cannot construct BinaryDocument without
-worker inspection binding. Real ReaderSession cold/warm/process tests use the
-worker endpoint; preload factory tests remain keyless. A session test replaces
-the input AFTER the probe and requires worker rejection despite existing caches.
-Original opt-in compares eager/deferred endpoint time separately from reader total.
+Local14-layer SHA/export parity and19 beta11/6 script tests PASS (no local
+Qt/CMake/Docker SDK; host numbers are not device timing). Scoped CI47520644194
+(run104, b496c295): all four jobs PASS — audit, updater-disabled, linux, qt5.
+Focused Linux builds/runs model.local-resources: bounded64KiB raw probe,
+ordinary EPUB, protected EPUB containing a decoy FB2 member, missing input, plus
+existing CRC/transport/cancellation checks. Engine fixture asserts a head-only
+separated endpoint cannot construct BinaryDocument without worker inspection
+binding. Real ReaderSession cold/warm/process tests use the worker endpoint;
+preload factory tests remain keyless. A session test replaces the input AFTER
+the probe and requires worker rejection despite existing caches.
+
+The first run47519947317 failed only on the new observer test setup: a diagnostic
+observer receives nothing until the diagnostic context is initialized, even with
+file writes disabled. Fixed test-only by b496c295; no runtime change. The failed
+run is not validation and must not be cited as test evidence.
+
+Original opt-in (Linux annotations, host only): reader1728 pages/55 chapters,
+inspect1190ms, total11502ms, RSS74708KiB; endpoint eager1200ms deferred0ms;
+binary index cold5396ms warm1195ms metadata654567B;203MiB source,501999B
+structure,188 resources, sampled lazy reads verified. The endpoint comparison is
+separate from normal reader timing and proves nothing about the device.
+
+Qt5 candidate plus reader-library overlay uploaded, device unverified:
+run47520644194 artifacts reader-library6978950B (15933590837) and
+candidate48468931B (15933470950).
 
 Device follow-up: unchanged original open/close/relaunch as usual, collect endpoint
 mode/probe_bytes, session prepare/total, worker directory and binary index timing,

@@ -92,10 +92,13 @@ preflight: explicit ForWorker API только распознаёт<=64KiB за�
 полностью инспектирует/hash до cache/layout, binary full verify тоже остаётся.
 EPUB/unknown остаются eager с protected checks; прежний eager API не изменён.
 Добавлены bounded probe/protected decoy и source replacement после probe tests;
-реальный ReaderSession использует новый endpoint. Локально apply +19/6 PASS,
-native/Qt5 CI pending; device timing pending.
+реальный ReaderSession использует новый endpoint. Локально14-layer parity +19/6 PASS;
+scoped CI47520644194 (run104, b496c295) все4 PASS; host original reader11502ms,
+endpoint eager1200/deferred0ms, index cold5396/warm1195ms — не device timing.
+Первый прогон47519947317 упал только на setup нового observer test, fixed test-only.
+Device timing pending; overlay reader-library6978950B из run104, device unverified.
 [Механизм и границы](doc/reports/beta11-fb2-worker-preflight.md).
-Следующий шаг: CI и замер original prepare/total с endpoint raw-head-only;
+Следующий шаг: device замер original prepare/total с endpoint raw-head-only;
 затем решить общий authorized generation для оставшихся двух full passes.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
