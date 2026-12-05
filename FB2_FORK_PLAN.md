@@ -187,8 +187,10 @@ approved-copy assert; десктоп без изменений, галерея �
 19-layer parity + strings parity1934/1934; scripts4/6 + patch-series13/15
 (те же известные FAIL/ERROR).
 [Механизм и границы](doc/reports/beta11-fb2-identity-gate.md).
-Следующий шаг: scoped CI сборки 059f; затем device gate-hit (reused=true,
-малый directory_ms) + добивка smoke малых книг.
+Первая ревизия не скомпилировалась (лишний `}` в inspectSource, run111 оба
+билда красные) — исправлено той же ревизией патча; brace-balance по 4 файлам
+сошёлся. Следующий шаг: scoped CI; затем device gate-hit (reused=true, малый
+directory_ms) + добивка smoke малых книг.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.

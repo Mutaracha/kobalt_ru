@@ -269,10 +269,10 @@ index 474225f..0165ef1 100644
              names_ = QStringList{ resourceName };
              sizes_.clear();
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
-index 4f05b96..01e40ef 100644
+index 4f05b96..ac7e526 100644
 --- a/src/reading/opening_job.cpp
 +++ b/src/reading/opening_job.cpp
-@@ -177,9 +177,12 @@ void inspectSource(OpeningJob &job, OpeningState &state)
+@@ -177,9 +177,11 @@ void inspectSource(OpeningJob &job, OpeningState &state)
      else if (!file.open(QIODevice::ReadOnly))
          state.outcome = OpeningResult::failed(OpeningFailureKind::Io,
                                                strings::key("error.cannot_read_the_publication"));
@@ -284,11 +284,10 @@ index 4f05b96..01e40ef 100644
 +                             ? QString()
 +                             : job.documentCachePath + QStringLiteral(".fb2-fingerprint"))) {
 +        /* The inspector supplies the typed failure. */
-+    }
      } else if (!file.seek(0))
          state.outcome = OpeningResult::failed(OpeningFailureKind::Io,
                                                strings::key("error.cannot_read_the_publication"));
-@@ -346,6 +349,7 @@ void logOpeningPhases(const OpeningJob &job, const OpeningState &state)
+@@ -346,6 +348,7 @@ void logOpeningPhases(const OpeningJob &job, const OpeningState &state)
                 { { "directory_ms", double(state.directoryMs) },
                   { "directory_read_ms", double(state.publication.inspectedReadMs()) },
                   { "directory_hash_ms", double(state.publication.inspectedHashMs()) },
