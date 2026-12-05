@@ -8,8 +8,8 @@
 
 beta11 upstream9f74370fb41571bc3a338cf979699077067d9c0d, patch-only repository;
 профили beta10/beta11 закреплены в upstream.lock.json. Установленный runtime
-**53cd563b48a11aa4d43e90ba0844a20e1868a026 / build100079**.
-[CI47348113473](https://github.com/Mutaracha/kobalt_ru/actions/runs/47348113473)
+**4ffca5138504700626c469cda2d1eb1daec06d7f / build100101**, подтверждено
+startup в upload f17c339. [CI47443428994](https://github.com/Mutaracha/kobalt_ru/actions/runs/47443428994)
 SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный upstream suite.
 Последующее обновление документов — не новая сборка.
 
@@ -27,7 +27,8 @@ SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный ups
 
 ## Новая задача: большая FB2 с изображениями
 
-**B11-LARGE-FB2 — in progress / device opening and background count confirmed; slow reopen/cache lifecycle unresolved.**
+**B11-LARGE-FB2 — in progress / device disk-index and parsed-cache reuse confirmed;
+remaining full scans and preload failures unresolved.**
 Слой055 подключает local raw FB2 >32MiB к отделённой XML-структуре и seekable
 #id image access; shared decoded cache16MiB, source-generation guards и preview.
 Raw file recognition до256MiB; EPUB/глобальные64/32MiB budgets и Hybrid tuning прежние.
@@ -63,13 +64,20 @@ in progress:058 заменяет process-only057 persistent disk metadata-index 
 Ускорен Decoder: bounded output buffer вместо per-byte QByteArray append.
 Cache-aware подготовка выполнена до readability probe, который иначе строил бы
 индекс раньше передачи cache path. Локально12-layer parity +19/6 PASS;
-native/Qt5 CI47443428994 PASS (4ffca513/build100101), device restart/reopen
- timing pending. Original host index cold5299/warm1192ms, metadata654567B;
- subprocess persistence/engine cache-hit/mutation/corruption/empty/IO tests PASS.
-[Механизм, границы и проверки](doc/reports/beta11-fb2-persistent-index.md).
-Следующий шаг: original close Kobalt/new launch retest с build100101;
-повторные full Publication inspections ещё не устранены, нужны отдельный
-source-generation contract и замер.057 не считать подходящим device fix.
+native/Qt5 CI47443428994 PASS (4ffca513/build100101). Original host index
+cold5299/warm1192ms, metadata654567B; subprocess persistence/engine cache-hit/
+mutation/corruption/empty/IO tests PASS.
+[Механизм и проверки](doc/reports/beta11-fb2-persistent-index.md).
+Device f17c339: два успешных открытия61481/36084ms, index31510/11266ms,
+metadata_reused=false/true, model cache hit и saved=true/1ms оба раза.
+Disk reuse подтверждён; успешная пара в одном startup epoch (не утверждать
+новый OS process между ними). Ещё два background preload ready=false с index
+elapsed0ms/generic readable error и одно cancelled opening; причина мгновенного
+отказа пока не установлена. [Разбор](doc/reports/beta11-fb2-device-f17c339.md).
+Следующий шаг: source trace + regression реального preload и диагностика guard;
+затем общий authorized source-generation contract для удаления лишних full
+Publication/hash проходов (~11s preparation +11s worker inspect +11s index verify).
+057 не считать подходящим device fix. Общая задача пока не done.
 Остальные картинки/TOC navigation/exact saved position/cancel — ещё не приняты.
 Старые unrelated crashes рассмотрены [отдельно](doc/reports/beta11-separate-crashes-3460536.md);
 не смешивать их с текущим тестом, принятые сноски/сон не возвращать в pending.
