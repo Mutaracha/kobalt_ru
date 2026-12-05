@@ -187,7 +187,7 @@ index 97c3d702..d5e88953 100644
  }
  
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index 3b86685c..33123400 100644
+index 3b86685c..2e53de3d 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
 @@ -4,6 +4,7 @@
@@ -198,16 +198,22 @@ index 3b86685c..33123400 100644
  
  #include <QCoreApplication>
  #include <QFile>
-@@ -303,6 +304,16 @@ int main(int argc, char **argv)
+@@ -303,6 +304,22 @@ int main(int argc, char **argv)
          calls = 0;
          require(!fb2::transferFile(rawPath, data.size(), revoked, sink, &error, sinkNs)
                          && calls == 0, "FB2 revoked lease reached sink");
++        // Observers require an initialized log context even with disk writes
++        // disabled. Keep this assertion entirely in memory.
++        const bool previousWrites = setDiagnosticFileWrites(false);
++        initializeDiagnostics(directory.path() + "/probe-diagnostics");
 +        QJsonObject inspection;
 +        setDiagnosticObserver([&](const QJsonObject &event) {
 +            if (event.value("event").toString() == "local-publication-inspection") inspection = event;
 +        });
 +        auto deferred = native::openLocalPublicationForWorker(rawPath, &error);
 +        setDiagnosticObserver({});
++        pauseDiagnostics(true);
++        setDiagnosticFileWrites(previousWrites);
 +        require(deferred && inspection.value("mode").toString() == "raw-head-only"
 +                    && inspection.value("probe_bytes").toInt() == 64 * 1024
 +                    && inspection.value("worker_inspection_required").toBool(),
@@ -215,7 +221,7 @@ index 3b86685c..33123400 100644
          auto source = native::openLocalPublication(rawPath, &error);
          require(source && source->active(), "Local publication rejected inspected FB2");
          auto cache = source->resources(std::make_shared<SourceLease>())(
-@@ -311,9 +322,14 @@ int main(int argc, char **argv)
+@@ -311,9 +328,14 @@ int main(int argc, char **argv)
                                    ResourceCache::budgetBytes) == data,
                  "Local FB2 resource adapter altered raw bytes");
      }

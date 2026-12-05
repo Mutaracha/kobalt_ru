@@ -104,7 +104,7 @@
       "id": "059a-fb2-worker-preflight",
       "path": "platforms/beta11/patches/059a-fb2-worker-preflight.patch",
       "status": "prepared",
-      "sha256": "f722d3d620657924cce9de6a5fbb764ee9b696c8723a920d8186ed87a6bb11d6",
+      "sha256": "6b6190550cb2f4caa17f5373765f289c4a7fa348c198aae3230165208351f558",
       "scope": "Kobo OpeningJob-only raw FB2 endpoint preflight uses bounded head recognition instead of redundant full SHA; worker and binary full verification retained; EPUB eager protection checks unchanged.",
       "validation": "native/Qt5 CI pending; device timing required"
     },
