@@ -106,9 +106,12 @@ size/mtime/ctime + stat(path), до и после hash); warm binary reuse пр�
 Добавлены generation fallback/stale-source tests, реальный ReaderSession warm
 skip и ORIGINAL_AUTHORIZED opt-in. Локально15-layer parity +19 beta11 PASS,
 6 scripts PASS на pristine shadow (в worktree два старых dirt-failure);
-native/Qt5 CI pending; device timing pending.
+scoped CI47531158607 (run107, d2e1349) все4 PASS; host index warm1411ms,
+authorized warm12ms skipped=1 — не device timing. Два первых прогона упали
+только на test-only issues (link Publication, stale test identity), fixed.
+Device timing pending; overlay reader-library6982826B из run107, unverified.
 [Механизм и границы](doc/reports/beta11-fb2-authorized-generation.md).
-Следующий шаг: CI и device замер original prepare/total с verification_skipped.
+Следующий шаг: device замер original prepare/total с verification_skipped.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.

@@ -32,12 +32,19 @@ layout or UI wording changes.
 Diagnostic fb2-binary-index gains verification_skipped. The original opt-in
 gains ORIGINAL_AUTHORIZED warm_ms for the authorized warm open.
 
-## Validation plan
+## Validation
 
 Local15-layer SHA/export parity and19 beta11 tooling PASS;6 script tests PASS
 on a pristine HEAD shadow (the worktree run keeps two pre-existing snapshot
 dirt failures: untracked base ci.yml and missing external/* entries). No local
-Qt/CMake/Docker SDK; native/Qt5 CI pending.
+Qt/CMake/Docker SDK. Scoped CI47531158607 (run107, d2e1349): all four jobs
+PASS — audit, updater-disabled, linux, qt5.
+
+Two earlier runs failed on test-only issues, fixed without runtime changes,
+and are not validation:47529990380 linked Publication into the minimal
+binary-index target (fixed by bracketing the inspected hash directly), and
+47530381260 bound a pre-mutation test identity after fixture restore (fixed by
+re-inspecting the restored file).
 
 Engine tests: buffer inspection arms no generation; file inspection arms a
 stable generation; cold build and generation-less/foreign-generation warm
@@ -48,6 +55,17 @@ nothing; ordinary access ignores the bind; revoked access refuses it. The real
 ReaderSession separated fixture asserts cold builds fully verify and both warm
 cycles skip. Original opt-in asserts the authorized warm open skips with
 identical structure/ids.
+
+Original opt-in (Linux annotations, host only): reader1728 pages/55 chapters,
+inspect1387ms, total14071ms, RSS76508KiB; endpoint eager1388ms deferred0ms;
+binary index cold6679ms warm1411ms metadata654567B; authorized warm12ms with
+skipped=1 and identical structure/ids;203MiB source,501999B structure,188
+resources, sampled lazy reads verified. The authorized comparison is separate
+from normal reader timing and proves nothing about the device.
+
+Qt5 candidate plus reader-library overlay uploaded, device unverified:
+run47531158607 artifacts reader-library6982826B (15937990912) and
+candidate48471758B (15937836350).
 
 Device follow-up: unchanged original open/close/relaunch as usual, collect
 fb2-binary-index verification_skipped/metadata_reused/elapsed_ms, session

@@ -101,8 +101,10 @@ and bind channel behavior. `model.fb2-cache-session` asserts cold separated
 builds verify and warm cycles skip. The original opt-in reports an authorized
 warm open separately from its normal index timing.
 
-[Implementation and current evidence](../reports/beta11-fb2-authorized-generation.md).
-Native/Qt5 CI pending. Device acceptance pending: fb2-binary-index
+[Implementation and CI47531158607 evidence](../reports/beta11-fb2-authorized-generation.md):
+all four jobs PASS on run107/d2e1349; host index warm1411ms, authorized warm
+12ms skipped=1 with identical structure/ids (not device timing).
+Device acceptance pending: fb2-binary-index
 verification_skipped/metadata_reused/elapsed_ms, session prepare/total, worker
 directory timing, model cache and cover/position/navigation/cancellation. The
 worker inspection hash and the cold build read remain by design.
