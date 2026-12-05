@@ -46,3 +46,19 @@ and session total. Confirm cover/exact position/TOC/images and cancellation. The
 readability probe now prepares binary access before ordinary resource transfer,
 so its cost is in the index diagnostic rather than old resource request_ms alone.
 No claim that remaining full Publication scans are removed.
+
+## Separated FB2 preload inspection (beta11 layer059)
+
+`model.fb2-cache-session` uses the actual keyless localResourceFactory from Kobo
+preload in a real ReaderSession: cold close/save, warm preload-style session,
+then normal endpoint reopen. `engine.fb2-engine` also checks fresh inspection
+binding, stale endpoint rejection, revoked source denial and missing-key reason.
+The coordinator GUI is not exercised by this headless factory/session test.
+OpeningJob passes its already computed fingerprint before the readability probe;
+new binary access still verifies all source bytes under its own lease.
+
+[Build100102 / scoped CI47513951413 and handoff](../reports/beta11-fb2-preload-inspection.md).
+Device follow-up: observe normal automatic preload at Home and opening of the
+original; inspect book-preload-end ready plus binary success/rejection and model
+cache. Legitimate cancellation remains allowed. No new device timing acceptance
+or removal of duplicate inspection scans is implied by these tests.

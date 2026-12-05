@@ -99,3 +99,11 @@ Next work:
    replace it with size/mtime or trust an unverified caller fingerprint.
 3. Remeasure the unchanged original and continue exact-position/TOC/image/cancel
    acceptance. No further build is produced by this docs-only review.
+
+## Subsequent source trace
+
+Layer059 identifies a concrete missing-fingerprint defect in the actual keyless
+preload factory. OpeningJob had computed the fingerprint but did not forward it.
+[Source fix, regression and CI](beta11-fb2-preload-inspection.md) record the later
+finding. The original device log still lacks a rejection reason; this addendum
+must not be read as an additional device test or acceptance of the new candidate.

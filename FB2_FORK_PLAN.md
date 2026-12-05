@@ -79,9 +79,11 @@ localResourceFactory не получал уже вычисленный OpeningJo
 Добавлен optional inspection bind до readability/binary probe; чужой endpoint key
 отклоняется, full-byte verify/lease guards остаются. Реальный ReaderSession test
 cold/warm через preload factory + normal endpoint; диагностика точного reject.
-Локально apply +19/6 PASS, native/Qt5 CI pending; device preload pending.
+Локально13-layer SHA/export parity +19/6 PASS;
+native/Qt5 CI47513951413 PASS (3bdb6d4e/build100102); device preload pending.
 [Контракт и проверки](doc/reports/beta11-fb2-preload-inspection.md).
-Следующий шаг: CI и device preload ready=true, затем общий authorized
+Следующий шаг: device preload ready=true (или законная отмена без missing-key),
+затем общий authorized
 source-generation contract для удаления лишних full Publication/hash проходов
 (~11s preparation +11s worker inspect +11s index verify). Scans пока не удалены.
 057 не считать подходящим device fix. Общая задача пока не done.
