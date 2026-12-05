@@ -140,10 +140,12 @@ in progress:059d несёт согласованное: (c) read/hash split в o
 scope Content-only, окно Content не тронуто. Новых виджетов/раскладки нет,
 только существующий hint. Тесты: local-resources прогресс/split/reset (идёт
 в beta11 CI), loadingScreens caption assert без новых капч (full suite).
-Локально17-layer parity +19 beta11 PASS + strings parity1935; CI pending.
+Локально17-layer parity +19 beta11 PASS + strings parity1935; scoped
+CI47548803875 (run109, 9e84d08) все4 PASS. Overlay reader-library6981273B +
+candidate48470868B из run109, device unverified.
 [Механизм и границы](doc/reports/beta11-fb2-opening-feedback.md).
-Следующий шаг: дождаться059d CI; затем device замер split + caption check
-и acceptance checklist со smoke малых книг.
+Следующий шаг: device замер split + caption check и acceptance checklist со
+smoke малых книг на сборке run109; по split решить I/O vs CPU для (c).
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
