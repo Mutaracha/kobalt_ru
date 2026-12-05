@@ -109,9 +109,18 @@ skip и ORIGINAL_AUTHORIZED opt-in. Локально15-layer parity +19 beta11 P
 scoped CI47531158607 (run107, d2e1349) все4 PASS; host index warm1411ms,
 authorized warm12ms skipped=1 — не device timing. Два первых прогона упали
 только на test-only issues (link Publication, stale test identity), fixed.
-Device timing pending; overlay reader-library6982826B из run107, unverified.
-[Механизм и границы](doc/reports/beta11-fb2-authorized-generation.md).
-Следующий шаг: device замер original prepare/total с verification_skipped.
+Device4316077 (d2e1349, source_modified=false): два тёплых foreground открытия
+оригинала total16682/13908ms, binary110/118ms verification_skipped=true,
+metadata_reused, rejection пуст; worker directory ~11-12s остаётся единственным
+полным проходом. Model cache hit, reasons0/rejected0, saved1ms оба раза,55 глав,
+432 pages, page3, RSS max179184KiB без pressure. Пара в одном процессе, но
+первое открытие переиспользует допроцессный sidecar со skip. Остаются: turns/TOC
+навигация оригинала, separated preload на059b runtime, cancelled opening.
+Бонус: в том же логе separated preload оригинала ready=true/25.5s на3bdb6d4e —
+первое подтверждение059 на устройстве.
+[Разбор и границы](doc/reports/beta11-fb2-device-d2e1349.md).
+Следующий шаг: оставшийся acceptance checklist; затем решить судьбу последнего
+worker directory full hash.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.

@@ -104,6 +104,12 @@ warm open separately from its normal index timing.
 [Implementation and CI47531158607 evidence](../reports/beta11-fb2-authorized-generation.md):
 all four jobs PASS on run107/d2e1349; host index warm1411ms, authorized warm
 12ms skipped=1 with identical structure/ids (not device timing).
+[Device evidence](../reports/beta11-fb2-device-d2e1349.md): two warm foreground
+opens total16682/13908ms, binary110/118ms with verification_skipped=true and
+empty rejection, worker directory ~11-12s remaining; model cache hit,55
+chapters, saved caches, no pressure. Same-process pair; cross-process sidecar
+reuse with skip shown by the first open. Still open: page turns/TOC navigation
+on the original, separated preload and cancellation on this runtime.
 Device acceptance pending: fb2-binary-index
 verification_skipped/metadata_reused/elapsed_ms, session prepare/total, worker
 directory timing, model cache and cover/position/navigation/cancellation. The

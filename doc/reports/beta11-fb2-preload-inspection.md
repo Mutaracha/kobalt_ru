@@ -94,3 +94,9 @@ inspects the endpoint before OpeningJob inspects again. Those protection/routing
 checks have NOT been removed here. The next scan-fusion step must explicitly
 preserve protected-book rejection and descriptor/generation freshness, not simply
 remove the earlier inspection or infer authorization from the extension.
+
+Device note (log4316077): the previous file holds book-preload-end
+ready=true/25574ms for the55-chapter original on this runtime (directory
+11126ms, warm binary11261ms reused), the first device confirmation of the
+repaired separated preload. A separated preload on the later059b runtime is
+still unobserved; see the [device report](beta11-fb2-device-d2e1349.md).
