@@ -189,8 +189,11 @@ approved-copy assert; десктоп без изменений, галерея �
 [Механизм и границы](doc/reports/beta11-fb2-identity-gate.md).
 Первая ревизия не скомпилировалась (лишний `}` в inspectSource, run111 оба
 билда красные) — исправлено той же ревизией патча; brace-balance по 4 файлам
-сошёлся. Следующий шаг: scoped CI; затем device gate-hit (reused=true, малый
-directory_ms) + добивка smoke малых книг.
+сошёлся. Scoped CI47561901221 (run112, b46a8fd) все4 PASS. Overlay
+reader-library6978025B + candidate48468131B из run112, device unverified.
+[Handoff и чеклист](doc/reports/beta11-run112-device-handoff.md).
+Следующий шаг: device gate-hit (cold→warm, reused=true, малый directory_ms),
+About-скрин, добивка smoke малых книг.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
