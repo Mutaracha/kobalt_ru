@@ -141,6 +141,14 @@
       "validation": "native/Qt5 CI pending; device split check required"
     },
     {
+      "id": "059f-fb2-identity-gate",
+      "path": "platforms/beta11/patches/059f-fb2-identity-gate.patch",
+      "status": "prepared",
+      "sha256": "1bb744877233ca9034b334fde1cbac15e2ade1399ebab7c84618264c8b24bf61",
+      "scope": "Identity-gated fingerprint reuse: skip the raw-FB2 full-content hash when a checksummed record proves this exact file generation was hashed before; fail closed to a full hash on any doubt. Plus the agreed About credit line.",
+      "validation": "native/Qt5 CI pending; device gate-hit check required"
+    },
+    {
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",

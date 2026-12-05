@@ -176,6 +176,19 @@ Nickel-семейства. Smoke малых книг в логе нет — ос
 Согласовано 2026-12-05: RU about.by_author → «Nico Verbruggen», подпись
 «Сделано с ♥ Nico Verbruggen» (EN апстримный без изменений, авторство
 сохранено); implementation — вложением в следующий runtime-слой, не отдельно.
+in progress:059f несёт identity-gate по CPU-вердикту (~97% hash): пропуск
+raw-FB2 хеша при совпадении checksummed-записи {identity, fingerprint}
+(`<cache>.fb2-fingerprint`, 168B, atomic, best-effort); любое сомнение —
+полный хеш как раньше, adopted fingerprint по-прежнему ключует все кэши, а
+чтения остаются SHA-verified (остаточный риск — громкий отказ, не порча).
+Вложена согласованная строка About. Тесты: model gate-блок на реальных файлах
+(cold/warm/mutate/corrupt/heal/no-path, без таймингов) + обновлённый
+approved-copy assert; десктоп без изменений, галерея не тронута. Локально:
+19-layer parity + strings parity1934/1934; scripts4/6 + patch-series13/15
+(те же известные FAIL/ERROR).
+[Механизм и границы](doc/reports/beta11-fb2-identity-gate.md).
+Следующий шаг: scoped CI сборки 059f; затем device gate-hit (reused=true,
+малый directory_ms) + добивка smoke малых книг.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
