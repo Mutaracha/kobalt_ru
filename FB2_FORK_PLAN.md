@@ -163,6 +163,7 @@ FAIL), patch-series 13/15 (2 env ERROR вне scope: нет объекта 1796a
 Scoped CI47556562943 (run110, 57c7925) все4 PASS — первая ревизия 97cd004
 падала на Linux нулевым сплитом 4MiB-теста (truncation fix выше). Overlay
 reader-library6977841B + candidate48467717B из run110, device unverified.
+[Handoff и чеклист](doc/reports/beta11-run110-device-handoff.md).
 Следующий шаг: device замер split (I/O vs CPU) и acceptance checklist со
 smoke малых книг на сборке run110.
 Separated large-book preload device check остаётся отдельным, ordinary preload
