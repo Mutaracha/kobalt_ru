@@ -98,8 +98,17 @@ endpoint eager1200/deferred0ms, index cold5396/warm1195ms — не device timing
 Первый прогон47519947317 упал только на setup нового observer test, fixed test-only.
 Device timing pending; overlay reader-library6978950B из run104, device unverified.
 [Механизм и границы](doc/reports/beta11-fb2-worker-preflight.md).
-Следующий шаг: device замер original prepare/total с endpoint raw-head-only;
-затем решить общий authorized generation для оставшихся двух full passes.
+in progress:059b вводит общий authorized generation для оставшихся двух full
+passes: worker inspection фиксирует identity хешированного дескриптора (dev/ino/
+size/mtime/ctime + stat(path), до и после hash); warm binary reuse пропускает
+повторный full re-hash только при точном fingerprint + identity match, иначе
+полный verify как раньше. Revoke/cancel/lease/valid guards не меняются.
+Добавлены generation fallback/stale-source tests, реальный ReaderSession warm
+skip и ORIGINAL_AUTHORIZED opt-in. Локально15-layer parity +19 beta11 PASS,
+6 scripts PASS на pristine shadow (в worktree два старых dirt-failure);
+native/Qt5 CI pending; device timing pending.
+[Механизм и границы](doc/reports/beta11-fb2-authorized-generation.md).
+Следующий шаг: CI и device замер original prepare/total с verification_skipped.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.

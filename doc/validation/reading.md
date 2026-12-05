@@ -86,3 +86,23 @@ eager1200/deferred0ms, index cold5396/warm1195ms (not device timing).
 Device acceptance pending: endpoint raw-head-only/probe_bytes<=65536, unchanged
 original prepare/total, worker directory/index verification, model cache and
 cover/position/navigation/cancellation. Two full worker passes still remain.
+
+## Common authorized generation (beta11 layer059b)
+
+Worker FB2 inspection arms the file generation its full content hash brackets.
+OpeningJob forwards it beside the059 fingerprint; warm binary reuse skips its
+duplicate full re-hash only on exact fingerprint plus descriptor identity
+match. Archives, buffers, unsupported hosts, cold builds and any mismatch keep
+full verification with unchanged rejections. Identity alone authorizes nothing.
+
+`engine.fb2-engine` checks generation arming/stability, verified fallback for
+missing/foreign generations, stale-generation rejection of a replaced source
+and bind channel behavior. `model.fb2-cache-session` asserts cold separated
+builds verify and warm cycles skip. The original opt-in reports an authorized
+warm open separately from its normal index timing.
+
+[Implementation and current evidence](../reports/beta11-fb2-authorized-generation.md).
+Native/Qt5 CI pending. Device acceptance pending: fb2-binary-index
+verification_skipped/metadata_reused/elapsed_ms, session prepare/total, worker
+directory timing, model cache and cover/position/navigation/cancellation. The
+worker inspection hash and the cold build read remain by design.
