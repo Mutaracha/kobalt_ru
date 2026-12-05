@@ -112,7 +112,7 @@
       "id": "059b-fb2-authorized-generation",
       "path": "platforms/beta11/patches/059b-fb2-authorized-generation.patch",
       "status": "prepared",
-      "sha256": "d6069d1186d65f2b009f9fcf57200897804682bc09bccbec27542362895e8e4b",
+      "sha256": "03df24d3f0bf6f0b0cfba5c7e1f8bd05fa733ee47c2ccbd76ffdf8f48540e653",
       "scope": "Worker FB2 inspection arms the hashed file generation; warm binary reuse skips its duplicate full re-hash only on exact fingerprint plus descriptor identity match, else fully verifies; revocation/replacement guards unchanged.",
       "validation": "native/Qt5 CI pending; device timing required"
     },

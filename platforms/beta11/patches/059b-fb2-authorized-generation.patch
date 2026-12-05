@@ -425,10 +425,10 @@ index 0faf9ea..b1fcadc 100644
              // A head probe is not authority to render. Replace the source
              // before OpeningJob and require rejection, despite existing caches.
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
-index d5e8895..c7c9872 100644
+index d5e8895..c57935a 100644
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
-@@ -1310,6 +1310,103 @@ void tocChapterBoundaryRegression()
+@@ -1310,6 +1310,112 @@ void tocChapterBoundaryRegression()
      require(matched, "TOC chapter9 progress differs before/after page turn");
  }
  
@@ -499,6 +499,15 @@ index d5e8895..c7c9872 100644
 +    require(file.open(QIODevice::WriteOnly | QIODevice::Truncate)
 +                && file.write(bytes) == bytes.size(), "restore generation fixture");
 +    file.close();
++    // The restored file is a new generation: re-inspect for the channel binds.
++    Publication restored;
++    QFile restoredSource(path);
++    require(restoredSource.open(QIODevice::ReadOnly) && restored.inspect(restoredSource, &error),
++            qPrintable(error));
++    const auto current = restored.inspectedIdentity();
++    require(!current.isEmpty() && restored.fingerprint() == publication.fingerprint(),
++            "restored inspection lost its generation");
++    restoredSource.close();
 +    const auto previous = qgetenv("KOBALT_FB2_BINARY");
 +    qputenv("KOBALT_FB2_BINARY", "1");
 +    auto deferred = native::openLocalPublicationForWorker(path);
@@ -506,13 +515,13 @@ index d5e8895..c7c9872 100644
 +    // An identity without the inspected fingerprint authorizes nothing.
 +    auto unkeyed = deferred->resources(lease)(publication.sizes(), {},
 +                                              std::make_shared<std::atomic_bool>(false));
-+    require(unkeyed->bindInspectedSourceIdentity(identity), "identity bind failed without fingerprint");
++    require(unkeyed->bindInspectedSourceIdentity(current), "identity bind failed without fingerprint");
 +    require(!unkeyed->binaryDocument(), "identity alone authorized binary access");
 +    auto local = deferred->resources(lease)(publication.sizes(), {},
 +                                            std::make_shared<std::atomic_bool>(false));
 +    require(local->bindInspectedFingerprint(publication.fingerprint()),
 +            "generation fingerprint bind failed");
-+    require(local->bindInspectedSourceIdentity(identity), "generation identity bind failed");
++    require(local->bindInspectedSourceIdentity(current), "generation identity bind failed");
 +    auto bound = local->binaryDocument(std::function<bool()>(), cacheFile);
 +    require(bound && bound->reusedIndex() && bound->skippedReverification(),
 +            "bound channel did not skip duplicate re-hash");
@@ -532,7 +541,7 @@ index d5e8895..c7c9872 100644
  }
  int main(int argc, char **argv)
  {
-@@ -1337,6 +1434,7 @@ int main(int argc, char **argv)
+@@ -1337,6 +1443,7 @@ int main(int argc, char **argv)
      engineAndResources();
      cachedFictionBook();
      separatedGenerationAndCache();
