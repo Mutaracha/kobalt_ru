@@ -337,26 +337,23 @@ index 2174ebb..16944a6 100644
      // before EngineDocument sees it. Supply its disk-cache path first; otherwise
      // that probe would rebuild the index without the persistent cache.
 diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
-index 349a584..aaff7c7 100644
+index 349a584..ddf0c08 100644
 --- a/tests/model/fb2_binary_index.cpp
 +++ b/tests/model/fb2_binary_index.cpp
-@@ -1,6 +1,7 @@
- #include "check.h"
- #include "publication/fb2_binary_index.h"
- #include "publication/fb2_binary_document.h"
-+#include "publication/publication.h"
- #include <QBuffer>
- #include <QCoreApplication>
- #include <QElapsedTimer>
-@@ -317,6 +318,17 @@ int main(int argc, char **argv)
+@@ -317,6 +317,22 @@ int main(int argc, char **argv)
                      && warm->structure() == cold->structure() && warm->ids() == cold->ids(),
                  "original warm metadata reuse");
          const auto warmMs = timer.elapsed();
-+        Publication inspected;
-+        require(inspected.inspect(file, nullptr), "inspect original for authorized warm");
++        // This minimal target does not link Publication: bracket the same full
++        // content hash with descriptor identity directly, as the worker does.
++        const auto before = fb2::fileIdentity(file, file.fileName());
++        require(!before.isEmpty(), "original file generation unavailable");
++        require(fingerprint(file) == key, "original fingerprint unstable");
++        const auto generation = fb2::fileIdentity(file, file.fileName());
++        require(generation == before, "original changed during inspection hash");
 +        timer.restart();
 +        auto authorized = fb2::BinaryDocument::open(file.fileName(), file.size(), key,
-+                std::make_shared<SourceLease>(), {}, cacheFile, nullptr, inspected.inspectedIdentity());
++                std::make_shared<SourceLease>(), {}, cacheFile, nullptr, generation);
 +        const auto authorizedMs = timer.elapsed();
 +        require(authorized && authorized->reusedIndex() && authorized->skippedReverification()
 +                    && authorized->structure() == cold->structure() && authorized->ids() == cold->ids(),
