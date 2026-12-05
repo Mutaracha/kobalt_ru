@@ -124,11 +124,16 @@ error_code резолвится и по локализованному текс�
 у nickel-recent-book появляется reason busy/rejected. Qt5/Qt6 адаптеры
 синхронны. Тесты: strings-locale (идёт в beta11 CI), diagnostics mirror,
 pewter.progress с fake options connectionFails/recentFails. Локально16-layer
-parity +19 beta11 PASS (scripts 4/6, два известных dirt-failure); CI pending.
+parity +19 beta11 PASS (scripts 4/6, два известных dirt-failure); scoped
+CI47543705557 (run108, a2113ba) все4 PASS. Overlay reader-library6981429B +
+candidate48471260B из run108, device unverified.
 [Механизм и границы](doc/reports/beta11-fb2-diagnostic-reasons.md).
-Следующий шаг: дождаться059c CI; затем оставшийся acceptance checklist и
-оптимизация b+c (прятать латентность + ускорять hash) — целевой total пока не
-достигнут, оба направления approved.
+b/c анализ готов: worker hash ~11s идёт без прогресса (единственный Content
+100 после), шкала Content занимает 0–3% бара — выглядит frozen; preload
+покрывает только last-book и гоняется с asset check на старте. (c) требует
+замера: read/hash split в opening-phases, diagnostic-only, следующим слоем.
+Следующий шаг: согласовать (b) UI-границы и (c) instrumentation; затем
+acceptance checklist + smoke малых книг на сборке run108.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
