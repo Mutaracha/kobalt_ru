@@ -87,10 +87,18 @@ Device ee4aaae: обычный FB2 preload ready=true/1157ms, но574661B/76 cha
 Оригинал: total40099/36068ms, оба disk binary + model cache hit, saved=true/9,1ms;
 rejection пуст, failed open-end нет. Повтор фактически прежние36s, не новое ускорение.
 [Разбор и границы](doc/reports/beta11-fb2-device-ee4aaae.md).
-Следующий шаг: общий authorized source-generation contract для удаления лишних
-full Publication/hash проходов (~11s preparation +11s worker inspect +11s index
-verify). Scans пока не удалены. Separated large-book preload device check
-остаётся отдельным, ordinary preload его не заменяет.
+in progress:059a убирает первый лишний raw FB2 full hash в Kobo endpoint/preload
+preflight: explicit ForWorker API только распознаёт<=64KiB заголовка; OpeningJob
+полностью инспектирует/hash до cache/layout, binary full verify тоже остаётся.
+EPUB/unknown остаются eager с protected checks; прежний eager API не изменён.
+Добавлены bounded probe/protected decoy и source replacement после probe tests;
+реальный ReaderSession использует новый endpoint. Локально apply +19/6 PASS,
+native/Qt5 CI pending; device timing pending.
+[Механизм и границы](doc/reports/beta11-fb2-worker-preflight.md).
+Следующий шаг: CI и замер original prepare/total с endpoint raw-head-only;
+затем решить общий authorized generation для оставшихся двух full passes.
+Separated large-book preload device check остаётся отдельным, ordinary preload
+его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
 Остальные картинки/TOC navigation/exact saved position/cancel — ещё не приняты.
 Старые unrelated crashes рассмотрены [отдельно](doc/reports/beta11-separate-crashes-3460536.md);

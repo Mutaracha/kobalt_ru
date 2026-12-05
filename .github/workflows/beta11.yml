@@ -161,10 +161,11 @@ jobs:
                   echo "::notice::$(grep "^ORIGINAL_INDEX " /work/build/fb2-original-index.log)"
                   echo "::notice::Native FB2 index verified: original203MiB, structure501999 bytes,188 resources and sampled lazy reads"
                 fi
-                cmake --build --preset linux --parallel 4 --target kobalt-chapter-parity-tests kobalt-format-semantics-tests kobalt-alignment-tests kobalt-beautifier-tests kobalt-fb2-engine-tests kobalt-fb2-cache-session-tests kobalt-reader-lifecycle-tests kobalt-power-screen-tests kobalt-strings-locale-tests kobalt-ru-control-ui-tests kobalt-comics-ui-tests kobalt-comics-tests kobalt-font-sources-tests kobalt-appearance-settings-tests kobalt-native-lifecycle-tests kobalt-engine-activity-tests kobalt-standby-input-tests
+                cmake --build --preset linux --parallel 4 --target kobalt-local-resources-tests kobalt-chapter-parity-tests kobalt-format-semantics-tests kobalt-alignment-tests kobalt-beautifier-tests kobalt-fb2-engine-tests kobalt-fb2-cache-session-tests kobalt-reader-lifecycle-tests kobalt-power-screen-tests kobalt-strings-locale-tests kobalt-ru-control-ui-tests kobalt-comics-ui-tests kobalt-comics-tests kobalt-font-sources-tests kobalt-appearance-settings-tests kobalt-native-lifecycle-tests kobalt-engine-activity-tests kobalt-standby-input-tests
                 if [[ -f /work/build/large-original.fb2 ]]; then
                   KOBALT_LARGE_FB2_READER=/work/build/large-original.fb2 QT_QPA_PLATFORM=offscreen timeout 300 /work/build/desktop-linux/kobalt-fb2-engine-tests
                 fi
+                QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-local-resources-tests
                 QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-chapter-parity-tests "whole-book words"
                 QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-chapter-parity-tests "exclusive endpoints"
                 QT_QPA_PLATFORM=offscreen /work/build/desktop-linux/kobalt-chapter-parity-tests "contents list"
