@@ -43,7 +43,8 @@ unchanged. UI coverage runs in the full suite, not beta11 CI.
 
 ## Validation
 
-Native/Qt5 CI pending. Device follow-up on the next log: nonzero
+Scoped CI47556562943 (run110, 57c7925) all-4 PASS. Device follow-up on the
+next log: nonzero
 `directory_read_ms`/`directory_hash_ms` deciding I/O vs CPU, and the standard
 loader texts during the check. No reduced-book substitute; host timings
 remain non-evidence.

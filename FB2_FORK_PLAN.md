@@ -160,8 +160,11 @@ nsecsElapsed с одним делением; parity свежего экспор�
 FAIL), patch-series 13/15 (2 env ERROR вне scope: нет объекта 1796a32, чужой
 текст workflow-гейта).
 [Механизм и границы](doc/reports/beta11-fb2-opening-standard.md).
-Следующий шаг: scoped CI сборки 059e; затем device замер split (I/O vs CPU) и
-acceptance checklist со smoke малых книг на fixed-сборке.
+Scoped CI47556562943 (run110, 57c7925) все4 PASS — первая ревизия 97cd004
+падала на Linux нулевым сплитом 4MiB-теста (truncation fix выше). Overlay
+reader-library6977841B + candidate48467717B из run110, device unverified.
+Следующий шаг: device замер split (I/O vs CPU) и acceptance checklist со
+smoke малых книг на сборке run110.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
