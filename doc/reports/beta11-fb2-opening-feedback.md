@@ -54,4 +54,6 @@ verdict revised: `opening-stage` logs only stage changes and 100% by pre-existin
 design, and STAGE 0 100 in all four GUI opens proves worker-to-GUI delivery
 works — intermediates reached `setProgress` but stay invisible inside the frozen
 0-3% Content window. No reduced-book substitute; host timings remain
-non-evidence.
+non-evidence. Layer 059e restores the standard loader (caption and Content
+callback removed) and fixes the split units; see
+[059e](beta11-fb2-opening-standard.md).

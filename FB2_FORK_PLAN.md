@@ -150,9 +150,16 @@ Device итог (лог 4a9c87f: 4 GUI-открытия + 1 headless-прогр�
 перезапись таймером на 4с; (b1) пересмотр — opening-stage по дизайну пишет
 только смену стадии/100, а STAGE 0 100 во всех 4 открытиях доказывает
 доставку, окно 0–3% заморожено. [Разбор](doc/reports/beta11-fb2-device-9e84d08.md).
-Следующий шаг: 059e-код (мс-единицы + переживающая подпись + 2 регресс-теста)
-спроектирован, но отложен — сейчас только диагноз, реализация по отдельной
-команде; затем acceptance checklist со smoke малых книг на fixed-сборке.
+По решению пользователя 059e меняет объём: стандартное поведение полосы и
+хинта возвращается, подпись opening.verifying и Content-колбэк откатываются;
+из плана берутся фикс единиц мс и регресс-тесты. 059e: 12 файлов, патч 15407B
+sha b2ab4732, 059e prepared (18 слоёв); parity свежего экспорта с runtime —
+только provenance; strings parity 1934/1934; scripts 4/6 (2 известных dirt
+FAIL), patch-series 13/15 (2 env ERROR вне scope: нет объекта 1796a32, чужой
+текст workflow-гейта).
+[Механизм и границы](doc/reports/beta11-fb2-opening-standard.md).
+Следующий шаг: scoped CI сборки 059e; затем device замер split (I/O vs CPU) и
+acceptance checklist со smoke малых книг на fixed-сборке.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
