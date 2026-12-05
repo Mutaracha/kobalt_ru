@@ -1,0 +1,297 @@
+diff --git a/platforms/kobo/nickel-qt5/native_progress.cpp b/platforms/kobo/nickel-qt5/native_progress.cpp
+index a386090..8ebdab6 100644
+--- a/platforms/kobo/nickel-qt5/native_progress.cpp
++++ b/platforms/kobo/nickel-qt5/native_progress.cpp
+@@ -248,9 +248,15 @@ void NativeProgress::markRecent()
+     const auto db = native.dbName(native.device());
+     NativeDatabaseWait wait(native.connection(db, true), true);
+     // A busy database skips this; it only orders Nickel's recent books.
+-    const bool saved = wait.ready() && native.recentBook(book.toUtf8(), db, true, true);
+-    if (!saved)
+-        diagnostic("nickel-recent-book", kobalt::qt::object({ { "saved", false } }),
++    if (!wait.ready()) {
++        diagnostic("nickel-recent-book",
++                   kobalt::qt::object({ { "saved", false }, { "reason", "busy" } }),
++                   DiagnosticSeverity::Warning);
++        return;
++    }
++    if (!native.recentBook(book.toUtf8(), db, true, true))
++        diagnostic("nickel-recent-book",
++                   kobalt::qt::object({ { "saved", false }, { "reason", "rejected" } }),
+                    DiagnosticSeverity::Warning);
+ }
+ 
+diff --git a/platforms/kobo/nickel-qt6/native_progress.cpp b/platforms/kobo/nickel-qt6/native_progress.cpp
+index 0b8577e..140e56a 100644
+--- a/platforms/kobo/nickel-qt6/native_progress.cpp
++++ b/platforms/kobo/nickel-qt6/native_progress.cpp
+@@ -255,9 +255,15 @@ void NativeProgress::markRecent()
+     const auto db = native.dbName(native.device());
+     NativeDatabaseWait wait(native.connection(db, true), true);
+     // A busy database skips this; it only orders Nickel's recent books.
+-    const bool saved = wait.ready() && native.recentBook(book.toUtf8(), db, true, true);
+-    if (!saved)
+-        diagnostic("nickel-recent-book", kobalt::qt::object({ { "saved", false } }),
++    if (!wait.ready()) {
++        diagnostic("nickel-recent-book",
++                   kobalt::qt::object({ { "saved", false }, { "reason", "busy" } }),
++                   DiagnosticSeverity::Warning);
++        return;
++    }
++    if (!native.recentBook(book.toUtf8(), db, true, true))
++        diagnostic("nickel-recent-book",
++                   kobalt::qt::object({ { "saved", false }, { "reason", "rejected" } }),
+                    DiagnosticSeverity::Warning);
+ }
+ 
+diff --git a/src/support/diagnostics.cpp b/src/support/diagnostics.cpp
+index 56824e5..a9fb8f5 100644
+--- a/src/support/diagnostics.cpp
++++ b/src/support/diagnostics.cpp
+@@ -490,10 +490,15 @@ QString diagnosticErrorCode(const QString &reason)
+     int count = 0;
+     const auto *entries = strings::entries(&count);
+     // Never persist arbitrary error text: it may contain a private file path.
++    // The reason arrives in the active UI language, so compare against the
++    // localized copy too; otherwise a Russian device reports every error code
++    // as unknown and the next triage loses the cause.
+     for (int i = 0; i < count; ++i) {
+         const auto &entry = entries[i];
+-        if (std::strncmp(entry.key, "error.", 6) == 0
+-            && (reason == QString::fromUtf8(entry.value) || reason == QLatin1String(entry.key)))
++        if (std::strncmp(entry.key, "error.", 6) != 0)
++            continue;
++        if (reason == QLatin1String(entry.key) || reason == QString::fromUtf8(entry.value)
++            || reason == strings::get(entry.key))
+             return QString::fromLatin1(entry.key);
+     }
+     return QStringLiteral("unknown");
+diff --git a/tests/model/diagnostics.cpp b/tests/model/diagnostics.cpp
+index 4c1b15f..b2f554a 100644
+--- a/tests/model/diagnostics.cpp
++++ b/tests/model/diagnostics.cpp
+@@ -63,6 +63,14 @@ int main(int argc, char **argv)
+         || kobalt::diagnosticErrorCode(code) != code || !kobalt::diagnosticErrorCode({}).isEmpty()
+         || kobalt::diagnosticErrorCode("Cannot read /private/book.epub") != "unknown")
+         qFatal("Error codes lost or arbitrary error text disclosed");
++    kobalt::strings::setLocale(kobalt::strings::Locale::Russian);
++    if (kobalt::diagnosticErrorCode(kobalt::strings::get(code.toLatin1().constData())) != code
++        || kobalt::diagnosticErrorCode(code) != code
++        || kobalt::diagnosticErrorCode(QString::fromUtf8("Истекло время передачи системной публикации"))
++                != code
++        || kobalt::diagnosticErrorCode("Cannot read /private/book.epub") != "unknown")
++        qFatal("Russian error text lost its code or disclosed arbitrary text");
++    kobalt::strings::setLocale(kobalt::strings::Locale::English);
+     QTemporaryDir directory;
+     if (!directory.isValid())
+         qFatal("No temporary directory");
+diff --git a/tests/model/strings_locale.cpp b/tests/model/strings_locale.cpp
+index d3686eb..8bdaed2 100644
+--- a/tests/model/strings_locale.cpp
++++ b/tests/model/strings_locale.cpp
+@@ -1,5 +1,6 @@
+ #include "check.h"
+ #include "reading/locale_font_roles.h"
++#include "support/diagnostics.h"
+ #include "support/locale.h"
+ #include "support/strings.h"
+ 
+@@ -135,6 +136,33 @@ void completeTableLookup() {
+     strings::setLocale(strings::Locale::English);
+ }
+ 
++void localizedErrorCodes() {
++    using strings::Locale;
++    // A Russian device must log the canonical key, not unknown, while error
++    // text that is not in the catalog must never reach the log.
++    const char *key = "error.native_publication_transfer_timed_out";
++    const auto canonical = QString::fromLatin1(key);
++    strings::showKeys(false);
++    for (const auto locale : {Locale::English, Locale::Russian}) {
++        strings::setLocale(locale);
++        require(diagnosticErrorCode(strings::get(key)) == canonical,
++                "Localized error text lost its canonical key");
++        require(diagnosticErrorCode(canonical) == canonical,
++                "A canonical error key must survive every UI locale");
++    }
++    strings::setLocale(Locale::Russian);
++    require(diagnosticErrorCode(QString::fromUtf8("Истекло время передачи системной публикации"))
++                    == canonical,
++            "Russian error text lost its canonical key");
++    require(diagnosticErrorCode(strings::get(key) + QStringLiteral(" /private/book.fb2"))
++                    == QStringLiteral("unknown"),
++            "Error text with a private path must stay unknown");
++    require(diagnosticErrorCode(QStringLiteral("Cannot read /private/book.epub"))
++                    == QStringLiteral("unknown"),
++            "Arbitrary error text must stay unknown in the Russian locale");
++    strings::setLocale(Locale::English);
++}
++
+ void keyDisplayMode() {
+     using strings::Locale;
+     strings::setLocale(Locale::Russian);
+@@ -332,6 +360,7 @@ int main(int argc, char **argv) {
+     normalizeCodes();
+     translatedLookup();
+     completeTableLookup();
++    localizedErrorCodes();
+     keyDisplayMode();
+     russianPlurals();
+     koboConfig();
+diff --git a/tests/pewter/nickel.cpp b/tests/pewter/nickel.cpp
+index bb22260..e6c8967 100644
+--- a/tests/pewter/nickel.cpp
++++ b/tests/pewter/nickel.cpp
+@@ -239,7 +239,7 @@ bool ActivityManager::makeRecentBookActivity(const QByteArray &id, const QString
+              { "database", database },
+              { "enabled", enabled },
+              { "notify", notify } });
+-    return true;
++    return !pewter::options().recentFails;
+ }
+ 
+ class N3PowerWorkflowManager
+diff --git a/tests/pewter/nickel_qt5.cpp b/tests/pewter/nickel_qt5.cpp
+index 63f8c00..d5d1f74 100644
+--- a/tests/pewter/nickel_qt5.cpp
++++ b/tests/pewter/nickel_qt5.cpp
+@@ -20,6 +20,8 @@ struct VolumeMetaType
+ 
+ QSqlDatabase DatabaseAdapter::dbConnection(QString, bool)
+ {
++    if (pewter::options().connectionFails)
++        return {};
+     return pewter::nickelDatabase();
+ }
+ 
+diff --git a/tests/pewter/nickel_qt6.cpp b/tests/pewter/nickel_qt6.cpp
+index 25b4b5d..f5984f4 100644
+--- a/tests/pewter/nickel_qt6.cpp
++++ b/tests/pewter/nickel_qt6.cpp
+@@ -20,6 +20,8 @@ void Content::setNumPages(const QVariant &value)
+ 
+ QSqlDatabase DatabaseAdapter::dbConnection(const QString &, bool)
+ {
++    if (pewter::options().connectionFails)
++        return {};
+     return pewter::nickelDatabase();
+ }
+ 
+diff --git a/tests/pewter/pewter.h b/tests/pewter/pewter.h
+index 099d7a9..a110503 100644
+--- a/tests/pewter/pewter.h
++++ b/tests/pewter/pewter.h
+@@ -29,6 +29,8 @@ struct Options
+     bool tolino = false; // Device::isTolino
+     bool claraColour = false, claraBW = false;
+     bool beginFails = false; // DatabaseAdapter::beginTransaction refuses
++    bool connectionFails = false; // DatabaseAdapter::dbConnection lends no connection
++    bool recentFails = false; // ActivityManager::makeRecentBookActivity refuses
+     bool updateFails = false; // VolumeManager::updateFields refuses
+     bool commitFails = false; // DatabaseAdapter::endTransaction(commit) rolls back
+     bool syncing = false; // SyncManagerBase::isSyncing
+diff --git a/tests/pewter/progress.cpp b/tests/pewter/progress.cpp
+index 6a7f58f..05de373 100644
+--- a/tests/pewter/progress.cpp
++++ b/tests/pewter/progress.cpp
+@@ -2,14 +2,17 @@
+ #include "platforms/kobo/common/native_progress.h"
+ #include "reading/reading_bridge.h"
+ #include "storage/record_writer.h"
++#include "support/diagnostics.h"
+ #include "support/main_thread.h"
+ #include <QCoreApplication>
+ #include <QEventLoop>
++#include <QJsonObject>
+ #include <QTimer>
+ #include <QRegularExpression>
+ #include <QSemaphore>
+ #include <QSqlQuery>
+ #include <QTemporaryDir>
++#include <QVector>
+ #include <cmath>
+ #include <cstdio>
+ 
+@@ -443,9 +446,12 @@ void recoverStaleCache(NativeProgress &progress)
+     pewter::options().refreshClearsCache = true;
+ }
+ 
++QVector<QJsonObject> recentBookEvents;
++
+ void markRecent(NativeProgress &progress)
+ {
+     pewter::clearCalls();
++    recentBookEvents.clear();
+     {
+         kobalt::mainthread::AllowBlocking allow("pewter: the book closes");
+         progress.markRecent();
+@@ -455,6 +461,45 @@ void markRecent(NativeProgress &progress)
+     requireSame(recent->arguments.value("id"), book, "the recent book is this book");
+     requireSame(recent->arguments.value("enabled"), true, "the book's storage is connected");
+     requireSame(recent->arguments.value("notify"), true, "Nickel's Home screen is notified");
++    require(recentBookEvents.isEmpty(), "a recorded book logs no recent-book warning");
++    requireMainThread();
++}
++
++void markRecentFailures(NativeProgress &progress)
++{
++    // A database that cannot even lend a connection skips the call and says
++    // so; a refusal from Nickel keeps the call and names its own reason.
++    pewter::options().connectionFails = true;
++    pewter::clearCalls();
++    recentBookEvents.clear();
++    {
++        kobalt::mainthread::AllowBlocking allow("pewter: the book closes");
++        progress.markRecent();
++    }
++    require(!pewter::find("ActivityManager::makeRecentBookActivity"),
++            "a busy database skips the recent-book call");
++    require(recentBookEvents.size() == 1, "a busy database logs one recent-book warning");
++    require(!recentBookEvents.first().value("saved").toBool(),
++            "a busy database does not claim the save");
++    requireSame(recentBookEvents.first().value("reason").toString(), QStringLiteral("busy"),
++                "a busy database names its reason");
++    requireSame(recentBookEvents.first().value("severity").toString(),
++                QStringLiteral("warning"), "a skipped recent book stays a warning");
++    pewter::options().connectionFails = false;
++
++    pewter::options().recentFails = true;
++    pewter::clearCalls();
++    recentBookEvents.clear();
++    {
++        kobalt::mainthread::AllowBlocking allow("pewter: the book closes");
++        progress.markRecent();
++    }
++    const auto *recent = pewter::find("ActivityManager::makeRecentBookActivity");
++    require(recent, "a refused call is still attempted");
++    require(recentBookEvents.size() == 1, "a refused call logs one recent-book warning");
++    requireSame(recentBookEvents.first().value("reason").toString(),
++                QStringLiteral("rejected"), "a refused call names its reason");
++    pewter::options().recentFails = false;
+     requireMainThread();
+ }
+ } // namespace
+@@ -465,6 +510,13 @@ int main(int argc, char **argv)
+     QTemporaryDir directory;
+     require(directory.isValid(), "a scratch directory for KoboReader.sqlite");
+     pewter::start(directory.path());
++    kobalt::initializeDiagnostics(directory.path());
++    kobalt::setDiagnosticFileWrites(false);
++    kobalt::setDiagnosticObserver([](const QJsonObject &event) {
++        if (event.value(QStringLiteral("event")).toString()
++            == QStringLiteral("nickel-recent-book"))
++            recentBookEvents.append(event);
++    });
+     addBook();
+     require(NativeProgress::available(), "the adapter resolves every Nickel function it requires");
+     const auto syncing = NativeProgress::syncQuery();
+@@ -531,6 +583,9 @@ int main(int argc, char **argv)
+     refuseUnmappedTolinoPosition(progress);
+     refuseFailures(progress);
+     markRecent(progress);
++    markRecentFailures(progress);
++    kobalt::setDiagnosticObserver({});
++    kobalt::setDiagnosticFileWrites(true);
+     std::printf("pewter progress checks passed (Qt %s)\n", qVersion());
+     return 0;
+ }

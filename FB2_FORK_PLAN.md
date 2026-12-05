@@ -119,8 +119,16 @@ metadata_reused, rejection пуст; worker directory ~11-12s остаётся �
 Бонус: в том же логе separated preload оригинала ready=true/25.5s на3bdb6d4e —
 первое подтверждение059 на устройстве.
 [Разбор и границы](doc/reports/beta11-fb2-device-d2e1349.md).
-Следующий шаг: оставшийся acceptance checklist; затем решить судьбу последнего
-worker directory full hash.
+in progress:059c чинит логирование по4316077 без изменения поведения:
+error_code резолвится и по локализованному тексту (иначе RU всегда unknown),
+у nickel-recent-book появляется reason busy/rejected. Qt5/Qt6 адаптеры
+синхронны. Тесты: strings-locale (идёт в beta11 CI), diagnostics mirror,
+pewter.progress с fake options connectionFails/recentFails. Локально16-layer
+parity +19 beta11 PASS (scripts 4/6, два известных dirt-failure); CI pending.
+[Механизм и границы](doc/reports/beta11-fb2-diagnostic-reasons.md).
+Следующий шаг: дождаться059c CI; затем оставшийся acceptance checklist и
+оптимизация b+c (прятать латентность + ускорять hash) — целевой total пока не
+достигнут, оба направления approved.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.

@@ -117,6 +117,14 @@
       "validation": "native/Qt5 CI pending; device timing required"
     },
     {
+      "id": "059c-fb2-diagnostic-reasons",
+      "path": "platforms/beta11/patches/059c-fb2-diagnostic-reasons.patch",
+      "status": "prepared",
+      "sha256": "e55c07ad2156807966bf36785279b53b2bfdf266bdc3f8651fb35b4d19d4d76c",
+      "scope": "Device-log triage support: locale-independent error-code resolution and a busy/rejected reason on the nickel-recent-book warning; diagnostics only, no behavior change.",
+      "validation": "native/Qt5 CI pending; device log follow-up required"
+    },
+    {
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",

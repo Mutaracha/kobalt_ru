@@ -65,3 +65,20 @@ The caller enqueues small records. JSON formatting, memory/frequency sampling an
 Native tile cover reuse is enabled at startup when all required capture and invalidation hooks are available. No profile marker is required. The optional hooks retain one shared image reference per native tile. Content changes, image invalidation and generated default covers discard that reference. Nested image assignments keep the newest image, and guarded widget references handle deletion during native callbacks. The opening uses a cover only when exactly one visible tile matches the book and image identities. Capture performs no cover-file reads on the interface thread.
 
 `tile-cover-probe-ready` reports the installed hooks. `tile-cover-probe-assigned`, `tile-cover-probe-snapshot`, `tile-cover-probe-seeded` and `tile-cover-probe-first-paint` report dimensions and process-local image keys without book identifiers. Matching nonzero keys show that the assigned image reached the first loading paint. An empty or ambiguous snapshot uses the existing loading path. Larger covers from the disk worker or publication can replace the initial thumbnail. Images with fewer source pixels per painted pixel do not replace sharper covers. The cover surface compares its fitted pixels and skips unchanged images. Changed images damage only the old and new cover bounds and request a partial refresh. Run `ui.openingCoverLayout`, `ui.openingCoverUpgrade`, `ui.openingCoverDamage` and both Kobo SDK adapter checks after changing this path.
+
+## Error codes and recent-book warnings
+
+`error_code` and `mapping_error_code` fields carry the canonical English
+`error.*` key of the failure, resolved in either UI language; only text
+outside the string catalog (paths, free-form firmware messages) is reported
+as `unknown`, so the log keeps no private text. A localized device must
+never report `unknown` for a catalogued error. `model.strings-locale`
+protects both locales, `model.diagnostics` mirrors the check.
+
+The `nickel-recent-book` warning appears only when closing a book fails to
+order Nickel's recent books; success is silent apart from the operation
+span. `saved:false` always comes with `reason`: `busy` means Nickel's
+database lent no connection and the call was skipped, `rejected` means the
+call ran and Nickel refused it. Neither affects the reading position:
+Kobalt keeps its own, and the native save reports its own result
+separately. `pewter.progress` drives both reasons through the fake Nickel.
