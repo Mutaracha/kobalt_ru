@@ -59,3 +59,13 @@ Native/Qt5 CI pending. Device follow-up: first open hashes and writes
 (`fingerprint_reused=false`), second open skips (`fingerprint_reused=true`,
 small `directory_ms`); an edited book hashes again. Small-book smoke still
 to collect; no reduced-book substitute; host timings remain non-evidence.
+
+## Follow-ups (paths changed since)
+
+- 059g: per-book slots (16, path-hashed) plus boot-stable record identity
+  (size/mtime/ctime, no dev/ino); record format v2 `KFB2FP02`. Same gate.
+- 059h: both sidecars moved inside the document cache directory
+  (`<dir>/fb2-fingerprint-<hex>`, `<dir>/fb2-index-<hex>`, the latter
+  fingerprint-keyed and bounded to 4); legacy siblings swept once; both
+  cache-clear settings remove them (`fb2_removed` in `document-cache-evicted`).
+  The `<documentCachePath>.fb2-*` sibling paths above are 059f history.

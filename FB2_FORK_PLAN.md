@@ -229,6 +229,25 @@ keyword-macro (переименовано в slotDir/slotArea), const QDir пр�
 reader-library6984044B + candidate48473295B из run113.
 [Handoff и чеклист](doc/reports/beta11-run113-device-handoff.md).
 Следующий шаг: device multi-book no-eviction + post-reboot gate-hit.
+Диагностика 8be07b3 (папка 5ff7573): устройство молча осталось на b46a8fd —
+проверки 059g НЕ выполнены; лог лишь дважды подтверждает поведение 059f
+(eviction + промах после рестарта) и уточняет P2 (большая книга parsed-кэш
+после рестарта взяла — P2 не универсален).
+[Вердикт](doc/reports/beta11-fb2-device-5ff7573.md).
+Заказан переезд fb2-кэшей в `.adds/kobalt/userdata/.cache` (= documentCache()
+на Kobo) + удаление их настройкой очистки: слой 059h. Оба файла внутри `.cache/`:
+слоты fingerprint по хешу пути (16, v2 без изменений) + новые послойные слоты
+индекса по fingerprint (4 шт — индекс ~0.5MiB, бюджет осознанно мал), общий
+newest-first prune, разовый sweep legacy-соседей; writer создаёт директорию.
+CREngine там безопасен (трёт только неиндексированные *.cr3 — проверено по всем
+точкам удаления, stale-комментарий про владение исправлен). Evict одной книги
+удаляет её два слота (путь из identity `file://`, fingerprint из ReadingBook),
+clear всех — снос директории + sweep legacy; событие evicted получило fb2_removed.
+CI: одна красная итерация — entryList без QDir::Hidden пропускал dotfile-legacy
+(взято из прецедента reader_debug). Scoped CI47692477423 (bf8eddc) все4 PASS,
+overlay reader-library6987535B + candidate48477064B из run114.
+[Пошаговая инструкция с подготовкой](doc/reports/beta11-run114-device-handoff.md).
+Следующий шаг: device по шагам 0–6 (начиная с проверки сборки!).
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
