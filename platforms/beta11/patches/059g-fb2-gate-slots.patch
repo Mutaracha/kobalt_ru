@@ -216,7 +216,7 @@ index ac7e526..912eed8 100644
      } else if (!file.seek(0))
          state.outcome = OpeningResult::failed(OpeningFailureKind::Io,
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index 035a514..0621c25 100644
+index 035a514..5a8a357 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
 @@ -1,5 +1,6 @@
@@ -236,7 +236,7 @@ index 035a514..0621c25 100644
  #include <QTemporaryDir>
  #include <QtEndian>
  
-@@ -196,6 +199,85 @@ int main(int argc, char **argv)
+@@ -196,6 +199,86 @@ int main(int argc, char **argv)
          require(book.inspect(file, &error) && !book.fingerprintReused(),
                  "missing record path must hash");
      }
@@ -269,10 +269,11 @@ index 035a514..0621c25 100644
 +    // Per-book slots isolate books from each other.
 +    {
 +        const auto prefix = QStringLiteral("/cache/book");
++        const auto marker = QStringLiteral(".fb2-fingerprint-");
 +        const auto a = fb2::fingerprintCacheSlot(prefix, "/books/a.fb2");
 +        require(a == fb2::fingerprintCacheSlot(prefix, "/books/a.fb2")
-+                        && a.startsWith(prefix + ".fb2-fingerprint-")
-+                        && a.size() == prefix.size() + 18 + 16,
++                        && a.startsWith(prefix + marker)
++                        && a.size() == prefix.size() + marker.size() + 16,
 +                "slot path must be deterministic and suffixed");
 +        require(a != fb2::fingerprintCacheSlot(prefix, "/books/b.fb2"),
 +                "slots must isolate books");
