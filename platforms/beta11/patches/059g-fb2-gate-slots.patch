@@ -1,5 +1,5 @@
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 16efba7..a4684ef 100644
+index 16efba7..2482c6a 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
 @@ -1,7 +1,11 @@
@@ -57,7 +57,7 @@ index 16efba7..a4684ef 100644
 +    if (recordPath.isEmpty() || keep < 0)
 +        return;
 +    const QFileInfo current(recordPath);
-+    const QDir slotDir(current.absolutePath());
++    QDir slotDir(current.absolutePath());
 +    if (slotDir.path().isEmpty())
 +        return;
 +    // Explicit newest-first order by mtime; the legacy single-slot file sorts

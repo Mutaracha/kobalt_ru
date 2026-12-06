@@ -152,7 +152,7 @@
       "id": "059g-fb2-gate-slots",
       "path": "platforms/beta11/patches/059g-fb2-gate-slots.patch",
       "status": "prepared",
-      "sha256": "1453a8a2d1a6b6852f79761d9f15f4d450c4e53bf9cd4acb41598c0d98cb3a3a",
+      "sha256": "bce9eca1677a9f7aa243876abc1f17eb57936b837f3b5ac89a3f5dceec781b6c",
       "scope": "Per-book fingerprint slots (16, path-hashed, pruned with legacy) plus boot-stable record identity (size/mtime/ctime, no dev/ino); v2 record format, same fail-closed gate and hash-verified reads.",
       "validation": "native/Qt5 CI pending; device multi-book and post-reboot gate-hit check required"
     },
