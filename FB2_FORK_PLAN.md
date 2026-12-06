@@ -280,10 +280,12 @@ B5 25.6с при gate+index hit — P2 с послойным разделени�
 Слой 059i: TZ-иммунный gate (v3-записи KFB2FP03 с head/tail-сэмплами 64KB,
 heal равного часового сдвига обеих меток с перезаписью под живые штампы,
 fingerprint_healed в opening-phases, контракты: квант ±, правка мимо,
-v2 мимо, детерминизм). Реализация done, CI verification in progress,
-device acceptance planned (новый бинарник после зелёного CI).
+v2 мимо, детерминизм). Реализация done, CI verification done
+(47707568613 все4 SUCCESS, overlay 6979799B + candidate 48469930B),
+device acceptance in progress.
 [Решение D13](doc/fork-decisions.md).
-Следующий шаг: зелёный CI → device-handoff на heal (ребут + USB-remount).
+[Приёмка run116](doc/reports/beta11-run116-device-handoff.md): P3-ребут
+быстро (heal виден по fingerprint_healed), P4 USB-remount, P5 gate-hit.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
