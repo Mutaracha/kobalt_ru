@@ -149,6 +149,14 @@
       "validation": "native/Qt5 CI pending; device gate-hit check required"
     },
     {
+      "id": "059g-fb2-gate-slots",
+      "path": "platforms/beta11/patches/059g-fb2-gate-slots.patch",
+      "status": "prepared",
+      "sha256": "2ac9a101476e88fec495a15ab698db5a9377c2cb9c9ee99448df2b90e0cbb585",
+      "scope": "Per-book fingerprint slots (16, path-hashed, pruned with legacy) plus boot-stable record identity (size/mtime/ctime, no dev/ino); v2 record format, same fail-closed gate and hash-verified reads.",
+      "validation": "native/Qt5 CI pending; device multi-book and post-reboot gate-hit check required"
+    },
+    {
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",

@@ -208,6 +208,20 @@ in-git фикстурах; edit re-hash и About-скрин не покрыты.
 [Разбор](doc/reports/beta11-fb2-device-b46a8fd.md).
 Кандидаты в следующий слой (не решено): per-book слоты записи; boot-stable
 identity без ino/dev (trust change — только по согласованию); оба сразу.
+Согласовано: оба сразу идут слоем 059g (16 слотов + stable identity
+size/mtime/ctime; fail-closed сохранён, per-read SHA на месте); trust change
+принят. Параллельно заказан разбор пересчёта страниц малого FB2 после
+рестарта: вердикт — open logic, не display. (P1) retained-переоткрытие теряет
+готовый фоновый full_ (key/size flip между close-save и следующим open;
+сброс только через prepareFullDocument, точный flipper — за инструментом:
+лог fullKey_/key/size/по полям на openRetained+reset) — каждый reopen
+перестраивает whole book и показывает Расчёт…. (P2) холодный open после ребута
+мимо parsed-кэша (репарс 7200мс + пересчёт 142мс) при доказанно стабильном
+имени файла (все входы CRC сверены) — парадокс без писателя между; нужен
+дамп .cache с устройства (имена/crc/flags/REND_PARAMS). Попутно: баг wasted
+restyle в updateAppearance (`styled` всегда true при normalize_text_colors) и
+латентный main/build split по dom_version при будущем bump CURRENT.
+[Разбор](doc/reports/beta11-fb2-recount-rootcause.md).
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
