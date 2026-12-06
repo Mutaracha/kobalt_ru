@@ -222,6 +222,13 @@ size/mtime/ctime; fail-closed сохранён, per-read SHA на месте); t
 restyle в updateAppearance (`styled` всегда true при normalize_text_colors) и
 латентный main/build split по dom_version при будущем bump CURRENT.
 [Разбор](doc/reports/beta11-fb2-recount-rootcause.md).
+059g в CI: три красные итерации подряд — тест считал суффикс 18 вместо 17
+(magic number, теперь длина от литерала), локал `slots` конфликтовал с Qt
+keyword-macro (переименовано в slotDir/slotArea), const QDir против
+неконстантного remove. Scoped CI47647656927 (5ff7573) все4 PASS, overlay
+reader-library6984044B + candidate48473295B из run113.
+[Handoff и чеклист](doc/reports/beta11-run113-device-handoff.md).
+Следующий шаг: device multi-book no-eviction + post-reboot gate-hit.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
