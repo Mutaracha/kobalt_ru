@@ -248,6 +248,21 @@ CI: одна красная итерация — entryList без QDir::Hidden �
 overlay reader-library6987535B + candidate48477064B из run114.
 [Пошаговая инструкция с подготовкой](doc/reports/beta11-run114-device-handoff.md).
 Следующий шаг: device по шагам 0–6 (начиная с проверки сборки!).
+Проверка 059h (лог 39e3dc9, рантайм bf8eddc подтверждён): no-eviction PASS
+(большая после малой — dir 4мс/true), оба evict PASS (fb2_removed 2/0),
+послойный индекс PASS (reused везде тёплом, 109мс против 31.5с), clear-all PASS
+(.cache снесён, дамп подтверждает). FAIL шага 3: gate после ребута мимо
+(полный rehash 11.3с при целых parsed/index — stable identity 059g на
+устройстве не пережила ребут; prime-подозрение — дрейф mtime/ctime меток
+через маунт, дальше дешёвый no-open дамп, затем miss-инструмент).
+Бонус: P2 воспроизведён БЕЗ ребута (open 3 мимо parsed-кэша через 49с после
+save, gate при этом hot) — механизм внутрипроцессный: clobber общего .inx +
+purge неиндексированных (в дампе 8be07b3 как раз 1 entry) либо flip имени
+save/lookup по dom_version (латентный баг, возможно живой). Нужен mid-check
+дамп .cache без очистки.
+[Вердикт](doc/reports/beta11-fb2-device-bf8eddc.md).
+Следующий шаг: device-ран без новой сборки (reboot→no-open дамп→open→дамп +
+mid-check дамп после шага 2), затем диагностический miss-инструмент.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.

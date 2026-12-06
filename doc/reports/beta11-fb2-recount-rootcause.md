@@ -271,3 +271,27 @@ Recommend `normalizeTextColors != normalizeTextColors_`.
 4. **Incidental** Fix the `styled` disjunction (`normalizeTextColors
    != normalizeTextColors_`).
 5. No counter-display changes needed.
+
+## Update from the bf8eddc log (P2 goes in-process)
+
+The 059h device run (log 39e3dc9) reproduced the parsed-cache miss
+without any reboot: the large book saved its parsed cache at 20:30:17
+(`saved=true`, 144ms) and missed it at 20:31:06 (stale sentinel,
+22s re-parse) while the fingerprint gate itself HIT in 4ms. No evict,
+no cr3 prune, same boot. The reboot/mount family of P2 hypotheses is
+dead for the parsed cache; the mechanism is in-process. Two candidates
+survive: (a) shared-index clobber — the small book's save rewrites
+`cr3cache.inx` without the large entry, and the next open's
+`removeExtraFiles` deletes the now-unindexed large `.cr3` (the 8be07b3
+dump's single-entry index supports this); (b) save/lookup name flip via
+`domVersion` (position-stripped build saves under CURRENT, the main
+open looks up under `saved.dom_version`) — the flagged latent bug may
+be live. Discriminator: a mid-check `.cache` dump (names, index
+entries, headers) without clearing.
+
+Separately, the same run FAILED 059g's boot-stable promise: the gate
+missed across a proven reboot (full 11.3s rehash) while parsed cache,
+index and counts all hit. Prime suspect is stable-field drift
+(mtime/ctime) across the FAT-family mount; see the
+[059h verdict](beta11-fb2-device-bf8eddc.md) for the ranked hypotheses
+and the no-open-dump + miss-instrument plan.
