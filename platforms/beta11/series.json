@@ -157,6 +157,14 @@
       "validation": "native/Qt5 CI pending; device multi-book and post-reboot gate-hit check required"
     },
     {
+      "id": "059h-fb2-cache-home",
+      "path": "platforms/beta11/patches/059h-fb2-cache-home.patch",
+      "status": "prepared",
+      "sha256": "ad213291a964d3ddc192660fc05c545707556df15c739840f4b62a4c6d913ab0",
+      "scope": "Move the fb2 sidecars into the document cache directory: per-book fingerprint slots plus fingerprint-keyed parsed-index slots with bounded pruning and a legacy sibling sweep; both cache-clear settings remove them.",
+      "validation": "native/Qt5 CI pending; device relocation and eviction check required"
+    },
+    {
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",
