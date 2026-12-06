@@ -263,6 +263,10 @@ save/lookup по dom_version (латентный баг, возможно жив
 [Вердикт](doc/reports/beta11-fb2-device-bf8eddc.md).
 Следующий шаг: device-ран без новой сборки (reboot→no-open дамп→open→дамп +
 mid-check дамп после шага 2), затем диагностический miss-инструмент.
+Готов пошаговый run115 без новой сборки (устройство на bf8eddc): фаза A —
+reboot→no-open дамп→open→дамп (дрейф vs удаление gate-записи), фаза B —
+mid-check дампы вокруг large→small→large (clobber .inx vs flip имени).
+[Инструкция](doc/reports/beta11-run115-device-handoff.md).
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
