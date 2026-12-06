@@ -165,6 +165,14 @@
       "validation": "native/Qt5 CI pending; device relocation and eviction check required"
     },
     {
+      "id": "059i-fb2-gate-drift",
+      "path": "platforms/beta11/patches/059i-fb2-gate-drift.patch",
+      "status": "prepared",
+      "sha256": "05d8339270f2564b1815641492592cdcaf72021b2cde54ac161a39971a574364",
+      "scope": "Hour-quantum-tolerant fingerprint gate: v3 records carry head/tail content samples, FAT-family reboot drift heals through them with a resave under live stamps, and the opening event reports the heal.",
+      "validation": "native/Qt5 CI pending; device drift-heal check required"
+    },
+    {
       "id": "060-build-integration",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "status": "prepared",

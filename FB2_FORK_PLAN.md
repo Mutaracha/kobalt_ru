@@ -277,6 +277,13 @@ B5 25.6с при gate+index hit — P2 с послойным разделени�
 [Вердикт](doc/reports/beta11-run115-device-verdict.md).
 Следующий шаг: TZ-иммунный gate (vfat-метки ненадёжны через ребут);
 ребут-тесты — с учётом preload; parsed multi-book — отдельно, engine.
+Слой 059i: TZ-иммунный gate (v3-записи KFB2FP03 с head/tail-сэмплами 64KB,
+heal равного часового сдвига обеих меток с перезаписью под живые штампы,
+fingerprint_healed в opening-phases, контракты: квант ±, правка мимо,
+v2 мимо, детерминизм). Реализация done, CI verification in progress,
+device acceptance planned (новый бинарник после зелёного CI).
+[Решение D13](doc/fork-decisions.md).
+Следующий шаг: зелёный CI → device-handoff на heal (ребут + USB-remount).
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
