@@ -35,7 +35,7 @@ index dd65a3c..decb9ab 100644
              if (error) *error = source->resources->error();
              if (result) *result = OpeningResult::failed(
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 2482c6a..7cfc2aa 100644
+index 2482c6a..3a09de0 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
 @@ -2,6 +2,7 @@
@@ -46,7 +46,7 @@ index 2482c6a..7cfc2aa 100644
  #include <QFileInfo>
  #include <QSaveFile>
  #include <QtEndian>
-@@ -83,41 +84,104 @@ QString fingerprintCacheSlot(const QString &documentCachePath, const QString &bo
+@@ -83,41 +84,106 @@ QString fingerprintCacheSlot(const QString &documentCachePath, const QString &bo
          return {};
      const auto digest =
              QCryptographicHash::hash(bookPath.toUtf8(), QCryptographicHash::Sha256).toHex();
@@ -141,8 +141,10 @@ index 2482c6a..7cfc2aa 100644
 +        ++removed;
 +    if (parent.remove(base + QStringLiteral(".fb2-index")))
 +        ++removed;
++    // Legacy siblings start with a dot, so they are hidden: without the
++    // Hidden flag the listing silently skips them and the sweep undercounts.
 +    const auto stragglers = parent.entryList({ base + QStringLiteral(".fb2-fingerprint-*") },
-+                                             QDir::Files, QDir::NoSort);
++                                             QDir::Files | QDir::Hidden, QDir::NoSort);
 +    for (const auto &stale : stragglers) {
 +        if (parent.remove(stale))
 +            ++removed;
@@ -163,7 +165,7 @@ index 2482c6a..7cfc2aa 100644
  }
  QByteArray readFingerprintCache(const QString &path, const QVector<qint64> &identity, qint64 size)
  {
-@@ -156,6 +220,11 @@ void writeFingerprintCache(const QString &path, const QVector<qint64> &identity,
+@@ -156,6 +222,11 @@ void writeFingerprintCache(const QString &path, const QVector<qint64> &identity,
      for (const auto value : identity)
          append64(payload, quint64(value));
      payload.append(fingerprint);
@@ -175,7 +177,7 @@ index 2482c6a..7cfc2aa 100644
      QSaveFile file(path);
      if (!file.open(QIODevice::WriteOnly))
          return;
-@@ -204,7 +273,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+@@ -204,7 +275,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
      if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-index"));
      // Corrupt/missing cache rebuilds from the source; inability to write it is
      // not a reading failure. A fingerprint mismatch during verification is.

@@ -160,7 +160,7 @@
       "id": "059h-fb2-cache-home",
       "path": "platforms/beta11/patches/059h-fb2-cache-home.patch",
       "status": "prepared",
-      "sha256": "ad213291a964d3ddc192660fc05c545707556df15c739840f4b62a4c6d913ab0",
+      "sha256": "32bc7a3f4817e52fbd9e4ab36678d4b663fad8fee577747b0e6c1c10f54a1f9d",
       "scope": "Move the fb2 sidecars into the document cache directory: per-book fingerprint slots plus fingerprint-keyed parsed-index slots with bounded pruning and a legacy sibling sweep; both cache-clear settings remove them.",
       "validation": "native/Qt5 CI pending; device relocation and eviction check required"
     },
