@@ -295,3 +295,30 @@ index and counts all hit. Prime suspect is stable-field drift
 (mtime/ctime) across the FAT-family mount; see the
 [059h verdict](beta11-fb2-device-bf8eddc.md) for the ranked hypotheses
 and the no-open-dump + miss-instrument plan.
+## Update from the run115 dumps (P2 resolved, drift confirmed)
+
+run115 (dumps `7fe3e4d`, runtime bf8eddc on both boots) closed both open
+questions without a new build; see the
+[run115 verdict](beta11-run115-device-verdict.md).
+
+(P2) RESOLVED as clobber + purge, name flip falsified: after opening the
+small book the large `.cr3` is gone (the engine purges the unindexed
+file) and `cr3cache.inx` holds a single entry naming the small book. The
+B5 reopen runs 25.6 s with gate hit (0 ms) and index hit (86 ms) — a pure
+parsed miss with full layer separation. The latent `domVersion`
+save/lookup flip is dead as the P2 mechanism (the file is absent, not
+orphaned). Parsed single-slot (one `.cr3` + one-entry index) is an
+engine-level limitation, separate future work.
+
+Gate drift CONFIRMED with an exact quantum: the large-book slot stepped
+-10800 s on mtime AND ctime across reboot 1 (size/fingerprint unchanged,
+Oct-2024 stamps — the file untouched), then stayed stable across
+reboot 2 (13 ms hit). ctime shifting too proves wall-clock
+(VFAT-family) timestamps under `/mnt/onboard`; the coherent mtime shift
+of the `.cache` files themselves fits a sys_tz UTC to MSK step. Deletion
+is excluded (slot present and valid in all 8 dumps, zero eviction events
+in phase A). Both manual A5 opens were fast because they followed the
+startup book-preload (~8 s after boot, 0 input events), which caught the
+15.9 s miss — both DUMP-2 captures are post-preload, so a pristine
+post-reboot dump is unobservable while the preload lives. run114 step 3
+was the same phenomenon.

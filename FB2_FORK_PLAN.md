@@ -267,6 +267,16 @@ mid-check дамп после шага 2), затем диагностическ
 reboot→no-open дамп→open→дамп (дрейф vs удаление gate-записи), фаза B —
 mid-check дампы вокруг large→small→large (clobber .inx vs flip имени).
 [Инструкция](doc/reports/beta11-run115-device-handoff.md).
+run115 разобран (дампы 7fe3e4d, оба старта bf8eddc): фаза A — ДРЕЙФ
+(метки -10800с ровно через ребут-1 при целой записи, удаление исключено:
+evict-событий в фазе ноль), шаг одноразовый (ребут-2 чистый, dir 13мс);
+оба A5 быстрые, т.к. ручные тапы шли после авто-preload (8с, 0 input),
+который и поймал промах 15.9с — DUMP-2 обоих циклов post-preload.
+Фаза B — CLOBBER+PURGE (B4 без large .cr3, inx на 1 записи малой;
+B5 25.6с при gate+index hit — P2 с послойным разделением).
+[Вердикт](doc/reports/beta11-run115-device-verdict.md).
+Следующий шаг: TZ-иммунный gate (vfat-метки ненадёжны через ребут);
+ребут-тесты — с учётом preload; parsed multi-book — отдельно, engine.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
