@@ -194,6 +194,20 @@ reader-library6978025B + candidate48468131B из run112, device unverified.
 [Handoff и чеклист](doc/reports/beta11-run112-device-handoff.md).
 Следующий шаг: device gate-hit (cold→warm, reused=true, малый directory_ms),
 About-скрин, добивка smoke малых книг.
+Device итог (лог 5036699, 3 диагностики): gate cold→warm PASS — большая книга
+12437мс/false → 0–1мс/true (открытие ~18с → ~0.4с), обычная FB2 88мс/false →
+0мс/true, EPUB всегда dir=2мс. Вопрос пользователя разобран: повторный хеш
+большой книги после обычной FB2 — предсказанный single-slot eviction (запись
+одна на все книги, 10:52:07 перезаписала слот); «быстро после ребута» — заслуга
+невидимого хеша в preload (10:51:14–10:51:29), сам рекорд ребут как совпадение
+не пережил: файл на месте (layout cache_hit + код миграции ничего не трёт),
+расходится mount-нестабильная часть identity (ino/dev на FAT). Два механизма —
+один переходный хеш каждый, оба fail-closed. Расчёт страниц — отдельный фоновый
+проход, на тёплых ~в 10 раз быстрее. Smoke малых книг PASS на переименованных
+in-git фикстурах; edit re-hash и About-скрин не покрыты.
+[Разбор](doc/reports/beta11-fb2-device-b46a8fd.md).
+Кандидаты в следующий слой (не решено): per-book слоты записи; boot-stable
+identity без ino/dev (trust change — только по согласованию); оба сразу.
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
