@@ -1,5 +1,5 @@
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 16efba7..7cfa06a 100644
+index 16efba7..a4684ef 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
 @@ -1,7 +1,11 @@
@@ -57,8 +57,8 @@ index 16efba7..7cfa06a 100644
 +    if (recordPath.isEmpty() || keep < 0)
 +        return;
 +    const QFileInfo current(recordPath);
-+    const QDir slots(current.absolutePath());
-+    if (slots.path().isEmpty())
++    const QDir slotDir(current.absolutePath());
++    if (slotDir.path().isEmpty())
 +        return;
 +    // Explicit newest-first order by mtime; the legacy single-slot file sorts
 +    // by its own mtime. The record just written is spared by name, so a prune
@@ -69,7 +69,7 @@ index 16efba7..7cfa06a 100644
 +        QDateTime modified;
 +    };
 +    QVector<Entry> entries;
-+    const auto records = slots.entryList(
++    const auto records = slotDir.entryList(
 +            { QStringLiteral("*.fb2-fingerprint-*"), QStringLiteral("*.fb2-fingerprint") },
 +            QDir::Files, QDir::NoSort);
 +    entries.reserve(records.size());
@@ -77,13 +77,13 @@ index 16efba7..7cfa06a 100644
 +        if (name == current.fileName())
 +            continue;
 +        entries.push_back(
-+                { name, QFileInfo(slots.absoluteFilePath(name)).lastModified() });
++                { name, QFileInfo(slotDir.absoluteFilePath(name)).lastModified() });
 +    }
 +    std::sort(entries.begin(), entries.end(),
 +              [](const Entry &a, const Entry &b) { return a.modified > b.modified; });
 +    const int drop = qMax(0, keep - (current.exists() ? 1 : 0));
 +    for (int i = drop; i < entries.size(); ++i)
-+        slots.remove(entries.at(i).name);
++        slotDir.remove(entries.at(i).name);
 +}
  QByteArray readFingerprintCache(const QString &path, const QVector<qint64> &identity, qint64 size)
  {
@@ -216,7 +216,7 @@ index ac7e526..912eed8 100644
      } else if (!file.seek(0))
          state.outcome = OpeningResult::failed(OpeningFailureKind::Io,
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index 035a514..5a8a357 100644
+index 035a514..54ccb18 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
 @@ -1,5 +1,6 @@
@@ -284,32 +284,32 @@ index 035a514..5a8a357 100644
 +    // Pruning bounds the slot count, ages out the legacy single-slot file
 +    // and spares unrelated files.
 +    {
-+        QTemporaryDir slots;
-+        require(slots.isValid(), "slots temporary directory");
++        QTemporaryDir slotArea;
++        require(slotArea.isValid(), "slots temporary directory");
 +        for (int i = 0; i < fb2::fingerprintCacheSlots + 4; ++i) {
-+            QFile slot(slots.path() + QString("/book.fb2-fingerprint-%1").arg(i, 16, 16, QChar('0')));
++            QFile slot(slotArea.path() + QString("/book.fb2-fingerprint-%1").arg(i, 16, 16, QChar('0')));
 +            require(slot.open(QIODevice::WriteOnly) && slot.write("x", 1) == 1,
 +                    "slot fixture write");
 +            slot.close();
 +        }
-+        QFile legacy(slots.path() + "/book.fb2-fingerprint");
++        QFile legacy(slotArea.path() + "/book.fb2-fingerprint");
 +        require(legacy.open(QIODevice::WriteOnly) && legacy.write("x", 1) == 1,
 +                "legacy slot fixture");
 +        legacy.close();
-+        QFile notes(slots.path() + "/notes.txt");
++        QFile notes(slotArea.path() + "/notes.txt");
 +        require(notes.open(QIODevice::WriteOnly) && notes.write("x", 1) == 1,
 +                "unrelated fixture");
 +        notes.close();
 +        fb2::pruneFingerprintCaches(
-+                slots.path() + "/probe.fb2-fingerprint-ffffffffffffffff",
++                slotArea.path() + "/probe.fb2-fingerprint-ffffffffffffffff",
 +                fb2::fingerprintCacheSlots);
-+        QDir entries(slots.path());
++        QDir entries(slotArea.path());
 +        require(entries.entryList({ "*.fb2-fingerprint-*", "*.fb2-fingerprint" }, QDir::Files).size()
 +                                == fb2::fingerprintCacheSlots,
 +                "prune must bound the slots");
-+        require(QFile::exists(slots.path() + "/notes.txt"), "prune must spare unrelated files");
++        require(QFile::exists(slotArea.path() + "/notes.txt"), "prune must spare unrelated files");
 +        // The slot just written survives its own prune.
-+        const auto fresh = slots.path() + "/fresh.fb2-fingerprint-ffffffffffffffff";
++        const auto fresh = slotArea.path() + "/fresh.fb2-fingerprint-ffffffffffffffff";
 +        QFile current(fresh);
 +        require(current.open(QIODevice::WriteOnly) && current.write("x", 1) == 1,
 +                "fresh slot fixture");
