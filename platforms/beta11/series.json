@@ -179,6 +179,14 @@
       "sha256": "fc87ec78fa1175bad85ba5bb66f198510c6492c727713ff52ead9ac5b2c31f41",
       "scope": "Final CMake/packaging/CI source integration and validation support.",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required"
+    },
+    {
+      "id": "061-fb2-gate-telemetry",
+      "path": "platforms/beta11/patches/061-fb2-gate-telemetry.patch",
+      "status": "prepared",
+      "sha256": "49fcc0329f21e369111647a532179be3ce694f66ec830fe3ba4b16485cb07dd9",
+      "scope": "Gate decision telemetry for log forensics: the fingerprint reader reports its decision record (slot kind, comparison flag, live-minus-stored stamp drift) through to opening-phases; misses still fail closed, no behaviour change.",
+      "validation": "native/Qt5 CI pending; device opening-phases field check required"
     }
   ]
 }

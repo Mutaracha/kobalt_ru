@@ -286,6 +286,13 @@ device acceptance in progress.
 [Решение D13](doc/fork-decisions.md).
 [Приёмка run116](doc/reports/beta11-run116-device-handoff.md): P3-ребут
 быстро (heal виден по fingerprint_healed), P4 USB-remount, P5 gate-hit.
+run116 разобран (дамп 45cf28d): PASS — P2 458мс exact-hit, P3-preload 3.5с
+reused+healed (дрейф −3ч закрыт), P5 gate-hit; P4-долгота (3.5с) — холодная
+модель движка при gate-хите, не gate. [Вердикт](doc/reports/beta11-run116-device-verdict.md).
+Слой 061: телеметрия gate-решений (fingerprint_compared/drift_mt_s/drift_ct_s/record
+в opening-phases; v2/none/invalid различаются, промахи по-прежнему fail closed).
+Реализация done, CI verification pending, затем замер run117.
+[Решение D14](doc/fork-decisions.md).
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
