@@ -291,8 +291,12 @@ reused+healed (дрейф −3ч закрыт), P5 gate-hit; P4-долгота (
 модель движка при gate-хите, не gate. [Вердикт](doc/reports/beta11-run116-device-verdict.md).
 Слой 061: телеметрия gate-решений (fingerprint_compared/drift_mt_s/drift_ct_s/record
 в opening-phases; v2/none/invalid различаются, промахи по-прежнему fail closed).
-Реализация done, CI verification pending, затем замер run117.
-[Решение D14](doc/fork-decisions.md).
+Реализация done, CI 47839572696 все4 SUCCESS, run117 PASS (телеметрия везде,
+пойман heal +10800, stale-inx закрыт хитом).
+[Решение D14](doc/fork-decisions.md). [Вердикт](doc/reports/beta11-run117-device-verdict.md).
+Слой 062 scoped: фазовая телеметрия импорта (разложение binidx/model,
+см. [скоуп](doc/reports/beta11-062-import-telemetry-scope.md)).
+[Решение D15](doc/fork-decisions.md).
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.
