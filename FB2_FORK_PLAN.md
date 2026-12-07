@@ -299,7 +299,8 @@ reused+healed (дрейф −3ч закрыт), P5 gate-hit; P4-долгота (
 index_save_ms), ленивый decode — счётчики в resource statistics, фазы
 модели скопированы из движка в opening-phases (model_prepare/parse/paginate_ms;
 движок уже меряет DOM/Render — новых таймеров модели нет).
-Реализация done, CI verification pending, затем замер run118.
+Реализация done, CI 47880287486 все4 SUCCESS, приёмка run118 pending.
+[Замер run118](doc/reports/beta11-run118-device-handoff.md).
 [Решение D15](doc/fork-decisions.md). [Скоуп](doc/reports/beta11-062-import-telemetry-scope.md).
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
