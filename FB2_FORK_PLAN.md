@@ -294,9 +294,13 @@ reused+healed (дрейф −3ч закрыт), P5 gate-hit; P4-долгота (
 Реализация done, CI 47839572696 все4 SUCCESS, run117 PASS (телеметрия везде,
 пойман heal +10800, stale-inx закрыт хитом).
 [Решение D14](doc/fork-decisions.md). [Вердикт](doc/reports/beta11-run117-device-verdict.md).
-Слой 062 scoped: фазовая телеметрия импорта (разложение binidx/model,
-см. [скоуп](doc/reports/beta11-062-import-telemetry-scope.md)).
-[Решение D15](doc/fork-decisions.md).
+Слой 062: фазовая телеметрия импорта (062-fb2-import-telemetry): binidx
+разложен в fb2-binary-index (index_cache/verify/build_ms, build scan/xml,
+index_save_ms), ленивый decode — счётчики в resource statistics, фазы
+модели скопированы из движка в opening-phases (model_prepare/parse/paginate_ms;
+движок уже меряет DOM/Render — новых таймеров модели нет).
+Реализация done, CI verification pending, затем замер run118.
+[Решение D15](doc/fork-decisions.md). [Скоуп](doc/reports/beta11-062-import-telemetry-scope.md).
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
 057 не считать подходящим device fix. Общая задача пока не done.

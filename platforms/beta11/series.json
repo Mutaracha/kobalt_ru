@@ -187,6 +187,14 @@
       "sha256": "49fcc0329f21e369111647a532179be3ce694f66ec830fe3ba4b16485cb07dd9",
       "scope": "Gate decision telemetry for log forensics: the fingerprint reader reports its decision record (slot kind, comparison flag, live-minus-stored stamp drift) through to opening-phases; misses still fail closed, no behaviour change.",
       "validation": "native/Qt5 CI pending; device opening-phases field check required"
+    },
+    {
+      "id": "062-fb2-import-telemetry",
+      "path": "platforms/beta11/patches/062-fb2-import-telemetry.patch",
+      "status": "prepared",
+      "sha256": "9756dce97c95d7c4a1435b8c2293ced9e122a37574f0fc13797d4cf0c90d3190",
+      "scope": "Import-phase telemetry for log forensics: binary index cache/verify/build/save timings with a build scan/validate split and lazy decode counters reach fb2-binary-index and resource statistics, and engine model phases are copied into opening-phases; diagnostics only, no behaviour change.",
+      "validation": "native/Qt5 CI pending; device phase-sum check required"
     }
   ]
 }

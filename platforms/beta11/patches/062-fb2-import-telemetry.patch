@@ -1,0 +1,386 @@
+diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
+index f7f33e8..92945a7 100644
+--- a/src/publication/fb2_binary_document.cpp
++++ b/src/publication/fb2_binary_document.cpp
+@@ -2,6 +2,7 @@
+ #include <QCryptographicHash>
+ #include <QDateTime>
+ #include <QDir>
++#include <QElapsedTimer>
+ #include <QFile>
+ #include <QFileInfo>
+ #include <QSaveFile>
+@@ -350,12 +351,23 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+     // unless the worker inspection of this opening already hashed this exact
+     // file generation: same fingerprint plus identical descriptor identity
+     // means the same bytes, already fully verified once this opening.
++    QElapsedTimer phase;
++    phase.start();
+     result->reusedIndex_ = result->index_.loadCache(cacheFile, fingerprint, size);
++    result->indexCacheMs_ = phase.restart();
+     result->skippedReverification_ = result->reusedIndex_ && !inspectedIdentity.isEmpty()
+             && inspectedIdentity == result->identity_;
+-    if (!result->skippedReverification_
+-        && !(result->reusedIndex_ ? result->index_.matchesSource(result->file_, stopped)
+-                : result->index_.build(result->file_, fingerprint, stopped)))
++    bool verified = result->skippedReverification_;
++    if (!verified) {
++        if (result->reusedIndex_) {
++            verified = result->index_.matchesSource(result->file_, stopped);
++            result->indexVerifyMs_ = phase.restart();
++        } else {
++            verified = result->index_.build(result->file_, fingerprint, stopped);
++            result->indexBuildMs_ = phase.restart();
++        }
++    }
++    if (!verified)
+         return reject((result->reusedIndex_ ? QStringLiteral("cache-source-verification-")
+                                            : QStringLiteral("index-build-"))
+                       + QString::number(int(result->index_.error())));
+@@ -363,8 +375,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+     // Corrupt/missing cache rebuilds from the source; inability to write it is
+     // not a reading failure. A fingerprint mismatch during verification is.
+     if (!result->reusedIndex_ && !cacheFile.isEmpty()) {
++        phase.restart();
+         result->index_.saveCache(cacheFile);
+         pruneBinaryIndexSlots(cacheFile, binaryIndexSlots);
++        result->indexSaveMs_ = phase.elapsed();
+     }
+     if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-cache-write"));
+     return result;
+@@ -398,15 +412,21 @@ qint64 BinaryDocument::read(const QString &id, qint64 offset, void *out, qint64
+     if (length < 0 || offset < 0 || offset > length || count < 0 || (count && !out)) return -1;
+     count = qMin(count, length - offset);
+     if (!count) return 0;
++    ++binaryReads_;
+     auto *data = cache_.object(id);
+     if (!data) {
++        QElapsedTimer decode;
++        decode.start();
+         auto bytes = index_.readVerified(file_, id, [&] { return lease_->revoked(); });
++        binaryDecodeMs_ += decode.elapsed();
+         if (index_.error() != BinaryIndex::Error::None || bytes.size() != length || !valid()) {
+             failed_ = true;
+             cache_.clear();
+             file_.close();
+             return -1;
+         }
++        ++binaryDecodes_;
++        binaryDecodedBytes_ += bytes.size();
+         const auto cost = qMax(1, int(bytes.size()));
+         cache_.insert(id, new QByteArray(std::move(bytes)), cost);
+         data = cache_.object(id);
+diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
+index 4c78bd1..53c471f 100644
+--- a/src/publication/fb2_binary_document.h
++++ b/src/publication/fb2_binary_document.h
+@@ -100,6 +100,25 @@ public:
+     // generation. Any identity or fingerprint mismatch falls back to full
+     // verification; a skipped re-hash never serves unchecked bytes.
+     bool skippedReverification() const { return skippedReverification_; }
++    // open() phase timings, diagnostics only: persistent-cache load, full
++    // source verification (warm reuse without an inspected generation),
++    // cold index build and cache write. Each is zero on paths that skip
++    // the phase (warm opens never build or save; skipped re-verification
++    // never verifies). The build phases forward the live index timings.
++    qint64 indexCacheMs() const { return indexCacheMs_; }
++    qint64 indexVerifyMs() const { return indexVerifyMs_; }
++    qint64 indexBuildMs() const { return indexBuildMs_; }
++    qint64 indexBuildScanMs() const { return index_.buildScanMs(); }
++    qint64 indexBuildValidateMs() const { return index_.buildValidateMs(); }
++    qint64 indexSaveMs() const { return indexSaveMs_; }
++    // Lazy binary decode counters, diagnostics only: read() attempts that
++    // reached the cache lookup, full-resource decodes served from bytes
++    // (cache misses), their total time and decoded bytes. Counters only
++    // grow; a failed decode still spent its time but adds no bytes.
++    qint64 binaryReads() const { return binaryReads_; }
++    qint64 binaryDecodes() const { return binaryDecodes_; }
++    qint64 binaryDecodeMs() const { return binaryDecodeMs_; }
++    qint64 binaryDecodedBytes() const { return binaryDecodedBytes_; }
+     // Metadata-only checkpoint eligibility, never read authorization. Normal
+     // close cancels reads before worker serialization. Explicit revoke, source
+     // changes and previously poisoned access still forbid a checkpoint.
+@@ -117,6 +136,8 @@ private:
+     QVector<qint64> identity_;
+     QCache<QString, QByteArray> cache_{16 * 1024 * 1024};
+     bool failed_ = false, reusedIndex_ = false, skippedReverification_ = false;
++    qint64 indexCacheMs_ = 0, indexVerifyMs_ = 0, indexBuildMs_ = 0, indexSaveMs_ = 0;
++    qint64 binaryReads_ = 0, binaryDecodes_ = 0, binaryDecodeMs_ = 0, binaryDecodedBytes_ = 0;
+     QVector<qint64> identity() const;
+ };
+ } // namespace kobalt::fb2
+diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
+index 91ac364..9885918 100644
+--- a/src/publication/fb2_binary_index.cpp
++++ b/src/publication/fb2_binary_index.cpp
+@@ -1,5 +1,6 @@
+ #include "fb2_binary_index.h"
+ #include <QCryptographicHash>
++#include <QElapsedTimer>
+ #include <QXmlStreamReader>
+ #include <QtEndian>
+ #include <utility>
+@@ -151,6 +152,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+ {
+     // Publish atomically only after XML, resource syntax and fingerprint agree.
+     structure_.clear(); entries_.clear(); fingerprint_.clear(); sourceSize_ = 0;
++    buildScanMs_ = 0; buildValidateMs_ = 0;
+     error_ = Error::None;
+     if (cancelled && cancelled()) return fail(Error::Cancelled);
+     if (limits.source < 0 || limits.structure < 0 || limits.resource < 0 || limits.resources < 0 || limits.ranges < 0)
+@@ -183,6 +185,8 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+         }
+         return true;
+     };
++    QElapsedTimer phase;
++    phase.start();
+     char ch;
+     while (input.peek(ch)) {
+         const qint64 begin = input.position;
+@@ -237,6 +241,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+         if (closing) --depth;
+         else if (!empty) ++depth;
+     }
++    buildScanMs_ = phase.restart();
+     if (input.interrupted || (cancelled && cancelled())) return fail(Error::Cancelled);
+     if (input.io || input.position != size) return fail(Error::Io);
+     if (binary || depth) return fail(Error::Invalid);
+@@ -271,6 +276,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+         entries.insert(id, std::move(next));
+     }
+     if (xml.hasError() || !root || at != pending.size()) return fail(Error::Invalid);
++    buildValidateMs_ = phase.elapsed();
+     structure_ = std::move(structure); entries_ = std::move(entries);
+     fingerprint_ = expected; sourceSize_ = size; limits_ = limits;
+     return true;
+diff --git a/src/publication/fb2_binary_index.h b/src/publication/fb2_binary_index.h
+index 16b6c58..7c22cdd 100644
+--- a/src/publication/fb2_binary_index.h
++++ b/src/publication/fb2_binary_index.h
+@@ -53,6 +53,13 @@ public:
+     const QByteArray &structure() const { return structure_; }
+     const QMap<QString, Entry> &entries() const { return entries_; }
+     Error error() const { return error_; }
++    // Last build() phase timings, diagnostics only: the single-pass
++    // scan loop (read/tokenize/base64/hash, interleaved by construction)
++    // and the structure validation pass. Zero before the first build and
++    // on any path that did not complete the phase; failures leave the
++    // unfinished phases zero. Reading them changes no behaviour.
++    qint64 buildScanMs() const { return buildScanMs_; }
++    qint64 buildValidateMs() const { return buildValidateMs_; }
+ 
+ private:
+     friend class BinaryDocument;
+@@ -60,6 +67,7 @@ private:
+     QByteArray structure_, fingerprint_;
+     QMap<QString, Entry> entries_;
+     qint64 sourceSize_ = 0;
++    qint64 buildScanMs_ = 0, buildValidateMs_ = 0;
+     Limits limits_;
+     Error error_ = Error::None;
+     bool fail(Error error) { error_ = error; return false; }
+diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
+index 6bf70e3..73fe546 100644
+--- a/src/publication/local_resources.cpp
++++ b/src/publication/local_resources.cpp
+@@ -34,6 +34,12 @@ public:
+             diagnostic("fb2-binary-index", {{"success", bool(binary)},
+                 {"metadata_reused", binary && binary->reusedIndex()},
+                 {"verification_skipped", binary && binary->skippedReverification()},
++                {"index_cache_ms", double(binary ? binary->indexCacheMs() : 0)},
++                {"index_verify_ms", double(binary ? binary->indexVerifyMs() : 0)},
++                {"index_build_ms", double(binary ? binary->indexBuildMs() : 0)},
++                {"index_build_scan_ms", double(binary ? binary->indexBuildScanMs() : 0)},
++                {"index_build_validate_ms", double(binary ? binary->indexBuildValidateMs() : 0)},
++                {"index_save_ms", double(binary ? binary->indexSaveMs() : 0)},
+                 {"elapsed_ms", double(timer.elapsed())}, {"rejection", rejection}});
+         }
+         if (!binary || !binary->valid()) {
+@@ -57,7 +63,12 @@ public:
+                             { "request_failures", double(failures) },
+                             { "request_ms", double(readNs) / 1000000.0 },
+                             { "resource_sink_ms", double(sinkNs) / 1000000.0 },
+-                            { "resource_xml_ms", double(xmlNs) / 1000000.0 } });
++                            { "resource_xml_ms", double(xmlNs) / 1000000.0 },
++                            { "binary_reads", double(binary ? binary->binaryReads() : 0) },
++                            { "binary_decodes", double(binary ? binary->binaryDecodes() : 0) },
++                            { "binary_decode_ms", double(binary ? binary->binaryDecodeMs() : 0) },
++                            { "binary_decoded_bytes",
++                              double(binary ? binary->binaryDecodedBytes() : 0) } });
+     }
+ 
+     bool read(const QString &name, const ResourceCache::Sink &sink, QString *error,
+diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
+index 4fa0173..fac429f 100644
+--- a/src/reading/opening_job.cpp
++++ b/src/reading/opening_job.cpp
+@@ -325,6 +325,12 @@ void openCold(OpeningJob &job, OpeningState &state)
+                 state.resources, state.publication.sizes(), job.size, job.saved, nullptr,
+                 job.progress, &outcome, [&job, &state] { publishCover(job, state); },
+                 job.notifyReuse)) {
++        // The engine times its own model phases; copy them before any later
++        // layout work so that opening-phases carries the per-open split.
++        const auto modelStats = engine->resourceStats();
++        state.modelPrepareMs = modelStats.value("model_prepare_ms").toDouble(-1.0);
++        state.modelParseMs = modelStats.value("model_parse_ms").toDouble(-1.0);
++        state.modelPaginateMs = modelStats.value("model_paginate_ms").toDouble(-1.0);
+         if (state.restart)
+             restartBook(job, state);
+         else if (!state.initial.isEmpty())
+@@ -356,6 +362,9 @@ void logOpeningPhases(const OpeningJob &job, const OpeningState &state)
+                  { "fingerprint_record", state.publication.fingerprintRecord() },
+                  { "hash_ms", double(state.hashMs) },
+                  { "model_load_ms", double(state.modelMs) },
++                 { "model_prepare_ms", state.modelPrepareMs },
++                 { "model_parse_ms", state.modelParseMs },
++                 { "model_paginate_ms", state.modelPaginateMs },
+                  { "retained_book_hit", state.retainedHit },
+                  { "document_cache_hit",
+                    !state.retainedHit && outcome.ready() && job.engine->openedFromCache() } });
+diff --git a/src/reading/opening_job.h b/src/reading/opening_job.h
+index 7485e95..51154ec 100644
+--- a/src/reading/opening_job.h
++++ b/src/reading/opening_job.h
+@@ -82,6 +82,10 @@ struct OpeningState
+     bool coverPublished = false;
+     bool retainedHit = false;
+     qint64 directoryMs = 0, hashMs = 0, modelMs = 0;
++    // Engine model phases copied from resourceStats() after openResources:
++    // container/props setup, document parse and paged render. -1 when this
++    // opening never ran the engine open (retained layout) or it failed.
++    double modelPrepareMs = -1.0, modelParseMs = -1.0, modelPaginateMs = -1.0;
+ };
+ 
+ // The stages, in the order runOpening calls them. Each one leaves a failure in
+diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
+index ddf0c08..d934c87 100644
+--- a/tests/model/fb2_binary_index.cpp
++++ b/tests/model/fb2_binary_index.cpp
+@@ -53,6 +53,7 @@ int main(int argc, char **argv)
+     require(source.open(QIODevice::ReadOnly), "open buffer");
+     Index index;
+     require(index.build(source, fingerprint(source)), "index simple/CDATA/comment binary");
++    require(index.buildScanMs() >= 0 && index.buildValidateMs() >= 0, "build phases expose timings");
+     require(index.structure() == book({}), "projection must preserve all other bytes");
+     require(index.entries().size() == 1 && index.entries()["pic"].decodedSize == 3,
+             "binary metadata");
+@@ -151,6 +152,11 @@ int main(int argc, char **argv)
+                          [&] { return ++checks > 8; }), "Mid-index cancellation published document");
+         auto document = fb2::BinaryDocument::open(large.fileName(), large.size(), inspected, lease);
+         require(bool(document), "Cannot authorize generated binary document");
++        require(!document->reusedIndex() && document->indexCacheMs() >= 0
++                    && document->indexVerifyMs() == 0 && document->indexBuildMs() >= 0
++                    && document->indexBuildScanMs() + document->indexBuildValidateMs()
++                            <= document->indexBuildMs()
++                    && document->indexSaveMs() == 0, "cold import phases");
+         for (int i = 0; i < 11; ++i) {
+             const auto id = "p" + QString::number(i);
+             char byte = 0;
+@@ -162,6 +168,11 @@ int main(int argc, char **argv)
+         char byte = 0;
+         require(document->read("p0", 1, &byte, 1) == 1 && byte == 'B',
+                 "Evicted binary could not be decoded again");
++        require(document->binaryReads() == 12 && document->binaryDecodes() >= 2
++                    && document->binaryDecodes() <= document->binaryReads()
++                    && document->binaryDecodedBytes()
++                            == document->binaryDecodes() * qint64(96 * block.size() / 4 * 3)
++                    && document->binaryDecodeMs() >= 0, "binary decode phases");
+         lease->revoke();
+         require(document->read("p0", 1, &byte, 1) < 0 && document->cachedBytes() == 0,
+                 "Revoked binary cache remained readable");
+@@ -212,6 +223,10 @@ int main(int argc, char **argv)
+         char byte = 0;
+         require(fresh && fresh->reusedIndex() && fresh->structure() == old->structure()
+                     && fresh->read("pic", 0, &byte, 1) == 1 && byte == 'a', "memo warm reuse");
++        require(fresh->indexCacheMs() >= 0 && fresh->indexVerifyMs() >= 0
++                    && fresh->indexBuildMs() == 0 && fresh->indexBuildScanMs() == 0
++                    && fresh->indexBuildValidateMs() == 0 && fresh->indexSaveMs() == 0,
++                "warm import phases skip build");
+         require(old->read("pic", 0, &byte, 1) < 0, "memo resurrected cancelled source");
+         auto revoked = std::make_shared<SourceLease>();
+         revoked->revoke();
+@@ -331,6 +346,9 @@ int main(int argc, char **argv)
+         require(authorized && authorized->reusedIndex() && authorized->skippedReverification()
+                     && authorized->structure() == cold->structure() && authorized->ids() == cold->ids(),
+                 "authorized original warm re-hashed or diverged");
++        require(authorized->indexCacheMs() >= 0 && authorized->indexVerifyMs() == 0
++                    && authorized->indexBuildMs() == 0,
++                "authorized warm import phases skip verification");
+         std::printf("::notice::ORIGINAL_AUTHORIZED warm_ms=%lld skipped=1\n",
+                     static_cast<long long>(authorizedMs));
+         char byte = 0;
+diff --git a/tests/model/fb2_cache_session.cpp b/tests/model/fb2_cache_session.cpp
+index 6a755cd..7dfd64e 100644
+--- a/tests/model/fb2_cache_session.cpp
++++ b/tests/model/fb2_cache_session.cpp
+@@ -402,11 +402,13 @@ int main(int argc, char **argv)
+         const bool previousWrites = setDiagnosticFileWrites(false);
+         initializeDiagnostics(root.path() + "/generation-diagnostics");
+         QMutex captureMutex;
+-        QList<QJsonObject> binaryEvents;
++        QList<QJsonObject> binaryEvents, phaseEvents;
+         setDiagnosticObserver([&](const QJsonObject &event) {
+-            if (event.value("event").toString() != "fb2-binary-index") return;
++            const auto kind = event.value("event").toString();
++            if (kind != "fb2-binary-index" && kind != "opening-phases") return;
+             QMutexLocker lock(&captureMutex);
+-            binaryEvents.append(event);
++            if (kind == "fb2-binary-index") binaryEvents.append(event);
++            else phaseEvents.append(event);
+         });
+         saved = cycle(path, cache, {}, false, nullptr, {600, 800}, true);
+         require(!QDir(cache).entryList({"*.cr3"}, QDir::Files).isEmpty(),
+@@ -432,6 +434,30 @@ int main(int argc, char **argv)
+                         && binaryEvents[2].value("metadata_reused").toBool()
+                         && binaryEvents[2].value("verification_skipped").toBool(),
+                     "warm separated session re-hashed inspected bytes");
++            const auto cold = binaryEvents[0];
++            require(cold.value("index_cache_ms").toDouble(-1) >= 0
++                        && cold.value("index_verify_ms").toDouble(-1) == 0
++                        && cold.value("index_build_ms").toDouble(-1) >= 0
++                        && cold.value("index_build_scan_ms").toDouble(-1)
++                                + cold.value("index_build_validate_ms").toDouble(-1)
++                            <= cold.value("index_build_ms").toDouble(-1)
++                        && cold.value("index_save_ms").toDouble(-1) >= 0,
++                    "cold separated open lost import phases");
++            for (int at = 1; at <= 2; ++at) {
++                const auto warm = binaryEvents[at];
++                require(warm.value("index_cache_ms").toDouble(-1) >= 0
++                            && warm.value("index_verify_ms").toDouble(-1) == 0
++                            && warm.value("index_build_ms").toDouble(-1) == 0
++                            && warm.value("index_save_ms").toDouble(-1) == 0,
++                        "warm separated open rebuilt or re-verified the index");
++            }
++            require(phaseEvents.size() == 3, "separated cycles did not each report opening phases");
++            for (const auto &phases : phaseEvents) {
++                require(phases.value("model_prepare_ms").toDouble(-1) >= 0
++                            && phases.value("model_parse_ms").toDouble(-1) >= 0
++                            && phases.value("model_paginate_ms").toDouble(-1) >= 0,
++                        "cold-path open lost engine model phases");
++            }
+         }
+         {
+             // A head probe is not authority to render. Replace the source
+diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
+index c57935a..a908f43 100644
+--- a/tests/model/fb2_engine.cpp
++++ b/tests/model/fb2_engine.cpp
+@@ -654,6 +654,18 @@ void engineAndResources()
+         require(stream->Read(&last, 1, &read) == LVERR_OK && read == 1 && last == decoded.at(decoded.size() - 1),
+                 "FB2 stream seek returned wrong bytes");
+         require(binary->cachedBytes() <= 16 * 1024 * 1024, "FB2 decoded cache exceeded budget");
++        const auto openStats = separated.resourceStats();
++        require(openStats.value("model_prepare_ms").toDouble(-1) >= 0
++                    && openStats.value("model_parse_ms").toDouble(-1) >= 0
++                    && openStats.value("model_paginate_ms").toDouble(-1) >= 0,
++                "Separated FB2 lost engine model phases");
++        require(openStats.value("binary_reads").toDouble(-1) >= 1
++                    && openStats.value("binary_decodes").toDouble(-1) >= 1
++                    && openStats.value("binary_decode_ms").toDouble(-1) >= 0
++                    && openStats.value("binary_decoded_bytes").toDouble(-1) > 0
++                    && binary->binaryReads() >= 1 && binary->binaryDecodes() >= 1
++                    && binary->binaryDecodedBytes() > 0,
++                "Separated FB2 lost binary decode phases");
+         lease->cancel();
+         require(stream->Read(&last, 1, &read) == LVERR_FAIL && read == 0,
+                 "Cancelled FB2 stream retained access");
