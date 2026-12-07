@@ -300,7 +300,7 @@ index_save_ms), ленивый decode — счётчики в resource statistic
 модели скопированы из движка в opening-phases (model_prepare/parse/paginate_ms;
 движок уже меряет DOM/Render — новых таймеров модели нет).
 Реализация done, CI 47880287486 все4 SUCCESS, приёмка run118 pending.
-[Замер run118](doc/reports/beta11-run118-device-handoff.md).
+[Замер run118 + hybrid](doc/reports/beta11-run118-combined-device-handoff.md).
 [Решение D15](doc/fork-decisions.md). [Скоуп](doc/reports/beta11-062-import-telemetry-scope.md).
 Separated large-book preload device check остаётся отдельным, ordinary preload
 его не заменяет.
@@ -318,7 +318,7 @@ Separated large-book preload device check остаётся отдельным, o
 
 | ID | Статус | Следующее действие / граница |
 |---|---|---|
-| B11-HYBRID-DEVICE | **planned / targeted device checks not individually recorded** | В [аудите Hybrid](doc/reviews/beta11-fb2-hybrid-audit.md) остаются отдельные проверки: счётчик до/после adoption, TOC jump, поздний source search, ручные границы основного текста и сохранение позиции. Есть scoped CI и прежнее подтверждение TOC, но сегодняшняя приёмка сносок не означает прохождения всего checklist. Не расширять автоматически до полного corpus. |
+| B11-HYBRID-DEVICE | **scheduled in combined run118 handoff** | В [аудите Hybrid](doc/reviews/beta11-fb2-hybrid-audit.md) остаются отдельные проверки: счётчик до/после adoption, TOC jump, поздний source search, ручные границы основного текста и сохранение позиции. Есть scoped CI и прежнее подтверждение TOC, но сегодняшняя приёмка сносок не означает прохождения всего checklist. Не расширять автоматически до полного corpus. Чеклист расписан в [сводном хендоффе](doc/reports/beta11-run118-combined-device-handoff.md). |
 | B11-UI-DETAILS | **deferred / no blanket device acceptance** | Полная проверка длин RU-строк, EN/RU имён стилей, отдельных About/font экранов не записана как выполненная. Только точечная проверка при необходимости; не возвращать старые уже принятые UI-задачи. |
 | U11-FONT-CACHE | **deferred / documentation reconciliation** | Старый [upgrade checklist](doc/reports/patch-series/beta11-upgrade-checklist.md) требует сверки upstream88c417a и fork font identity. Beta11 уже перенесена, дефект кэша закрыт пользователем; сверить итог реализации/документа без автоматического нового исправления030. |
 
