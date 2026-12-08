@@ -40,7 +40,7 @@
          cursor.block = batch.cursor.block;
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
-@@ -1177,6 +1177,18 @@
+@@ -1177,6 +1177,23 @@
                  "Current chapter search escaped its native FB2 section");
          require(prefix.partOfBook() && prefix.position() == origin && !prefix.fullDocumentStarted(),
                  "Source search moved or eagerly promoted FB2 prefix");
@@ -51,8 +51,13 @@
 +        {
 +            SearchCursor wholeBook;
 +            wholeBook.prepareWholeBook = true;
++            // A cancelling current mirrors the live pre-full state where the
++            // background build has not finished: prepareFullDocument returns
++            // Stopped, so the search must block (empty, not done) instead of
++            // leaking prefix-layout hits.
 +            const auto blocked = prefix.searchText("Chaptermarker12", wholeBook, 2,
-+                                                   SearchScope::Book, origin, true);
++                                                   SearchScope::Book, origin, true,
++                                                   [] { return false; });
 +            require(blocked.hits.isEmpty() && !blocked.done,
 +                    "Pre-full whole-book search leaked prefix-layout hits instead of blocking");
 +        }
