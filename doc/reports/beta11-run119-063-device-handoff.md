@@ -9,14 +9,50 @@
 - Все четыре job зелёные: compatibility audit, fork updater, full fork (linux), full fork (qt5).
 - Страница прогона: <https://github.com/Mutaracha/kobalt_ru/actions/runs/48090069913>
 
+## ⚠️ Важное: одноимённые артефакты на старых прогонах
+
+GitHub хранит артефакты 30 дней под одним и тем же именем на каждом прогоне.
+На этой ветке было **8 зелёных/частично-зелёных qt5-прогонов**, и у каждого
+загружен свой `Kobalt-ru-reader-library-qt5` с зашитым **своим** коммитом.
+Если открыть не тот прогон — скачается пакет со старым коммитом, и «О программе»
+покажет не `75a387c`, а `f5ef832`/`e1846aa`/`76ff5bd` и т.п.
+
+**Качать ТОЛЬКО со страницы прогона 48090069913** (вкладка Artifacts в конце
+страницы). Артефакт на `75a387cc`:
+- overlay: `Kobalt-ru-beta11-reader-library-qt5` (6.99 MB)
+- полный пакет: `Kobalt-ru-beta11-candidate-qt5-UNVERIFIED` (48 MB)
+
+> Удалить устаревшие одноимённые дубликаты нельзя: токен CI не имеет scope на
+> удаление артефактов (403). Поэтому с версии ниже имена артефактов несут SHA
+> коммита — `Kobalt-ru-beta11-reader-library-qt5-<sha>` — и перепутать невозможно.
+
+## Почему пакет точно пересобран на 75a387cc (а не «перенесён»)
+
+- `prepare_candidate.py` пишет `series-provenance.json` с `commit = git rev-parse HEAD`,
+  проверяя `GITHUB_SHA == HEAD` (иначе падает).
+- Сборка qt5 передаёт `-DKOBALT_COMMIT="$GITHUB_SHA"` (= `75a387cc…`), и patch 050
+  подставляет его через `configure_file` в `constexpr auto kobaltCommit = "@KOBALT_COMMIT@"`.
+- `collect_candidate.py` вызывает `require_commit(library, commit)` — полный 40-символьный
+  SHA обязан присутствовать в `kobalt.so`, иначе job падает. Раз qt5 зелёный — SHA зашит.
+- Размеры reader-library-артефактов на разных прогонах **различаются**
+  (6989844 / 6993212 / 6993406 / 6975893 …) — если бы бинарник переносился
+  неизменным, размеры были бы идентичны.
+
 ## Что ставить
 
-- Из зелёного прогона **48090069913** забрать overlay-артефакт
-  **`Kobalt-ru-beta11-reader-library-qt5`** (6.99 MB) со страницы артефактов:
-  <https://github.com/Mutaracha/kobalt_ru/actions/runs/48090069913>
-  (вкладка Artifacts в конце страницы).
-- При необходимости полной установки — `Kobalt-ru-beta11-candidate-qt5-UNVERIFIED` (48 MB).
+- **Overlay** `Kobalt-ru-beta11-reader-library-qt5` из прогона 48090069913.
+  Подходит, когда ресурсы и bootstrap на устройстве уже совпадают с этой сборкой.
+- **Полный пакет** `Kobalt-ru-beta11-candidate-qt5-UNVERIFIED` (48 MB) — если
+  overlay не меняет «О программе» (значит Kobalt грузит библиотеку из bootstrap
+  `/usr/local/Kobo/imageformats/libkobalt.so`, который overlay не обновляет).
+  Полный пакет обновляет и bootstrap, и `releases/current`.
 - Перед установкой сохранить резервную копию `.adds/kobalt`.
+
+## Проверка после установки (P0)
+
+- В «О программе» строка коммита должна быть `75a387cc…` (совпадает по первым
+  7 символам `75a387c`). Если осталась прежней — либо скачан пакет с другого
+  прогона (см. выше), либо нужен полный пакет вместо overlay.
 
 ## Подготовка
 

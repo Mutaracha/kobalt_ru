@@ -222,11 +222,15 @@ jobs:
       - name: Validate complete beta11 installer and collect device package
         if: matrix.sdk == 'qt5'
         run: python3 platforms/beta11/collect_candidate.py build/beta11-candidate build/beta11-device-package
+      # The commit SHA is appended to every device artifact name so that each
+      # build is self-identifying: a stale same-named artifact from an older run
+      # can no longer be mistaken for the current one (GitHub retains artifacts
+      # for 30 days under otherwise identical names).
       - name: Upload beta11 Qt5 candidate (device unverified)
         if: matrix.sdk == 'qt5'
         uses: actions/upload-artifact@v7
         with:
-          name: Kobalt-ru-beta11-candidate-qt5-UNVERIFIED
+          name: Kobalt-ru-beta11-candidate-qt5-UNVERIFIED-${{ github.sha }}
           path: build/beta11-device-package/
           if-no-files-found: error
           retention-days: 30
@@ -234,7 +238,7 @@ jobs:
         if: matrix.sdk == 'qt5'
         uses: actions/upload-artifact@v7
         with:
-          name: Kobalt-ru-beta11-reader-library-qt5
+          name: Kobalt-ru-beta11-reader-library-qt5-${{ github.sha }}
           path: build/beta11-device-package-reader-library/
           if-no-files-found: error
           retention-days: 30
@@ -257,11 +261,11 @@ jobs:
             echo "Source commit: $GITHUB_SHA"
             echo
             echo "Full package (install this when the installed resources or bootstrap differ):"
-            echo "  artifact Kobalt-ru-beta11-candidate-qt5-UNVERIFIED"
+            echo "  artifact Kobalt-ru-beta11-candidate-qt5-UNVERIFIED-$GITHUB_SHA"
             echo "  file     $package"
             echo
             echo "Reader library only (same resources and bootstrap already installed):"
-            echo "  artifact Kobalt-ru-beta11-reader-library-qt5"
+            echo "  artifact Kobalt-ru-beta11-reader-library-qt5-$GITHUB_SHA"
             echo "  file     $overlay"
             echo
             echo "The overlay holds package/libraries/kobalt.so, manifest.json and version."
