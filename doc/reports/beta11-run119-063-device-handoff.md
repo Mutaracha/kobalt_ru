@@ -3,11 +3,19 @@
 Проверка патча `063-fb2-prefull-search-page` на фиксированном гибридном комплекте
 (без 203 MB файла).
 
-## Что ставится
+## CI
 
-- Из зелёного прогона **Beta11 migration (audit only)** забрать overlay-артефакт
-  `Kobalt-ru-beta11-reader-library-qt5` (или `Kobalt-ru-beta11-candidate-qt5-UNVERIFIED`,
-  если требуется полная установка).
+- Прогон **48090069913** (`Beta11 migration (audit only)`) — **success** на коммите `75a387cc`.
+- Все четыре job зелёные: compatibility audit, fork updater, full fork (linux), full fork (qt5).
+- Страница прогона: <https://github.com/Mutaracha/kobalt_ru/actions/runs/48090069913>
+
+## Что ставить
+
+- Из зелёного прогона **48090069913** забрать overlay-артефакт
+  **`Kobalt-ru-beta11-reader-library-qt5`** (6.99 MB) со страницы артефактов:
+  <https://github.com/Mutaracha/kobalt_ru/actions/runs/48090069913>
+  (вкладка Artifacts в конце страницы).
+- При необходимости полной установки — `Kobalt-ru-beta11-candidate-qt5-UNVERIFIED` (48 MB).
 - Перед установкой сохранить резервную копию `.adds/kobalt`.
 
 ## Подготовка
