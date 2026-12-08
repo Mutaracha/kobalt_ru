@@ -9,7 +9,7 @@
 +    // prefix/window, so estimatedBookPage() would map out-of-prefix hits to
 +    // wrong pages. Report no page until the full document is ready; the UI
 +    // falls back to the chapter title for hit.page < 0.
-+    if (partOfBook() && !fullDocumentReady())
++    if (partOfBook() && (!fullDocumentReady() || !fullDocumentStarted()))
 +        hit.page = -1;
 +    else
 +        hit.page = estimatedBookPage(hit.start);
@@ -23,7 +23,7 @@
 -            if (details)
 +            if (details) {
                  document->labelChapterHit(hit);
-+                if (partOfBook() && !fullDocumentReady())
++                if (partOfBook() && (!fullDocumentReady() || !fullDocumentStarted()))
 +                    hit.page = -1;
 +            }
              result.hits.append(std::move(hit));
