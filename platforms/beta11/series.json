@@ -208,8 +208,8 @@
       "id": "064-fb2-prefull-search-block",
       "path": "platforms/beta11/patches/064-fb2-prefull-search-block.patch",
       "status": "prepared",
-      "sha256": "a0437097aa410ccb58b995925317b2dc0105ce949a3bf9bdc79aa0ee5e70bd06",
-      "scope": "Block whole-book search results in pre-full Hybrid mode instead of falling back to the prefix/window layout: searchText returns an empty not-done batch so the panel keeps the search-in-progress status and retries, stepping the background full-document build forward each time until real pages are available. Applies only when prepareWholeBook is set (the production Hybrid path); direct/test calls with prepareWholeBook unset keep the slice search.",
+      "sha256": "d12ab6723678e64255262afd9a9dba811b18d5b3a013ad5ba8f29cc4ec3d7bd3",
+      "scope": "Block whole-book search results in pre-full Hybrid mode instead of falling back to the prefix/slice layout: searchText enters the prepareFullDocument path when prepareWholeBook is set AND (windowFirst_ >= 0 OR fb2StartupSlice_), covering FB2 startup-slice documents where windowFirst_ is -1; returns an empty not-done batch so the panel keeps the search-in-progress status and retries, stepping the background build forward each time until real pages are available. Also guards searchDetails to return empty in pre-full FB2 startup-slice mode so stale hits never get wrong slice-layout page numbers.",
       "validation": "native/Qt5 CI pending; device pre-full search UX check required"
     }
   ]

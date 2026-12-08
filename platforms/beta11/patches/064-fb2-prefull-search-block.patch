@@ -1,5 +1,14 @@
 --- a/src/engine/blaze/adapter/reader_text.cpp
 +++ b/src/engine/blaze/adapter/reader_text.cpp
+@@ -2413,7 +2413,7 @@
+         result.done = !current || current();
+         return result;
+     }
+-    if (cursor.prepareWholeBook && windowFirst_ >= 0) {
++    if (cursor.prepareWholeBook && (windowFirst_ >= 0 || fb2StartupSlice_)) {
+         const auto ready = prepareFullDocument(current);
+         if (ready == FullDocument::Stopped)
+             return result;
 @@ -2423,7 +2423,14 @@
              result.done = true;
              return result;
@@ -16,6 +25,18 @@
      }
      if (windowFirst_ < 0 || slicePages_ <= 0) {
          if (setSearchBounds(bounds))
+@@ -2564,6 +2571,11 @@
+         return {};
+     if (fullDocumentReady() && full_->setSearchBounds(bounds))
+         return full_->searchDetailsLoaded(std::move(hits), scope);
++    // In pre-full FB2 startup-slice mode, the slice page map covers only the
++    // loaded prefix, so estimatedBookPage/getBookmarkPage would map hits to
++    // wrong pages. Block details until the full document is ready.
++    if (fb2StartupSlice_ && !fullDocumentReady())
++        return {};
+     if (windowFirst_ < 0 || slicePages_ <= 0)
+         return setSearchBounds(bounds) ? searchDetailsLoaded(std::move(hits), scope)
+                                        : QVector<SearchHit>();
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
 @@ -1177,6 +1177,23 @@
