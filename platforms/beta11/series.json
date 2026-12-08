@@ -211,6 +211,14 @@
       "sha256": "d12ab6723678e64255262afd9a9dba811b18d5b3a013ad5ba8f29cc4ec3d7bd3",
       "scope": "Block whole-book search results in pre-full Hybrid mode instead of falling back to the prefix/slice layout: searchText enters the prepareFullDocument path when prepareWholeBook is set AND (windowFirst_ >= 0 OR fb2StartupSlice_), covering FB2 startup-slice documents where windowFirst_ is -1; returns an empty not-done batch so the panel keeps the search-in-progress status and retries, stepping the background build forward each time until real pages are available. Also guards searchDetails to return empty in pre-full FB2 startup-slice mode so stale hits never get wrong slice-layout page numbers.",
       "validation": "native/Qt5 CI pending; device pre-full search UX check required"
+    },
+    {
+      "id": "065-search-panel-in-progress-message",
+      "path": "platforms/beta11/patches/065-search-panel-in-progress-message.patch",
+      "status": "prepared",
+      "sha256": "62231e95b861a6d604bf3936a6a067de9a21c28a3336956239c2d9ba0b25801c",
+      "scope": "When a whole-book search is in progress with zero results so far (the pre-full blocking phase), show an explicit in-progress message instead of the misleading zero-matches-so-far counter. Adds search_panel.search_in_progress string (EN+RU) and changes scopeStatus to show it when searched and not complete and shownCount is zero.",
+      "validation": "native/Qt5 CI pending; device search UX check"
     }
   ]
 }

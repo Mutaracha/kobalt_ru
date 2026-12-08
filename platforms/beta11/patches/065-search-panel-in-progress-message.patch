@@ -1,0 +1,41 @@
+--- a/assets/en.strings
++++ b/assets/en.strings
+@@ -2209,6 +2209,7 @@
+ "search_panel.matches_in_scope" = "%1 in %2";
+ "search_panel.matches_so_far_in_scope" = "%1 so far in %2";
+ "search_panel.search_complete" = "Search complete";
++"search_panel.search_in_progress" = "Search in progress, please wait for the result";
+ "search_panel.search_stopped" = "Search stopped";
+ /* These pages contain search results, not EPUB pages. */
+ "search_panel.result_pages" = "Page %1 of %2";
+--- a/assets/ru.strings
++++ b/assets/ru.strings
+@@ -1242,6 +1242,7 @@
+ "search_panel.search" = "Найти";
+ "search_panel.search_complete" = "Поиск завершён";
+ "search_panel.search_hint" = "Поиск не учитывает регистр. Нажмите «Найти» на клавиатуре, чтобы начать.";
++"search_panel.search_in_progress" = "Идёт поиск, дождитесь результата";
+ "search_panel.search_stopped" = "Поиск остановлен";
+ "search_panel.search_this_book" = "Искать в этой книге";
+ "search_panel.searching" = "Поиск…";
+--- a/src/app/reader/panels/search_panel.cpp
++++ b/src/app/reader/panels/search_panel.cpp
+@@ -552,10 +552,14 @@
+     const auto matches =
+             strings::get(shownCount == 1 ? "search_panel.match" : "search_panel.matches")
+                     .arg(strings::count(shownCount));
+-    scopeStatus->setText(searched ? strings::get(complete ? "search_panel.matches_in_scope"
+-                                                          : "search_panel.matches_so_far_in_scope")
+-                                            .arg(matches, scopeLabel())
+-                                  : strings::get("search_panel.now_searching").arg(scopeLabel()));
++    scopeStatus->setText(searched
++            ? (complete
++                    ? strings::get("search_panel.matches_in_scope").arg(matches, scopeLabel())
++                    : (shownCount == 0
++                            ? strings::get("search_panel.search_in_progress")
++                            : strings::get("search_panel.matches_so_far_in_scope")
++                                      .arg(matches, scopeLabel())))
++            : strings::get("search_panel.now_searching").arg(scopeLabel()));
+     scopeStatus->setAccessibleDescription(status->text());
+     scopeStatus->setGeometry(chrome::inset, chrome::actionHeight, textWidth, chrome::statusHeight);
+     const int listTop = scopeBottom + (returning ? metrics::list::twoLines : 0);
