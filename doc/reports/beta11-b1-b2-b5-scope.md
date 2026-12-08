@@ -184,11 +184,38 @@ Inspection hash (~11с) избыточен — пусть binary index **про�
 | # | Подход | Эффект | Сложность | Статус |
 |---|---|---|---|---|
 | 066a | Latency hiding: progress reporting | UX: bar движется | низкая | **реализован** |
-| 066b | SHA-path: binary index produces fingerprint | −11с холодный open | средняя | запланирован |
+| 066b | SHA-path: binary index produces fingerprint | −11с холодный open | средняя | design-документ |
 
 Рекомендация: **сначала 066a** (быстро, сразу улучшает UX), **затем 066b**
 (архитектурная экономия). Лог диагностики 062 уже показывает где что — после
 066a можно измерить, не перекрылся ли hash с model work, и решить нужен ли 066b.
+
+### 066b — design-документ
+
+Подробная архитектура 066b написана в `doc/reports/beta11-066b-design.md`.
+Ключевые находки анализа кода:
+
+1. **Chicken-and-egg:** binary index cache именуется по fingerprint
+   (`fb2-index-<fpHash>`), но fingerprint производится самой `BinaryIndex::build`.
+   Без fingerprint нельзя найти существующий кеш → нельзя skip inspect hash
+   безопасно. Regression-риск: fp cache evicted + binidx cache alive →
+   11с→31с (rebuild вместо cache load). Реалистичный сценарий (17+ малых FB2
+   заполняют 16 fp слотов, evicting большой FB2's fp slot, но 4 binidx slots
+   для больших FB2 выживают).
+
+2. **Ordering dependency:** `state.digest` потребляется в 5 местах ДО
+   binary build (`savedMatches`, `bindInspectedFingerprint`, `binaryIndexSlot`,
+   `retainedHit`, `setDocumentCache`). `mergeSavedState` требует `savedMatches`
+   до `bindResources`, но binary document открывается ВНУТРИ `bindResources`.
+   Жёсткая циклическая зависимость.
+
+3. **Решение (подход A):** KFB2IDX2 format — cache именуется по `stableIdentity`
+   (size/mtime/ctime), хранит identity + content samples для валидации без
+   re-hash. 8 файлов, формат кеша, reorder opening sequence. Единственный
+   подход без regression.
+
+4. **Альтернатива:** отложить 066b если 066a + model pipelining достаточно
+   (hash перекрывается model work). Решение после device-теста 066a.
 
 ### 066a — реализация (latency hiding)
 
