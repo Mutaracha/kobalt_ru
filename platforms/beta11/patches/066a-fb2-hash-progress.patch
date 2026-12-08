@@ -1,0 +1,111 @@
+From 066a: FB2 cold-open hash progress reporting (latency hiding)
+
+Cold opening of a large FB2 (~203 MB) hashes the full content in
+inspectFb2 for ~11s with no progress feedback, leaving the UI with a
+frozen progress bar. Thread the existing OpeningStage::Content
+reporter through Publication::inspect -> inspectFb2 so the hash loop
+emits 0-100% as it reads. Warm gate hits return before the loop, so
+they stay instant and silent. The legacy sha256 re-hash path already
+reported progress; this fills the modern fingerprint path.
+
+--- a/src/publication/publication.h	2026-12-08 20:47:50.152038165 +0000
++++ b/src/publication/publication.h	2026-12-08 20:52:55.197578915 +0000
+@@ -6,6 +6,7 @@
+ #include <QIODevice>
+ #include <QMap>
+ #include <QSet>
++#include <functional>
+ 
+ namespace kobalt {
+ // Lists archive members and checks decoded obfuscated fonts with FreeType.
+@@ -24,8 +25,12 @@
+     // hashing again. Empty (buffers, archives, unknown callers) keeps the
+     // full verification, as does any unreadable, corrupt or mismatched
+     // record; fingerprintReused() reports which path the last inspection took.
++    // `progress` reports the full-content hash percentage (0-100) so the UI
++    // can show progress during the ~11s cold hash of a large FB2 instead of
++    // a frozen bar. Empty for warm gate hits and short inspections.
+     bool inspect(QIODevice &source, QString *error, OpeningResult *result = nullptr,
+-                 const QString &fingerprintCachePath = {});
++                 const QString &fingerprintCachePath = {},
++                 std::function<void(int)> progress = {});
+ 
+     const QMap<QString, qint64> &sizes() const { return sizes_; }
+ 
+@@ -80,7 +85,8 @@
+ private:
+     enum class Fb2Inspection { NotMatched, Accepted, Failed };
+     Fb2Inspection inspectFb2(QIODevice &source, qint64 length, QString *error, OpeningResult *result,
+-                             const QString &fingerprintCachePath);
++                             const QString &fingerprintCachePath,
++                             std::function<void(int)> progress = {});
+     PublicationFormat format_ = PublicationFormat::Epub;
+     bool protected_ = false, zip64_ = false;
+     QStringList names_;
+--- a/src/publication/publication_fb2.cpp	2026-12-08 20:47:50.152038165 +0000
++++ b/src/publication/publication_fb2.cpp	2026-12-08 20:53:14.689677353 +0000
+@@ -10,7 +10,8 @@
+ namespace kobalt {
+ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 length, QString *error,
+                                                    OpeningResult *result,
+-                                                   const QString &fingerprintCachePath)
++                                                   const QString &fingerprintCachePath,
++                                                   std::function<void(int)> progress)
+ {
+     const auto fail = [error, result](const char *reason) {
+         if (result)
+@@ -118,6 +119,7 @@
+             // milliseconds would truncate every fast chunk to zero.
+             QElapsedTimer tick;
+             qint64 readNs = 0, hashNs = 0;
++            int previousPercent = -1;
+             while (!source.atEnd()) {
+                 tick.start();
+                 const auto chunk = source.read(64 * 1024);
+@@ -127,6 +129,13 @@
+                 tick.start();
+                 hash.addData(chunk);
+                 hashNs += tick.nsecsElapsed();
++                if (progress) {
++                    const int percent = int(source.pos() * 100 / length);
++                    if (percent != previousPercent) {
++                        progress(percent);
++                        previousPercent = percent;
++                    }
++                }
+             }
+             inspectedReadMs_ = readNs / 1000000;
+             inspectedHashMs_ = hashNs / 1000000;
+--- a/src/publication/publication.cpp	2026-12-08 20:47:50.152038165 +0000
++++ b/src/publication/publication.cpp	2026-12-08 20:53:53.397872876 +0000
+@@ -344,7 +344,8 @@
+ }
+ 
+ bool Publication::inspect(QIODevice &source, QString *error, OpeningResult *result,
+-                           const QString &fingerprintCachePath)
++                           const QString &fingerprintCachePath,
++                           std::function<void(int)> progress)
+ {
+     if (result)
+         *result = {};
+@@ -371,7 +372,7 @@
+     if (source.isSequential() || length < 22)
+         return inspectionFailure(error, result, OpeningFailureKind::Unsupported,
+                                  strings::key("error.unsupported_publication_size"));
+-    const auto singleFile = inspectFb2(source, length, error, result, fingerprintCachePath);
++    const auto singleFile = inspectFb2(source, length, error, result, fingerprintCachePath, progress);
+     if (singleFile != Fb2Inspection::NotMatched)
+         return singleFile == Fb2Inspection::Accepted;
+     zip::Directory contents;
+--- a/src/reading/opening_job.cpp	2026-12-08 20:47:50.160038205 +0000
++++ b/src/reading/opening_job.cpp	2026-12-08 20:54:02.925921023 +0000
+@@ -180,7 +180,8 @@
+                                               strings::key("error.cannot_read_the_publication"));
+     else if (!state.publication.inspect(
+                      file, nullptr, &state.outcome,
+-                     fb2::fingerprintCacheSlot(job.documentCachePath, job.path))) {
++                     fb2::fingerprintCacheSlot(job.documentCachePath, job.path),
++                     [&job](int percent) { job.report(OpeningStage::Content, percent); })) {
+         /* The inspector supplies the typed failure. */
+     } else if (!file.seek(0))
+         state.outcome = OpeningResult::failed(OpeningFailureKind::Io,

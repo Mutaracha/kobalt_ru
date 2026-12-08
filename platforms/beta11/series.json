@@ -41,7 +41,7 @@
       "path": "platforms/beta11/patches/035-standby-count-regression.patch",
       "status": "prepared",
       "sha256": "940d8ad98ef9c31ba1b267a97b57e972ce8f1006e4e87d2c070684660b636eb8",
-      "scope": "Standby: a running engine job (whole-book count) must keep the device out of sleep, and the gate records why it answered as it did \u2014 the decision, its engine state, Nickel's own answer and whether the suspend write asked the gate at all. The regression itself stays a test; the recording is diagnostics only.",
+      "scope": "Standby: a running engine job (whole-book count) must keep the device out of sleep, and the gate records why it answered as it did — the decision, its engine state, Nickel's own answer and whether the suspend write asked the gate at all. The regression itself stays a test; the recording is diagnostics only.",
       "validation": "desktop model/platform CI; device behaviour unchanged"
     },
     {
@@ -219,6 +219,14 @@
       "sha256": "62231e95b861a6d604bf3936a6a067de9a21c28a3336956239c2d9ba0b25801c",
       "scope": "When a whole-book search is in progress with zero results so far (the pre-full blocking phase), show an explicit in-progress message instead of the misleading zero-matches-so-far counter. Adds search_panel.search_in_progress string (EN+RU) and changes scopeStatus to show it when searched and not complete and shownCount is zero.",
       "validation": "native/Qt5 CI pending; device search UX check"
+    },
+    {
+      "id": "066a-fb2-hash-progress",
+      "path": "platforms/beta11/patches/066a-fb2-hash-progress.patch",
+      "status": "prepared",
+      "sha256": "4b6f48639da8b6bcd1a846dd2e7f2553a7371dfd6deefcfb132c43abbbe591e7",
+      "scope": "Latency hiding for the cold FB2 full-content hash: thread an OpeningStage::Content progress callback through Publication::inspect -> inspectFb2 so the ~11s SHA-256 loop over a large raw FB2 emits 0-100% instead of a frozen bar. Warm identity-gate hits return before the loop, so they stay instant and silent. The legacy sha256 re-hash path already reported progress; this fills the modern fingerprint verification path.",
+      "validation": "native/Qt5 CI pending; device cold-open progress bar check required"
     }
   ]
 }

@@ -1,0 +1,214 @@
+# B2–B5: условия воспроизведения и B1: скоуп (SHA-путь + latency hiding)
+
+## B2–B5: условия воспроизведения
+
+### B2 (P1): retained-reopen теряет готовый full_
+
+**Механизм:** close→reopen одного и того же sliced FB2 (retained, тот же процесс,
+без ребута) сбрасывает готовый фоновый `full_`, потому что `fullDocumentKey()` или
+`size_` не совпадают с build-time. Каждый reopen показывает «Расчёт…».
+
+**Условия воспроизведения:**
+
+1. Открыть FB2 в Hybrid (slice, `fb2StartupSlice_=true`)
+2. Дождаться `full-document-ready` (фон достроил whole book)
+3. **Закрыть книгу** (close, не выход в библиотеку)
+4. **Переоткрыть ту же книгу через retained-путь** — НЕ через startup-opener
+   (library tap), а через retained reopen (последняя книга при старте Kobalt
+   в том же процессе, или закрыть→сразу открыть из recent)
+5. Наблюдать: footer показывает «Расчёт…» вместо готовых страниц
+
+**Почему не воспроизвёлся в 5448778b:** все 9 открытий шли через
+`startup-opener` (`retained_book_hit=false` везде). Retained-переоткрытие
+в том же процессе не случилось — каждый open был новым library tap после
+startup-opener. Для воспроизведения нужен retained reopen без выхода в
+библиотеку.
+
+**Решающий шаг:** diagnostics-only патч: лог `fullKey_` vs live
+`fullDocumentKey(settingsState())`, `fullSize_` vs `size_`, и per-field diff
+на каждом retained open и каждом `prepareFullDocument` reset. Один device run
+найдёт flipper. Подозреваемые: (1) неидемпотентная нормализация в
+`updateAppearance` (opticalSize/face_/axisWeight_), (2) `job.size` vs
+`fullSize_` (chrome-driven viewport difference), (3) unknown-unknown.
+
+### B3 (P2): intraprocess parsed-cache miss
+
+**Механизм:** parsed-cache miss без ребута — clobber общего `.inx` + purge
+неиндексированных, либо flip имени save/lookup по `dom_version`.
+
+**Условия воспроизведения (два варианта):**
+
+**Вариант A (без ребута, внутрипроцессный):**
+1. Открыть книгу, закрыть (save=true)
+2. Подождать ~49 секунд (не открывать ничего)
+3. Открыть ту же книгу → `document_cache_hit=false`, репарс 7200мс
+4. При этом gate hot (`fingerprint_reused=true`)
+
+**Вариант B (после ребута):**
+1. Открыть книгу, закрыть (save=true)
+2. Ребут
+3. Открыть → `document_cache_hit=false`, репарс, несмотря на стабильное
+   имя файла (все CRC входы проверены)
+
+**Почему не воспроизвёлся в 5448778b:** `.cache` чистый — `cr3cache.inx` 153 Б,
+2 записи без clobber, все тёплые открытия `document_cache_hit=true`. Нет
+49-секундного окна без открытий; нет ребута между открытиями одной книги.
+
+**Решающий шаг:** mid-check дамп `.cache` без очистки: дамп до open 3,
+после open 3, вокруг large→small→large. Проверить: имена файлов (точный
+`crc.flags`), размеры, mtimes, `REND_PARAMS` header каждого файла.
+
+### B4: wasted restyle в updateAppearance
+
+**Механизм:** `styled` всегда true при `normalize_text_colors=true` —
+бесконтрольный член вместо сравнения.
+
+```cpp
+// engine_document.cpp, updateAppearance:
+const bool styled = comicsChanged || normalizeTextColors != comicsChanged
+        || normalizeTextColors_ || ...;
+//                                       ^^^ bare live member, not a comparison
+```
+
+**Условия воспроизведения:**
+- `normalize_text_colors=true` (настройка пользователя)
+- Любой retained open → `styled=true` → лишний restyle каждый раз
+- Члены сохраняют значения → ключ не меняется → только perf, не корректность
+
+**Воспроизводится всегда** при `normalize_text_colors=true`. Не зависит от
+сценария. Фикс: `normalizeTextColors != normalizeTextColors_`.
+
+### B5: dom_version main/build split
+
+**Механизм:** `domVersion_ = position.isEmpty() ? gDOMVersionCurrent
+: saved.dom_version`. Main с сохранённой позицией использует старую версию;
+position-stripped background build использует новую.
+
+**Условия воспроизведения:**
+- **Сегодня НЕ воспроизводится** — `domVersion_=20260812 == gDOMVersionCurrent`
+- **Срабатывает после будущего bump `DOM_VERSION_CURRENT`**: mains с старыми
+  saved positions используют старую версию, builds используют новую →
+  постоянный main/build cache split-brain для каждой sliced книги
+
+**Фикс:** передавать `domVersion_` main в build вместо re-derivation. Превентивный
+— не ждать bump.
+
+---
+
+## B1: CPU-bound hash ~11с — SHA-путь + latency hiding
+
+### Что измерено (лог 5448778b, A1 холодный)
+
+| Фаза | Время | Что происходит |
+|---|---|---|
+| `directory_hash_ms` | 11247мс | inspection: полный SHA256 203МБ (publication_fb2.cpp) |
+| `index_build_scan_ms` | 31472мс | binary index: read+parse+base64+hash (fb2_binary_index.cpp) |
+| `model_paginate_ms` | 22140мс | layout pagination (вкл. ~20с binary_decode 152МБ) |
+
+### Избыточность: двойной read+hash
+
+На холодном открытии файл читается и хешируется **дважды**:
+
+1. **Inspection** (`inspectFb2`, publication_fb2.cpp:117-130): читает 64KB-чанками,
+   SHA256 → `fingerprint_`. ~11с. **Без progress reporting** — UI frozen.
+2. **Binary index build** (`BinaryIndex::build`, fb2_binary_index.cpp:150): читает
+   весь файл в single-pass (`Input`), SHA256 как side effect → верифицирует
+   `input.hash.result().toHex() != expected`. ~31с (scan = read+parse+base64+hash,
+   неразделимы в коде).
+
+На тёплом открытии identity gate (059f/059i) skip'ает inspection hash
+(`fingerprint_reused=true`), и `skippedReverification_` skip'ает binary index
+verify. Избыточность — только на холодном.
+
+### Подход 1: SHA-путь — eliminate redundant inspection hash
+
+**Идея:** на холодном открытии binary index build всё равно читает+хеширует файл.
+Inspection hash (~11с) избыточен — пусть binary index **производит** fingerprint
+вместо верификации.
+
+**Что нужно изменить:**
+
+1. **`BinaryIndex::build()`** — принимать пустой `expected`:
+   - `expected` непустой → верифицировать (теплый cache hit без identity match)
+   - `expected` пустой → **произвести** fingerprint из `input.hash.result().toHex()`,
+     сохранить в `fingerprint_`
+   - Строка 248: `if (expected.size() == 64 && input.hash.result().toHex() != expected) return fail(Error::Changed);`
+     иначе `fingerprint_ = input.hash.result().toHex();`
+
+2. **`BinaryDocument::open()`** — на холодном (нет fingerprint record):
+   - передать пустой `expected` в `build()`
+   - получить произведённый fingerprint обратно
+   - сохранить cache под правильным fingerprint-derived именем
+
+3. **`inspectFb2()`** — на холодном (нет fingerprint record, нет binary index cache):
+   - skip полный SHA256 hash
+   - produce provisional fingerprint (empty или identity-based) для cache lookup
+   - `loadCache` fail'ит (нет cache) → `build` с пустым expected → производит
+   - feed-back произведённого fingerprint в inspection для fingerprint record
+
+4. **`opening_job.cpp`** — handle deferred fingerprint:
+   - `state.digest` устанавливается после binary index build, не до
+   - cache saving использует произведённый fingerprint
+
+**Сложность:** средняя. Требует изменений в 4 файлах, но логика изолирована.
+Не ломает теплый путь (identity gate + cache hit остаются).
+
+**Эффект:** −11с на холодном открытии (один read+hash вместо двух).
+
+### Подход 2: Latency hiding — progress reporting во время hash
+
+**Идея:** inspection hash (~11с) и binary index scan (~31с) не сообщают прогресс
+→ UI frozen. Добавить chunk-level progress reporting.
+
+**Что нужно изменить:**
+
+1. **`Publication::inspect()`** — добавить `std::function<void(int)> progress`:
+   - В hash loop (publication_fb2.cpp:122-130): `progress(int(source.pos() * 100 / length))`
+   - `inspectSource()` передаёт `job.report(OpeningStage::Content, percent)`
+
+2. **`BinaryIndex::build()`** — добавить progress callback:
+   - В scan loop (fb2_binary_index.cpp:189): `progress(int(input.position * 100 / size))`
+   - `BinaryDocument::open()` передаёт callback из opening_job
+
+3. **`BinaryDocument::open()`** — принимать и передавать progress callback
+
+**Сложность:** низкая. Добавка callback-параметра в 3 функции, вызов в 2 loops.
+
+**Эффект:** progress bar движется 0→100% во время hash+scan вместо frozen 0-3%.
+Не экономит время, но убирает «выглядит зависшим».
+
+### План реализации
+
+Оба подхода независимы и комплементарны:
+
+| # | Подход | Эффект | Сложность | Статус |
+|---|---|---|---|---|
+| 066a | Latency hiding: progress reporting | UX: bar движется | низкая | **реализован** |
+| 066b | SHA-path: binary index produces fingerprint | −11с холодный open | средняя | запланирован |
+
+Рекомендация: **сначала 066a** (быстро, сразу улучшает UX), **затем 066b**
+(архитектурная экономия). Лог диагностики 062 уже показывает где что — после
+066a можно измерить, не перекрылся ли hash с model work, и решить нужен ли 066b.
+
+### 066a — реализация (latency hiding)
+
+Патч `platforms/beta11/patches/066a-fb2-hash-progress.patch` (28-й в серии).
+`Publication::inspect` и `inspectFb2` принимают `std::function<void(int)>
+progress`; hash loop в `publication_fb2.cpp` (64KB chunks, SHA-256) теперь
+вызывает `progress(percent)` на каждом новом целом проценте. `opening_job.cpp`
+передаёт лямбду `job.report(OpeningStage::Content, percent)`, повторно
+используя существующий Content-stage канал прогресса. Warm gate hit (cached
+fingerprint) возвращается до hash loop → progress не вызывается, открытие
+остаётся мгновенным. Legacy sha256 re-hash (старые сохранения без fingerprint)
+уже сообщал прогресс через тот же канал — патч заполняет только современный
+fingerprint-путь. Серия 010→066a применяется чисто к upstream `9f74370f`
+(verified via `prepare_candidate.py`); 16 offline-тестов + 3 note-scope теста
+pass; pre-existing `test_compile_workflow_shell_syntax` failure не связан
+(падает и без патча).
+
+### Применимость
+
+- Только raw FB2 >32МБ (binidx gate 055). Малые FB2 без binary index —
+  inspection hash остаётся (нет redundancy).
+- EPUB не затронут (другой pipeline, нет binary index).
+- Тёплый путь не меняется (identity gate + cache hit уже skip'ают hash).
