@@ -201,8 +201,8 @@
       "path": "platforms/beta11/patches/063-fb2-prefull-search-page.patch",
       "status": "prepared",
       "sha256": "ae92c8bf6edba4f23c28323cca745143d62f8006bc669140212fa952d342cdd9",
-      "scope": "In partial/FB2 startup-slice mode before fullDocumentReady(), report hit.page = -1 so the UI falls back to chapter title instead of mapping out-of-prefix hits to prefix-layout pages; adds hit.page == -1 assertion to strictNotesCorpus and emits interception-ready diagnostic marker when reader controller is ready.",
-      "validation": "native/Qt5 CI pending; device pre-full search check required"
+      "scope": "In partial/FB2 startup-slice mode before fullDocumentReady() or fullDocumentStarted(), report hit.page = -1 so the UI falls back to chapter title instead of mapping out-of-prefix hits to prefix-layout pages; emits interception-ready diagnostic marker when reader controller is ready.",
+      "validation": "native/Qt5 CI retriggered after dependency-install timeout; device pre-full search check required"
     }
   ]
 }
