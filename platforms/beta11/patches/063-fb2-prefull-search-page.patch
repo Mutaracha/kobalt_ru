@@ -1,0 +1,69 @@
+--- a/src/engine/blaze/adapter/reader_text.cpp
++++ b/src/engine/blaze/adapter/reader_text.cpp
+@@ -2389,7 +2389,14 @@
+ // once the page map has one.
+ void EngineDocument::labelChapterHit(SearchHit &hit) const
+ {
+-    hit.page = estimatedBookPage(hit.start);
++    // In partial/startup-slice mode the page map covers only the loaded
++    // prefix/window, so estimatedBookPage() would map out-of-prefix hits to
++    // wrong pages. Report no page until the full document is ready; the UI
++    // falls back to the chapter title for hit.page < 0.
++    if (partOfBook() && !fullDocumentReady())
++        hit.page = -1;
++    else
++        hit.page = estimatedBookPage(hit.start);
+     hit.chapter = chapterTitle(hit.start);
+ }
+ 
+@@ -2520,8 +2527,11 @@
+                     continue;
+             }
+             // Deferred rows get their page and chapter in searchDetails().
+-            if (details)
++            if (details) {
+                 document->labelChapterHit(hit);
++                if (partOfBook() && !fullDocumentReady())
++                    hit.page = -1;
++            }
+             result.hits.append(std::move(hit));
+         }
+         cursor.block = batch.cursor.block;
+--- a/tests/model/fb2_engine.cpp
++++ b/tests/model/fb2_engine.cpp
+@@ -1173,6 +1173,23 @@
+         };
+         require(!search(SearchScope::Book).hits.isEmpty(),
+                 "Whole-book search omitted FB2 text outside prefix");
++        // Pre-full hits must not carry a page from the prefix layout: the
++        // prefix page map covers only the startup slice, so estimatedBookPage
++        // would map out-of-prefix hits to wrong pages.
++        {
++            SearchBatch batch;
++            int attempts = 0;
++            do {
++                batch = prefix.searchText("Chaptermarker12", batch.cursor, 2,
++                                          SearchScope::Book, origin, true);
++                require(++attempts < 10000, "Source search did not finish");
++            } while (!batch.done && batch.hits.isEmpty());
++            require(!batch.hits.isEmpty(),
++                    "Whole-book search omitted FB2 text outside prefix");
++            for (const auto &hit : batch.hits)
++                require(hit.page == -1,
++                        "Pre-full FB2 search hit reported a prefix-layout page");
++        }
+         require(search(SearchScope::Chapter).hits.isEmpty(),
+                 "Current chapter search escaped its native FB2 section");
+         require(prefix.partOfBook() && prefix.position() == origin && !prefix.fullDocumentStarted(),
+--- a/platforms/kobo/nickel-qt5/reader_controller.cpp
++++ b/platforms/kobo/nickel-qt5/reader_controller.cpp
+@@ -470,6 +470,9 @@
+         kobalt::diagnostic("ready",
+                            kobalt::qt::object({ { "startup_ms", double(elapsed.elapsed()) },
+                                                 { "opener", fromOpener } }));
++        kobalt::diagnostic("interception-ready",
++                           kobalt::qt::object({ { "startup_ms", double(elapsed.elapsed()) },
++                                                { "opener", fromOpener } }));
+         candidate->finishStartup();
+         // Nickel has finished its startup. Get the book shown last ready, so
+         // tapping it opens at once.

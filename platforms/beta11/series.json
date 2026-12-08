@@ -195,6 +195,14 @@
       "sha256": "9756dce97c95d7c4a1435b8c2293ced9e122a37574f0fc13797d4cf0c90d3190",
       "scope": "Import-phase telemetry for log forensics: binary index cache/verify/build/save timings with a build scan/validate split and lazy decode counters reach fb2-binary-index and resource statistics, and engine model phases are copied into opening-phases; diagnostics only, no behaviour change.",
       "validation": "native/Qt5 CI pending; device phase-sum check required"
+    },
+    {
+      "id": "063-fb2-prefull-search-page",
+      "path": "platforms/beta11/patches/063-fb2-prefull-search-page.patch",
+      "status": "prepared",
+      "sha256": "4b1033f5ec88aa5b68b9b0da48fd55c08b1bf8478a65e9f4fc47e3ec06de95aa",
+      "scope": "In partial/FB2 startup-slice mode before fullDocumentReady(), report hit.page = -1 so the UI falls back to chapter title instead of mapping out-of-prefix hits to prefix-layout pages; adds hit.page == -1 assertion to strictNotesCorpus and emits interception-ready diagnostic marker when reader controller is ready.",
+      "validation": "native/Qt5 CI pending; device pre-full search check required"
     }
   ]
 }
