@@ -27,8 +27,9 @@ SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный ups
 
 ## Новая задача: большая FB2 с изображениями
 
-**B11-LARGE-FB2 — in progress / device disk-index and parsed-cache reuse confirmed;
-remaining full scans and preload failures unresolved.**
+**B11-LARGE-FB2 — device-приёмка закрыта (5448778b); остаётся B1 CPU-hash ~11с (решение SHA-path открыто).**
+Device disk-index and parsed-cache reuse confirmed; A1–A6 PASS, turns/TOC/position/cancel/close/smoke/preload приняты.
+[Вердикт Block A](doc/reports/beta11-run118-blocka-verdict.md).
 Слой055 подключает local raw FB2 >32MiB к отделённой XML-структуре и seekable
 #id image access; shared decoded cache16MiB, source-generation guards и preview.
 Raw file recognition до256MiB; EPUB/глобальные64/32MiB budgets и Hybrid tuning прежние.
@@ -308,6 +309,17 @@ Separated large-book preload device check остаётся отдельным, o
 Остальные картинки/TOC navigation/exact saved position/cancel — ещё не приняты.
 Старые unrelated crashes рассмотрены [отдельно](doc/reports/beta11-separate-crashes-3460536.md);
 не смешивать их с текущим тестом, принятые сноски/сон не возвращать в pending.
+
+**Device-приёмка оригинала закрыта (5448778b, сборка 6c5f4af9):** A1–A6 PASS-A
+подтверждён (суммы точные, паритет с run117/118, 0 крашей, drift −3ч healed).
+turns/TOC/exact position/cancel/close/smoke малых/separated preload — все
+приняты (run118 Block B + этот прогон Block A). Кэш чистый: inx 2 записи без
+clobber, оба fingerprint v3, все тёплые хиты. Поиск в Hybrid подтверждён
+пользователем (патчи 063/064/065). Единственный активный диагностированный
+дефект — B1 CPU-bound hash ~11с (dir_hash=11247мс), решение SHA-path vs latency
+hiding открыто. B2 (retained-reopen) и B3 (intraprocess cache miss) не
+воспроизведены в чистой сессии. [Вердикт](doc/reports/beta11-run118-blocka-verdict.md).
+Не смешивать их с текущим тестом, принятые сноски/сон не возвращать в pending.
 
 **done / repository policy:** upload-only external/docs не запускают Actions;
 проверка по commit message заменена path allowlists, смешанный code/upload commit
