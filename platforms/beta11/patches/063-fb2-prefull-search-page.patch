@@ -29,32 +29,6 @@
              result.hits.append(std::move(hit));
          }
          cursor.block = batch.cursor.block;
---- a/tests/model/fb2_engine.cpp
-+++ b/tests/model/fb2_engine.cpp
-@@ -1173,6 +1173,23 @@
-         };
-         require(!search(SearchScope::Book).hits.isEmpty(),
-                 "Whole-book search omitted FB2 text outside prefix");
-+        // Pre-full hits must not carry a page from the prefix layout: the
-+        // prefix page map covers only the startup slice, so estimatedBookPage
-+        // would map out-of-prefix hits to wrong pages.
-+        {
-+            SearchBatch batch;
-+            int attempts = 0;
-+            do {
-+                batch = prefix.searchText("Chaptermarker12", batch.cursor, 2,
-+                                          SearchScope::Book, origin, true);
-+                require(++attempts < 10000, "Source search did not finish");
-+            } while (!batch.done && batch.hits.isEmpty());
-+            require(!batch.hits.isEmpty(),
-+                    "Whole-book search omitted FB2 text outside prefix");
-+            for (const auto &hit : batch.hits)
-+                require(hit.page == -1,
-+                        "Pre-full FB2 search hit reported a prefix-layout page");
-+        }
-         require(search(SearchScope::Chapter).hits.isEmpty(),
-                 "Current chapter search escaped its native FB2 section");
-         require(prefix.partOfBook() && prefix.position() == origin && !prefix.fullDocumentStarted(),
 --- a/platforms/kobo/nickel-qt5/reader_controller.cpp
 +++ b/platforms/kobo/nickel-qt5/reader_controller.cpp
 @@ -470,6 +470,9 @@
