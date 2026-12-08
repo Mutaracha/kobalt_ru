@@ -200,16 +200,16 @@
       "id": "063-fb2-prefull-search-page",
       "path": "platforms/beta11/patches/063-fb2-prefull-search-page.patch",
       "status": "prepared",
-      "sha256": "ae92c8bf6edba4f23c28323cca745143d62f8006bc669140212fa952d342cdd9",
-      "scope": "In partial/FB2 startup-slice mode before fullDocumentReady() or fullDocumentStarted(), report hit.page = -1 so the UI falls back to chapter title instead of mapping out-of-prefix hits to prefix-layout pages; emits interception-ready diagnostic marker when reader controller is ready.",
-      "validation": "native/Qt5 CI retriggered after dependency-install timeout; device pre-full search check required"
+      "sha256": "cd54f003a32188c15cfd6b85ea9557587c846272fe594e401301cf8c6c285010",
+      "scope": "Emits interception-ready diagnostic marker when the reader controller is ready, so device logs can verify Kobalt took over the reader after nickel startup and USB reconnect.",
+      "validation": "native/Qt5 CI pending; device interception-ready marker check"
     },
     {
       "id": "064-fb2-prefull-search-block",
       "path": "platforms/beta11/patches/064-fb2-prefull-search-block.patch",
       "status": "prepared",
-      "sha256": "e224b3586bcb2c9d2c5a586ee2d07c384504c1e8bd554cfbb2e07cf534b90ffa",
-      "scope": "Block whole-book search results in pre-full Hybrid mode instead of falling back to the prefix/window layout: searchText returns an empty not-done batch so the panel keeps the search-in-progress status and retries, stepping the background full-document build forward each time until real pages are available. Applies only when prepareWholeBook is set (the production Hybrid path); direct/test calls with prepareWholeBook unset keep the slice search. Simplifies labelChapterHit to guard on fullDocumentReady() only.",
+      "sha256": "a0437097aa410ccb58b995925317b2dc0105ce949a3bf9bdc79aa0ee5e70bd06",
+      "scope": "Block whole-book search results in pre-full Hybrid mode instead of falling back to the prefix/window layout: searchText returns an empty not-done batch so the panel keeps the search-in-progress status and retries, stepping the background full-document build forward each time until real pages are available. Applies only when prepareWholeBook is set (the production Hybrid path); direct/test calls with prepareWholeBook unset keep the slice search.",
       "validation": "native/Qt5 CI pending; device pre-full search UX check required"
     }
   ]
