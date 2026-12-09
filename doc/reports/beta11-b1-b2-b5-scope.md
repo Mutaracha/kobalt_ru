@@ -46,10 +46,11 @@ turn → `go()` adopt'ит full_ в main document → на reopen dropSideDocume
 сбрасывает уже-null full_ → main document = full book → нет rebuild. Без page
 turn → full_ separate → dropSideDocuments сбрасывает → rebuild → «Расчёт…».
 
-**Фикс применён — патч 069**: preserve `full_`, `fullKey_`, `fullSize_` через
-`dropSideDocuments()` в `rebindResources()` (move aside → drop → restore).
-Side documents (building_, ahead_, kept_) всё ещё сбрасываются. Вердикт:
-`doc/reports/beta11-b2-rootcause.md`.
+**Фикс применён и ПРИНЯТ — патч 069**: preserve `full_`, `fullKey_`, `fullSize_`
+через `dropSideDocuments()` в `rebindResources()` (move aside → drop → restore).
+Device test (b872f7a5): retained reopen без page turn → full_ preserved →
+страницы сразу, 0 `full-document-reset`, 0 crash. Вердикт:
+`doc/reports/beta11-069-verdict.md`.
 
 ### B3 (P2): intraprocess parsed-cache miss
 
