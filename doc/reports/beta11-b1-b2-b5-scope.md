@@ -29,13 +29,15 @@ document work runs again. Timeline и root cause в вердикте
 startup-opener. Для воспроизведения нужен retained reopen без выхода в
 библиотеку.
 
-**Решающий шаг:** diagnostics-only патч (068): лог `fullKey_` vs live
-`fullDocumentKey(settingsState())`, `fullSize_` vs `size_`, и per-field diff
-на каждом retained open и каждом `prepareFullDocument` reset. Один device run
-найдёт flipper. Подозреваемые: (1) неидемпотентная нормализация в
-`updateAppearance` (opticalSize/face_/axisWeight_), (2) `job.size` vs
-`fullSize_` (chrome-driven viewport difference), (3) saved_position change
-(OPEN #8 без позиции → OPEN #9 с сохранённой позицией после close/save).
+**Решающий шаг:** diagnostics-only патч **068 реализован** — лог
+`full-document-reset` (key_match, size_match, full_key, live_key, full_size,
+live_size, fb2_startup_slice) при каждом сбросе full_ в `prepareFullDocument`,
+plus `key` + `size` в `full-document-ready` для сравнения build-time vs
+reset-time. Один device run найдёт flipper. Серия 010→068 (30 патчей) чистая.
+Подозреваемые: (1) неидемпотентная нормализация в `updateAppearance`
+(opticalSize/face_/axisWeight_), (2) `job.size` vs `fullSize_` (chrome-driven
+viewport difference), (3) saved_position change (OPEN #8 без позиции → OPEN #9
+с сохранённой позицией после close/save).
 
 ### B3 (P2): intraprocess parsed-cache miss
 

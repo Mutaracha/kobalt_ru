@@ -235,6 +235,14 @@
       "sha256": "2cf2f08580f012669eca746235c8acefccc62e195729d5172683b69a95402d08",
       "scope": "Fix wasteful restyle in updateAppearance when normalize_text_colors is on (B4). The styled flag used a bare normalizeTextColors_ member instead of a comparison, so every retained reopen with normalize_text_colors=true triggered a full restyle even when nothing changed. Also drops the nonsensical normalizeTextColors != comicsChanged term. Replaced with normalizeTextColors != normalizeTextColors_, matching every other member in the chain. Perf only: correctness unaffected, cold opens still restyle through resized/font/pixels flags.",
       "validation": "native/Qt5 CI pending; device retained-reopen restyle check required"
+    },
+    {
+      "id": "068-full-document-reset-diagnostics",
+      "path": "platforms/beta11/patches/068-full-document-reset-diagnostics.patch",
+      "status": "prepared",
+      "sha256": "4cacb4571c4e010c31197a6c30ec2f799f7aa306a82326e7f75165d7c41a7b87",
+      "scope": "Diagnostics-only patch for B2 root cause: logs full-document-reset when prepareFullDocument() drops full_ (key_match, size_match, full_key, live_key, full_size, live_size, fb2_startup_slice) and extends full-document-ready with key+size so one device run comparing build-time vs reset-time values finds the exact flipper. No behaviour change.",
+      "validation": "native/Qt5 CI pending; device retained-reopen B2 reproduction required"
     }
   ]
 }

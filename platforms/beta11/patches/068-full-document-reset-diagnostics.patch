@@ -1,0 +1,52 @@
+From 068: diagnostics for B2 — full-document-reset root cause
+
+B2 reproduced: retained reopen after slice=True cold open drops the
+background full_ document, showing «Расчёт…» again. prepareFullDocument()
+resets full_ when fullDocumentKey(settingsState()) != fullKey_ or
+size_ != fullSize_. This diagnostics-only patch logs exactly which
+mismatch caused each reset, and records the key+size when full_ is
+built, so one device run comparing full-document-ready vs
+full-document-reset finds the flipper.
+
+Two diagnostics points:
+  1. full-document-reset: emitted when full_ is dropped in
+     prepareFullDocument(). Fields: key_match, size_match, full_key,
+     live_key, full_size (WxH), live_size (WxH), fb2_startup_slice.
+  2. full-document-ready (extended): adds key and size to the existing
+     event so the build-time values are captured for comparison.
+
+No behaviour change: diagnostics only. The reset and build logic are
+untouched; only the reporting is added.
+
+--- a/src/engine/blaze/adapter/reader_source.cpp	2026-12-09 18:07:51.559519507 +0000
++++ b/src/engine/blaze/adapter/reader_source.cpp	2026-12-09 18:17:53.695323717 +0000
+@@ -2010,8 +2010,17 @@
+     if (slicePages_ <= 0 || (!fb2StartupSlice_ && windowFirst_ < 0) || !source_ || source_->parent || !engine_)
+         return FullDocument::None;
+     const auto key = fullDocumentKey(settingsState());
+-    if (full_ && (key != fullKey_ || size_ != fullSize_))
++    if (full_ && (key != fullKey_ || size_ != fullSize_)) {
++        diagnostic("full-document-reset",
++                   { { "key_match", key == fullKey_ },
++                     { "size_match", size_ == fullSize_ },
++                     { "full_key", fullKey_ },
++                     { "live_key", key },
++                     { "full_size", QString("%1x%2").arg(fullSize_.width()).arg(fullSize_.height()) },
++                     { "live_size", QString("%1x%2").arg(size_.width()).arg(size_.height()) },
++                     { "fb2_startup_slice", fb2StartupSlice_ } });
+         full_.reset();
++    }
+     if (full_)
+         return FullDocument::Ready;
+     if (key == fullFailed_ || (cachedOnly && key == fullUncached_))
+@@ -2171,7 +2180,9 @@
+         diagnostic("full-document-ready",
+                    { { "pages", next->pages() },
+                      { "from_cache", next->openedFromCache() },
+-                     { "parks", parks } },
++                     { "parks", parks },
++                     { "key", key },
++                     { "size", QString("%1x%2").arg(size_.width()).arg(size_.height()) } },
+                    false);
+     if (externalChapters_)
+         next->setChapters(contents_, graph_);
