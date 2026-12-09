@@ -85,9 +85,15 @@ cache_hit=True).
 2 записи без clobber, все тёплые открытия `document_cache_hit=true`. Нет
 49-секундного окна без открытий; нет ребута между открытиями одной книги.
 
-**Решающий шаг:** mid-check дамп `.cache` без очистки: дамп до open 3,
-после open 3, вокруг large→small→large. Проверить: имена файлов (точный
-`crc.flags`), размеры, mtimes, `REND_PARAMS` header каждого файла.
+**Решающий шаг:** diagnostics патч **071 реализован** — лог
+`fingerprint-gate-detail` при gate miss: `file_exists` (существует ли файл
+физически), live stable identity (size/mtime/ctime), record kind, drift. Один
+device run после suspend покажет: файл исчез (filesystem) или identity
+дрейфнул (suspend поменял timestamps). Серия 010→071 (33 патча) чистая.
+
+Mid-check дамп `.cache` без очистки: дамп до open 3, после open 3, вокруг
+large→small→large. Проверить: имена файлов (точный `crc.flags`), размеры,
+mtimes, `REND_PARAMS` header каждого файла.
 
 ### B4: wasted restyle в updateAppearance
 
@@ -123,8 +129,14 @@ position-stripped background build использует новую.
   saved positions используют старую версию, builds используют новую →
   постоянный main/build cache split-brain для каждой sliced книги
 
-**Фикс:** передавать `domVersion_` main в build вместо re-derivation. Превентивный
-— не ждать bump.
+**Root cause:** `configure()` проверял `position.isEmpty()` для выбора domVersion_.
+Background build (`prepareFullDocument`) убирает position из saved, но оставляет
+`dom_version` из `state()`. configure() видел пустой position → брал `gDOMVersionCurrent`,
+игнорируя `dom_version`. После bump: main = old, build = new → split.
+
+**Фикс применён — патч 070**: `configure()` проверяет `dom_version` field presence
+первым. Если есть (main reopen или build carrying из state()) → использует его.
+Fallback на position-heuristic только для старых states без field. Превентивный.
 
 ---
 

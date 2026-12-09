@@ -1,0 +1,51 @@
+From 071: diagnostics for B3 — fingerprint gate miss after suspend
+
+B3 reproduced (5131f8b3): 130s idle with suspend/resume cycles →
+fp_record=none, fp_compared=false, full cold hash. The gate returned
+'none' (fingerprint file could not open), but 9s later the same book
+hit v3 — the file reappeared after the cold hash wrote a new record.
+The existing telemetry only reports drift when compared=true (record
+found and v3); a 'none' miss leaves drift=0 and no detail.
+
+This diagnostics-only patch logs fingerprint-gate-detail when the gate
+misses (record != v3 or not compared): whether the fingerprint file
+physically exists, the live stable identity (size, mtime, ctime), the
+record kind, and drift values. One device run after suspend shows
+whether the file vanished (filesystem issue) or the identity drifted
+(suspend changed timestamps). No behaviour change.
+
+--- a/src/publication/publication_fb2.cpp	2026-12-09 20:05:40.481505113 +0000
++++ b/src/publication/publication_fb2.cpp	2026-12-09 20:10:37.085384315 +0000
+@@ -2,8 +2,10 @@
+ #include "fb2.h"
+ #include "fb2_binary_document.h"
+ #include "support/strings.h"
++#include "support/diagnostics.h"
+ #include <QElapsedTimer>
+ #include <QFile>
++#include <QFileInfo>
+ #include <QCryptographicHash>
+ #include <QtEndian>
+ 
+@@ -68,6 +70,21 @@
+                 fingerprintDriftMt_ = gate.driftMt;
+                 fingerprintDriftCt_ = gate.driftCt;
+                 fingerprintRecord_ = gate.record;
++                // B3 diagnostics: when the gate misses, log why — whether the
++                // fingerprint file exists, the live stable identity, and the
++                // record kind. One device run after suspend shows whether the
++                // file vanished or the identity drifted.
++                if (gate.record != "v3" || !gate.compared)
++                    diagnostic("fingerprint-gate-detail",
++                               { { "record", gate.record },
++                                 { "compared", gate.compared },
++                                 { "file_exists", QFileInfo::exists(fingerprintCachePath) },
++                                 { "size", stable.size() > 0 ? stable.at(0) : -1 },
++                                 { "mtime", stable.size() > 1 ? stable.at(1) : -1 },
++                                 { "ctime", stable.size() > 3 ? stable.at(3) : -1 },
++                                 { "drift_mt", gate.driftMt },
++                                 { "drift_ct", gate.driftCt },
++                                 { "reused", gate.record == "v3" && cached.size() == 64 } });
+                 if (cached.size() == 64) {
+                     format_ = PublicationFormat::Fb2;
+                     protected_ = false;

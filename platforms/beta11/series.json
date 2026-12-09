@@ -251,6 +251,22 @@
       "sha256": "1b2c4c8f9d2aef76bffc1a6701af2ad8952d9a122e89250719a545cce3898a31",
       "scope": "Fix B2: rebindResources() called dropSideDocuments() which resets full_ (whole-book background document) along with side documents. On retained reopen, this dropped a ready full_ built in background but not yet adopted via page turn, forcing a rebuild (Расчёт…). Fix: move full_, fullKey_, fullSize_ aside before dropSideDocuments(), restore after. Side documents still clear; full_ does not (its source_ is shared and updated by rebind).",
       "validation": "native/Qt5 CI pending; device retained-reopen B2 reproduction check required"
+    },
+    {
+      "id": "070-dom-version-build-split",
+      "path": "platforms/beta11/patches/070-dom-version-build-split.patch",
+      "status": "prepared",
+      "sha256": "edfcb26980e25164e61a7dcf3e340b7fe80b0641eabbff267f2b63156130d993",
+      "scope": "Fix B5: configure() derived domVersion_ from position presence, but the background full-document build strips position while carrying dom_version from state(). configure() then re-derived gDOMVersionCurrent, ignoring the carried dom_version. Today no split (20260812==current), but a future DOM_VERSION_CURRENT bump would split main/build cache. Fix: check dom_version field presence first; fall back to position heuristic only for old states without the field.",
+      "validation": "native/Qt5 CI pending; preventive fix, no current reproduction (DOM_VERSION=current)"
+    },
+    {
+      "id": "071-fingerprint-gate-diagnostics",
+      "path": "platforms/beta11/patches/071-fingerprint-gate-diagnostics.patch",
+      "status": "prepared",
+      "sha256": "c1897a5808ad100bf869f80997a22910ac0e1859c0e38a9ed6312571eeb1374b",
+      "scope": "Diagnostics-only for B3: logs fingerprint-gate-detail when the gate misses (record != v3 or not compared). Fields: record, compared, file_exists, live stable identity (size/mtime/ctime), drift_mt, drift_ct, reused. One device run after suspend shows whether the fingerprint file vanished (filesystem) or identity drifted (suspend changed timestamps). No behaviour change.",
+      "validation": "native/Qt5 CI pending; device suspend B3 reproduction required"
     }
   ]
 }
