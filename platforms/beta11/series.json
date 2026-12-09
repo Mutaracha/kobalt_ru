@@ -227,6 +227,14 @@
       "sha256": "4b6f48639da8b6bcd1a846dd2e7f2553a7371dfd6deefcfb132c43abbbe591e7",
       "scope": "Latency hiding for the cold FB2 full-content hash: thread an OpeningStage::Content progress callback through Publication::inspect -> inspectFb2 so the ~11s SHA-256 loop over a large raw FB2 emits 0-100% instead of a frozen bar. Warm identity-gate hits return before the loop, so they stay instant and silent. The legacy sha256 re-hash path already reported progress; this fills the modern fingerprint verification path.",
       "validation": "native/Qt5 CI pending; device cold-open progress bar check required"
+    },
+    {
+      "id": "067-normalize-text-colors-styled",
+      "path": "platforms/beta11/patches/067-normalize-text-colors-styled.patch",
+      "status": "prepared",
+      "sha256": "2cf2f08580f012669eca746235c8acefccc62e195729d5172683b69a95402d08",
+      "scope": "Fix wasteful restyle in updateAppearance when normalize_text_colors is on (B4). The styled flag used a bare normalizeTextColors_ member instead of a comparison, so every retained reopen with normalize_text_colors=true triggered a full restyle even when nothing changed. Also drops the nonsensical normalizeTextColors != comicsChanged term. Replaced with normalizeTextColors != normalizeTextColors_, matching every other member in the chain. Perf only: correctness unaffected, cold opens still restyle through resized/font/pixels flags.",
+      "validation": "native/Qt5 CI pending; device retained-reopen restyle check required"
     }
   ]
 }

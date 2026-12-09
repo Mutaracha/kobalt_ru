@@ -76,7 +76,11 @@ const bool styled = comicsChanged || normalizeTextColors != comicsChanged
 - Члены сохраняют значения → ключ не меняется → только perf, не корректность
 
 **Воспроизводится всегда** при `normalize_text_colors=true`. Не зависит от
-сценария. Фикс: `normalizeTextColors != normalizeTextColors_`.
+сценария. **Фикс применён — патч 067** (`normalizeTextColors != normalizeTextColors_`
+вместо bare члена + nonsensical `!= comicsChanged`). Perf only: correctness
+unaffected, cold opens still restyle через resized/font/pixels flags. Серия
+010→067 (29 патчей) применяется чисто; 19 offline-тестов pass. Device-тест
+retained-reopen pending.
 
 ### B5: dom_version main/build split
 

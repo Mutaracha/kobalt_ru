@@ -1,0 +1,29 @@
+From 067: fix wasteful restyle when normalize_text_colors is on (B4)
+
+updateAppearance computed 'styled' with a bare 'normalizeTextColors_'
+member instead of a comparison. When normalize_text_colors=true (the
+user's setting), normalizeTextColors_ retains true across openings, so
+'styled' was always true on every retained reopen even when nothing
+changed — a wasteful full restyle every time.
+
+The expression also had a nonsensical 'normalizeTextColors != comicsChanged'
+term comparing the color-normalization bool against the comics-mode-change
+flag. Replace both with the same 'normalizeTextColors != normalizeTextColors_'
+comparison every other member in the chain uses: styled is now true only
+when the setting actually changed.
+
+Correctness is unaffected: when the setting is unchanged the members match
+and styled stays false (no restyle); when it changes the comparison fires.
+Cold opens still restyle through resized/font/pixels flags. Perf only.
+
+--- a/src/engine/blaze/adapter/engine_document.cpp	2026-12-09 12:13:08.441052261 +0000
++++ b/src/engine/blaze/adapter/engine_document.cpp	2026-12-09 12:35:54.492002062 +0000
+@@ -1133,7 +1133,7 @@
+     const bool bionicChanged = bionic != bionic_;
+     // Outline thickness changes pixels only. Keep the formatted page and its anchors.
+     const bool thicknessChanged = weight != weight_;
+-    const bool styled = comicsChanged || normalizeTextColors != comicsChanged || normalizeTextColors_
++    const bool styled = comicsChanged || normalizeTextColors != normalizeTextColors_
+             || normalizeLightWeights != normalizeLightWeights_
+             || inpageFootnotes != inpageFootnotes_ || beautifierInitials != beautifierInitials_
+             || beautifierSpacing != beautifierSpacing_ || beautifierIndent != beautifierIndent_
