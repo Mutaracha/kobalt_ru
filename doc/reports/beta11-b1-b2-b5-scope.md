@@ -183,8 +183,8 @@ Inspection hash (~11с) избыточен — пусть binary index **про�
 
 | # | Подход | Эффект | Сложность | Статус |
 |---|---|---|---|---|
-| 066a | Latency hiding: progress reporting | UX: bar движется | низкая | **реализован** |
-| 066b | SHA-path: binary index produces fingerprint | −11с холодный open | средняя | design-документ |
+| 066a | Latency hiding: progress reporting | UX: bar движется | низкая | **ПРИНЯТ (PASS-066a)** |
+| 066b | SHA-path: binary index produces fingerprint | −11с холодный open | средняя | отложен (design-док) |
 
 Рекомендация: **сначала 066a** (быстро, сразу улучшает UX), **затем 066b**
 (архитектурная экономия). Лог диагностики 062 уже показывает где что — после
@@ -217,21 +217,24 @@ Inspection hash (~11с) избыточен — пусть binary index **про�
 4. **Альтернатива:** отложить 066b если 066a + model pipelining достаточно
    (hash перекрывается model work). Решение после device-теста 066a.
 
-### 066a — реализация (latency hiding)
+### 066a — ПРИНЯТ (PASS-066a)
 
 Патч `platforms/beta11/patches/066a-fb2-hash-progress.patch` (28-й в серии).
-`Publication::inspect` и `inspectFb2` принимают `std::function<void(int)>
-progress`; hash loop в `publication_fb2.cpp` (64KB chunks, SHA-256) теперь
-вызывает `progress(percent)` на каждом новом целом проценте. `opening_job.cpp`
-передаёт лямбду `job.report(OpeningStage::Content, percent)`, повторно
-используя существующий Content-stage канал прогресса. Warm gate hit (cached
-fingerprint) возвращается до hash loop → progress не вызывается, открытие
-остаётся мгновенным. Legacy sha256 re-hash (старые сохранения без fingerprint)
-уже сообщал прогресс через тот же канал — патч заполняет только современный
-fingerprint-путь. Серия 010→066a применяется чисто к upstream `9f74370f`
-(verified via `prepare_candidate.py`); 16 offline-тестов + 3 note-scope теста
-pass; pre-existing `test_compile_workflow_shell_syntax` failure не связан
-(падает и без патча).
+Device-тест пройден (CI run `48159566538`, commit `880c68b0`, диагностика
+`external/reports/880c68b/dump.zip` commit `7b7a8ce`). Вердикт:
+`doc/reports/beta11-066a-verdict.md`.
+
+Пользователь: «бар движется, хоть и не равномерно. но это не проблема, меня
+устраивает. замираний или багов не заметил.»
+
+Все 6 блоков C1–C6 + телеметрия D подтверждены. 9 открытий: cold hash ~11с
+(bar двигался), warm мгновенно (gate HIT), post-reboot gate healed (drift
+−10800с), cancel во время hash работает, малый FB2 и EPUB без изменений.
+Кеш чистый (2 FP v3, inx 2 записи no clobber, 1 binidx). 0 crash.
+
+Измерение перекрытия: hash (11с) НЕ перекрывается с binidx build (31с) и
+model (25с) — строго последовательно. 066b сэкономил бы полные 11с, но
+066a достаточно для UX. 066b отложен.
 
 ### Применимость
 

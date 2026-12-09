@@ -27,7 +27,7 @@ SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный ups
 
 ## Новая задача: большая FB2 с изображениями
 
-**B11-LARGE-FB2 — device-приёмка закрыта (5448778b); B1 CPU-hash ~11с: 066a (latency hiding) реализован (880c68b0), 066b (SHA-path) — design-документ написан (doc/reports/beta11-066b-design.md), реализация отложена до device-измерения 066a + компиляции.**
+**B11-LARGE-FB2 — device-приёмка закрыта (5448778b); B1 CPU-hash ~11с: 066a (latency hiding) ПРИНЯТ (880c68b0, PASS-066a), 066b (SHA-path) отложен (design-документ doc/reports/beta11-066b-design.md).**
 Device disk-index and parsed-cache reuse confirmed; A1–A6 PASS, turns/TOC/position/cancel/close/smoke/preload приняты.
 [Вердикт Block A](doc/reports/beta11-run118-blocka-verdict.md).
 Слой055 подключает local raw FB2 >32MiB к отделённой XML-структуре и seekable
