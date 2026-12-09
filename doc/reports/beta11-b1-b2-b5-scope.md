@@ -34,10 +34,22 @@ startup-opener. Для воспроизведения нужен retained reopen
 live_size, fb2_startup_slice) при каждом сбросе full_ в `prepareFullDocument`,
 plus `key` + `size` в `full-document-ready` для сравнения build-time vs
 reset-time. Один device run найдёт flipper. Серия 010→068 (30 патчей) чистая.
-Подозреваемые: (1) неидемпотентная нормализация в `updateAppearance`
-(opticalSize/face_/axisWeight_), (2) `job.size` vs `fullSize_` (chrome-driven
-viewport difference), (3) saved_position change (OPEN #8 без позиции → OPEN #9
-с сохранённой позицией после close/save).
+
+**ROOT CAUSE НАЙДЕН** (device test 958f3540): `dropSideDocuments()` в
+`rebindResources()` безусловно сбрасывает `full_`. На retained reopen
+(`opening_job.cpp:155` → `rebindResources` → `dropSideDocuments` →
+`full_.reset()`), full_ теряется. 0 `full-document-reset` событий + идентичный
+key/size (`fa0bac40686d3f3b`, 1264x1632) на всех 3 билдах → full_ теряется НЕ
+через key/size mismatch, а через `dropSideDocuments`. Разница Test 1 (page
+turn, B2 не воспроизвёлся) vs Test 2 (no page turn, B2 воспроизвёлся): page
+turn → `go()` adopt'ит full_ в main document → на reopen dropSideDocuments
+сбрасывает уже-null full_ → main document = full book → нет rebuild. Без page
+turn → full_ separate → dropSideDocuments сбрасывает → rebuild → «Расчёт…».
+
+**Фикс применён — патч 069**: preserve `full_`, `fullKey_`, `fullSize_` через
+`dropSideDocuments()` в `rebindResources()` (move aside → drop → restore).
+Side documents (building_, ahead_, kept_) всё ещё сбрасываются. Вердикт:
+`doc/reports/beta11-b2-rootcause.md`.
 
 ### B3 (P2): intraprocess parsed-cache miss
 

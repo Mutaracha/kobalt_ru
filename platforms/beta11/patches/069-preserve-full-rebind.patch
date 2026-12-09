@@ -1,0 +1,43 @@
+From 069: fix B2 — preserve full_ across rebindResources
+
+rebindResources() called dropSideDocuments() unconditionally, which
+resets full_ (the whole-book background document) along with the side
+documents (building_, ahead_, kept_) that actually hold the old
+resource access being rebound. On a retained reopen, this dropped a
+ready full_ that was built in the background but not yet adopted via
+a page turn, forcing a «Расчёт…» rebuild (B2).
+
+Device reproduction (068 diagnostics, commit 958f3540):
+- Test 1 (page turn before close): go() adopts full_ into the main
+  document; dropSideDocuments resets an already-null full_; reopen shows
+  full-book pages immediately. B2 NOT reproduced.
+- Test 2 (no page turn): full_ stays separate; dropSideDocuments resets
+  it; prepareFullDocument finds null → rebuild → «Расчёт…». B2 reproduced.
+- 0 full-document-reset events + identical key/size across all builds
+  confirms full_ is lost via dropSideDocuments, not via key/size mismatch.
+
+Fix: move full_, fullKey_, fullSize_ aside before dropSideDocuments()
+and restore them after. Side documents still clear (they hold old
+resource references); full_ does not (its source_ is shared with the
+main document and updated by the rebind).
+
+--- a/src/engine/blaze/adapter/reader_source.cpp	2026-12-09 19:10:15.088478682 +0000
++++ b/src/engine/blaze/adapter/reader_source.cpp	2026-12-09 19:12:50.921318820 +0000
+@@ -626,7 +626,17 @@
+ {
+     // A spine item that was opened ahead holds the source too. It reads
+     // through the old access, so it goes, with every other side document.
++    // The whole-book background document (full_) was built for this book and
++    // does not hold the resource access being rebound; preserve it so a
++    // retained reopen does not lose a ready full_ and force a «Расчёт…»
++    // rebuild. Side documents (ahead_, kept_, building_) still go.
++    auto preservedFull = std::move(full_);
++    auto preservedKey = std::move(fullKey_);
++    auto preservedSize = fullSize_;
+     dropSideDocuments();
++    full_ = std::move(preservedFull);
++    fullKey_ = std::move(preservedKey);
++    fullSize_ = preservedSize;
+     // A separated document owns a descriptor and source-generation resolver.
+     // Reopen it through fresh access rather than retaining a revoked endpoint.
+     if (source_ && source_->fb2Binary) return false;

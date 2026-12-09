@@ -27,7 +27,7 @@ SUCCESS: scoped native, audit/safety, Qt5 compile/package; не полный ups
 
 ## Новая задача: большая FB2 с изображениями
 
-**B11-LARGE-FB2 — device-приёмка закрыта (5448778b); B1: 066a ПРИНЯТ; B2 REPRODUCED (full_ reset на retained reopen); B3 REPRODUCED (cache miss после suspend); B4 ПРИНЯТ (067); B5 latent.**
+**B11-LARGE-FB2 — device-приёмка закрыта (5448778b); B1: 066a ПРИНЯТ; B2 root cause найден + фикс 069; B3 REPRODUCED (suspend cache miss); B4 ПРИНЯТ (067); B5 latent.**
 Device disk-index and parsed-cache reuse confirmed; A1–A6 PASS, turns/TOC/position/cancel/close/smoke/preload приняты.
 [Вердикт Block A](doc/reports/beta11-run118-blocka-verdict.md).
 Слой055 подключает local raw FB2 >32MiB к отделённой XML-структуре и seekable

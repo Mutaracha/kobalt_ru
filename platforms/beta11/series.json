@@ -243,6 +243,14 @@
       "sha256": "4cacb4571c4e010c31197a6c30ec2f799f7aa306a82326e7f75165d7c41a7b87",
       "scope": "Diagnostics-only patch for B2 root cause: logs full-document-reset when prepareFullDocument() drops full_ (key_match, size_match, full_key, live_key, full_size, live_size, fb2_startup_slice) and extends full-document-ready with key+size so one device run comparing build-time vs reset-time values finds the exact flipper. No behaviour change.",
       "validation": "native/Qt5 CI pending; device retained-reopen B2 reproduction required"
+    },
+    {
+      "id": "069-preserve-full-rebind",
+      "path": "platforms/beta11/patches/069-preserve-full-rebind.patch",
+      "status": "prepared",
+      "sha256": "1b2c4c8f9d2aef76bffc1a6701af2ad8952d9a122e89250719a545cce3898a31",
+      "scope": "Fix B2: rebindResources() called dropSideDocuments() which resets full_ (whole-book background document) along with side documents. On retained reopen, this dropped a ready full_ built in background but not yet adopted via page turn, forcing a rebuild (Расчёт…). Fix: move full_, fullKey_, fullSize_ aside before dropSideDocuments(), restore after. Side documents still clear; full_ does not (its source_ is shared and updated by rebind).",
+      "validation": "native/Qt5 CI pending; device retained-reopen B2 reproduction check required"
     }
   ]
 }
