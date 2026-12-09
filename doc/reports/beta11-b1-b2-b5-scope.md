@@ -18,18 +18,24 @@
    в том же процессе, или закрыть→сразу открыть из recent)
 5. Наблюдать: footer показывает «Расчёт…» вместо готовых страниц
 
+**ВОСПРОИЗВЁЛСЯ** (device test 5131f8b3, OPEN #9): retained reopen после
+slice=True cold open. full_ сброшен, «Расчёт…» на reopen, background Full
+document work runs again. Timeline и root cause в вердикте
+`doc/reports/beta11-b2-b3-b4-verdict.md`.
+
 **Почему не воспроизвёлся в 5448778b:** все 9 открытий шли через
 `startup-opener` (`retained_book_hit=false` везде). Retained-переоткрытие
 в том же процессе не случилось — каждый open был новым library tap после
 startup-opener. Для воспроизведения нужен retained reopen без выхода в
 библиотеку.
 
-**Решающий шаг:** diagnostics-only патч: лог `fullKey_` vs live
+**Решающий шаг:** diagnostics-only патч (068): лог `fullKey_` vs live
 `fullDocumentKey(settingsState())`, `fullSize_` vs `size_`, и per-field diff
 на каждом retained open и каждом `prepareFullDocument` reset. Один device run
 найдёт flipper. Подозреваемые: (1) неидемпотентная нормализация в
 `updateAppearance` (opticalSize/face_/axisWeight_), (2) `job.size` vs
-`fullSize_` (chrome-driven viewport difference), (3) unknown-unknown.
+`fullSize_` (chrome-driven viewport difference), (3) saved_position change
+(OPEN #8 без позиции → OPEN #9 с сохранённой позицией после close/save).
 
 ### B3 (P2): intraprocess parsed-cache miss
 
@@ -49,6 +55,16 @@ startup-opener. Для воспроизведения нужен retained reopen
 2. Ребут
 3. Открыть → `document_cache_hit=false`, репарс, несмотря на стабильное
    имя файла (все CRC входы проверены)
+
+**ВОСПРОИЗВЁЛСЯ** (device test 5131f8b3, OPEN #12): 130с idle с множественными
+suspend/resume (БЕЗ ребута) → `document_cache_hit=False`, `fp_reused=False`,
+`fp_record=none`, full cold open (dir_hash=10931). F4 cache dump чистый (1 inx
+entry, 2 FP v3, 1 binidx). Подозрение: suspend меняет file timestamps →
+stableIdentity drift → gate miss (drift healing 059i лечит только whole-hour
+quantum). Вердикт: `doc/reports/beta11-b2-b3-b4-verdict.md`.
+
+Variant A (49с idle без suspend): NOT reproduced (106.7с gap с 1 suspend →
+cache_hit=True).
 
 **Почему не воспроизвёлся в 5448778b:** `.cache` чистый — `cr3cache.inx` 153 Б,
 2 записи без clobber, все тёплые открытия `document_cache_hit=true`. Нет
@@ -76,11 +92,9 @@ const bool styled = comicsChanged || normalizeTextColors != comicsChanged
 - Члены сохраняют значения → ключ не меняется → только perf, не корректность
 
 **Воспроизводится всегда** при `normalize_text_colors=true`. Не зависит от
-сценария. **Фикс применён — патч 067** (`normalizeTextColors != normalizeTextColors_`
-вместо bare члена + nonsensical `!= comicsChanged`). Perf only: correctness
-unaffected, cold opens still restyle через resized/font/pixels flags. Серия
-010→067 (29 патчей) применяется чисто; 19 offline-тестов pass. Device-тест
-retained-reopen pending.
+сценария. **Фикс применён и ПРИНЯТ — патч 067** (`normalizeTextColors != normalizeTextColors_`
+вместо bare члена + nonsensical `!= comicsChanged`). Device-тест (5131f8b3):
+warm reopens показывают `model_prepare_ms=6-34` (no restyle). Perf only.
 
 ### B5: dom_version main/build split
 
