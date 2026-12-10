@@ -149,7 +149,7 @@ index 73fe546..d9215ee 100644
                                                 return false;
                                             access->fingerprint = inspected;
 diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
-index 94a9040..4445d2f 100644
+index 94a9040..14547a0 100644
 --- a/src/publication/publication_fb2.cpp
 +++ b/src/publication/publication_fb2.cpp
 @@ -26,6 +26,10 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
@@ -163,7 +163,7 @@ index 94a9040..4445d2f 100644
      // Recognize single-file FB2 before the ZIP end-of-directory scan. A raw
      // XML stream has no ZIP record, so the EPUB checks below must not run first.
      if (length >= 32 && length <= maxFileFb2Bytes) {
-@@ -125,54 +129,52 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+@@ -125,54 +129,53 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
                      return Fb2Inspection::Accepted;
                  }
              }
@@ -232,6 +232,7 @@ index 94a9040..4445d2f 100644
 +                inspectedReadMs_ = readNs / 1000000;
 +                inspectedHashMs_ = hashNs / 1000000;
 +                fingerprint_ = hash.result().toHex();
++                inspectedIdentity_ = before;
              }
 -            inspectedReadMs_ = readNs / 1000000;
 -            inspectedHashMs_ = hashNs / 1000000;
