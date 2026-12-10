@@ -1,8 +1,8 @@
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 92945a7..520bb5a 100644
+index 92945a7..416ee22 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
-@@ -336,7 +336,15 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+@@ -336,7 +336,12 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
      };
      if (!lease || lease->revoked()) return reject(QStringLiteral("lease-ended-or-missing"));
      if (cancelled && cancelled()) return reject(QStringLiteral("cancelled-before-open"));
@@ -10,16 +10,13 @@ index 92945a7..520bb5a 100644
 +    // 066b: an empty fingerprint means inspection skipped its hash on a cold
 +    // fingerprint-cache miss. build() produces the fingerprint as a side effect;
 +    // the caller adopts it via producedFingerprint() after open() returns.
-+    // A head-only endpoint (raw-head-only worker probe) has neither fingerprint
-+    // nor inspectedIdentity — it must not authorize binary access.
-+    if (fingerprint.isEmpty() && inspectedIdentity.isEmpty())
-+        return reject(QStringLiteral("missing-inspection-fingerprint"));
-+    if (!fingerprint.isEmpty() && fingerprint.size() != 64)
-+        return reject(QStringLiteral("missing-inspection-fingerprint"));
++    // A head-only endpoint is rejected in prepare() (local_resources.cpp)
++    // before open() is reached, so empty fingerprint here is always provisional.
++    if (!fingerprint.isEmpty() && fingerprint.size() != 64) return reject(QStringLiteral("missing-inspection-fingerprint"));
      auto result = std::make_shared<BinaryDocument>();
      result->path_ = path;
      result->lease_ = std::move(lease);
-@@ -365,6 +373,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+@@ -365,6 +370,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
          } else {
              verified = result->index_.build(result->file_, fingerprint, stopped);
              result->indexBuildMs_ = phase.restart();
@@ -30,7 +27,7 @@ index 92945a7..520bb5a 100644
          }
      }
      if (!verified)
-@@ -378,11 +390,22 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+@@ -378,11 +387,22 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
          phase.restart();
          result->index_.saveCache(cacheFile);
          pruneBinaryIndexSlots(cacheFile, binaryIndexSlots);
@@ -132,10 +129,30 @@ index 7c22cdd..df645cb 100644
      // Last build() phase timings, diagnostics only: the single-pass
      // scan loop (read/tokenize/base64/hash, interleaved by construction)
 diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
-index 73fe546..d9215ee 100644
+index 73fe546..56fd38e 100644
 --- a/src/publication/local_resources.cpp
 +++ b/src/publication/local_resources.cpp
-@@ -255,7 +255,11 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
+@@ -23,9 +23,19 @@ public:
+     QByteArray fingerprint;
+     QVector<qint64> inspectedIdentity;
+     bool separateBinary = false;
++    bool fingerprintBound = false;
+     std::shared_ptr<fb2::BinaryDocument> binary;
+     std::shared_ptr<fb2::BinaryDocument> prepare(QString *error, const std::function<bool()> &cancelled = {}, const QString &cacheFile = {}) {
+         if (!binary) {
++            // 066b: a head-only endpoint (raw-head-only worker probe) has an
++            // empty fingerprint from the factory and never had
++            // bindInspectedFingerprint called. Reject it before opening: only
++            // a full inspection (which calls bindInspectedFingerprint, even
++            // with a provisional empty fingerprint) may authorize binary access.
++            if (fingerprint.isEmpty() && !fingerprintBound) {
++                if (error) *error = strings::get("error.a_book_resource_changed_during_reading");
++                return {};
++            }
+             QElapsedTimer timer;
+             timer.start();
+             QString rejection;
+@@ -255,10 +265,15 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
                                         std::move(probe), std::move(binary),
                                         [access](const QByteArray &inspected) {
                                             if (!access->separateBinary) return true;
@@ -148,6 +165,10 @@ index 73fe546..d9215ee 100644
                                                 || (!access->fingerprint.isEmpty() && access->fingerprint != inspected))
                                                 return false;
                                             access->fingerprint = inspected;
++                                           access->fingerprintBound = true;
+                                            return true;
+                                        },
+                                        [access](const QVector<qint64> &inspected) {
 diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
 index 94a9040..14547a0 100644
 --- a/src/publication/publication_fb2.cpp

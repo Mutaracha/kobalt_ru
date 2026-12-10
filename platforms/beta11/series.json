@@ -272,7 +272,7 @@
       "id": "072-sha-path-binary-index-fingerprint",
       "path": "platforms/beta11/patches/072-sha-path-binary-index-fingerprint.patch",
       "status": "prepared",
-      "sha256": "5d93f73cd419041e1c4862ee75023173aa9d8bee6ba9e63d7c71fd539b540423",
+      "sha256": "da18326928310263c6deeec345d7b9d893384e857bad736e20ce1d96e20475eb",
       "scope": "066b: BinaryIndex::build produces the fingerprint as a side effect of its single-pass scan, eliminating the separate ~11s inspection hash on cold fingerprint-cache misses. inspectFb2 skips its hash loop on a cold miss (fingerprint stays provisional/empty); BinaryDocument::open accepts an empty fingerprint and build() produces it; bindResources adopts the produced fingerprint via feed-back, persists the index cache under the correct path, and re-binds it for validation. Fixup10: head-only endpoint (raw-head-only worker probe) has neither fingerprint nor inspectedIdentity — reject empty fingerprint when inspectedIdentity is also empty, preserving the safety check that an uninspected source never authorizes binary access.",
       "validation": "native/Qt5 CI pending; cold open timing (-11s expected), warm path unchanged, retained reopen unchanged"
     }
