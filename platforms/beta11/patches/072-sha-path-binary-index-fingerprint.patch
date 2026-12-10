@@ -325,3 +325,126 @@
          if (state.retainedHit && outcome.ready())
              openRetained(job, state);
          else if (outcome.ready())
+--- a/tests/model/fb2_binary_index.cpp
++++ b/tests/model/fb2_binary_index.cpp
+@@ -80,7 +80,11 @@
+     auto expected = fingerprint(source);
+     require(!index.build(source, QByteArray(64, '0')) && index.error() == Index::Error::Changed,
+             "inspection fingerprint mismatch");
+-    require(!index.build(source, {}) && index.error() == Index::Error::Changed, "missing fingerprint");
++    // 066b: an empty expected asks build() to produce the fingerprint as a side
++    // effect of its scan, so it now succeeds and exposes the produced value.
++    require(index.build(source, {}) && index.error() == Index::Error::None
++                && index.fingerprint() == expected,
++            "empty expected produces fingerprint");
+     require(!index.build(source, expected, [] { return true; })
+                 && index.error() == Index::Error::Cancelled, "pre-index cancellation");
+     int checks = 0;
+--- a/tests/model/local_resources.cpp
++++ b/tests/model/local_resources.cpp
+@@ -133,8 +133,13 @@
+         QByteArray slow = xml;
+         slow.append(QByteArray(4 * 1024 * 1024, ' '));
+         require(book.inspect(slow, &error), qPrintable(error));
+-        require(book.inspectedReadMs() + book.inspectedHashMs() > 0,
+-                "FB2 inspection must split its read and hash time in milliseconds");
++        // 066b: without a fingerprint cache path, the inspection still skips
++        // its hash (the cache path is empty → no gate consultation → no record
++        // → skip). The fingerprint is empty (provisional).
++        require(book.fingerprint().isEmpty(),
++                "066b: inspection without cache path skips hash");
++        require(book.inspectedReadMs() == 0 && book.inspectedHashMs() == 0,
++                "066b: skipped hash reports zero time");
+         require(!book.inspect(QByteArray("<rss>not a FictionBook document</rss>"), &error)
+                         && book.format() == Publication::PublicationFormat::Epub
+                         && book.names().isEmpty() && book.fingerprint().isEmpty(),
+@@ -168,10 +173,41 @@
+                         && book.fingerprintDriftCt() == 0
+                         && book.fingerprintRecord() == QStringLiteral("none"),
+                 "cold gate must report a missing slot");
+-        require(QFile::exists(recordPath), "gate must write its record");
++        // 066b: cold fingerprint-cache miss skips the inspection hash. The
++        // fingerprint stays empty (provisional) and no record is written until
++        // the binary layer produces the fingerprint and the next opening hits.
++        require(book.fingerprint().isEmpty(), "cold gate must skip its hash (066b)");
++        require(!QFile::exists(recordPath), "066b cold gate must not write its record");
++        // 066b: without a fingerprint record, the second opening also skips the
++        // hash. The gate is still consulted (record=none) but no fingerprint is
++        // adopted. The warm-reuse path is exercised by writing a record first.
+         const auto fingerprint = book.fingerprint();
+         require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
+-        require(book.fingerprintReused() && book.fingerprint() == fingerprint
++        require(!book.fingerprintReused() && book.fingerprint().isEmpty()
++                        && book.fingerprintRecord() == QStringLiteral("none"),
++                "second cold opening must also skip hash without a record");
++        // Simulate the binary layer producing the fingerprint: write a record
++        // manually, then the next opening hits the gate and reuses it.
++        {
++            QFile f(bookPath);
++            const auto identity = fb2::fileIdentity(f, bookPath);
++            const auto stable = fb2::stableIdentity(identity);
++            QByteArray head, tail;
++            f.open(QIODevice::ReadOnly);
++            head = f.read(xml.size());
++            f.seek(f.size() - qMin(f.size(), qint64(fb2::fingerprintSampleBytes)));
++            tail = f.read(fb2::fingerprintSampleBytes);
++            // Use a known fingerprint (the file is small enough to hash here).
++            QCryptographicHash hash(QCryptographicHash::Sha256);
++            hash.addData(QByteArray::number(xml.size()));
++            f.seek(0);
++            while (!f.atEnd())
++                hash.addData(f.read(64 * 1024));
++            fb2::writeFingerprintCache(recordPath, stable, hash.result().toHex(),
++                                       xml.size(), head, tail);
++        }
++        require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
++        require(book.fingerprintReused() && !book.fingerprint().isEmpty()
+                         && book.inspectedReadMs() == 0 && book.inspectedHashMs() == 0,
+                 "warm gate must reuse the fingerprint without hashing");
+         require(!book.fingerprintHealed(), "exact gate hit must not heal");
+@@ -194,11 +230,14 @@
+         }
+         require(file.open(QIODevice::ReadOnly), "gate reopen");
+         require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
+-        require(!book.fingerprintReused() && book.fingerprint() != fingerprint,
+-                "edited file must re-hash despite the record");
++        // 066b: an edited file has a different stable identity, so the gate
++        // misses (record=none after the drift check fails). The hash is skipped
++        // and the fingerprint stays empty — the binary layer will produce it.
++        require(!book.fingerprintReused() && book.fingerprint().isEmpty(),
++                "edited file must miss the gate and skip hash (066b)");
+         require(!book.fingerprintCompared() && book.fingerprintDriftMt() == 0
+                         && book.fingerprintDriftCt() == 0
+-                        && book.fingerprintRecord() == QStringLiteral("v3"),
++                        && book.fingerprintRecord() == QStringLiteral("none"),
+                 "edited file must miss before any comparison");
+         // A corrupt record fails closed to a full hash, then heals.
+         {
+@@ -207,20 +246,21 @@
+                     "gate corrupt");
+         }
+         require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
++        // 066b: corrupt record → invalid → skip hash, fingerprint empty.
+         require(!book.fingerprintReused(), "corrupt record must fail closed to a hash");
+         require(!book.fingerprintHealed(), "failed gate must not heal");
++        require(book.fingerprint().isEmpty(), "corrupt record must skip hash (066b)");
+         require(!book.fingerprintCompared()
+                         && book.fingerprintRecord() == QStringLiteral("invalid"),
+                 "corrupt record must name itself invalid");
++        // The corrupt record was not rewritten (no fingerprint to write), so
++        // the next opening also sees invalid and skips hash.
+         require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
+-        require(book.fingerprintReused(), "gate must heal after a corrupt record");
+-        require(book.fingerprintCompared() && book.fingerprintDriftMt() == 0
+-                        && book.fingerprintDriftCt() == 0
+-                        && book.fingerprintRecord() == QStringLiteral("v3"),
+-                "rewritten slot must compare again");
++        require(!book.fingerprintReused() && book.fingerprint().isEmpty(),
++                "corrupt record stays invalid without a produced fingerprint");
+         // No record path keeps the full verification.
+         require(book.inspect(file, &error) && !book.fingerprintReused(),
+-                "missing record path must hash");
++                "missing record path must skip hash (066b)");
+         require(!book.fingerprintCompared() && book.fingerprintRecord().isEmpty(),
+                 "missing record path must not consult the gate");
+     }
