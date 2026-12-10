@@ -281,10 +281,10 @@ index 94a9040..14547a0 100644
                              qMin(length, qint64(fb2::fingerprintSampleBytes));
                      const auto position = source.pos();
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
-index fab2c35..8b290b8 100644
+index fab2c35..6d18074 100644
 --- a/src/reading/opening_job.cpp
 +++ b/src/reading/opening_job.cpp
-@@ -124,9 +124,23 @@ void bindResources(OpeningJob &job, OpeningState &state)
+@@ -124,9 +124,40 @@ void bindResources(OpeningJob &job, OpeningState &state)
      // The readability probe below may prepare the separated binary source
      // before EngineDocument sees it. Supply its disk-cache path first; otherwise
      // that probe would rebuild the index without the persistent cache.
@@ -305,13 +305,30 @@ index fab2c35..8b290b8 100644
 +                const auto cachePath = fb2::binaryIndexSlot(job.documentCachePath, state.digest);
 +                binary->persistIndexCache(cachePath);
 +                state.resources->bindInspectedFingerprint(state.digest);
++                // inspectFb2 skipped the fingerprint-cache write because the
++                // fingerprint was provisional (empty) until the binary build
++                // produced it. Write it now so the next opening hits the gate
++                // and adopts the fingerprint without rebuilding the index.
++                const auto fpSlot = fb2::fingerprintCacheSlot(job.documentCachePath, job.path);
++                const auto stable = fb2::stableIdentity(state.publication.inspectedIdentity());
++                if (!fpSlot.isEmpty() && !stable.isEmpty() && state.file.isOpen()) {
++                    const qint64 length = state.file.size();
++                    const qint64 sample = qMin(length, qint64(fb2::fingerprintSampleBytes));
++                    const auto pos = state.file.pos();
++                    QByteArray head, tail;
++                    if (state.file.seek(0)) head = state.file.read(sample);
++                    if (state.file.seek(length - sample)) tail = state.file.read(sample);
++                    state.file.seek(pos);
++                    if (head.size() == sample && tail.size() == sample)
++                        fb2::writeFingerprintCache(fpSlot, stable, state.digest, length, head, tail);
++                }
 +            }
 +        }
 +    }
      const auto userStyleSheet = readUserStyleSheet(job.userStyleSheetPath);
      // A deferred image failure or changed user CSS requires a fresh
      // layout, even when the publication and appearance are unchanged.
-@@ -190,10 +204,22 @@ void inspectSource(OpeningJob &job, OpeningState &state)
+@@ -190,10 +221,22 @@ void inspectSource(OpeningJob &job, OpeningState &state)
          state.directoryMs = state.timer.elapsed();
          state.digest = state.publication.fingerprint();
          state.syncDigest = kosync::documentDigest(file);
@@ -336,29 +353,16 @@ index fab2c35..8b290b8 100644
                  ? QByteArray()
                  : job.saved.value("sha256").toString().toLatin1();
          if (!legacy.isEmpty()) {
-@@ -268,6 +294,14 @@ void mergeSavedState(OpeningJob &job, OpeningState &state)
-     }
-     if (!job.pinnedAppearance.isEmpty())
-         appearance::copy(saved, job.pinnedAppearance);
-+}
-+
-+// 066b: position state is computed after the fingerprint is finalized, so a
-+// provisional savedMatches=true (inspection skipped its hash) can still be
-+// corrected before the engine sees the saved position.
-+void computePositionState(OpeningJob &job, OpeningState &state)
-+{
-+    auto &saved = job.saved;
-     state.restart = job.restartAtStart || !saved.value("finished_position").toString().isEmpty();
-     // Keep the saved position until the document loads: it selects
-     // the DOM version used by existing bookmarks and annotations.
-@@ -387,14 +421,30 @@ OpeningOutput runOpening(OpeningJob &job)
+@@ -387,14 +430,28 @@ OpeningOutput runOpening(OpeningJob &job)
      diagnostic("open-start");
      inspectSource(job, state);
      if (outcome.ready()) {
+-        // Source positions belong to one publication fingerprint. A replacement
+-        // can supply a current native position, otherwise it opens at the start.
 +        // 066b: mergeSavedState runs with a provisional savedMatches=true when
-+        // the inspection hash was skipped. Position state is computed after the
-+        // binary build finalizes the fingerprint, so a mismatch can still
-+        // discard the saved position before the engine sees it.
++        // the inspection hash was skipped. A mismatch is corrected after the
++        // binary build finalizes the fingerprint, before the engine sees the
++        // saved position.
 +        mergeSavedState(job, state);
 +        bindResources(job, state);
 +        // Finalize savedMatches now that the fingerprint is known.
@@ -369,18 +373,15 @@ index fab2c35..8b290b8 100644
 +            state.savedMatches = job.saved.value("fingerprint").toString().toLatin1() == state.digest;
 +        else if (!state.digest.isEmpty() && job.saved.contains("sha256"))
 +            state.savedMatches = false;
-+        // Re-discard if the provisional match was wrong.
-+        if (!state.savedMatches)
-+            mergeSavedState(job, state);
-+        job.engine->mainTextMarks = job.saved.value("main_text_marks").toObject();
-+        computePositionState(job, state);
-         // Source positions belong to one publication fingerprint. A replacement
-         // can supply a current native position, otherwise it opens at the start.
++        // Capture obsoletePosition before re-discard clears the saved state.
          const bool obsoletePosition = !state.savedMatches
                  && !job.saved.value("position").toString().isEmpty()
                  && (job.saved.contains("fingerprint") || job.saved.contains("sha256"));
 -        mergeSavedState(job, state);
--        job.engine->mainTextMarks = job.saved.value("main_text_marks").toObject();
++        // Re-discard if the provisional match was wrong.
++        if (!state.savedMatches)
++            mergeSavedState(job, state);
+         job.engine->mainTextMarks = job.saved.value("main_text_marks").toObject();
 -        bindResources(job, state);
          if (state.retainedHit && outcome.ready())
              openRetained(job, state);
