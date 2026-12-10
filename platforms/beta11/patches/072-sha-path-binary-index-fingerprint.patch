@@ -479,3 +479,16 @@
      auto lease = std::make_shared<SourceLease>();
      require(!fb2::BinaryDocument::open(path, bytes.size(), publication.fingerprint(), lease,
                                       [] { return true; }), "Cancelled index was published");
+@@ -763,8 +766,10 @@
+         ended->revoke();
+         require(!revoked->bindInspectedFingerprint(publication.fingerprint()), "revoked source accepted inspection");
+         QString rejection;
+-        require(!fb2::BinaryDocument::open(path, bytes.size(), {}, lease, {}, {}, &rejection)
+-                    && rejection == "missing-inspection-fingerprint", "missing-key rejection was not diagnosed");
++        // 066b: empty fingerprint is now valid (provisional). A wrong-size
++        // fingerprint (not empty, not 64 hex) still rejects as missing.
++        require(!fb2::BinaryDocument::open(path, bytes.size(), QByteArray(32, '0'), lease, {}, {}, &rejection)
++                    && rejection == "missing-inspection-fingerprint", "wrong-size key rejection was not diagnosed");
+         if (previous.isNull()) qunsetenv("KOBALT_FB2_BINARY");
+         else qputenv("KOBALT_FB2_BINARY", previous);
+     }
