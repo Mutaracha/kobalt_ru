@@ -229,7 +229,7 @@ Inspection hash (~11с) избыточен — пусть binary index **про�
 | # | Подход | Эффект | Сложность | Статус |
 |---|---|---|---|---|
 | 066a | Latency hiding: progress reporting | UX: bar движется | низкая | **ПРИНЯТ (PASS-066a)** |
-| 066b | SHA-path: binary index produces fingerprint | −11с холодный open | средняя | отложен (design-док) |
+| 066b | SHA-path: binary index produces fingerprint | −11с холодный open | средняя | **РЕАЛИЗОВАН (патч 072)** |
 
 Рекомендация: **сначала 066a** (быстро, сразу улучшает UX), **затем 066b**
 (архитектурная экономия). Лог диагностики 062 уже показывает где что — после
@@ -279,7 +279,10 @@ Device-тест пройден (CI run `48159566538`, commit `880c68b0`, диа�
 
 Измерение перекрытия: hash (11с) НЕ перекрывается с binidx build (31с) и
 model (25с) — строго последовательно. 066b сэкономил бы полные 11с, но
-066a достаточно для UX. 066b отложен.
+066a достаточен для UX. **066b реализован — патч 072**: BinaryIndex::build
+производит fingerprint как side effect single-pass scan. inspectFb2 skip hash
+на cold fp-miss → build produces → feed-back в bindResources. −11с cold open.
+Серия 010→072 (34 патча), CI pending.
 
 ### Применимость
 
