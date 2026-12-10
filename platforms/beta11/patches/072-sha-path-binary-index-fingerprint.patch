@@ -120,33 +120,26 @@
      if (failed_ || !lease_ || lease_->end() == SourceLease::End::Revoked
 --- a/src/publication/publication_fb2.cpp
 +++ b/src/publication/publication_fb2.cpp
-@@ -3,10 +3,8 @@
+@@ -3,7 +3,6 @@
  #include "fb2_binary_document.h"
  #include "support/strings.h"
  #include "support/diagnostics.h"
 -#include <QElapsedTimer>
  #include <QFile>
  #include <QFileInfo>
--#include <QCryptographicHash>
- #include <QtEndian>
- 
- namespace kobalt {
-@@ -22,10 +20,10 @@
-             *error = strings::get(reason);
-         return Fb2Inspection::Failed;
+ #include <QCryptographicHash>
+@@ -26,6 +25,10 @@
+         const auto value = qToLittleEndian(n);
+         out.append(reinterpret_cast<const char *>(&value), 4);
      };
--    const auto append32 = [](QByteArray &out, quint32 n) {
--        const auto value = qToLittleEndian(n);
--        out.append(reinterpret_cast<const char *>(&value), 4);
--    };
-+    // 066b: the inspection hash loop that reported progress was removed; the
-+    // binary build does not yet report progress through this callback. Keep
-+    // the parameter for the interface and a future progress hook.
++    // 066b: the inspection hash loop that reported progress was removed for
++    // backing files; the binary build does not yet report progress through
++    // this callback. Keep the parameter for the interface and a future hook.
 +    (void)progress;
      // Recognize single-file FB2 before the ZIP end-of-directory scan. A raw
      // XML stream has no ZIP record, so the EPUB checks below must not run first.
      if (length >= 32 && length <= maxFileFb2Bytes) {
-@@ -125,48 +123,27 @@
+@@ -125,54 +128,42 @@
                      return Fb2Inspection::Accepted;
                  }
              }
@@ -177,40 +170,60 @@
 -                        progress(percent);
 -                        previousPercent = percent;
 -                    }
--                }
--            }
++            // 066b: on a cold fingerprint-cache miss, skip the inspection hash
++            // when the source is a backing file — BinaryIndex::build produces
++            // the same SHA256(len-prefix + content) as a side effect of its
++            // single-pass scan, so this separate ~11s read+hash is redundant.
++            // The fingerprint stays empty (provisional) until the binary layer
++            // feeds it back via producedFingerprint(). Identity is still
++            // captured so the binary layer can skip re-verification when the
++            // generation matches. Buffer sources (no backing file) have no
++            // binary layer to produce the fingerprint, so they still hash.
++            if (backing) {
++                const auto after = fb2::fileIdentity(*backing, backing->fileName());
++                if (!before.isEmpty() && before == after)
++                    inspectedIdentity_ = after;
++                inspectedReadMs_ = 0;
++                inspectedHashMs_ = 0;
++            } else {
++                QCryptographicHash hash(QCryptographicHash::Sha256);
++                QByteArray sizePrefix;
++                append32(sizePrefix, quint32(length));
++                append32(sizePrefix, quint32(quint64(length) >> 32));
++                hash.addData(sizePrefix);
++                while (!source.atEnd()) {
++                    const auto chunk = source.read(64 * 1024);
++                    if (chunk.isEmpty())
++                        return fail(strings::key("error.incomplete_publication_directory"));
++                    hash.addData(chunk);
+                 }
++                fingerprint_ = hash.result().toHex();
+             }
 -            inspectedReadMs_ = readNs / 1000000;
 -            inspectedHashMs_ = hashNs / 1000000;
 -            fingerprint_ = hash.result().toHex();
-+            // 066b: skip the inspection hash on a cold fingerprint-cache miss.
-+            // BinaryIndex::build produces the same SHA256(len-prefix + content)
-+            // as a side effect of its single-pass scan, so this separate ~11s
-+            // read+hash is redundant. The fingerprint stays empty (provisional)
-+            // until the binary layer feeds it back via producedFingerprint().
-+            // Identity is still captured so the binary layer can skip
-+            // re-verification when the generation matches.
-             const auto after = backing
-                     ? fb2::fileIdentity(*backing, backing->fileName())
-                     : QVector<qint64>{};
-             if (!before.isEmpty() && before == after)
-                 inspectedIdentity_ = after;
--            // Record this stable generation for later openings. Best-effort:
--            // a lost write only costs the next opening its skip, never
+-            const auto after = backing
+-                    ? fb2::fileIdentity(*backing, backing->fileName())
+-                    : QVector<qint64>{};
+-            if (!before.isEmpty() && before == after)
+-                inspectedIdentity_ = after;
+             // Record this stable generation for later openings. Best-effort:
+             // a lost write only costs the next opening its skip, never
 -            // correctness. The full fresh identity above stays bound for the
 -            // same-opening downstream skip; only the record goes stable.
 -            if (!inspectedIdentity_.isEmpty() && !fingerprintCachePath.isEmpty()) {
-+            inspectedReadMs_ = 0;
-+            inspectedHashMs_ = 0;
-+            // 066b: the fingerprint cache write is skipped when the fingerprint
-+            // is provisional (empty). The binary layer will produce it and the
-+            // next opening of the same generation will hit the identity gate,
-+            // writing the record then. A lost write only costs the next opening
-+            // its skip, never correctness.
++            // correctness. Skipped when the fingerprint is provisional (empty).
 +            if (!inspectedIdentity_.isEmpty() && !fingerprintCachePath.isEmpty()
 +                    && !fingerprint_.isEmpty()) {
                  const auto recordIdentity = fb2::stableIdentity(inspectedIdentity_);
                  if (!recordIdentity.isEmpty()) {
-                     // Tail sample for the v3 record: the hash loop above
+-                    // Tail sample for the v3 record: the hash loop above
+-                    // already streamed the whole file, so one extra 64KB
+-                    // seek+read beside it is noise. Head reuses the sniffed
+-                    // bytes from the same bracketed generation.
+                     const qint64 sample =
+                             qMin(length, qint64(fb2::fingerprintSampleBytes));
+                     const auto position = source.pos();
 --- a/src/publication/local_resources.cpp
 +++ b/src/publication/local_resources.cpp
 @@ -255,7 +255,11 @@
@@ -346,23 +359,16 @@
      int checks = 0;
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
-@@ -133,8 +133,13 @@
+@@ -133,6 +133,8 @@
          QByteArray slow = xml;
          slow.append(QByteArray(4 * 1024 * 1024, ' '));
          require(book.inspect(slow, &error), qPrintable(error));
--        require(book.inspectedReadMs() + book.inspectedHashMs() > 0,
--                "FB2 inspection must split its read and hash time in milliseconds");
-+        // 066b: without a fingerprint cache path, the inspection still skips
-+        // its hash (the cache path is empty → no gate consultation → no record
-+        // → skip). The fingerprint is empty (provisional).
-+        require(book.fingerprint().isEmpty(),
-+                "066b: inspection without cache path skips hash");
-+        require(book.inspectedReadMs() == 0 && book.inspectedHashMs() == 0,
-+                "066b: skipped hash reports zero time");
++        // 066b: buffer sources (no backing file) still hash — no binary layer
++        // to produce the fingerprint.
+         require(book.inspectedReadMs() + book.inspectedHashMs() > 0,
+                 "FB2 inspection must split its read and hash time in milliseconds");
          require(!book.inspect(QByteArray("<rss>not a FictionBook document</rss>"), &error)
-                         && book.format() == Publication::PublicationFormat::Epub
-                         && book.names().isEmpty() && book.fingerprint().isEmpty(),
-@@ -168,10 +173,41 @@
+@@ -168,10 +170,41 @@
                          && book.fingerprintDriftCt() == 0
                          && book.fingerprintRecord() == QStringLiteral("none"),
                  "cold gate must report a missing slot");
@@ -406,7 +412,7 @@
                          && book.inspectedReadMs() == 0 && book.inspectedHashMs() == 0,
                  "warm gate must reuse the fingerprint without hashing");
          require(!book.fingerprintHealed(), "exact gate hit must not heal");
-@@ -194,11 +230,14 @@
+@@ -194,11 +227,14 @@
          }
          require(file.open(QIODevice::ReadOnly), "gate reopen");
          require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
@@ -424,7 +430,7 @@
                  "edited file must miss before any comparison");
          // A corrupt record fails closed to a full hash, then heals.
          {
-@@ -207,20 +246,21 @@
+@@ -207,20 +243,23 @@
                      "gate corrupt");
          }
          require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
@@ -443,12 +449,15 @@
 -                        && book.fingerprintDriftCt() == 0
 -                        && book.fingerprintRecord() == QStringLiteral("v3"),
 -                "rewritten slot must compare again");
+-        // No record path keeps the full verification.
 +        require(!book.fingerprintReused() && book.fingerprint().isEmpty(),
 +                "corrupt record stays invalid without a produced fingerprint");
-         // No record path keeps the full verification.
++        // No record path: backing file with no cache path skips hash (066b).
          require(book.inspect(file, &error) && !book.fingerprintReused(),
 -                "missing record path must hash");
-+                "missing record path must skip hash (066b)");
++                "missing record path must skip hash for backing file (066b)");
++        require(book.fingerprint().isEmpty(),
++                "missing record path leaves provisional fingerprint (066b)");
          require(!book.fingerprintCompared() && book.fingerprintRecord().isEmpty(),
                  "missing record path must not consult the gate");
      }
