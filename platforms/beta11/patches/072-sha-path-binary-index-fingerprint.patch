@@ -388,7 +388,7 @@
 +            const auto identity = fb2::fileIdentity(f, bookPath);
 +            const auto stable = fb2::stableIdentity(identity);
 +            QByteArray head, tail;
-+            f.open(QIODevice::ReadOnly);
++            require(f.open(QIODevice::ReadOnly), "record fixture open");
 +            head = f.read(xml.size());
 +            f.seek(f.size() - qMin(f.size(), qint64(fb2::fingerprintSampleBytes)));
 +            tail = f.read(fb2::fingerprintSampleBytes);
