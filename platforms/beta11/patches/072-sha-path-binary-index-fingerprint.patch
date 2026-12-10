@@ -120,15 +120,7 @@
      if (failed_ || !lease_ || lease_->end() == SourceLease::End::Revoked
 --- a/src/publication/publication_fb2.cpp
 +++ b/src/publication/publication_fb2.cpp
-@@ -3,7 +3,6 @@
- #include "fb2_binary_document.h"
- #include "support/strings.h"
- #include "support/diagnostics.h"
--#include <QElapsedTimer>
- #include <QFile>
- #include <QFileInfo>
- #include <QCryptographicHash>
-@@ -26,6 +25,10 @@
+@@ -26,6 +26,10 @@
          const auto value = qToLittleEndian(n);
          out.append(reinterpret_cast<const char *>(&value), 4);
      };
@@ -139,7 +131,7 @@
      // Recognize single-file FB2 before the ZIP end-of-directory scan. A raw
      // XML stream has no ZIP record, so the EPUB checks below must not run first.
      if (length >= 32 && length <= maxFileFb2Bytes) {
-@@ -125,54 +128,42 @@
+@@ -125,54 +129,50 @@
                      return Fb2Inspection::Accepted;
                  }
              }
@@ -191,12 +183,20 @@
 +                append32(sizePrefix, quint32(length));
 +                append32(sizePrefix, quint32(quint64(length) >> 32));
 +                hash.addData(sizePrefix);
++                QElapsedTimer tick;
++                qint64 readNs = 0, hashNs = 0;
 +                while (!source.atEnd()) {
++                    tick.start();
 +                    const auto chunk = source.read(64 * 1024);
++                    readNs += tick.nsecsElapsed();
 +                    if (chunk.isEmpty())
 +                        return fail(strings::key("error.incomplete_publication_directory"));
++                    tick.start();
 +                    hash.addData(chunk);
++                    hashNs += tick.nsecsElapsed();
                  }
++                inspectedReadMs_ = readNs / 1000000;
++                inspectedHashMs_ = hashNs / 1000000;
 +                fingerprint_ = hash.result().toHex();
              }
 -            inspectedReadMs_ = readNs / 1000000;
