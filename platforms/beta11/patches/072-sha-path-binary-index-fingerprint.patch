@@ -170,10 +170,18 @@ index 73fe546..56fd38e 100644
                                         },
                                         [access](const QVector<qint64> &inspected) {
 diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
-index 94a9040..14547a0 100644
+index 94a9040..f3e79b3 100644
 --- a/src/publication/publication_fb2.cpp
 +++ b/src/publication/publication_fb2.cpp
-@@ -26,6 +26,10 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+@@ -1,6 +1,7 @@
+ #include "publication.h"
+ #include "fb2.h"
+ #include "fb2_binary_document.h"
++#include "resource_cache.h"
+ #include "support/strings.h"
+ #include "support/diagnostics.h"
+ #include <QElapsedTimer>
+@@ -26,6 +27,10 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
          const auto value = qToLittleEndian(n);
          out.append(reinterpret_cast<const char *>(&value), 4);
      };
@@ -184,7 +192,7 @@ index 94a9040..14547a0 100644
      // Recognize single-file FB2 before the ZIP end-of-directory scan. A raw
      // XML stream has no ZIP record, so the EPUB checks below must not run first.
      if (length >= 32 && length <= maxFileFb2Bytes) {
-@@ -125,54 +129,53 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+@@ -125,54 +130,55 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
                      return Fb2Inspection::Accepted;
                  }
              }
@@ -226,7 +234,9 @@ index 94a9040..14547a0 100644
 +            // generation matches. Buffer sources (no backing file) and direct
 +            // inspections without a cache path (no binary layer to produce)
 +            // still hash.
-+            if (backing && !fingerprintCachePath.isEmpty()) {
++            if (backing && !fingerprintCachePath.isEmpty()
++                    && (length > ResourceCache::budgetBytes
++                        || qgetenv("KOBALT_FB2_BINARY") == "1")) {
 +                const auto after = fb2::fileIdentity(*backing, backing->fileName());
 +                if (!before.isEmpty() && before == after)
 +                    inspectedIdentity_ = after;
