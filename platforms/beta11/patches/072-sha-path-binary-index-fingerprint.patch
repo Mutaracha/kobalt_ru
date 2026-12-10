@@ -408,7 +408,7 @@ index 470b39a..8ff4b15 100644
          else qputenv("KOBALT_FB2_BINARY", previous);
      }
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index 358f56d..6950804 100644
+index 358f56d..b4b3b4e 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
 @@ -133,6 +133,8 @@ int main(int argc, char **argv)
@@ -488,7 +488,7 @@ index 358f56d..6950804 100644
          // A corrupt record fails closed to a full hash, then heals.
          {
              QFile record(recordPath);
-@@ -207,20 +246,23 @@ int main(int argc, char **argv)
+@@ -207,20 +246,24 @@ int main(int argc, char **argv)
                      "gate corrupt");
          }
          require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
@@ -510,12 +510,13 @@ index 358f56d..6950804 100644
 -        // No record path keeps the full verification.
 +        require(!book.fingerprintReused() && book.fingerprint().isEmpty(),
 +                "corrupt record stays invalid without a produced fingerprint");
-+        // No record path: backing file with no cache path skips hash (066b).
++        // No record path: backing file with no cache path hashes (no binary
++        // layer to produce the fingerprint without a cache path).
          require(book.inspect(file, &error) && !book.fingerprintReused(),
 -                "missing record path must hash");
-+                "missing record path must skip hash for backing file (066b)");
-+        require(book.fingerprint().isEmpty(),
-+                "missing record path leaves provisional fingerprint (066b)");
++                "missing record path must hash for backing file (066b)");
++        require(!book.fingerprint().isEmpty(),
++                "missing record path must produce fingerprint (066b)");
          require(!book.fingerprintCompared() && book.fingerprintRecord().isEmpty(),
                  "missing record path must not consult the gate");
      }
