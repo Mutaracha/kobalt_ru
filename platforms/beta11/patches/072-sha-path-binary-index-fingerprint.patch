@@ -441,7 +441,7 @@ index 470b39a..8ff4b15 100644
          else qputenv("KOBALT_FB2_BINARY", previous);
      }
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index 358f56d..b4b3b4e 100644
+index 358f56d..e1672eb 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
 @@ -133,6 +133,8 @@ int main(int argc, char **argv)
@@ -453,7 +453,18 @@ index 358f56d..b4b3b4e 100644
          require(book.inspectedReadMs() + book.inspectedHashMs() > 0,
                  "FB2 inspection must split its read and hash time in milliseconds");
          require(!book.inspect(QByteArray("<rss>not a FictionBook document</rss>"), &error)
-@@ -168,10 +170,43 @@ int main(int argc, char **argv)
+@@ -148,6 +150,10 @@ int main(int argc, char **argv)
+     {
+         QTemporaryDir gate;
+         require(gate.isValid(), "gate temporary directory");
++        // 066b: the hash skip requires the binary layer to produce the
++        // fingerprint. Set KOBALT_FB2_BINARY so small fixtures exercise it.
++        const auto previousEnv = qgetenv("KOBALT_FB2_BINARY");
++        qputenv("KOBALT_FB2_BINARY", "1");
+         const auto bookPath = gate.path() + "/gate.fb2";
+         const auto recordPath = gate.path() + "/gate.fp";
+         QByteArray xml("<?xml version='1.0' encoding='windows-1251'?><FictionBook><body><p>");
+@@ -168,10 +174,43 @@ int main(int argc, char **argv)
                          && book.fingerprintDriftCt() == 0
                          && book.fingerprintRecord() == QStringLiteral("none"),
                  "cold gate must report a missing slot");
@@ -499,7 +510,7 @@ index 358f56d..b4b3b4e 100644
                          && book.inspectedReadMs() == 0 && book.inspectedHashMs() == 0,
                  "warm gate must reuse the fingerprint without hashing");
          require(!book.fingerprintHealed(), "exact gate hit must not heal");
-@@ -194,12 +229,16 @@ int main(int argc, char **argv)
+@@ -194,12 +233,16 @@ int main(int argc, char **argv)
          }
          require(file.open(QIODevice::ReadOnly), "gate reopen");
          require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
@@ -521,7 +532,7 @@ index 358f56d..b4b3b4e 100644
          // A corrupt record fails closed to a full hash, then heals.
          {
              QFile record(recordPath);
-@@ -207,20 +246,24 @@ int main(int argc, char **argv)
+@@ -207,22 +250,28 @@ int main(int argc, char **argv)
                      "gate corrupt");
          }
          require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
@@ -552,4 +563,8 @@ index 358f56d..b4b3b4e 100644
 +                "missing record path must produce fingerprint (066b)");
          require(!book.fingerprintCompared() && book.fingerprintRecord().isEmpty(),
                  "missing record path must not consult the gate");
++        if (previousEnv.isNull()) qunsetenv("KOBALT_FB2_BINARY");
++        else qputenv("KOBALT_FB2_BINARY", previousEnv);
      }
+     // Stable-identity contract: pins the fileIdentity() layout the gate
+     // slices. Size and mtime come from independent stats, so a reordered
