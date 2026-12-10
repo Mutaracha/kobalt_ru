@@ -149,7 +149,7 @@ index 73fe546..d9215ee 100644
                                                 return false;
                                             access->fingerprint = inspected;
 diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
-index 94a9040..993470a 100644
+index 94a9040..4445d2f 100644
 --- a/src/publication/publication_fb2.cpp
 +++ b/src/publication/publication_fb2.cpp
 @@ -26,6 +26,10 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
@@ -163,7 +163,7 @@ index 94a9040..993470a 100644
      // Recognize single-file FB2 before the ZIP end-of-directory scan. A raw
      // XML stream has no ZIP record, so the EPUB checks below must not run first.
      if (length >= 32 && length <= maxFileFb2Bytes) {
-@@ -125,54 +129,50 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+@@ -125,54 +129,52 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
                      return Fb2Inspection::Accepted;
                  }
              }
@@ -195,15 +195,17 @@ index 94a9040..993470a 100644
 -                        previousPercent = percent;
 -                    }
 +            // 066b: on a cold fingerprint-cache miss, skip the inspection hash
-+            // when the source is a backing file — BinaryIndex::build produces
-+            // the same SHA256(len-prefix + content) as a side effect of its
++            // when the source is a backing file AND a fingerprint cache path
++            // was supplied — the binary layer (BinaryIndex::build) produces the
++            // same SHA256(len-prefix + content) as a side effect of its
 +            // single-pass scan, so this separate ~11s read+hash is redundant.
 +            // The fingerprint stays empty (provisional) until the binary layer
 +            // feeds it back via producedFingerprint(). Identity is still
 +            // captured so the binary layer can skip re-verification when the
-+            // generation matches. Buffer sources (no backing file) have no
-+            // binary layer to produce the fingerprint, so they still hash.
-+            if (backing) {
++            // generation matches. Buffer sources (no backing file) and direct
++            // inspections without a cache path (no binary layer to produce)
++            // still hash.
++            if (backing && !fingerprintCachePath.isEmpty()) {
 +                const auto after = fb2::fileIdentity(*backing, backing->fileName());
 +                if (!before.isEmpty() && before == after)
 +                    inspectedIdentity_ = after;
