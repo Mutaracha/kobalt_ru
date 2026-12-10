@@ -131,7 +131,7 @@
  #include <QtEndian>
  
  namespace kobalt {
-@@ -22,10 +20,6 @@
+@@ -22,10 +20,10 @@
              *error = strings::get(reason);
          return Fb2Inspection::Failed;
      };
@@ -139,10 +139,14 @@
 -        const auto value = qToLittleEndian(n);
 -        out.append(reinterpret_cast<const char *>(&value), 4);
 -    };
++    // 066b: the inspection hash loop that reported progress was removed; the
++    // binary build does not yet report progress through this callback. Keep
++    // the parameter for the interface and a future progress hook.
++    (void)progress;
      // Recognize single-file FB2 before the ZIP end-of-directory scan. A raw
      // XML stream has no ZIP record, so the EPUB checks below must not run first.
      if (length >= 32 && length <= maxFileFb2Bytes) {
-@@ -125,48 +119,27 @@
+@@ -125,48 +123,27 @@
                      return Fb2Inspection::Accepted;
                  }
              }
