@@ -17,3 +17,21 @@
 нужны явное решение, проверка лицензии, изменение патча/упаковки и тесты.
 CI-вход FB2-034 перенесён в `examples/fb2-034/`; исторические материалы —
 в `reports/legacy-diagnostics/`. CI читает конкретный архив явно, не весь каталог.
+
+## reports/ — актуальные vs архивные
+
+Финальные логи device-приёмки серии beta11 (оставлены на верхнем уровне):
+
+| Папка | Сборка | Назначение |
+|---|---|---|
+| `35323c9/` | 35323c99 (072) | Финал: `diagnostics.zip` (072 PASS, cold 38.6с) + `damp.zip` (pre-072) |
+| `aab9e83/` | aab9e83 (071) | 071 baseline для сравнения |
+| `880c68b/` | 880c68b (066a) | 066a device dump |
+| `b872f7a5/` | b872f7a5 (069) | 069 device diagnostics (B2 fix) |
+| `session-83c6bb75/` | — | Оригинальные uploads (шрифты, скриншоты) |
+| `large-fb2/` | — | Тестовая книга 203МБ |
+| `legacy-diagnostics/` | — | Исторические материалы (beta10 и старше) |
+| `kobrowse-sleep/` | — | Расследование standby |
+
+Все прочие device-прогоны (29 папок по commit-хэшу) перенесены в `reports/archive/`.
+Статус серии: [`doc/reports/beta11-series-status.md`](../doc/reports/beta11-series-status.md).

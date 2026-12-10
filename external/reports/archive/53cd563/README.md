@@ -15,7 +15,7 @@ ZIP диагностики сохранён здесь как `diagnostics.zip`,
 19:41:13.679 +03:00 с engine-busy/allowed=false; suspend в интервале разбора нет.
 Это положительный результат hook-пути, не классификация всех засыпаний как
 автоматических и не проверка пользовательского ручного сна.
-Разбор: `doc/reports/beta11-automatic-standby-5e0008e.md`.
+Разбор: `doc/archive/beta11/beta11-automatic-standby-5e0008e.md`.
 
 SHA-256:
 

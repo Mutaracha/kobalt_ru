@@ -27,7 +27,7 @@ probe; this is not a change to Kobalt format policy. Five synthetic tests cover
 this evidence tool, not the native reader.
 
 Findings and the minimal next implementation boundary:
-`doc/reports/beta11-large-fb2-source-review.md`.
+`doc/archive/beta11/beta11-large-fb2-source-review.md`.
 
 ## Binary separation experiment
 
@@ -47,4 +47,4 @@ without a native binary resolver its empty shells cannot supply images.
 `binary-separation.json` records the all188-resources verification against an
 independent per-resource baseline, without retaining decoded images. Both tools
 plus separation tests total18 passing host tests; this is not layout validation.
-See `doc/reports/beta11-fb2-binary-separation.md` for the remaining integration.
+See `doc/archive/beta11/beta11-fb2-binary-separation.md` for the remaining integration.

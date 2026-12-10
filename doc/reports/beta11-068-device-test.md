@@ -62,5 +62,5 @@ full-document-reset: full_key=XXXX live_key=YYYY full_size=W1xH1 live_size=W2xH2
 
 ## Связанные
 
-- B2 verdict: `doc/reports/beta11-b2-b3-b4-verdict.md`
-- Scope: `doc/reports/beta11-b1-b2-b5-scope.md`
+- B2 verdict: `doc/archive/beta11/beta11-b2-b3-b4-verdict.md`
+- Scope: `doc/archive/beta11/beta11-b1-b2-b5-scope.md`

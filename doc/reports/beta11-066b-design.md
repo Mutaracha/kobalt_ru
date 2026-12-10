@@ -1,7 +1,7 @@
 # 066b Design: SHA-path — BinaryIndex produces fingerprint
 
 **Status:** design document (реализация отложена до компиляции)
-**Связанные:** `doc/reports/beta11-b1-b2-b5-scope.md` (B1 scope), патч 066a (`880c68b0`)
+**Связанные:** `doc/archive/beta11/beta11-b1-b2-b5-scope.md` (B1 scope), патч 066a (`880c68b0`)
 
 ## Суть
 

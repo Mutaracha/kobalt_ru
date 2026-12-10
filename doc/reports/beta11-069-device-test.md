@@ -65,6 +65,6 @@ Full document work: completed=True fast             ← full_ preserved
 
 ## Связанные
 
-- B2 root cause: `doc/reports/beta11-b2-rootcause.md`
+- B2 root cause: `doc/archive/beta11/beta11-b2-rootcause.md`
 - 068 device test: `doc/reports/beta11-068-device-test.md`
-- B2+B3+B4 verdict: `doc/reports/beta11-b2-b3-b4-verdict.md`
+- B2+B3+B4 verdict: `doc/archive/beta11/beta11-b2-b3-b4-verdict.md`

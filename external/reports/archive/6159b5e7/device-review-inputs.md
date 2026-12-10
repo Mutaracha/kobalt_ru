@@ -7,5 +7,5 @@
 - The separate crash attachment is preserved under ../crash-20261204/;
   it is not a failure from this test.
 
-Review: ../../../doc/reports/beta11-large-fb2-device-3460536.md.
+Review: ../../../doc/archive/beta11/beta11-large-fb2-device-3460536.md.
 No runtime change or device fix accompanies this evidence review.

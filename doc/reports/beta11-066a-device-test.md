@@ -134,7 +134,7 @@ Clear caches → начать открытие большого FB2 → **пре
 
 ## Связанные документы
 
-- Scope: `doc/reports/beta11-b1-b2-b5-scope.md`
+- Scope: `doc/archive/beta11/beta11-b1-b2-b5-scope.md`
 - 066b design: `doc/reports/beta11-066b-design.md`
-- Block A verdict (run118): `doc/reports/beta11-run118-blocka-verdict.md`
-- Combined handoff: `doc/reports/beta11-run118-combined-device-handoff.md`
+- Block A verdict (run118): `doc/archive/beta11/beta11-run118-blocka-verdict.md`
+- Combined handoff: `doc/archive/beta11/beta11-run118-combined-device-handoff.md`

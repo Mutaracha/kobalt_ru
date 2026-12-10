@@ -1,8 +1,8 @@
-# Kobalt kobalt_ru — текущая beta10-серия
+# Kobalt kobalt_ru — beta11-серия
 
 Нативный FB2, русский интерфейс/CLDR/переносы, comics и согласованное оформление
-поверх upstream beta10. [Актуальный пакет и очередь](../FB2_FORK_PLAN.md),
-[журнал проверок](reports/patch-series/README.md). Общая инструкция: [Reader](reader.md).
+поверх upstream beta11. [Актуальный план](../FB2_FORK_PLAN.md),
+[статус серии](reports/beta11-series-status.md). Общая инструкция: [Reader](reader.md).
 
 ## Установка
 

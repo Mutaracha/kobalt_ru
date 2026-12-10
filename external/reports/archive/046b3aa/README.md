@@ -14,4 +14,4 @@ EPUB служит эталоном размера/отступа/располо�
 
 Часовой пояс sleep.log +03:00, events.jsonl UTC. Для порядка/длительностей
 использованы boot_ms/monotonic_ms: realtime в логе немного корректируется.
-Разбор: doc/reports/beta11-device-046b3aac-review.md.
+Разбор: doc/archive/beta11/beta11-device-046b3aac-review.md.

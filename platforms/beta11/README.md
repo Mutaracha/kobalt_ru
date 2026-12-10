@@ -1,9 +1,9 @@
 # Beta11: отдельный переход, без замены beta10
 
-**Текущий статус: полный кандидат, CI PASS; устройство не проверено.**
+**Текущий статус: серия готова — 34 патча (010→072), CI PASS, device-приёмка PASS.**
+[Статус серии](../../doc/reports/beta11-series-status.md).
 Workflow `Beta11 migration` содержит audit, updater safety и full Linux/Qt5 gates.
-[Полный перенос и device checklist](../../doc/reports/patch-series/074-beta11-full-port.md).
-Успех одного audit job не означает успех всего переноса. Beta10 сохранена.
+Beta10 сохранена.
 
 ## Зафиксированные источники
 

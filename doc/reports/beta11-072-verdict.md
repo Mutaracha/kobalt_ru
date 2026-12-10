@@ -111,6 +111,19 @@ fingerprint, произведённый `BinaryIndex::build`. Feed-back persist'
 
 ## Связанные
 
+- Статус серии: [`doc/reports/beta11-series-status.md`](beta11-series-status.md)
 - Device test plan: `doc/reports/beta11-072-device-test.md`
 - 066b design: `doc/reports/beta11-066b-design.md`
 - Previous run (без 072): `external/reports/35323c9/damp.zip` (ae5680a)
+
+## Примечание о cleanup серии
+
+Вердикт записан с устройством, работавшим на коде до cleanup (commit `35323c99`).
+В то время fingerprint record использовал magic `KFB2FP03` и record kind `"v3"`.
+После device-приёмки серия очищена (commit `ee91b82c`): magic сброшен на
+`KFB2FP01` (первая версия), record kind — `"v1"`, legacy v2/sha256 код удалён.
+
+Тайминги и gate-поведение не изменились — cleanup убирает мёртвый код миграций,
+не runtime-логику. При первом открытии после деплоя очищенной сборки старые
+кэш-файлы (KFB2FP03) инвалидируются (fail closed → полный хеш → перезапись под
+KFB2FP01), затем работают как обычно.

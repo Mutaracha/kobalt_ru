@@ -286,7 +286,7 @@ fb2-binary-index:
 ## Связанные
 
 - 066b design: `doc/reports/beta11-066b-design.md`
-- B1 scope (066b): `doc/reports/beta11-b1-b2-b5-scope.md`
+- B1 scope (066b): `doc/archive/beta11/beta11-b1-b2-b5-scope.md`
 - 066a verdict: `doc/reports/beta11-066a-verdict.md`
 - 069 device test (B2): `doc/reports/beta11-069-device-test.md`
 - 071 gate diagnostics: `platforms/beta11/patches/071-fingerprint-gate-diagnostics.patch`

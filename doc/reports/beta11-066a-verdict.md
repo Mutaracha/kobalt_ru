@@ -131,6 +131,6 @@ Cold open #1 timeline (строго последовательно, без пе�
 ## Связанные
 
 - Чек-лист теста: `doc/reports/beta11-066a-device-test.md`
-- Scope B1: `doc/reports/beta11-b1-b2-b5-scope.md`
+- Scope B1: `doc/archive/beta11/beta11-b1-b2-b5-scope.md`
 - 066b design: `doc/reports/beta11-066b-design.md`
-- Block A verdict (run118): `doc/reports/beta11-run118-blocka-verdict.md`
+- Block A verdict (run118): `doc/archive/beta11/beta11-run118-blocka-verdict.md`
