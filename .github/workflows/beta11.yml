@@ -1,10 +1,16 @@
 name: Beta11 migration (audit and safety gates)
 # Upload-only changes under external/ intentionally do not trigger CI.
+# series.json is metadata only and excluded: patch-file/script/test changes
+# still trigger; a pure series.json edit (hashes, descriptions) does not.
 # A mixed commit touching a listed build input still runs; dispatch fixtures explicitly.
 on:
   push:
     paths:
-      - 'platforms/beta11/**'
+      - 'platforms/beta11/patches/**'
+      - 'platforms/beta11/*.py'
+      - 'platforms/beta11/migration.json'
+      - 'platforms/beta11/safety.json'
+      - 'platforms/beta11/initial-audit.json'
       - 'platforms/patch-series/**'
       - 'scripts/**'
       - 'tests/**'
@@ -12,7 +18,11 @@ on:
       - '.github/workflows/beta11.yml'
   pull_request:
     paths:
-      - 'platforms/beta11/**'
+      - 'platforms/beta11/patches/**'
+      - 'platforms/beta11/*.py'
+      - 'platforms/beta11/migration.json'
+      - 'platforms/beta11/safety.json'
+      - 'platforms/beta11/initial-audit.json'
       - 'platforms/patch-series/**'
       - 'scripts/**'
       - 'tests/**'
