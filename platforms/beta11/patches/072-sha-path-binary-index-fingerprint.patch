@@ -467,3 +467,15 @@
          require(!book.fingerprintCompared() && book.fingerprintRecord().isEmpty(),
                  "missing record path must not consult the gate");
      }
+--- a/tests/model/fb2_engine.cpp
++++ b/tests/model/fb2_engine.cpp
+@@ -739,6 +739,9 @@
+     Publication publication;
+     QString error;
+     require(publication.inspect(bytes, &error), qPrintable(error));
++    // 066b: buffer-sourced inspection still hashes (no backing file → no
++    // binary layer to produce the fingerprint), so the fingerprint is set.
++    require(!publication.fingerprint().isEmpty(), "buffer inspection must hash");
+     auto lease = std::make_shared<SourceLease>();
+     require(!fb2::BinaryDocument::open(path, bytes.size(), publication.fingerprint(), lease,
+                                      [] { return true; }), "Cancelled index was published");
