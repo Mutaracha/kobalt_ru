@@ -1,78 +1,8 @@
---- a/src/publication/fb2_binary_index.h
-+++ b/src/publication/fb2_binary_index.h
-@@ -52,6 +52,9 @@
-     QByteArray readBinary(QIODevice &source, const QString &id, const Cancelled &cancelled = {});
-     const QByteArray &structure() const { return structure_; }
-     const QMap<QString, Entry> &entries() const { return entries_; }
-+    // The fingerprint build() verified against, or — when called with an empty
-+    // expected (066b) — the SHA256 it produced as a side effect of its scan.
-+    const QByteArray &fingerprint() const { return fingerprint_; }
-     Error error() const { return error_; }
-     // Last build() phase timings, diagnostics only: the single-pass
-     // scan loop (read/tokenize/base64/hash, interleaved by construction)
---- a/src/publication/fb2_binary_index.cpp
-+++ b/src/publication/fb2_binary_index.cpp
-@@ -159,7 +159,11 @@
-         return fail(Error::Limit);
-     if (source.isSequential() || source.size() < 0 || source.size() > limits.source)
-         return fail(Error::Unsupported);
--    if (expected.size() != 64) return fail(Error::Changed);
-+    if (expected.size() != 64 && !expected.isEmpty()) return fail(Error::Changed);
-+    // 066b: an empty expected means the caller skipped the inspection hash and
-+    // asks build() to produce the fingerprint as a side effect of its scan.
-+    // The length prefix and every content byte are identical to inspectFb2's
-+    // hash loop, so the produced value matches what inspection would have set.
-     if (!source.seek(0)) return fail(Error::Io);
-     const qint64 size = source.size();
-     Input input(source, cancelled);
-@@ -245,7 +249,9 @@
-     if (input.interrupted || (cancelled && cancelled())) return fail(Error::Cancelled);
-     if (input.io || input.position != size) return fail(Error::Io);
-     if (binary || depth) return fail(Error::Invalid);
--    if (source.size() != size || input.hash.result().toHex() != expected) return fail(Error::Changed);
-+    if (source.size() != size) return fail(Error::Io);
-+    const auto produced = input.hash.result().toHex();
-+    if (!expected.isEmpty() && produced != expected) return fail(Error::Changed);
- 
-     QXmlStreamReader xml(structure);
-     QMap<QString, Entry> entries;
-@@ -278,7 +284,7 @@
-     if (xml.hasError() || !root || at != pending.size()) return fail(Error::Invalid);
-     buildValidateMs_ = phase.elapsed();
-     structure_ = std::move(structure); entries_ = std::move(entries);
--    fingerprint_ = expected; sourceSize_ = size; limits_ = limits;
-+    fingerprint_ = expected.isEmpty() ? produced : expected; sourceSize_ = size; limits_ = limits;
-     return true;
- }
- 
---- a/src/publication/fb2_binary_document.h
-+++ b/src/publication/fb2_binary_document.h
-@@ -100,6 +100,13 @@
-     // generation. Any identity or fingerprint mismatch falls back to full
-     // verification; a skipped re-hash never serves unchecked bytes.
-     bool skippedReverification() const { return skippedReverification_; }
-+    // The fingerprint the index build produced (066b). Non-empty only when
-+    // open() was called with an empty inspection fingerprint and build()
-+    // produced one as a side effect. Empty on every other path.
-+    QByteArray producedFingerprint() const { return producedFingerprint_; }
-+    // Save the built index to a cache path that was unknown at open() time
-+    // (because the fingerprint was provisional). No-op if already saved.
-+    bool persistIndexCache(const QString &path);
-     // open() phase timings, diagnostics only: persistent-cache load, full
-     // source verification (warm reuse without an inspected generation),
-     // cold index build and cache write. Each is zero on paths that skip
-@@ -136,6 +143,8 @@
-     QVector<qint64> identity_;
-     QCache<QString, QByteArray> cache_{16 * 1024 * 1024};
-     bool failed_ = false, reusedIndex_ = false, skippedReverification_ = false;
-+    bool indexCacheSaved_ = false;
-+    QByteArray producedFingerprint_;
-     qint64 indexCacheMs_ = 0, indexVerifyMs_ = 0, indexBuildMs_ = 0, indexSaveMs_ = 0;
-     qint64 binaryReads_ = 0, binaryDecodes_ = 0, binaryDecodeMs_ = 0, binaryDecodedBytes_ = 0;
-     QVector<qint64> identity() const;
+diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
+index 92945a7..520bb5a 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
-@@ -336,7 +336,10 @@
+@@ -336,7 +336,15 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
      };
      if (!lease || lease->revoked()) return reject(QStringLiteral("lease-ended-or-missing"));
      if (cancelled && cancelled()) return reject(QStringLiteral("cancelled-before-open"));
@@ -80,11 +10,16 @@
 +    // 066b: an empty fingerprint means inspection skipped its hash on a cold
 +    // fingerprint-cache miss. build() produces the fingerprint as a side effect;
 +    // the caller adopts it via producedFingerprint() after open() returns.
-+    if (!fingerprint.isEmpty() && fingerprint.size() != 64) return reject(QStringLiteral("missing-inspection-fingerprint"));
++    // A head-only endpoint (raw-head-only worker probe) has neither fingerprint
++    // nor inspectedIdentity — it must not authorize binary access.
++    if (fingerprint.isEmpty() && inspectedIdentity.isEmpty())
++        return reject(QStringLiteral("missing-inspection-fingerprint"));
++    if (!fingerprint.isEmpty() && fingerprint.size() != 64)
++        return reject(QStringLiteral("missing-inspection-fingerprint"));
      auto result = std::make_shared<BinaryDocument>();
      result->path_ = path;
      result->lease_ = std::move(lease);
-@@ -365,6 +368,10 @@
+@@ -365,6 +373,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
          } else {
              verified = result->index_.build(result->file_, fingerprint, stopped);
              result->indexBuildMs_ = phase.restart();
@@ -95,7 +30,7 @@
          }
      }
      if (!verified)
-@@ -378,11 +385,22 @@
+@@ -378,11 +390,22 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
          phase.restart();
          result->index_.saveCache(cacheFile);
          pruneBinaryIndexSlots(cacheFile, binaryIndexSlots);
@@ -118,9 +53,106 @@
  bool BinaryDocument::canCheckpoint()
  {
      if (failed_ || !lease_ || lease_->end() == SourceLease::End::Revoked
+diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
+index 53c471f..a0a8bc0 100644
+--- a/src/publication/fb2_binary_document.h
++++ b/src/publication/fb2_binary_document.h
+@@ -100,6 +100,13 @@ public:
+     // generation. Any identity or fingerprint mismatch falls back to full
+     // verification; a skipped re-hash never serves unchecked bytes.
+     bool skippedReverification() const { return skippedReverification_; }
++    // The fingerprint the index build produced (066b). Non-empty only when
++    // open() was called with an empty inspection fingerprint and build()
++    // produced one as a side effect. Empty on every other path.
++    QByteArray producedFingerprint() const { return producedFingerprint_; }
++    // Save the built index to a cache path that was unknown at open() time
++    // (because the fingerprint was provisional). No-op if already saved.
++    bool persistIndexCache(const QString &path);
+     // open() phase timings, diagnostics only: persistent-cache load, full
+     // source verification (warm reuse without an inspected generation),
+     // cold index build and cache write. Each is zero on paths that skip
+@@ -136,6 +143,8 @@ private:
+     QVector<qint64> identity_;
+     QCache<QString, QByteArray> cache_{16 * 1024 * 1024};
+     bool failed_ = false, reusedIndex_ = false, skippedReverification_ = false;
++    bool indexCacheSaved_ = false;
++    QByteArray producedFingerprint_;
+     qint64 indexCacheMs_ = 0, indexVerifyMs_ = 0, indexBuildMs_ = 0, indexSaveMs_ = 0;
+     qint64 binaryReads_ = 0, binaryDecodes_ = 0, binaryDecodeMs_ = 0, binaryDecodedBytes_ = 0;
+     QVector<qint64> identity() const;
+diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
+index 9885918..9ad9652 100644
+--- a/src/publication/fb2_binary_index.cpp
++++ b/src/publication/fb2_binary_index.cpp
+@@ -159,7 +159,11 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+         return fail(Error::Limit);
+     if (source.isSequential() || source.size() < 0 || source.size() > limits.source)
+         return fail(Error::Unsupported);
+-    if (expected.size() != 64) return fail(Error::Changed);
++    if (expected.size() != 64 && !expected.isEmpty()) return fail(Error::Changed);
++    // 066b: an empty expected means the caller skipped the inspection hash and
++    // asks build() to produce the fingerprint as a side effect of its scan.
++    // The length prefix and every content byte are identical to inspectFb2's
++    // hash loop, so the produced value matches what inspection would have set.
+     if (!source.seek(0)) return fail(Error::Io);
+     const qint64 size = source.size();
+     Input input(source, cancelled);
+@@ -245,7 +249,9 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+     if (input.interrupted || (cancelled && cancelled())) return fail(Error::Cancelled);
+     if (input.io || input.position != size) return fail(Error::Io);
+     if (binary || depth) return fail(Error::Invalid);
+-    if (source.size() != size || input.hash.result().toHex() != expected) return fail(Error::Changed);
++    if (source.size() != size) return fail(Error::Io);
++    const auto produced = input.hash.result().toHex();
++    if (!expected.isEmpty() && produced != expected) return fail(Error::Changed);
+ 
+     QXmlStreamReader xml(structure);
+     QMap<QString, Entry> entries;
+@@ -278,7 +284,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+     if (xml.hasError() || !root || at != pending.size()) return fail(Error::Invalid);
+     buildValidateMs_ = phase.elapsed();
+     structure_ = std::move(structure); entries_ = std::move(entries);
+-    fingerprint_ = expected; sourceSize_ = size; limits_ = limits;
++    fingerprint_ = expected.isEmpty() ? produced : expected; sourceSize_ = size; limits_ = limits;
+     return true;
+ }
+ 
+diff --git a/src/publication/fb2_binary_index.h b/src/publication/fb2_binary_index.h
+index 7c22cdd..df645cb 100644
+--- a/src/publication/fb2_binary_index.h
++++ b/src/publication/fb2_binary_index.h
+@@ -52,6 +52,9 @@ public:
+     QByteArray readBinary(QIODevice &source, const QString &id, const Cancelled &cancelled = {});
+     const QByteArray &structure() const { return structure_; }
+     const QMap<QString, Entry> &entries() const { return entries_; }
++    // The fingerprint build() verified against, or — when called with an empty
++    // expected (066b) — the SHA256 it produced as a side effect of its scan.
++    const QByteArray &fingerprint() const { return fingerprint_; }
+     Error error() const { return error_; }
+     // Last build() phase timings, diagnostics only: the single-pass
+     // scan loop (read/tokenize/base64/hash, interleaved by construction)
+diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
+index 73fe546..d9215ee 100644
+--- a/src/publication/local_resources.cpp
++++ b/src/publication/local_resources.cpp
+@@ -255,7 +255,11 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
+                                        std::move(probe), std::move(binary),
+                                        [access](const QByteArray &inspected) {
+                                            if (!access->separateBinary) return true;
+-                                           if (access->cancelled() || inspected.size() != 64
++                                           // 066b: an empty inspected fingerprint is
++                                           // provisional (inspection skipped its hash);
++                                           // accept it and let the binary build produce
++                                           // the real value, which is re-bound later.
++                                           if (access->cancelled() || (!inspected.isEmpty() && inspected.size() != 64)
+                                                || (!access->fingerprint.isEmpty() && access->fingerprint != inspected))
+                                                return false;
+                                            access->fingerprint = inspected;
+diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
+index 94a9040..993470a 100644
 --- a/src/publication/publication_fb2.cpp
 +++ b/src/publication/publication_fb2.cpp
-@@ -26,6 +26,10 @@
+@@ -26,6 +26,10 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
          const auto value = qToLittleEndian(n);
          out.append(reinterpret_cast<const char *>(&value), 4);
      };
@@ -131,7 +163,7 @@
      // Recognize single-file FB2 before the ZIP end-of-directory scan. A raw
      // XML stream has no ZIP record, so the EPUB checks below must not run first.
      if (length >= 32 && length <= maxFileFb2Bytes) {
-@@ -125,54 +129,50 @@
+@@ -125,54 +129,50 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
                      return Fb2Inspection::Accepted;
                  }
              }
@@ -224,24 +256,11 @@
                      const qint64 sample =
                              qMin(length, qint64(fb2::fingerprintSampleBytes));
                      const auto position = source.pos();
---- a/src/publication/local_resources.cpp
-+++ b/src/publication/local_resources.cpp
-@@ -255,7 +255,11 @@
-                                        std::move(probe), std::move(binary),
-                                        [access](const QByteArray &inspected) {
-                                            if (!access->separateBinary) return true;
--                                           if (access->cancelled() || inspected.size() != 64
-+                                           // 066b: an empty inspected fingerprint is
-+                                           // provisional (inspection skipped its hash);
-+                                           // accept it and let the binary build produce
-+                                           // the real value, which is re-bound later.
-+                                           if (access->cancelled() || (!inspected.isEmpty() && inspected.size() != 64)
-                                                || (!access->fingerprint.isEmpty() && access->fingerprint != inspected))
-                                                return false;
-                                            access->fingerprint = inspected;
+diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
+index fab2c35..8b290b8 100644
 --- a/src/reading/opening_job.cpp
 +++ b/src/reading/opening_job.cpp
-@@ -124,9 +124,23 @@
+@@ -124,9 +124,23 @@ void bindResources(OpeningJob &job, OpeningState &state)
      // The readability probe below may prepare the separated binary source
      // before EngineDocument sees it. Supply its disk-cache path first; otherwise
      // that probe would rebuild the index without the persistent cache.
@@ -268,7 +287,7 @@
      const auto userStyleSheet = readUserStyleSheet(job.userStyleSheetPath);
      // A deferred image failure or changed user CSS requires a fresh
      // layout, even when the publication and appearance are unchanged.
-@@ -190,10 +204,22 @@
+@@ -190,10 +204,22 @@ void inspectSource(OpeningJob &job, OpeningState &state)
          state.directoryMs = state.timer.elapsed();
          state.digest = state.publication.fingerprint();
          state.syncDigest = kosync::documentDigest(file);
@@ -293,7 +312,7 @@
                  ? QByteArray()
                  : job.saved.value("sha256").toString().toLatin1();
          if (!legacy.isEmpty()) {
-@@ -268,6 +294,14 @@
+@@ -268,6 +294,14 @@ void mergeSavedState(OpeningJob &job, OpeningState &state)
      }
      if (!job.pinnedAppearance.isEmpty())
          appearance::copy(saved, job.pinnedAppearance);
@@ -308,7 +327,7 @@
      state.restart = job.restartAtStart || !saved.value("finished_position").toString().isEmpty();
      // Keep the saved position until the document loads: it selects
      // the DOM version used by existing bookmarks and annotations.
-@@ -387,14 +421,30 @@
+@@ -387,14 +421,30 @@ OpeningOutput runOpening(OpeningJob &job)
      diagnostic("open-start");
      inspectSource(job, state);
      if (outcome.ready()) {
@@ -342,9 +361,11 @@
          if (state.retainedHit && outcome.ready())
              openRetained(job, state);
          else if (outcome.ready())
+diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
+index d934c87..00fd550 100644
 --- a/tests/model/fb2_binary_index.cpp
 +++ b/tests/model/fb2_binary_index.cpp
-@@ -80,7 +80,11 @@
+@@ -80,7 +80,11 @@ int main(int argc, char **argv)
      auto expected = fingerprint(source);
      require(!index.build(source, QByteArray(64, '0')) && index.error() == Index::Error::Changed,
              "inspection fingerprint mismatch");
@@ -357,9 +378,38 @@
      require(!index.build(source, expected, [] { return true; })
                  && index.error() == Index::Error::Cancelled, "pre-index cancellation");
      int checks = 0;
+diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
+index 470b39a..8ff4b15 100644
+--- a/tests/model/fb2_engine.cpp
++++ b/tests/model/fb2_engine.cpp
+@@ -739,6 +739,9 @@ void separatedGenerationAndCache()
+     Publication publication;
+     QString error;
+     require(publication.inspect(bytes, &error), qPrintable(error));
++    // 066b: buffer-sourced inspection still hashes (no backing file → no
++    // binary layer to produce the fingerprint), so the fingerprint is set.
++    require(!publication.fingerprint().isEmpty(), "buffer inspection must hash");
+     auto lease = std::make_shared<SourceLease>();
+     require(!fb2::BinaryDocument::open(path, bytes.size(), publication.fingerprint(), lease,
+                                      [] { return true; }), "Cancelled index was published");
+@@ -763,8 +766,10 @@ void separatedGenerationAndCache()
+         ended->revoke();
+         require(!revoked->bindInspectedFingerprint(publication.fingerprint()), "revoked source accepted inspection");
+         QString rejection;
+-        require(!fb2::BinaryDocument::open(path, bytes.size(), {}, lease, {}, {}, &rejection)
+-                    && rejection == "missing-inspection-fingerprint", "missing-key rejection was not diagnosed");
++        // 066b: empty fingerprint is now valid (provisional). A wrong-size
++        // fingerprint (not empty, not 64 hex) still rejects as missing.
++        require(!fb2::BinaryDocument::open(path, bytes.size(), QByteArray(32, '0'), lease, {}, {}, &rejection)
++                    && rejection == "missing-inspection-fingerprint", "wrong-size key rejection was not diagnosed");
+         if (previous.isNull()) qunsetenv("KOBALT_FB2_BINARY");
+         else qputenv("KOBALT_FB2_BINARY", previous);
+     }
+diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
+index 358f56d..6950804 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
-@@ -133,6 +133,8 @@
+@@ -133,6 +133,8 @@ int main(int argc, char **argv)
          QByteArray slow = xml;
          slow.append(QByteArray(4 * 1024 * 1024, ' '));
          require(book.inspect(slow, &error), qPrintable(error));
@@ -368,7 +418,7 @@
          require(book.inspectedReadMs() + book.inspectedHashMs() > 0,
                  "FB2 inspection must split its read and hash time in milliseconds");
          require(!book.inspect(QByteArray("<rss>not a FictionBook document</rss>"), &error)
-@@ -168,10 +170,43 @@
+@@ -168,10 +170,43 @@ int main(int argc, char **argv)
                          && book.fingerprintDriftCt() == 0
                          && book.fingerprintRecord() == QStringLiteral("none"),
                  "cold gate must report a missing slot");
@@ -414,7 +464,7 @@
                          && book.inspectedReadMs() == 0 && book.inspectedHashMs() == 0,
                  "warm gate must reuse the fingerprint without hashing");
          require(!book.fingerprintHealed(), "exact gate hit must not heal");
-@@ -194,12 +229,16 @@
+@@ -194,12 +229,16 @@ int main(int argc, char **argv)
          }
          require(file.open(QIODevice::ReadOnly), "gate reopen");
          require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
@@ -436,7 +486,7 @@
          // A corrupt record fails closed to a full hash, then heals.
          {
              QFile record(recordPath);
-@@ -207,20 +246,23 @@
+@@ -207,20 +246,23 @@ int main(int argc, char **argv)
                      "gate corrupt");
          }
          require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
@@ -466,29 +516,4 @@
 +                "missing record path leaves provisional fingerprint (066b)");
          require(!book.fingerprintCompared() && book.fingerprintRecord().isEmpty(),
                  "missing record path must not consult the gate");
-     }
---- a/tests/model/fb2_engine.cpp
-+++ b/tests/model/fb2_engine.cpp
-@@ -739,6 +739,9 @@
-     Publication publication;
-     QString error;
-     require(publication.inspect(bytes, &error), qPrintable(error));
-+    // 066b: buffer-sourced inspection still hashes (no backing file → no
-+    // binary layer to produce the fingerprint), so the fingerprint is set.
-+    require(!publication.fingerprint().isEmpty(), "buffer inspection must hash");
-     auto lease = std::make_shared<SourceLease>();
-     require(!fb2::BinaryDocument::open(path, bytes.size(), publication.fingerprint(), lease,
-                                      [] { return true; }), "Cancelled index was published");
-@@ -763,8 +766,10 @@
-         ended->revoke();
-         require(!revoked->bindInspectedFingerprint(publication.fingerprint()), "revoked source accepted inspection");
-         QString rejection;
--        require(!fb2::BinaryDocument::open(path, bytes.size(), {}, lease, {}, {}, &rejection)
--                    && rejection == "missing-inspection-fingerprint", "missing-key rejection was not diagnosed");
-+        // 066b: empty fingerprint is now valid (provisional). A wrong-size
-+        // fingerprint (not empty, not 64 hex) still rejects as missing.
-+        require(!fb2::BinaryDocument::open(path, bytes.size(), QByteArray(32, '0'), lease, {}, {}, &rejection)
-+                    && rejection == "missing-inspection-fingerprint", "wrong-size key rejection was not diagnosed");
-         if (previous.isNull()) qunsetenv("KOBALT_FB2_BINARY");
-         else qputenv("KOBALT_FB2_BINARY", previous);
      }

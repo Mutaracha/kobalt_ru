@@ -272,8 +272,8 @@
       "id": "072-sha-path-binary-index-fingerprint",
       "path": "platforms/beta11/patches/072-sha-path-binary-index-fingerprint.patch",
       "status": "prepared",
-      "sha256": "a4895e93849732916fc6ef26534beaf8ca48c0390dfbcc7aad07650f807d8a82",
-      "scope": "066b: BinaryIndex::build produces the fingerprint as a side effect of its single-pass scan, eliminating the separate ~11s inspection hash on cold fingerprint-cache misses. inspectFb2 skips its hash loop on a cold miss (fingerprint stays provisional/empty); BinaryDocument::open accepts an empty fingerprint and build() produces it; bindResources adopts the produced fingerprint via feed-back, persists the index cache under the correct path, and re-binds it for validation. mergeSavedState is split: appearance runs provisionally (savedMatches=true), position state is computed after the fingerprint is finalized so a mismatch can discard the saved position before the engine sees it. Warm path (fp cache HIT) unchanged. Legacy sha256 saved states lose position once (cannot compare produced fingerprint with raw SHA256). No format change (KFB2IDX1 retained).",
+      "sha256": "38363d304b7e54e727fe43ddfd098c97c75730048f9851306b8e6f6929d7a673",
+      "scope": "066b: BinaryIndex::build produces the fingerprint as a side effect of its single-pass scan, eliminating the separate ~11s inspection hash on cold fingerprint-cache misses. inspectFb2 skips its hash loop on a cold miss (fingerprint stays provisional/empty); BinaryDocument::open accepts an empty fingerprint and build() produces it; bindResources adopts the produced fingerprint via feed-back, persists the index cache under the correct path, and re-binds it for validation. Fixup10: head-only endpoint (raw-head-only worker probe) has neither fingerprint nor inspectedIdentity — reject empty fingerprint when inspectedIdentity is also empty, preserving the safety check that an uninspected source never authorizes binary access.",
       "validation": "native/Qt5 CI pending; cold open timing (-11s expected), warm path unchanged, retained reopen unchanged"
     }
   ]
