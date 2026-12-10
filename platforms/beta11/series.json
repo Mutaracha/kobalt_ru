@@ -272,7 +272,7 @@
       "id": "072-sha-path-binary-index-fingerprint",
       "path": "platforms/beta11/patches/072-sha-path-binary-index-fingerprint.patch",
       "status": "prepared",
-      "sha256": "306dfc3379efe42c2fe9520dc0b09bf439dbb85b141c674b065b794e4185ea54",
+      "sha256": "49854dce40feadde78de02007769c3dfd69062ed31defa49d4d47b14905b2075",
       "scope": "066b: BinaryIndex::build produces the fingerprint as a side effect of its single-pass scan, eliminating the separate ~11s inspection hash on cold fingerprint-cache misses. inspectFb2 skips its hash loop on a cold miss (fingerprint stays provisional/empty); BinaryDocument::open accepts an empty fingerprint and build() produces it; bindResources adopts the produced fingerprint via feed-back, persists the index cache under the correct path, and re-binds it for validation. mergeSavedState is split: appearance runs provisionally (savedMatches=true), position state is computed after the fingerprint is finalized so a mismatch can discard the saved position before the engine sees it. Warm path (fp cache HIT) unchanged. Legacy sha256 saved states lose position once (cannot compare produced fingerprint with raw SHA256). No format change (KFB2IDX1 retained).",
       "validation": "native/Qt5 CI pending; cold open timing (-11s expected), warm path unchanged, retained reopen unchanged"
     }

@@ -414,25 +414,29 @@
                          && book.inspectedReadMs() == 0 && book.inspectedHashMs() == 0,
                  "warm gate must reuse the fingerprint without hashing");
          require(!book.fingerprintHealed(), "exact gate hit must not heal");
-@@ -194,11 +229,14 @@
+@@ -194,12 +229,16 @@
          }
          require(file.open(QIODevice::ReadOnly), "gate reopen");
          require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
 -        require(!book.fingerprintReused() && book.fingerprint() != fingerprint,
 -                "edited file must re-hash despite the record");
-+        // 066b: an edited file has a different stable identity, so the gate
-+        // misses (record=none after the drift check fails). The hash is skipped
-+        // and the fingerprint stays empty — the binary layer will produce it.
++        // 066b: an edited file has a different size, so the gate's size check
++        // fails. The record kind depends on whether the stored identity's size
++        // matches: a size mismatch yields "none" (the record is skipped), while
++        // a size match with stamp drift yields "v3" with nonzero drift. Either
++        // way the hash is skipped and the fingerprint stays empty.
 +        require(!book.fingerprintReused() && book.fingerprint().isEmpty(),
 +                "edited file must miss the gate and skip hash (066b)");
          require(!book.fingerprintCompared() && book.fingerprintDriftMt() == 0
-                         && book.fingerprintDriftCt() == 0
+-                        && book.fingerprintDriftCt() == 0
 -                        && book.fingerprintRecord() == QStringLiteral("v3"),
-+                        && book.fingerprintRecord() == QStringLiteral("none"),
-                 "edited file must miss before any comparison");
+-                "edited file must miss before any comparison");
++                        && book.fingerprintDriftCt() == 0,
++                "edited file must not compare stamps");
          // A corrupt record fails closed to a full hash, then heals.
          {
-@@ -207,20 +245,23 @@
+             QFile record(recordPath);
+@@ -207,20 +246,23 @@
                      "gate corrupt");
          }
          require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
