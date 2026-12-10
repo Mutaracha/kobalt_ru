@@ -1,33 +1,25 @@
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 3a09de0..98b932e 100644
+index 98de0c0..af8b512 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
-@@ -14,14 +14,17 @@
- 
+@@ -15,10 +15,13 @@
  namespace kobalt::fb2 {
  namespace {
--// Fixed record, format v2: magic[8] + size[u64le] + stable identity
+ // Fixed record: magic[8] + size[u64le] + stable identity
 -// [5 * s64le] + fingerprint[64 hex] + sha256[payload]. Fixed size bounds
 -// every read; the trailing checksum authenticates the disposable bytes.
--// v1 (KFB2FP01, full 7-value identity) is not read back: the slot filename
--// changed with v2 anyway, so old records are simply never found, then pruned.
-+// Fixed record, format v3: magic[8] + size[u64le] + stable identity
 +// [5 * s64le] + content samples[2 * u64le] + fingerprint[64 hex] +
 +// sha256[payload]. Fixed size bounds every read; the trailing checksum
-+// authenticates the disposable bytes. v2 (KFB2FP02, no samples) is not read
-+// back: the shorter bytes fail the size check, miss once, and the slot is
-+// rewritten in place, so no orphan version needs pruning.
++// authenticates the disposable bytes.
  constexpr int fingerprintIdentityValues = 5;
 -constexpr int fingerprintRecordBytes = 8 + 8 + fingerprintIdentityValues * 8 + 64 + 32;
--const QByteArray fingerprintRecordMagic = QByteArrayLiteral("KFB2FP02");
 +constexpr int fingerprintSampleValues = 2;
 +constexpr int fingerprintRecordBytes =
 +        8 + 8 + fingerprintIdentityValues * 8 + fingerprintSampleValues * 8 + 64 + 32;
-+const QByteArray fingerprintRecordMagic = QByteArrayLiteral("KFB2FP03");
+ const QByteArray fingerprintRecordMagic = QByteArrayLiteral("KFB2FP01");
  bool hex64(const QByteArray &value)
  {
-     if (value.size() != 64)
-@@ -44,6 +47,18 @@ quint64 little64(const QByteArray &payload, int offset)
+@@ -42,6 +45,18 @@ quint64 little64(const QByteArray &payload, int offset)
      return qFromLittleEndian<quint64>(
              reinterpret_cast<const uchar *>(payload.constData() + offset));
  }
@@ -46,7 +38,7 @@ index 3a09de0..98b932e 100644
  } // namespace
  QVector<qint64> fileIdentity(const QFile &file, const QString &path)
  {
-@@ -185,9 +200,12 @@ int removeBookCaches(const QString &documentCachePath, const QString &bookPath,
+@@ -148,9 +163,12 @@ int removeBookCaches(const QString &documentCachePath, const QString &bookPath,
          ++removed;
      return removed;
  }
@@ -61,7 +53,7 @@ index 3a09de0..98b932e 100644
          return {};
      QFile file(path);
      if (!file.open(QIODevice::ReadOnly))
-@@ -202,25 +220,69 @@ QByteArray readFingerprintCache(const QString &path, const QVector<qint64> &iden
+@@ -165,25 +183,69 @@ QByteArray readFingerprintCache(const QString &path, const QVector<qint64> &iden
          return {};
      if (qint64(little64(payload, 8)) != size)
          return {};
@@ -137,13 +129,13 @@ index 3a09de0..98b932e 100644
      // The record now lives inside the cache directory, which may not exist
      // yet on a first opening. A lost write only costs the next opening its
 diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
-index 37999bb..8b0f3a4 100644
+index 860619e..2aa5f21 100644
 --- a/src/publication/fb2_binary_document.h
 +++ b/src/publication/fb2_binary_document.h
-@@ -50,18 +50,26 @@ int removeBookCaches(const QString &documentCachePath, const QString &bookPath,
- // `<dir>.fb2-fingerprint-*`, `<dir>.fb2-index`) left by earlier releases.
- // Returns the files actually removed. Never touches the directory itself.
- int removeLegacySiblingCaches(const QString &documentCachePath);
+@@ -45,16 +45,23 @@ void pruneBinaryIndexSlots(const QString &indexPath, int keep);
+ // files actually removed; missing files and empty inputs remove nothing.
+ int removeBookCaches(const QString &documentCachePath, const QString &bookPath,
+                      const QByteArray &fingerprint);
 +// Content bytes hashed per record end (first/last 64KB) for the drift check.
 +// Small files sample their whole body twice; the overlap is deterministic.
 +constexpr int fingerprintSampleBytes = 65536;
@@ -170,12 +162,8 @@ index 37999bb..8b0f3a4 100644
 +QByteArray readFingerprintCache(const QString &path, const QVector<qint64> &identity, qint64 size,
 +                                QIODevice *source, bool *healed = nullptr);
  void writeFingerprintCache(const QString &path, const QVector<qint64> &identity,
--                           const QByteArray &fingerprint, qint64 size);
-+                           const QByteArray &fingerprint, qint64 size,
-+                           const QByteArray &head, const QByteArray &tail);
+                            const QByteArray &fingerprint, qint64 size);
  // Worker-only, authorized source generation. Live image streams keep this access,
- // not their own resource QByteArrays, so retaining streams cannot pin all images.
- class BinaryDocument
 diff --git a/src/publication/publication.cpp b/src/publication/publication.cpp
 index 245d95e..0ee694c 100644
 --- a/src/publication/publication.cpp
@@ -305,7 +293,7 @@ index fa72ceb..282f588 100644
                   { "model_load_ms", double(state.modelMs) },
                   { "retained_book_hit", state.retainedHit },
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index 8c29068..d247063 100644
+index a9a83c3..441e254 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
 @@ -7,7 +7,9 @@
@@ -334,7 +322,7 @@ index 8c29068..d247063 100644
          require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
          require(book.fingerprintReused(), "gate must heal after a corrupt record");
          // No record path keeps the full verification.
-@@ -379,10 +383,98 @@ int main(int argc, char **argv)
+@@ -344,10 +348,77 @@ int main(int argc, char **argv)
                  fb2::fingerprintCacheSlot(profile.path() + "/.cache", "/books/a.fb2");
          const QVector<qint64> stable{ 1, 2, 3, 4, 5 };
          const QByteArray digest("8eb41817cafc4873a0daf2d610a66a7eb89d9b1f9fe543023a4ff8f476c0c424");
@@ -404,27 +392,6 @@ index 8c29068..d247063 100644
 +        const QVector<qint64> resized{ 200001, 1000000 - 10800, 0, 2000000 - 10800, 370000000 };
 +        require(readBack(record, resized, body, &healed).isEmpty() && !healed,
 +                "size step must miss");
-+        // v2 bytes (no samples) fail the v3 size check and miss once.
-+        QByteArray v2("KFB2FP02");
-+        const auto v2append = [&v2](quint64 value) {
-+            const auto little = qToLittleEndian(value);
-+            v2.append(reinterpret_cast<const char *>(&little), 8);
-+        };
-+        v2append(200000);
-+        for (const auto id : stored)
-+            v2append(quint64(id));
-+        v2.append(digest);
-+        require(v2.size() == 120, "v2 fixture size");
-+        const auto v2path = drift.path() + "/drift-v2.fp";
-+        {
-+            QFile v2file(v2path);
-+            const auto sum = QCryptographicHash::hash(v2, QCryptographicHash::Sha256);
-+            require(v2file.open(QIODevice::WriteOnly) && v2file.write(v2) == v2.size()
-+                            && v2file.write(sum) == sum.size(),
-+                    "v2 fixture write");
-+        }
-+        require(readBack(v2path, stored, body, &healed).isEmpty() && !healed,
-+                "v2 bytes must miss the v3 reader");
 +        // Same inputs must serialize identically: no salts, no timestamps.
 +        const auto recordB = drift.path() + "/drift-b.fp";
 +        fb2::writeFingerprintCache(recordB, stored, digest, 200000, head, tail);

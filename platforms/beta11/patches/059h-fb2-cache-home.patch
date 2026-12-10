@@ -35,7 +35,7 @@ index dd65a3c..decb9ab 100644
              if (error) *error = source->resources->error();
              if (result) *result = OpeningResult::failed(
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 2482c6a..3a09de0 100644
+index 35832eb..98de0c0 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
 @@ -2,6 +2,7 @@
@@ -46,7 +46,7 @@ index 2482c6a..3a09de0 100644
  #include <QFileInfo>
  #include <QSaveFile>
  #include <QtEndian>
-@@ -83,41 +84,106 @@ QString fingerprintCacheSlot(const QString &documentCachePath, const QString &bo
+@@ -81,41 +82,71 @@ QString fingerprintCacheSlot(const QString &documentCachePath, const QString &bo
          return {};
      const auto digest =
              QCryptographicHash::hash(bookPath.toUtf8(), QCryptographicHash::Sha256).toHex();
@@ -110,46 +110,11 @@ index 2482c6a..3a09de0 100644
 +    pruneFamily(recordPath,
 +                { QStringLiteral("fb2-fingerprint-*"), QStringLiteral("fb2-fingerprint") },
 +                keep);
-+    // Only a genuine family member proves this is a real cache directory;
-+    // custom cache paths (tests, samples) must not sweep their neighbours.
-+    const auto name = QFileInfo(recordPath).fileName();
-+    if (name == QStringLiteral("fb2-fingerprint")
-+        || name.startsWith(QStringLiteral("fb2-fingerprint-")))
-+        removeLegacySiblingCaches(QFileInfo(recordPath).absolutePath());
 +}
 +void pruneBinaryIndexSlots(const QString &indexPath, int keep)
 +{
 +    pruneFamily(indexPath, { QStringLiteral("fb2-index-*"), QStringLiteral("fb2-index") },
 +                keep);
-+    const auto name = QFileInfo(indexPath).fileName();
-+    if (name == QStringLiteral("fb2-index") || name.startsWith(QStringLiteral("fb2-index-")))
-+        removeLegacySiblingCaches(QFileInfo(indexPath).absolutePath());
-+}
-+int removeLegacySiblingCaches(const QString &documentCachePath)
-+{
-+    if (documentCachePath.isEmpty())
-+        return 0;
-+    const QFileInfo anchor(documentCachePath);
-+    const auto base = anchor.fileName();
-+    if (base.isEmpty() || base == QStringLiteral(".") || base == QStringLiteral(".."))
-+        return 0;
-+    QDir parent(anchor.absolutePath());
-+    if (parent.path().isEmpty())
-+        return 0;
-+    int removed = 0;
-+    if (parent.remove(base + QStringLiteral(".fb2-fingerprint")))
-+        ++removed;
-+    if (parent.remove(base + QStringLiteral(".fb2-index")))
-+        ++removed;
-+    // Legacy siblings start with a dot, so they are hidden: without the
-+    // Hidden flag the listing silently skips them and the sweep undercounts.
-+    const auto stragglers = parent.entryList({ base + QStringLiteral(".fb2-fingerprint-*") },
-+                                             QDir::Files | QDir::Hidden, QDir::NoSort);
-+    for (const auto &stale : stragglers) {
-+        if (parent.remove(stale))
-+            ++removed;
-+    }
-+    return removed;
 +}
 +int removeBookCaches(const QString &documentCachePath, const QString &bookPath,
 +                     const QByteArray &fingerprint)
@@ -165,7 +130,7 @@ index 2482c6a..3a09de0 100644
  }
  QByteArray readFingerprintCache(const QString &path, const QVector<qint64> &identity, qint64 size)
  {
-@@ -156,6 +222,11 @@ void writeFingerprintCache(const QString &path, const QVector<qint64> &identity,
+@@ -154,6 +185,11 @@ void writeFingerprintCache(const QString &path, const QVector<qint64> &identity,
      for (const auto value : identity)
          append64(payload, quint64(value));
      payload.append(fingerprint);
@@ -177,7 +142,7 @@ index 2482c6a..3a09de0 100644
      QSaveFile file(path);
      if (!file.open(QIODevice::WriteOnly))
          return;
-@@ -204,7 +275,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+@@ -202,7 +238,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
      if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-index"));
      // Corrupt/missing cache rebuilds from the source; inability to write it is
      // not a reading failure. A fingerprint mismatch during verification is.
@@ -190,10 +155,10 @@ index 2482c6a..3a09de0 100644
      return result;
  }
 diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
-index dd0146b..37999bb 100644
+index dd0146b..860619e 100644
 --- a/src/publication/fb2_binary_document.h
 +++ b/src/publication/fb2_binary_document.h
-@@ -21,16 +21,35 @@ QVector<qint64> fileIdentity(const QFile &file, const QString &path);
+@@ -21,16 +21,30 @@ QVector<qint64> fileIdentity(const QFile &file, const QString &path);
  QVector<qint64> stableIdentity(const QVector<qint64> &identity);
  // Slots kept per cache directory; each record warms one book.
  constexpr int fingerprintCacheSlots = 16;
@@ -206,11 +171,12 @@ index dd0146b..37999bb 100644
  // the book path, so opening one book never evicts another's record. Empty
  // when either input is empty. Orphaned slots (renamed books) age out via
 -// pruning; the pre-slot single file matches the prune patterns as legacy.
-+// pruning. The pre-directory sibling paths are swept as legacy, never read.
++// pruning.
  QString fingerprintCacheSlot(const QString &documentCachePath, const QString &bookPath);
 -// Drops the oldest slot files beyond `keep` (plus the legacy single-slot
 -// file once it ages out), sparing everything else. The `recordPath` file
 -// itself is never removed: it is the slot just written. Best-effort: any
+-// failure only leaves stale records behind.
 +// Per-book parsed-index path: the cache directory plus the first 64 bits of
 +// the inspected content fingerprint, so the index survives renames and two
 +// identical books share one. The fingerprint must be 64 lowercase hex;
@@ -219,18 +185,13 @@ index dd0146b..37999bb 100644
 +QString binaryIndexSlot(const QString &documentCachePath, const QByteArray &fingerprint);
 +// Drops the oldest slot files beyond `keep`, sparing everything else. The
 +// `recordPath` file itself is never removed: it is the slot just written.
-+// Also sweeps the pre-directory legacy siblings once. Best-effort: any
- // failure only leaves stale records behind.
++// Best-effort: any failure only leaves stale records behind.
  void pruneFingerprintCaches(const QString &recordPath, int keep);
 +void pruneBinaryIndexSlots(const QString &indexPath, int keep);
 +// Removes this book's fingerprint slot and parsed-index slot. Returns the
 +// files actually removed; missing files and empty inputs remove nothing.
 +int removeBookCaches(const QString &documentCachePath, const QString &bookPath,
 +                     const QByteArray &fingerprint);
-+// One-time sweep of the pre-directory sibling paths (`<dir>.fb2-fingerprint`,
-+// `<dir>.fb2-fingerprint-*`, `<dir>.fb2-index`) left by earlier releases.
-+// Returns the files actually removed. Never touches the directory itself.
-+int removeLegacySiblingCaches(const QString &documentCachePath);
  // Disposable fingerprint record for one stable file generation: lets a later
  // opening skip re-hashing bytes an earlier opening already hashed. The
  // reader returns the stored 64-hex fingerprint only when the record's magic,
@@ -248,7 +209,7 @@ index 912eed8..fa72ceb 100644
      // A deferred image failure or changed user CSS requires a fresh
      // layout, even when the publication and appearance are unchanged.
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 0ce722e..3a8a164 100644
+index 0ce722e..76b0b78 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
 @@ -13,6 +13,7 @@
@@ -278,15 +239,14 @@ index 0ce722e..3a8a164 100644
                  EngineJob activity;
                  mainthread::blocking("document-cache-evict");
                  bool removed = engine->removeDocumentCache(allBooks);
-@@ -913,11 +915,18 @@ void ReaderSession::evictDocumentCache(bool allBooks, const QString &documentCac
+@@ -913,11 +915,17 @@ void ReaderSession::evictDocumentCache(bool allBooks, const QString &documentCac
                      removed = folder.isSymLink() ? QFile::remove(documentCache)
                                                   : QDir(documentCache).removeRecursively();
                  }
 +                // The directory wipe above already took the in-directory fb2
-+                // slots; only the pre-directory legacy siblings need naming.
-+                // A single-book eviction names this book's two slots instead.
++                // slots. A single-book eviction names this book's two slots.
 +                const int fb2Removed = allBooks
-+                        ? fb2::removeLegacySiblingCaches(documentCache)
++                        ? 0
 +                        : fb2::removeBookCaches(documentCache, bookPath, fingerprint);
                  const bool tiles =
                          !allBooks || previews.isEmpty() || storage::removePreviewFiles(previews);
@@ -298,10 +258,10 @@ index 0ce722e..3a8a164 100644
                             DiagnosticSeverity::Warning);
              },
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
-index 6cbd800..3cb581f 100644
+index 6cbd800..9f49c85 100644
 --- a/src/reading/reader_session.h
 +++ b/src/reading/reader_session.h
-@@ -161,9 +161,13 @@ public:
+@@ -161,9 +161,12 @@ public:
      // Debug mode, in place of retained() when the reader closes: drops the
      // book and removes its parsed-book cache. With `allBooks` it removes the
      // whole cache, also `documentCache` when the book opened without it, and
@@ -310,9 +270,8 @@ index 6cbd800..3cb581f 100644
 -    void evictDocumentCache(bool allBooks, const QString &documentCache, const QString &previews);
 +    // the preview tiles in `previews`. The fb2 sidecars go with it: the whole
 +    // directory wipe covers the new in-directory slots, while `bookPath` and
-+    // `fingerprint` name this book's slots for a single-book eviction and the
-+    // legacy siblings are swept on an all-books one. Runs on the engine
-+    // worker, which the close barrier drains.
++    // `fingerprint` name this book's slots for a single-book eviction. Runs on
++    // the engine worker, which the close barrier drains.
 +    void evictDocumentCache(bool allBooks, const QString &documentCache, const QString &previews,
 +                            const QString &bookPath = {}, const QByteArray &fingerprint = {});
      void cancelSource();
@@ -348,10 +307,10 @@ index b1fcadc..6a755cd 100644
          cycle(path, cache, saved, true);
          setDiagnosticObserver({});
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index 54ccb18..8c29068 100644
+index 54ccb18..a9a83c3 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
-@@ -227,17 +227,17 @@ int main(int argc, char **argv)
+@@ -227,58 +227,128 @@ int main(int argc, char **argv)
      }
      // Per-book slots isolate books from each other.
      {
@@ -376,8 +335,10 @@ index 54ccb18..8c29068 100644
 +                        && fb2::fingerprintCacheSlot(cacheDir, {}).isEmpty(),
                  "slots need both paths");
      }
-     // Pruning bounds the slot count, ages out the legacy single-slot file
-@@ -246,12 +246,12 @@ int main(int argc, char **argv)
+-    // Pruning bounds the slot count, ages out the legacy single-slot file
+-    // and spares unrelated files.
++    // Pruning bounds the slot count and spares unrelated files.
+     {
          QTemporaryDir slotArea;
          require(slotArea.isValid(), "slots temporary directory");
          for (int i = 0; i < fb2::fingerprintCacheSlots + 4; ++i) {
@@ -388,11 +349,11 @@ index 54ccb18..8c29068 100644
              slot.close();
          }
 -        QFile legacy(slotArea.path() + "/book.fb2-fingerprint");
-+        QFile legacy(slotArea.path() + "/fb2-fingerprint");
-         require(legacy.open(QIODevice::WriteOnly) && legacy.write("x", 1) == 1,
-                 "legacy slot fixture");
-         legacy.close();
-@@ -260,25 +260,130 @@ int main(int argc, char **argv)
+-        require(legacy.open(QIODevice::WriteOnly) && legacy.write("x", 1) == 1,
+-                "legacy slot fixture");
+-        legacy.close();
+         QFile notes(slotArea.path() + "/notes.txt");
+         require(notes.open(QIODevice::WriteOnly) && notes.write("x", 1) == 1,
                  "unrelated fixture");
          notes.close();
          fb2::pruneFingerprintCaches(
@@ -457,36 +418,6 @@ index 54ccb18..8c29068 100644
 +                "prune must bound the index family");
 +        require(QFile::exists(indexArea.path() + "/fb2-fingerprint-ffffffffffffffff"),
 +                "index prune must spare the record family");
-+    }
-+    // The legacy sweep removes pre-directory siblings, nothing else.
-+    {
-+        QTemporaryDir profile;
-+        require(profile.isValid(), "profile temporary directory");
-+        require(QDir().mkpath(profile.path() + "/.cache"), "cache directory fixture");
-+        QFile parsed(profile.path() + "/.cache/book.00000000.0.cr3");
-+        require(parsed.open(QIODevice::WriteOnly) && parsed.write("x", 1) == 1,
-+                "parsed cache fixture");
-+        parsed.close();
-+        for (const auto &stale :
-+             { "/.cache.fb2-fingerprint", "/.cache.fb2-index",
-+               "/.cache.fb2-fingerprint-0123456789abcdef" }) {
-+            QFile left(profile.path() + stale);
-+            require(left.open(QIODevice::WriteOnly) && left.write("x", 1) == 1,
-+                    "legacy sibling fixture");
-+            left.close();
-+        }
-+        QFile notes(profile.path() + "/notes.txt");
-+        require(notes.open(QIODevice::WriteOnly) && notes.write("x", 1) == 1,
-+                "profile fixture");
-+        notes.close();
-+        require(fb2::removeLegacySiblingCaches(profile.path() + "/.cache") == 3,
-+                "legacy sweep must remove the siblings");
-+        require(QFile::exists(profile.path() + "/.cache/book.00000000.0.cr3")
-+                        && QFile::exists(profile.path() + "/notes.txt"),
-+                "legacy sweep must spare the rest");
-+        require(fb2::removeLegacySiblingCaches(profile.path() + "/.cache") == 0
-+                        && fb2::removeLegacySiblingCaches({}) == 0,
-+                "legacy sweep must be idempotent and guarded");
 +    }
 +    // Single-book eviction removes exactly this book's two slots.
 +    {

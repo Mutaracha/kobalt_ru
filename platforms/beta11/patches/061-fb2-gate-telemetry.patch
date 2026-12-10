@@ -1,16 +1,8 @@
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 98b932e..f7f33e8 100644
+index af8b512..9f231c4 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
-@@ -25,6 +25,7 @@ constexpr int fingerprintSampleValues = 2;
- constexpr int fingerprintRecordBytes =
-         8 + 8 + fingerprintIdentityValues * 8 + fingerprintSampleValues * 8 + 64 + 32;
- const QByteArray fingerprintRecordMagic = QByteArrayLiteral("KFB2FP03");
-+const QByteArray fingerprintRecordMagicV2 = QByteArrayLiteral("KFB2FP02");
- bool hex64(const QByteArray &value)
- {
-     if (value.size() != 64)
-@@ -201,23 +202,41 @@ int removeBookCaches(const QString &documentCachePath, const QString &bookPath,
+@@ -164,23 +164,36 @@ int removeBookCaches(const QString &documentCachePath, const QString &bookPath,
      return removed;
  }
  QByteArray readFingerprintCache(const QString &path, const QVector<qint64> &identity, qint64 size,
@@ -35,11 +27,6 @@ index 98b932e..f7f33e8 100644
 +    }
      const auto record = file.read(fingerprintRecordBytes + 1);
 -    if (record.size() != fingerprintRecordBytes)
-+    if (record.left(8) == fingerprintRecordMagicV2) {
-+        // Legacy bytes are never read back; the kind alone explains the miss.
-+        note("v2");
-+        return {};
-+    }
 +    if (record.size() != fingerprintRecordBytes) {
 +        note("invalid");
          return {};
@@ -55,11 +42,11 @@ index 98b932e..f7f33e8 100644
 +        note("invalid");
          return {};
 +    }
-+    note("v3");
++    note("v1");
      if (qint64(little64(payload, 8)) != size)
          return {};
      if (qint64(little64(payload, 16)) != identity.at(0))
-@@ -229,6 +248,8 @@ QByteArray readFingerprintCache(const QString &path, const QVector<qint64> &iden
+@@ -192,6 +205,8 @@ QByteArray readFingerprintCache(const QString &path, const QVector<qint64> &iden
              break;
          }
      }
@@ -68,7 +55,7 @@ index 98b932e..f7f33e8 100644
      if (!exact) {
          // FAT-family mounts report wall-clock mtime/ctime through the live
          // system timezone, so a reboot or remount can reinterpret the same
-@@ -240,6 +261,10 @@ QByteArray readFingerprintCache(const QString &path, const QVector<qint64> &iden
+@@ -203,6 +218,10 @@ QByteArray readFingerprintCache(const QString &path, const QVector<qint64> &iden
          const qint64 storedCt = qint64(little64(payload, 40));
          const qint64 driftMt = identity.at(1) - storedMt;
          const qint64 driftCt = identity.at(3) - storedCt;
@@ -79,7 +66,7 @@ index 98b932e..f7f33e8 100644
          if (driftMt != driftCt || driftMt == 0 || driftMt % 3600 != 0)
              return {};
          if (qint64(little64(payload, 32)) != identity.at(2)
-@@ -262,8 +287,8 @@ QByteArray readFingerprintCache(const QString &path, const QVector<qint64> &iden
+@@ -225,8 +244,8 @@ QByteArray readFingerprintCache(const QString &path, const QVector<qint64> &iden
              return {};
          if (little64(payload, 56) != fnv1a64(head) || little64(payload, 64) != fnv1a64(tail))
              return {};
@@ -91,7 +78,7 @@ index 98b932e..f7f33e8 100644
      const auto fingerprint = payload.mid(72, 64);
      if (!hex64(fingerprint))
 diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
-index 8b0f3a4..4c78bd1 100644
+index 2aa5f21..eb02be3 100644
 --- a/src/publication/fb2_binary_document.h
 +++ b/src/publication/fb2_binary_document.h
 @@ -3,6 +3,7 @@
@@ -102,18 +89,18 @@ index 8b0f3a4..4c78bd1 100644
  #include <QStringList>
  #include <memory>
  
-@@ -53,20 +54,35 @@ int removeLegacySiblingCaches(const QString &documentCachePath);
+@@ -48,22 +49,38 @@ int removeBookCaches(const QString &documentCachePath, const QString &bookPath,
  // Content bytes hashed per record end (first/last 64KB) for the drift check.
  // Small files sample their whole body twice; the overlap is deterministic.
  constexpr int fingerprintSampleBytes = 65536;
 +// Gate decision record, diagnostics only: what the slot below held and how
-+// the live stamps compared. `record` is "v3" (current format, checksum ok),
-+// "v2" (legacy bytes, never read), "none" (slot missing or unreadable) or
-+// "invalid" (present but corrupt); empty when the gate was not consulted.
-+// `compared` marks a live-vs-stored stamp comparison (exact hits included),
-+// with `driftMt`/`driftCt` the live-minus-stored seconds (zero on exact).
-+// Misses without comparison leave the drifts zero. Reading this changes no
-+// behaviour: every miss still fails closed to a full hash.
++// the live stamps compared. `record` is "v1" (current format, checksum ok),
++// "none" (slot missing or unreadable) or "invalid" (present but corrupt);
++// empty when the gate was not consulted. `compared` marks a live-vs-stored
++// stamp comparison (exact hits included), with `driftMt`/`driftCt` the
++// live-minus-stored seconds (zero on exact). Misses without comparison leave
++// the drifts zero. Reading this changes no behaviour: every miss still fails
++// closed to a full hash.
 +struct FingerprintRead {
 +    bool healed = false;
 +    bool compared = false;
@@ -138,13 +125,17 @@ index 8b0f3a4..4c78bd1 100644
 -                                QIODevice *source, bool *healed = nullptr);
 +                                QIODevice *source, FingerprintRead *outcome = nullptr);
  void writeFingerprintCache(const QString &path, const QVector<qint64> &identity,
-                            const QByteArray &fingerprint, qint64 size,
-                            const QByteArray &head, const QByteArray &tail);
+-                           const QByteArray &fingerprint, qint64 size);
++                           const QByteArray &fingerprint, qint64 size,
++                           const QByteArray &head, const QByteArray &tail);
+ // Worker-only, authorized source generation. Live image streams keep this access,
+ // not their own resource QByteArrays, so retaining streams cannot pin all images.
+ class BinaryDocument
 diff --git a/src/publication/publication.cpp b/src/publication/publication.cpp
-index 0ee694c..7f219b1 100644
+index 4736d2a..ba17a8b 100644
 --- a/src/publication/publication.cpp
 +++ b/src/publication/publication.cpp
-@@ -359,6 +359,10 @@ bool Publication::inspect(QIODevice &source, QString *error, OpeningResult *resu
+@@ -360,6 +360,10 @@ bool Publication::inspect(QIODevice &source, QString *error, OpeningResult *resu
      inspectedHashMs_ = 0;
      fingerprintReused_ = false;
      fingerprintHealed_ = false;
@@ -156,17 +147,17 @@ index 0ee694c..7f219b1 100644
      protected_ = false;
      zip64_ = false;
 diff --git a/src/publication/publication.h b/src/publication/publication.h
-index aa1f558..bbbd1ea 100644
+index 4cf30c4..9e6bc52 100644
 --- a/src/publication/publication.h
 +++ b/src/publication/publication.h
-@@ -58,6 +58,15 @@ public:
+@@ -63,6 +63,15 @@ public:
      // True when that adoption healed an hour-quantum stamp step (FAT-family
      // reboot drift) via content samples; implies fingerprintReused().
      bool fingerprintHealed() const { return fingerprintHealed_; }
 +    // Gate decision record, diagnostics only (see fb2::FingerprintRead).
 +    // compared marks a live-vs-stored stamp comparison; driftMt/driftCt are
 +    // the live-minus-stored seconds, zero unless compared; record names the
-+    // slot found ("v3", "v2", "none", "invalid") or empty when the gate was
++    // slot found ("v1", "none", "invalid") or empty when the gate was
 +    // not consulted. Misses report through these; reused/healed stay hit-only.
 +    bool fingerprintCompared() const { return fingerprintCompared_; }
 +    qint64 fingerprintDriftMt() const { return fingerprintDriftMt_; }
@@ -175,7 +166,7 @@ index aa1f558..bbbd1ea 100644
  
      bool append(const QString &name, const QByteArray &data, QString *error);
      QByteArray finish(QString *error);
-@@ -82,6 +91,9 @@ private:
+@@ -88,6 +97,9 @@ private:
      qint64 inspectedReadMs_ = 0, inspectedHashMs_ = 0;
      bool fingerprintReused_ = false;
      bool fingerprintHealed_ = false;
@@ -186,10 +177,10 @@ index aa1f558..bbbd1ea 100644
  };
  } // namespace kobalt
 diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
-index 6aec9bc..2192243 100644
+index b24b4be..c91b095 100644
 --- a/src/publication/publication_fb2.cpp
 +++ b/src/publication/publication_fb2.cpp
-@@ -60,9 +60,13 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+@@ -61,9 +61,13 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
              // fails loudly instead of serving them.
              const auto stable = fb2::stableIdentity(before);
              if (!stable.isEmpty() && !fingerprintCachePath.isEmpty()) {
@@ -205,7 +196,7 @@ index 6aec9bc..2192243 100644
                  if (cached.size() == 64) {
                      format_ = PublicationFormat::Fb2;
                      protected_ = false;
-@@ -71,13 +75,13 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+@@ -72,13 +76,13 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
                      inspectedReadMs_ = 0;
                      inspectedHashMs_ = 0;
                      fingerprintReused_ = true;
@@ -222,10 +213,10 @@ index 6aec9bc..2192243 100644
                                  qMin(length, qint64(fb2::fingerprintSampleBytes));
                          const auto position = source.pos();
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
-index 282f588..4fa0173 100644
+index dbd0513..4efb90a 100644
 --- a/src/reading/opening_job.cpp
 +++ b/src/reading/opening_job.cpp
-@@ -350,6 +350,10 @@ void logOpeningPhases(const OpeningJob &job, const OpeningState &state)
+@@ -351,6 +351,10 @@ void logOpeningPhases(const OpeningJob &job, const OpeningState &state)
                   { "directory_hash_ms", double(state.publication.inspectedHashMs()) },
                   { "fingerprint_reused", state.publication.fingerprintReused() },
                   { "fingerprint_healed", state.publication.fingerprintHealed() },
@@ -237,7 +228,7 @@ index 282f588..4fa0173 100644
                   { "model_load_ms", double(state.modelMs) },
                   { "retained_book_hit", state.retainedHit },
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index d247063..358f56d 100644
+index 441e254..4d636ba 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
 @@ -164,6 +164,10 @@ int main(int argc, char **argv)
@@ -257,7 +248,7 @@ index d247063..358f56d 100644
          require(!book.fingerprintHealed(), "exact gate hit must not heal");
 +        require(book.fingerprintCompared() && book.fingerprintDriftMt() == 0
 +                        && book.fingerprintDriftCt() == 0
-+                        && book.fingerprintRecord() == QStringLiteral("v3"),
++                        && book.fingerprintRecord() == QStringLiteral("v1"),
 +                "exact gate hit must compare with zero drift");
          const auto member = QString::fromLatin1(Publication::singleFb2ResourceName);
          require(book.format() == Publication::PublicationFormat::Fb2
@@ -268,7 +259,7 @@ index d247063..358f56d 100644
                  "edited file must re-hash despite the record");
 +        require(!book.fingerprintCompared() && book.fingerprintDriftMt() == 0
 +                        && book.fingerprintDriftCt() == 0
-+                        && book.fingerprintRecord() == QStringLiteral("v3"),
++                        && book.fingerprintRecord() == QStringLiteral("v1"),
 +                "edited file must miss before any comparison");
          // A corrupt record fails closed to a full hash, then heals.
          {
@@ -284,7 +275,7 @@ index d247063..358f56d 100644
          require(book.fingerprintReused(), "gate must heal after a corrupt record");
 +        require(book.fingerprintCompared() && book.fingerprintDriftMt() == 0
 +                        && book.fingerprintDriftCt() == 0
-+                        && book.fingerprintRecord() == QStringLiteral("v3"),
++                        && book.fingerprintRecord() == QStringLiteral("v1"),
 +                "rewritten slot must compare again");
          // No record path keeps the full verification.
          require(book.inspect(file, &error) && !book.fingerprintReused(),
@@ -294,12 +285,7 @@ index d247063..358f56d 100644
      }
      // Stable-identity contract: pins the fileIdentity() layout the gate
      // slices. Size and mtime come from independent stats, so a reordered
-@@ -412,42 +433,62 @@ int main(int argc, char **argv)
-                 "drift fixture must split into distinct samples");
-         fb2::writeFingerprintCache(record, stored, digest, 200000, head, tail);
-         auto readBack = [&](const QString &slot, const QVector<qint64> &fresh, QByteArray live,
--                            bool *healed) {
-+                            fb2::FingerprintRead *outcome) {
+@@ -381,37 +402,57 @@ int main(int argc, char **argv)
              QBuffer source(&live);
              if (!source.open(QIODevice::ReadOnly))
                  return QByteArray{};
@@ -312,7 +298,7 @@ index d247063..358f56d 100644
 +        require(readBack(record, stored, body, &outcome) == digest && !outcome.healed,
                  "exact stamps must hit without healing");
 +        require(outcome.compared && outcome.driftMt == 0 && outcome.driftCt == 0
-+                        && outcome.record == QStringLiteral("v3"),
++                        && outcome.record == QStringLiteral("v1"),
 +                "exact hit must compare with zero drift");
          const QVector<qint64> drifted{ 200000, 1000000 - 10800, 0, 2000000 - 10800, 370000000 };
 -        require(readBack(record, drifted, body, &healed) == digest && healed,
@@ -350,8 +336,8 @@ index d247063..358f56d 100644
 -        require(readBack(record, drifted, cutTail, &healed).isEmpty() && !healed,
 +        require(readBack(record, drifted, cutTail, &outcome).isEmpty() && !outcome.healed,
                  "changed tail must refuse the heal");
-+        require(outcome.compared && outcome.record == QStringLiteral("v3"),
-+                "tail refusal must stay a compared v3 miss");
++        require(outcome.compared && outcome.record == QStringLiteral("v1"),
++                "tail refusal must stay a compared v1 miss");
          const QVector<qint64> nsFlip{ 200000, 1000000 - 10800, 1, 2000000 - 10800, 370000000 };
 -        require(readBack(record, nsFlip, body, &healed).isEmpty() && !healed,
 +        require(readBack(record, nsFlip, body, &outcome).isEmpty() && !outcome.healed,
@@ -362,23 +348,9 @@ index d247063..358f56d 100644
 -        require(readBack(record, resized, body, &healed).isEmpty() && !healed,
 +        require(readBack(record, resized, body, &outcome).isEmpty() && !outcome.healed,
                  "size step must miss");
--        // v2 bytes (no samples) fail the v3 size check and miss once.
 +        require(!outcome.compared && outcome.driftMt == 0 && outcome.driftCt == 0
-+                        && outcome.record == QStringLiteral("v3"),
++                        && outcome.record == QStringLiteral("v1"),
 +                "size miss must not compare stamps");
-+        // v2 bytes (no samples) are detected by magic and miss once.
-         QByteArray v2("KFB2FP02");
-         const auto v2append = [&v2](quint64 value) {
-             const auto little = qToLittleEndian(value);
-@@ -466,8 +507,10 @@ int main(int argc, char **argv)
-                             && v2file.write(sum) == sum.size(),
-                     "v2 fixture write");
-         }
--        require(readBack(v2path, stored, body, &healed).isEmpty() && !healed,
-+        require(readBack(v2path, stored, body, &outcome).isEmpty() && !outcome.healed,
-                 "v2 bytes must miss the v3 reader");
-+        require(!outcome.compared && outcome.record == QStringLiteral("v2"),
-+                "v2 bytes must name their generation");
          // Same inputs must serialize identically: no salts, no timestamps.
          const auto recordB = drift.path() + "/drift-b.fp";
          fb2::writeFingerprintCache(recordB, stored, digest, 200000, head, tail);

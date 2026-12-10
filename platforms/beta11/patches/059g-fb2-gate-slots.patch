@@ -1,5 +1,5 @@
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 16efba7..2482c6a 100644
+index 16efba7..35832eb 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
 @@ -1,7 +1,11 @@
@@ -14,7 +14,7 @@ index 16efba7..2482c6a 100644
  #include <cstring>
  #ifdef Q_OS_UNIX
  #include <sys/stat.h>
-@@ -9,12 +13,14 @@
+@@ -9,10 +13,10 @@
  
  namespace kobalt::fb2 {
  namespace {
@@ -22,19 +22,14 @@ index 16efba7..2482c6a 100644
 -// fingerprint[64 hex] + sha256[payload]. Fixed size bounds every read;
 -// the trailing checksum authenticates the disposable bytes.
 -constexpr int fingerprintIdentityValues = 7;
-+// Fixed record, format v2: magic[8] + size[u64le] + stable identity
++// Fixed record: magic[8] + size[u64le] + stable identity
 +// [5 * s64le] + fingerprint[64 hex] + sha256[payload]. Fixed size bounds
 +// every read; the trailing checksum authenticates the disposable bytes.
-+// v1 (KFB2FP01, full 7-value identity) is not read back: the slot filename
-+// changed with v2 anyway, so old records are simply never found, then pruned.
 +constexpr int fingerprintIdentityValues = 5;
  constexpr int fingerprintRecordBytes = 8 + 8 + fingerprintIdentityValues * 8 + 64 + 32;
--const QByteArray fingerprintRecordMagic = QByteArrayLiteral("KFB2FP01");
-+const QByteArray fingerprintRecordMagic = QByteArrayLiteral("KFB2FP02");
+ const QByteArray fingerprintRecordMagic = QByteArrayLiteral("KFB2FP01");
  bool hex64(const QByteArray &value)
- {
-     if (value.size() != 64)
-@@ -66,6 +72,53 @@ QVector<qint64> BinaryDocument::identity() const
+@@ -66,6 +70,53 @@ QVector<qint64> BinaryDocument::identity() const
  {
      return fileIdentity(file_, path_);
  }

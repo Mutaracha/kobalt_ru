@@ -1,8 +1,8 @@
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 92945a7..416ee22 100644
+index f44f79c..171861f 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
-@@ -336,7 +336,12 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+@@ -293,7 +293,12 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
      };
      if (!lease || lease->revoked()) return reject(QStringLiteral("lease-ended-or-missing"));
      if (cancelled && cancelled()) return reject(QStringLiteral("cancelled-before-open"));
@@ -16,7 +16,7 @@ index 92945a7..416ee22 100644
      auto result = std::make_shared<BinaryDocument>();
      result->path_ = path;
      result->lease_ = std::move(lease);
-@@ -365,6 +370,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+@@ -322,6 +327,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
          } else {
              verified = result->index_.build(result->file_, fingerprint, stopped);
              result->indexBuildMs_ = phase.restart();
@@ -27,7 +27,7 @@ index 92945a7..416ee22 100644
          }
      }
      if (!verified)
-@@ -378,11 +387,22 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+@@ -335,11 +344,22 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
          phase.restart();
          result->index_.saveCache(cacheFile);
          pruneBinaryIndexSlots(cacheFile, binaryIndexSlots);
@@ -51,10 +51,27 @@ index 92945a7..416ee22 100644
  {
      if (failed_ || !lease_ || lease_->end() == SourceLease::End::Revoked
 diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
-index 53c471f..a0a8bc0 100644
+index 745bd05..974ead3 100644
 --- a/src/publication/fb2_binary_document.h
 +++ b/src/publication/fb2_binary_document.h
-@@ -100,6 +100,13 @@ public:
+@@ -52,11 +52,11 @@ constexpr int fingerprintSampleBytes = 65536;
+ // Gate decision record, diagnostics only: what the slot below held and how
+ // the live stamps compared. `record` is "v1" (current format, checksum ok),
+ // "none" (slot missing or unreadable) or "invalid" (present but corrupt);
+-// empty when the gate was not consulted. `compared` marks a live-vs-stored
+-// stamp comparison (exact hits included), with `driftMt`/`driftCt` the
+-// live-minus-stored seconds (zero on exact). Misses without comparison leave
+-// the drifts zero. Reading this changes no behaviour: every miss still fails
+-// closed to a full hash.
++// empty when the gate was not consulted.
++// `compared` marks a live-vs-stored stamp comparison (exact hits included),
++// with `driftMt`/`driftCt` the live-minus-stored seconds (zero on exact).
++// Misses without comparison leave the drifts zero. Reading this changes no
++// behaviour: every miss still fails closed to a full hash.
+ struct FingerprintRead {
+     bool healed = false;
+     bool compared = false;
+@@ -95,6 +95,13 @@ public:
      // generation. Any identity or fingerprint mismatch falls back to full
      // verification; a skipped re-hash never serves unchecked bytes.
      bool skippedReverification() const { return skippedReverification_; }
@@ -68,7 +85,7 @@ index 53c471f..a0a8bc0 100644
      // open() phase timings, diagnostics only: persistent-cache load, full
      // source verification (warm reuse without an inspected generation),
      // cold index build and cache write. Each is zero on paths that skip
-@@ -136,6 +143,8 @@ private:
+@@ -131,6 +138,8 @@ private:
      QVector<qint64> identity_;
      QCache<QString, QByteArray> cache_{16 * 1024 * 1024};
      bool failed_ = false, reusedIndex_ = false, skippedReverification_ = false;
@@ -170,7 +187,7 @@ index 73fe546..56fd38e 100644
                                         },
                                         [access](const QVector<qint64> &inspected) {
 diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
-index 94a9040..f3e79b3 100644
+index 63fb40d..cf586d3 100644
 --- a/src/publication/publication_fb2.cpp
 +++ b/src/publication/publication_fb2.cpp
 @@ -1,6 +1,7 @@
@@ -291,7 +308,7 @@ index 94a9040..f3e79b3 100644
                              qMin(length, qint64(fb2::fingerprintSampleBytes));
                      const auto position = source.pos();
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
-index fab2c35..6d18074 100644
+index fab2c35..f67b4fe 100644
 --- a/src/reading/opening_job.cpp
 +++ b/src/reading/opening_job.cpp
 @@ -124,9 +124,40 @@ void bindResources(OpeningJob &job, OpeningState &state)
@@ -338,32 +355,50 @@ index fab2c35..6d18074 100644
      const auto userStyleSheet = readUserStyleSheet(job.userStyleSheetPath);
      // A deferred image failure or changed user CSS requires a fresh
      // layout, even when the publication and appearance are unchanged.
-@@ -190,10 +221,22 @@ void inspectSource(OpeningJob &job, OpeningState &state)
+@@ -190,35 +221,13 @@ void inspectSource(OpeningJob &job, OpeningState &state)
          state.directoryMs = state.timer.elapsed();
          state.digest = state.publication.fingerprint();
          state.syncDigest = kosync::documentDigest(file);
 -        state.savedMatches = job.saved.value("fingerprint").toString().toLatin1() == state.digest;
+-        // States saved before the fingerprint hold the SHA-256 of the whole
+-        // file. Hash it once so that they keep their position and typography.
+-        const auto legacy = job.saved.contains("fingerprint")
+-                ? QByteArray()
+-                : job.saved.value("sha256").toString().toLatin1();
+-        if (!legacy.isEmpty()) {
+-            QCryptographicHash hash(QCryptographicHash::Sha256);
+-            const auto length = file.size();
+-            int previousPercent = -1;
+-            while (!file.atEnd() && !job.cancelled()) {
+-                const auto chunk = file.read(ResourceCache::blockBytes);
+-                if (chunk.isEmpty()) {
+-                    state.outcome = OpeningResult::failed(
+-                            OpeningFailureKind::Io,
+-                            strings::key("error.cannot_read_the_publication"));
+-                    break;
+-                }
+-                hash.addData(chunk);
+-                const int percent = int(file.pos() * 100 / length);
+-                if (percent != previousPercent) {
+-                    job.report(OpeningStage::Content, percent);
+-                    previousPercent = percent;
+-                }
+-            }
+-            if (job.cancelled())
+-                state.outcome = job.interrupted();
+-            else if (state.outcome.ready())
+-                state.savedMatches = hash.result().toHex() == legacy;
 +        if (!state.digest.isEmpty())
 +            state.savedMatches = job.saved.value("fingerprint").toString().toLatin1() == state.digest;
 +        else {
 +            // 066b: inspection skipped its hash on a cold fingerprint-cache
 +            // miss. Keep saved state provisionally; savedMatches is finalized
-+            // after the binary build produces the fingerprint. Legacy sha256
-+            // states cannot be verified without re-hashing, so discard them.
-+            state.savedMatches = job.saved.contains("fingerprint")
-+                    || !job.saved.contains("sha256");
-+        }
-         // States saved before the fingerprint hold the SHA-256 of the whole
-         // file. Hash it once so that they keep their position and typography.
--        const auto legacy = job.saved.contains("fingerprint")
-+        // 066b: skip this when the inspection hash was skipped (empty digest) —
-+        // the legacy SHA-256 (without length prefix) cannot be compared with
-+        // the produced fingerprint, so legacy states lose position once.
-+        const auto legacy = (state.digest.isEmpty() || job.saved.contains("fingerprint"))
-                 ? QByteArray()
-                 : job.saved.value("sha256").toString().toLatin1();
-         if (!legacy.isEmpty()) {
-@@ -387,14 +430,28 @@ OpeningOutput runOpening(OpeningJob &job)
++            // after the binary build produces the fingerprint.
++            state.savedMatches = job.saved.contains("fingerprint");
+         }
+         job.report(OpeningStage::Content, 100);
+         state.hashMs = state.timer.elapsed() - state.directoryMs;
+@@ -387,14 +396,27 @@ OpeningOutput runOpening(OpeningJob &job)
      diagnostic("open-start");
      inspectSource(job, state);
      if (outcome.ready()) {
@@ -376,18 +411,18 @@ index fab2c35..6d18074 100644
 +        mergeSavedState(job, state);
 +        bindResources(job, state);
 +        // Finalize savedMatches now that the fingerprint is known.
-+        if (state.digest.isEmpty() && !job.saved.contains("fingerprint")
-+            && !job.saved.contains("sha256"))
++        if (state.digest.isEmpty())
 +            state.savedMatches = true;
-+        else if (!state.digest.isEmpty() && job.saved.contains("fingerprint"))
++        else if (job.saved.contains("fingerprint"))
 +            state.savedMatches = job.saved.value("fingerprint").toString().toLatin1() == state.digest;
-+        else if (!state.digest.isEmpty() && job.saved.contains("sha256"))
++        else
 +            state.savedMatches = false;
 +        // Capture obsoletePosition before re-discard clears the saved state.
          const bool obsoletePosition = !state.savedMatches
                  && !job.saved.value("position").toString().isEmpty()
-                 && (job.saved.contains("fingerprint") || job.saved.contains("sha256"));
+-                && (job.saved.contains("fingerprint") || job.saved.contains("sha256"));
 -        mergeSavedState(job, state);
++                && job.saved.contains("fingerprint");
 +        // Re-discard if the provisional match was wrong.
 +        if (!state.savedMatches)
 +            mergeSavedState(job, state);
@@ -441,7 +476,7 @@ index 470b39a..8ff4b15 100644
          else qputenv("KOBALT_FB2_BINARY", previous);
      }
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index 358f56d..e1672eb 100644
+index 4d636ba..54b20a7 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
 @@ -133,6 +133,8 @@ int main(int argc, char **argv)
@@ -519,13 +554,13 @@ index 358f56d..e1672eb 100644
 +        // 066b: an edited file has a different size, so the gate's size check
 +        // fails. The record kind depends on whether the stored identity's size
 +        // matches: a size mismatch yields "none" (the record is skipped), while
-+        // a size match with stamp drift yields "v3" with nonzero drift. Either
++        // a size match with stamp drift yields "v1" with nonzero drift. Either
 +        // way the hash is skipped and the fingerprint stays empty.
 +        require(!book.fingerprintReused() && book.fingerprint().isEmpty(),
 +                "edited file must miss the gate and skip hash (066b)");
          require(!book.fingerprintCompared() && book.fingerprintDriftMt() == 0
 -                        && book.fingerprintDriftCt() == 0
--                        && book.fingerprintRecord() == QStringLiteral("v3"),
+-                        && book.fingerprintRecord() == QStringLiteral("v1"),
 -                "edited file must miss before any comparison");
 +                        && book.fingerprintDriftCt() == 0,
 +                "edited file must not compare stamps");
@@ -549,7 +584,7 @@ index 358f56d..e1672eb 100644
 -        require(book.fingerprintReused(), "gate must heal after a corrupt record");
 -        require(book.fingerprintCompared() && book.fingerprintDriftMt() == 0
 -                        && book.fingerprintDriftCt() == 0
--                        && book.fingerprintRecord() == QStringLiteral("v3"),
+-                        && book.fingerprintRecord() == QStringLiteral("v1"),
 -                "rewritten slot must compare again");
 -        // No record path keeps the full verification.
 +        require(!book.fingerprintReused() && book.fingerprint().isEmpty(),
@@ -568,3 +603,12 @@ index 358f56d..e1672eb 100644
      }
      // Stable-identity contract: pins the fileIdentity() layout the gate
      // slices. Size and mtime come from independent stats, so a reordered
+@@ -398,7 +447,7 @@ int main(int argc, char **argv)
+                 "drift fixture must split into distinct samples");
+         fb2::writeFingerprintCache(record, stored, digest, 200000, head, tail);
+         auto readBack = [&](const QString &slot, const QVector<qint64> &fresh, QByteArray live,
+-                            bool *healed) {
++                            fb2::FingerprintRead *outcome) {
+             QBuffer source(&live);
+             if (!source.open(QIODevice::ReadOnly))
+                 return QByteArray{};

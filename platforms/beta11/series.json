@@ -152,24 +152,24 @@
       "id": "059g-fb2-gate-slots",
       "path": "platforms/beta11/patches/059g-fb2-gate-slots.patch",
       "status": "prepared",
-      "sha256": "bce9eca1677a9f7aa243876abc1f17eb57936b837f3b5ac89a3f5dceec781b6c",
-      "scope": "Per-book fingerprint slots (16, path-hashed, pruned with legacy) plus boot-stable record identity (size/mtime/ctime, no dev/ino); v2 record format, same fail-closed gate and hash-verified reads.",
+      "sha256": "e39fa62773092478af6ceab59d12d8fb6c1e7e99c048dfebd08e45e18c21ca53",
+      "scope": "Per-book fingerprint slots (16, path-hashed, pruned) plus boot-stable record identity (size/mtime/ctime, no dev/ino); record format, same fail-closed gate and hash-verified reads.",
       "validation": "native/Qt5 CI pending; device multi-book and post-reboot gate-hit check required"
     },
     {
       "id": "059h-fb2-cache-home",
       "path": "platforms/beta11/patches/059h-fb2-cache-home.patch",
       "status": "prepared",
-      "sha256": "32bc7a3f4817e52fbd9e4ab36678d4b663fad8fee577747b0e6c1c10f54a1f9d",
-      "scope": "Move the fb2 sidecars into the document cache directory: per-book fingerprint slots plus fingerprint-keyed parsed-index slots with bounded pruning and a legacy sibling sweep; both cache-clear settings remove them.",
+      "sha256": "813701510dac3ff7a99a75cb9d239a16273ff88bc232404d8b6bacd320c3d017",
+      "scope": "Move the fb2 sidecars into the document cache directory: per-book fingerprint slots plus fingerprint-keyed parsed-index slots with bounded pruning; both cache-clear settings remove them.",
       "validation": "native/Qt5 CI pending; device relocation and eviction check required"
     },
     {
       "id": "059i-fb2-gate-drift",
       "path": "platforms/beta11/patches/059i-fb2-gate-drift.patch",
       "status": "prepared",
-      "sha256": "05d8339270f2564b1815641492592cdcaf72021b2cde54ac161a39971a574364",
-      "scope": "Hour-quantum-tolerant fingerprint gate: v3 records carry head/tail content samples, FAT-family reboot drift heals through them with a resave under live stamps, and the opening event reports the heal.",
+      "sha256": "9d73c859f7b706bee1ceb7a72bb9bdfed84dbbaf3e222b9476acf19e7c0fbb7f",
+      "scope": "Hour-quantum-tolerant fingerprint gate: records carry head/tail content samples, FAT-family reboot drift heals through them with a resave under live stamps, and the opening event reports the heal.",
       "validation": "native/Qt5 CI pending; device drift-heal check required"
     },
     {
@@ -184,7 +184,7 @@
       "id": "061-fb2-gate-telemetry",
       "path": "platforms/beta11/patches/061-fb2-gate-telemetry.patch",
       "status": "prepared",
-      "sha256": "49fcc0329f21e369111647a532179be3ce694f66ec830fe3ba4b16485cb07dd9",
+      "sha256": "d651f9b9b05ad8a3910054bf1969c6f28ae5b24fb9f0dd05db3543549d5e24c4",
       "scope": "Gate decision telemetry for log forensics: the fingerprint reader reports its decision record (slot kind, comparison flag, live-minus-stored stamp drift) through to opening-phases; misses still fail closed, no behaviour change.",
       "validation": "native/Qt5 CI pending; device opening-phases field check required"
     },
@@ -264,15 +264,15 @@
       "id": "071-fingerprint-gate-diagnostics",
       "path": "platforms/beta11/patches/071-fingerprint-gate-diagnostics.patch",
       "status": "prepared",
-      "sha256": "c1897a5808ad100bf869f80997a22910ac0e1859c0e38a9ed6312571eeb1374b",
-      "scope": "Diagnostics-only for B3: logs fingerprint-gate-detail when the gate misses (record != v3 or not compared). Fields: record, compared, file_exists, live stable identity (size/mtime/ctime), drift_mt, drift_ct, reused. One device run after suspend shows whether the fingerprint file vanished (filesystem) or identity drifted (suspend changed timestamps). No behaviour change.",
+      "sha256": "ff2a92377d50764550a9cbd1e8152fb012200f44e6b3ac1871911280ac9a2fdc",
+      "scope": "Diagnostics-only for B3: logs fingerprint-gate-detail when the gate misses (record != v1 or not compared). Fields: record, compared, file_exists, live stable identity (size/mtime/ctime), drift_mt, drift_ct, reused. One device run after suspend shows whether the fingerprint file vanished (filesystem) or identity drifted (suspend changed timestamps). No behaviour change.",
       "validation": "native/Qt5 CI pending; device suspend B3 reproduction required"
     },
     {
       "id": "072-sha-path-binary-index-fingerprint",
       "path": "platforms/beta11/patches/072-sha-path-binary-index-fingerprint.patch",
       "status": "prepared",
-      "sha256": "6daccef16edf4505a2e3e4923b5e39d80aaf6e380eaf63ec17801dba4359b947",
+      "sha256": "9dce5313201cebfbcfa8427938f6d63b991ab9e3593329728eae5478e730e7e6",
       "scope": "066b: BinaryIndex::build produces the fingerprint as a side effect of its single-pass scan, eliminating the separate ~11s inspection hash on cold fingerprint-cache misses. inspectFb2 skips its hash loop on a cold miss (fingerprint stays provisional/empty); BinaryDocument::open accepts an empty fingerprint and build() produces it; bindResources adopts the produced fingerprint via feed-back, persists the index cache under the correct path, and re-binds it for validation. Fixup10: head-only endpoint (raw-head-only worker probe) has neither fingerprint nor inspectedIdentity — reject empty fingerprint when inspectedIdentity is also empty, preserving the safety check that an uninspected source never authorizes binary access.",
       "validation": "CI SUCCESS (48571779888, 35323c99); device test pending — see doc/reports/beta11-072-device-test.md"
     }
