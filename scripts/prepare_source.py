@@ -9,6 +9,9 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# The source tree must stay clean: diagnostic materials live under external/,
+# never at the repository root. test_source_layout enforces this invariant.
+
 
 def load_lock(root, version=None):
     registry = json.loads((root / 'upstream.lock.json').read_text())
