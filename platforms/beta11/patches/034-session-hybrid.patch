@@ -1,5 +1,5 @@
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
-index b38a6b74..3a1fd824 100644
+index b38a6b7..3a1fd82 100644
 --- a/src/reading/opening_job.cpp
 +++ b/src/reading/opening_job.cpp
 @@ -116,7 +116,8 @@ void bindResources(OpeningJob &job, OpeningState &state)
@@ -32,7 +32,7 @@ index b38a6b74..3a1fd824 100644
      saved["dark_mode"] = dark;
      saved["hide_nonlinear_fragments"] = hideNonlinear;
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 0adea6d9..0ce722ee 100644
+index 0adea6d..0ce722e 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
 @@ -119,6 +119,24 @@ QVector<double> wholeBookTicks(Engine &engine, const QString &first, const QStri
@@ -101,7 +101,7 @@ index 0adea6d9..0ce722ee 100644
      result.markup = captureFrameMarkup(engine, markup, markupGeneration, result.image.cacheKey());
 diff --git a/tests/model/fb2_cache_session.cpp b/tests/model/fb2_cache_session.cpp
 new file mode 100644
-index 00000000..b4e6d543
+index 0000000..b4e6d54
 --- /dev/null
 +++ b/tests/model/fb2_cache_session.cpp
 @@ -0,0 +1,380 @@
@@ -486,7 +486,7 @@ index 00000000..b4e6d543
 +    return app.exec();
 +}
 diff --git a/tests/model/resource_cache.cpp b/tests/model/resource_cache.cpp
-index 34c26012..8ac0624d 100644
+index 34c2601..8ac0624 100644
 --- a/tests/model/resource_cache.cpp
 +++ b/tests/model/resource_cache.cpp
 @@ -191,6 +191,35 @@ int main(int argc, char **argv)

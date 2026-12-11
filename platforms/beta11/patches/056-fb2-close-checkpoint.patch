@@ -1,5 +1,5 @@
 diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
-index 299e9ac4..252d9d77 100644
+index 299e9ac..252d9d7 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp
 +++ b/src/engine/blaze/adapter/engine_document.cpp
 @@ -12,6 +12,8 @@
@@ -84,7 +84,7 @@ index 299e9ac4..252d9d77 100644
      const auto name = engine_->getDocProps()->getStringDef(DOC_PROP_FILE_NAME, "");
      if (QString::fromUtf8(UnicodeToUtf8(name).c_str())
 diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
-index 41c929e8..4938ab35 100644
+index 41c929e..4938ab3 100644
 --- a/src/engine/blaze/adapter/engine_document.h
 +++ b/src/engine/blaze/adapter/engine_document.h
 @@ -387,6 +387,7 @@ public:
@@ -96,7 +96,7 @@ index 41c929e8..4938ab35 100644
      enum class AppearanceAction { Validate, Apply };
      bool updateAppearance(const appearance::Patch &patch, QSize size, OpeningProgress progress,
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 44c7e2f3..ec12d93e 100644
+index 44c7e2f..ec12d93 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
 @@ -44,6 +44,13 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
@@ -114,7 +114,7 @@ index 44c7e2f3..ec12d93e 100644
  {
      if (failed_) return false;
 diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
-index 70fb6ac5..7c113a3a 100644
+index 70fb6ac..7c113a3 100644
 --- a/src/publication/fb2_binary_document.h
 +++ b/src/publication/fb2_binary_document.h
 @@ -15,6 +15,10 @@ public:
@@ -129,7 +129,7 @@ index 70fb6ac5..7c113a3a 100644
      QStringList ids() const { return index_.entries().keys(); }
      qint64 size(const QString &id);
 diff --git a/tests/model/fb2_cache_session.cpp b/tests/model/fb2_cache_session.cpp
-index b4e6d543..66dc1cc0 100644
+index b4e6d54..66dc1cc 100644
 --- a/tests/model/fb2_cache_session.cpp
 +++ b/tests/model/fb2_cache_session.cpp
 @@ -88,7 +88,9 @@ QJsonObject cycle(const QString &path, const QString &cache, QJsonObject saved,
@@ -169,7 +169,7 @@ index b4e6d543..66dc1cc0 100644
          app.quit();
      });
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
-index b03925c8..865c7662 100644
+index b03925c..865c766 100644
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
 @@ -738,7 +738,7 @@ void separatedGenerationAndCache()

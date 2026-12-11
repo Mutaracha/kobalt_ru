@@ -3,7 +3,7 @@
 **Сборка:** CI run `48159566538` (commit `880c68b0`), SUCCESS
 **Диагностика:** `external/reports/880c68b/dump.zip` (commit `7b7a8ce`)
 **Source_commit:** `880c68b0e6f473fe01eae21a3d401beb90596016` ✅ P0 подтверждён
-**Патч:** `platforms/beta11/patches/066a-fb2-hash-progress.patch`
+**Патч:** `066a-fb2-hash-progress` (теперь **064-fb2-hash-progress** после консолидации)
 
 ## Вердикт: PASS-066a ✅
 

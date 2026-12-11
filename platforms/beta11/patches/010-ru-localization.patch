@@ -1,5 +1,5 @@
 diff --git a/assets/acknowledgments.json b/assets/acknowledgments.json
-index c4ac0514..479e2330 100644
+index c4ac051..479e233 100644
 --- a/assets/acknowledgments.json
 +++ b/assets/acknowledgments.json
 @@ -341,6 +341,17 @@
@@ -16816,7 +16816,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/assets/manifest.json b/assets/manifest.json
-index 8a783fca..881590dd 100644
+index 8a783fc..881590d 100644
 --- a/assets/manifest.json
 +++ b/assets/manifest.json
 @@ -115,6 +115,16 @@
@@ -16855,7 +16855,7 @@ index 8a783fca..881590dd 100644
        "sha256": "893dcd514c3e2bff17bb4e317cf8dbc8edc43ad07e2eefbbc61f71ff47b44419",
 diff --git a/assets/notices/Fluent-MIT b/assets/notices/Fluent-MIT
 new file mode 100644
-index 00000000..48bc6bb4
+index 0000000..48bc6bb
 --- /dev/null
 +++ b/assets/notices/Fluent-MIT
 @@ -0,0 +1,21 @@
@@ -16882,7 +16882,7 @@ index 00000000..48bc6bb4
 +SOFTWARE.
 diff --git a/assets/notices/NotoSerifDisplay-OFL b/assets/notices/NotoSerifDisplay-OFL
 new file mode 100644
-index 00000000..0cd9ea51
+index 0000000..0cd9ea5
 --- /dev/null
 +++ b/assets/notices/NotoSerifDisplay-OFL
 @@ -0,0 +1,93 @@
@@ -16981,7 +16981,7 @@ index 00000000..0cd9ea51
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/assets/notices/Sable-OFL b/assets/notices/Sable-OFL
 new file mode 100644
-index 00000000..3f0fcd61
+index 0000000..4cf1b95
 --- /dev/null
 +++ b/assets/notices/Sable-OFL
 @@ -0,0 +1,93 @@
@@ -17080,7 +17080,7 @@ index 00000000..3f0fcd61
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/assets/notices/ShantellSans-OFL b/assets/notices/ShantellSans-OFL
 new file mode 100644
-index 00000000..5a9d5251
+index 0000000..5a9d525
 --- /dev/null
 +++ b/assets/notices/ShantellSans-OFL
 @@ -0,0 +1,93 @@
@@ -17179,7 +17179,7 @@ index 00000000..5a9d5251
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/assets/ru.strings b/assets/ru.strings
 new file mode 100644
-index 00000000..5a5b30ed
+index 0000000..5a5b30e
 --- /dev/null
 +++ b/assets/ru.strings
 @@ -0,0 +1,1972 @@
@@ -19156,7 +19156,7 @@ index 00000000..5a5b30ed
 +"words.show_grid" = "Крупные карточки слов";
 +"words.show_list" = "Подробный список";
 diff --git a/platforms/android/main.cpp b/platforms/android/main.cpp
-index d0b4b421..afd22cea 100644
+index d0b4b42..afd22ce 100644
 --- a/platforms/android/main.cpp
 +++ b/platforms/android/main.cpp
 @@ -1,3 +1,4 @@
@@ -19173,7 +19173,7 @@ index d0b4b421..afd22cea 100644
      app.setOrganizationName("Kobalt");
      app.setQuitOnLastWindowClosed(false);
 diff --git a/platforms/desktop/main.cpp b/platforms/desktop/main.cpp
-index e74779f1..ec860218 100644
+index e74779f..ec86021 100644
 --- a/platforms/desktop/main.cpp
 +++ b/platforms/desktop/main.cpp
 @@ -1,3 +1,4 @@
@@ -19198,7 +19198,7 @@ index e74779f1..ec860218 100644
      app.setOrganizationName("Kobalt");
      QCommandLineParser parser;
 diff --git a/platforms/kobo/common/reader_coordinator.cpp b/platforms/kobo/common/reader_coordinator.cpp
-index f44aa333..afa45ba7 100644
+index f44aa33..afa45ba 100644
 --- a/platforms/kobo/common/reader_coordinator.cpp
 +++ b/platforms/kobo/common/reader_coordinator.cpp
 @@ -1,3 +1,4 @@
@@ -19216,7 +19216,7 @@ index f44aa333..afa45ba7 100644
      // One that finished is the kept book in run.session.
      cancelPreload();
 diff --git a/platforms/kobo/nickel-qt5/reader_controller.cpp b/platforms/kobo/nickel-qt5/reader_controller.cpp
-index 39bad203..759c4d6e 100644
+index 39bad20..759c4d6 100644
 --- a/platforms/kobo/nickel-qt5/reader_controller.cpp
 +++ b/platforms/kobo/nickel-qt5/reader_controller.cpp
 @@ -18,6 +18,7 @@
@@ -19236,7 +19236,7 @@ index 39bad203..759c4d6e 100644
      // their library reconciliation once native startup has completed.
      if (!kobalt::storage::migratePreviews(QString::fromLatin1(configDir) + "/cache/previews", true))
 diff --git a/platforms/kobo/nickel-qt6/reader_controller.cpp b/platforms/kobo/nickel-qt6/reader_controller.cpp
-index 66c342f7..5a45ea22 100644
+index 66c342f..5a45ea2 100644
 --- a/platforms/kobo/nickel-qt6/reader_controller.cpp
 +++ b/platforms/kobo/nickel-qt6/reader_controller.cpp
 @@ -17,6 +17,7 @@
@@ -19257,7 +19257,7 @@ index 66c342f7..5a45ea22 100644
      if (!kobalt::storage::migratePreviews(QString::fromLatin1(configDir) + "/cache/previews", true))
 diff --git a/src/app/reader/settings/debug_language_dialog.cpp b/src/app/reader/settings/debug_language_dialog.cpp
 new file mode 100644
-index 00000000..c3242e4f
+index 0000000..c3242e4
 --- /dev/null
 +++ b/src/app/reader/settings/debug_language_dialog.cpp
 @@ -0,0 +1,123 @@
@@ -19386,7 +19386,7 @@ index 00000000..c3242e4f
 +} // namespace kobalt::reader
 diff --git a/src/app/reader/settings/debug_language_dialog.h b/src/app/reader/settings/debug_language_dialog.h
 new file mode 100644
-index 00000000..68588edb
+index 0000000..68588ed
 --- /dev/null
 +++ b/src/app/reader/settings/debug_language_dialog.h
 @@ -0,0 +1,9 @@
@@ -19400,7 +19400,7 @@ index 00000000..68588edb
 +void installDebugLanguageChooser(QPushButton *button, QWidget *host, const QString &directory);
 +} // namespace kobalt::reader
 diff --git a/src/assets/bundled_fonts.cpp b/src/assets/bundled_fonts.cpp
-index 62bd50b0..8f228b2d 100644
+index 62bd50b..8f228b2 100644
 --- a/src/assets/bundled_fonts.cpp
 +++ b/src/assets/bundled_fonts.cpp
 @@ -1,4 +1,5 @@
@@ -19433,7 +19433,7 @@ index 62bd50b0..8f228b2d 100644
          add(file(QString("fonts/") + QLatin1String(name)));
      return result;
 diff --git a/src/assets/font_catalog.cpp b/src/assets/font_catalog.cpp
-index 735890c1..f0e6e05f 100644
+index 735890c..f0e6e05 100644
 --- a/src/assets/font_catalog.cpp
 +++ b/src/assets/font_catalog.cpp
 @@ -1,4 +1,6 @@
@@ -19527,7 +19527,7 @@ index 735890c1..f0e6e05f 100644
      return fonts;
 diff --git a/src/reading/locale_font_roles.h b/src/reading/locale_font_roles.h
 new file mode 100644
-index 00000000..a11d2227
+index 0000000..a11d222
 --- /dev/null
 +++ b/src/reading/locale_font_roles.h
 @@ -0,0 +1,60 @@
@@ -19592,7 +19592,7 @@ index 00000000..a11d2227
 +}
 +} // namespace kobalt
 diff --git a/src/reading/style_sample.cpp b/src/reading/style_sample.cpp
-index cdc8a89b..70cd0eda 100644
+index cdc8a89..70cd0ed 100644
 --- a/src/reading/style_sample.cpp
 +++ b/src/reading/style_sample.cpp
 @@ -578,8 +578,8 @@ QJsonObject styleSamplePageSettings(const QJsonObject &reading)
@@ -19608,7 +19608,7 @@ index cdc8a89b..70cd0eda 100644
      settings["line_spacing_version"] = 1;
 diff --git a/src/support/debug_language.cpp b/src/support/debug_language.cpp
 new file mode 100644
-index 00000000..eec86231
+index 0000000..eec8623
 --- /dev/null
 +++ b/src/support/debug_language.cpp
 @@ -0,0 +1,94 @@
@@ -19708,7 +19708,7 @@ index 00000000..eec86231
 +} // namespace kobalt
 diff --git a/src/support/debug_language.h b/src/support/debug_language.h
 new file mode 100644
-index 00000000..8a845eef
+index 0000000..8a845ee
 --- /dev/null
 +++ b/src/support/debug_language.h
 @@ -0,0 +1,17 @@
@@ -19730,7 +19730,7 @@ index 00000000..8a845eef
 +                             std::function<void(bool)> finished);
 +} // namespace kobalt
 diff --git a/src/support/percentage_text.h b/src/support/percentage_text.h
-index cb68715b..0547fa2a 100644
+index cb68715..0547fa2 100644
 --- a/src/support/percentage_text.h
 +++ b/src/support/percentage_text.h
 @@ -10,12 +10,10 @@ struct PercentParts
@@ -19750,7 +19750,7 @@ index cb68715b..0547fa2a 100644
  // Display format for layouts that give the sign and number different type sizes.
 diff --git a/src/support/string_locale.h b/src/support/string_locale.h
 new file mode 100644
-index 00000000..c62a2943
+index 0000000..c62a294
 --- /dev/null
 +++ b/src/support/string_locale.h
 @@ -0,0 +1,84 @@
@@ -19840,7 +19840,7 @@ index 00000000..c62a2943
 +} // namespace kobalt::strings
 diff --git a/src/support/string_table.h b/src/support/string_table.h
 new file mode 100644
-index 00000000..54112f52
+index 0000000..54112f5
 --- /dev/null
 +++ b/src/support/string_table.h
 @@ -0,0 +1,24 @@
@@ -19869,7 +19869,7 @@ index 00000000..54112f52
 +} // namespace detail
 +} // namespace kobalt::strings
 diff --git a/src/support/strings.h b/src/support/strings.h
-index 9f2c994d..f8c7b30e 100644
+index 9f2c994..f8c7b30 100644
 --- a/src/support/strings.h
 +++ b/src/support/strings.h
 @@ -2,28 +2,26 @@
@@ -19969,7 +19969,7 @@ index 9f2c994d..f8c7b30e 100644
 +}
  } // namespace kobalt::strings
 diff --git a/src/ui/style/fonts.cpp b/src/ui/style/fonts.cpp
-index 0f2ebee1..aed1fca7 100644
+index 0f2ebee..aed1fca 100644
 --- a/src/ui/style/fonts.cpp
 +++ b/src/ui/style/fonts.cpp
 @@ -1,4 +1,5 @@
@@ -20063,7 +20063,7 @@ index 0f2ebee1..aed1fca7 100644
      font.setItalic(italic);
      return font;
 diff --git a/src/ui/style/fonts.h b/src/ui/style/fonts.h
-index 3166cb80..ef6522c6 100644
+index 3166cb8..ef6522c 100644
 --- a/src/ui/style/fonts.h
 +++ b/src/ui/style/fonts.h
 @@ -58,6 +58,8 @@ int opticalCenterShift(const QFont &first, const QFont &last);
@@ -20077,7 +20077,7 @@ index 3166cb80..ef6522c6 100644
  
 diff --git a/src/ui/style/locale_text.h b/src/ui/style/locale_text.h
 new file mode 100644
-index 00000000..efbc77eb
+index 0000000..efbc77e
 --- /dev/null
 +++ b/src/ui/style/locale_text.h
 @@ -0,0 +1,46 @@
@@ -20129,7 +20129,7 @@ index 00000000..efbc77eb
 +} // namespace kobalt::ui
 diff --git a/tests/model/debug_language_ui.cpp b/tests/model/debug_language_ui.cpp
 new file mode 100644
-index 00000000..bc8e3aa4
+index 0000000..bc8e3aa
 --- /dev/null
 +++ b/tests/model/debug_language_ui.cpp
 @@ -0,0 +1,77 @@
@@ -20211,7 +20211,7 @@ index 00000000..bc8e3aa4
 +    std::puts("PASS: language chooser cancellation, reopen and asynchronous save");
 +}
 diff --git a/tests/model/highlight_store.cpp b/tests/model/highlight_store.cpp
-index 22c607ff..309c11ef 100644
+index 22c607f..309c11e 100644
 --- a/tests/model/highlight_store.cpp
 +++ b/tests/model/highlight_store.cpp
 @@ -180,7 +180,7 @@ int main()
@@ -20225,7 +20225,7 @@ index 22c607ff..309c11ef 100644
                      && !largeHtml.contains(">Annotation 001</a>"),
 diff --git a/tests/model/ru_control_ui.cpp b/tests/model/ru_control_ui.cpp
 new file mode 100644
-index 00000000..bc1bf2f6
+index 0000000..bc1bf2f
 --- /dev/null
 +++ b/tests/model/ru_control_ui.cpp
 @@ -0,0 +1,270 @@
@@ -20501,7 +20501,7 @@ index 00000000..bc1bf2f6
 +}
 diff --git a/tests/model/strings_locale.cpp b/tests/model/strings_locale.cpp
 new file mode 100644
-index 00000000..d3686ebd
+index 0000000..d3686eb
 --- /dev/null
 +++ b/tests/model/strings_locale.cpp
 @@ -0,0 +1,344 @@

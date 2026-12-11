@@ -1,5 +1,5 @@
 diff --git a/assets/CMakeLists.txt b/assets/CMakeLists.txt
-index eee2f276..76862bb9 100644
+index eee2f27..76862bb 100644
 --- a/assets/CMakeLists.txt
 +++ b/assets/CMakeLists.txt
 @@ -40,6 +40,10 @@ foreach(group ebook-core ebook-supplemental)
@@ -27,7 +27,7 @@ index eee2f276..76862bb9 100644
  # Data that C++ code embeds goes next to the generated strings, in the
  # platform's binary folder, which every platform adds to its include path.
 diff --git a/platforms/android/CMakeLists.txt b/platforms/android/CMakeLists.txt
-index 90c14ae6..7cd28490 100644
+index 90c14ae..7cd2849 100644
 --- a/platforms/android/CMakeLists.txt
 +++ b/platforms/android/CMakeLists.txt
 @@ -51,6 +51,8 @@ endforeach()
@@ -40,7 +40,7 @@ index 90c14ae6..7cd28490 100644
  
  file(GLOB_RECURSE shared CONFIGURE_DEPENDS "${source}/*.cpp" "${source}/*.h")
 diff --git a/platforms/desktop/CMakeLists.txt b/platforms/desktop/CMakeLists.txt
-index e548a748..13f82516 100644
+index e548a74..13f8251 100644
 --- a/platforms/desktop/CMakeLists.txt
 +++ b/platforms/desktop/CMakeLists.txt
 @@ -108,7 +108,12 @@ add_library(kobalt-core OBJECT ${shared} display.cpp ../standalone/native_image.
@@ -173,7 +173,7 @@ index e548a748..13f82516 100644
      get_property(registered_tests DIRECTORY PROPERTY TESTS)
      foreach(test IN LISTS registered_tests)
 diff --git a/platforms/kobo/CMakeLists.txt b/platforms/kobo/CMakeLists.txt
-index 6f62dcff..cc6f8f78 100644
+index 6f62dcf..b704ae6 100644
 --- a/platforms/kobo/CMakeLists.txt
 +++ b/platforms/kobo/CMakeLists.txt
 @@ -55,6 +55,8 @@ endforeach()
@@ -186,7 +186,7 @@ index 6f62dcff..cc6f8f78 100644
  
  # The source lists, compile options and definitions, which the syntax check
 diff --git a/platforms/kobo/update/CMakeLists.txt b/platforms/kobo/update/CMakeLists.txt
-index 80c1f411..acf62080 100644
+index 80c1f41..acf6208 100644
 --- a/platforms/kobo/update/CMakeLists.txt
 +++ b/platforms/kobo/update/CMakeLists.txt
 @@ -22,6 +22,9 @@ function(kobalt_update_library target)
@@ -212,7 +212,7 @@ index 80c1f411..acf62080 100644
      target_compile_definitions(kobalt-update-fixture PUBLIC KOBALT_OTA_FIXTURE)
      add_executable(kobalt-update-probe "${root}/tests/kobo_update.cpp")
 diff --git a/platforms/kobo/update/download.cpp b/platforms/kobo/update/download.cpp
-index 0a700d41..a7451ac9 100644
+index 0a700d4..a7451ac 100644
 --- a/platforms/kobo/update/download.cpp
 +++ b/platforms/kobo/update/download.cpp
 @@ -13,7 +13,11 @@
@@ -267,7 +267,7 @@ index 0a700d41..a7451ac9 100644
      if (verified.tag.isEmpty()) {
          error = QStringLiteral("No verified update selected");
 diff --git a/platforms/kobo/update/transaction.cpp b/platforms/kobo/update/transaction.cpp
-index be512004..6126f07b 100644
+index be51200..6126f07 100644
 --- a/platforms/kobo/update/transaction.cpp
 +++ b/platforms/kobo/update/transaction.cpp
 @@ -485,6 +485,12 @@ Result transact(const QString &root, Operation operation, const QString &confirm
@@ -284,7 +284,7 @@ index be512004..6126f07b 100644
      Transaction tx(base, progress);
      if (kind(base) != Kind::Directory || kind(tx.releases) != Kind::Directory)
 diff --git a/platforms/shared-inputs.cmake b/platforms/shared-inputs.cmake
-index 80e81aad..b93244da 100644
+index 80e81aa..b93244d 100644
 --- a/platforms/shared-inputs.cmake
 +++ b/platforms/shared-inputs.cmake
 @@ -61,6 +61,7 @@ set_property(SOURCE "${KOBALT_ROOT}/src/app/reader/window/reader_activity.cpp" A
@@ -296,7 +296,7 @@ index 80e81aad..b93244da 100644
  # reader_hyphenation.h lists the names of the hyphenation patterns that the
  # engine knows. Kobalt ships its own pattern files from assets/hyph.
 diff --git a/platforms/source-info.cmake b/platforms/source-info.cmake
-index 2c144a7a..6def3840 100644
+index 2c144a7..6def384 100644
 --- a/platforms/source-info.cmake
 +++ b/platforms/source-info.cmake
 @@ -47,16 +47,19 @@ endfunction()
@@ -321,7 +321,7 @@ index 2c144a7a..6def3840 100644
          BYPRODUCTS "${header}"
          VERBATIM)
 diff --git a/platforms/strings-test.cmake b/platforms/strings-test.cmake
-index 5b7ea155..26b96c4b 100644
+index 5b7ea15..26b96c4 100644
 --- a/platforms/strings-test.cmake
 +++ b/platforms/strings-test.cmake
 @@ -21,7 +21,7 @@ file(WRITE "${scratch}/used.cpp" [=[strings::get(
@@ -334,7 +334,7 @@ index 5b7ea155..26b96c4b 100644
      {"z.key", "Quotes: \"yes\"; path: C:\\books\nnext\tcolumn\rreturn"},
  ]=])
 diff --git a/platforms/strings.cmake b/platforms/strings.cmake
-index 2306be0e..2e1c0333 100644
+index 2306be0..2e1c033 100644
 --- a/platforms/strings.cmake
 +++ b/platforms/strings.cmake
 @@ -1,5 +1,8 @@
@@ -415,7 +415,7 @@ index 2306be0e..2e1c0333 100644
          file(READ "${output}" previous)
 diff --git a/tests/fork_update_guard.cpp b/tests/fork_update_guard.cpp
 new file mode 100644
-index 00000000..deadb40d
+index 0000000..deadb40
 --- /dev/null
 +++ b/tests/fork_update_guard.cpp
 @@ -0,0 +1,48 @@

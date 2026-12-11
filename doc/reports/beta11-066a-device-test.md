@@ -4,7 +4,7 @@
 **Артефакт:** `Kobalt-ru-beta11-candidate-qt5-UNVERIFIED-880c68b0e6f473fe01eae21a3d401beb90596016` (48 МБ)
 **Overlay:** `Kobalt-ru-beta11-reader-library-qt5-880c68b0...` (7 МБ) — при совместимом Bootstrap
 **Run URL:** https://github.com/Mutaracha/kobalt_ru/actions/runs/48159566538
-**Патч:** `platforms/beta11/patches/066a-fb2-hash-progress.patch` (28-й в серии)
+**Патч:** `066a-fb2-hash-progress` (28-й в серии до консолидации → теперь **064-fb2-hash-progress**, 17-й)
 
 > Артефакт нельзя скачать из sandbox (Azure blob не в разрешённых хостах).
 > Скачайте вручную из GitHub UI или `gh run download 48159566538` на своей стороне.

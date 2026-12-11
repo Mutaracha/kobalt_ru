@@ -1,0 +1,115 @@
+diff --git a/src/publication/publication.cpp b/src/publication/publication.cpp
+index 3b5c595..ea53385 100644
+--- a/src/publication/publication.cpp
++++ b/src/publication/publication.cpp
+@@ -354,6 +354,8 @@ bool Publication::inspect(QIODevice &source, QString *error, OpeningResult *resu
+     directory_.clear();
+     fingerprint_.clear();
+     inspectedIdentity_.clear();
++    inspectedReadMs_ = 0;
++    inspectedHashMs_ = 0;
+     received_ = 0;
+     protected_ = false;
+     zip64_ = false;
+diff --git a/src/publication/publication.h b/src/publication/publication.h
+index 91c1675..641dd04 100644
+--- a/src/publication/publication.h
++++ b/src/publication/publication.h
+@@ -40,6 +40,13 @@ public:
+     // without the fingerprint above.
+     const QVector<qint64> &inspectedIdentity() const { return inspectedIdentity_; }
+ 
++    // Read/hash split of the single-file FB2 full-content hash above, in
++    // milliseconds; zero when the last inspection was not an accepted raw
++    // file. Diagnostics only: which side dominates decides whether a slow
++    // open wants less reading or a faster hash.
++    qint64 inspectedReadMs() const { return inspectedReadMs_; }
++    qint64 inspectedHashMs() const { return inspectedHashMs_; }
++
+     bool append(const QString &name, const QByteArray &data, QString *error);
+     QByteArray finish(QString *error);
+     static constexpr int maxBytes = 64 * 1024 * 1024;
+@@ -59,6 +66,7 @@ private:
+     QSet<QString> skippedFonts_;
+     QByteArray archive_, directory_, fingerprint_;
+     QVector<qint64> inspectedIdentity_;
++    qint64 inspectedReadMs_ = 0, inspectedHashMs_ = 0;
+     int received_ = 0;
+ };
+ } // namespace kobalt
+diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
+index 32ffebc..474225f 100644
+--- a/src/publication/publication_fb2.cpp
++++ b/src/publication/publication_fb2.cpp
+@@ -2,6 +2,7 @@
+ #include "fb2.h"
+ #include "fb2_binary_document.h"
+ #include "support/strings.h"
++#include <QElapsedTimer>
+ #include <QFile>
+ #include <QCryptographicHash>
+ #include <QtEndian>
+@@ -49,12 +50,24 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+             append32(sizePrefix, quint32(length));
+             append32(sizePrefix, quint32(quint64(length) >> 32));
+             hash.addData(sizePrefix);
++            // Time the read and the hash separately: the split tells a slow
++            // open apart without changing the bytes it verifies. Accumulate
++            // nanoseconds per chunk: summing per-chunk restart()
++            // milliseconds would truncate every fast chunk to zero.
++            QElapsedTimer tick;
++            qint64 readNs = 0, hashNs = 0;
+             while (!source.atEnd()) {
++                tick.start();
+                 const auto chunk = source.read(64 * 1024);
++                readNs += tick.nsecsElapsed();
+                 if (chunk.isEmpty())
+                     return fail(strings::key("error.incomplete_publication_directory"));
++                tick.start();
+                 hash.addData(chunk);
++                hashNs += tick.nsecsElapsed();
+             }
++            inspectedReadMs_ = readNs / 1000000;
++            inspectedHashMs_ = hashNs / 1000000;
+             fingerprint_ = hash.result().toHex();
+             const auto after = backing
+                     ? fb2::fileIdentity(*backing, backing->fileName())
+diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
+index 16944a6..4f05b96 100644
+--- a/src/reading/opening_job.cpp
++++ b/src/reading/opening_job.cpp
+@@ -344,6 +344,8 @@ void logOpeningPhases(const OpeningJob &job, const OpeningState &state)
+     const auto &outcome = state.outcome;
+     diagnostic("opening-phases",
+                { { "directory_ms", double(state.directoryMs) },
++                 { "directory_read_ms", double(state.publication.inspectedReadMs()) },
++                 { "directory_hash_ms", double(state.publication.inspectedHashMs()) },
+                  { "hash_ms", double(state.hashMs) },
+                  { "model_load_ms", double(state.modelMs) },
+                  { "retained_book_hit", state.retainedHit },
+diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
+index 2e53de3..025145c 100644
+--- a/tests/model/local_resources.cpp
++++ b/tests/model/local_resources.cpp
+@@ -121,10 +121,21 @@ int main(int argc, char **argv)
+         xml.replace(xml.indexOf(char(0xdf)), 1, QByteArray(1, char(0xde)));
+         require(book.inspect(xml, &error) && book.fingerprint() != fingerprint,
+                 "Same-length FB2 edits must invalidate the fingerprint");
++        // The split is milliseconds with nanosecond accumulation, so a
++        // multi-megabyte hash must land above zero in at least one side. A
++        // host that reads and hashes 4MiB in under a millisecond does not
++        // exist, which keeps this deterministic without any timing threshold.
++        QByteArray slow = xml;
++        slow.append(QByteArray(4 * 1024 * 1024, ' '));
++        require(book.inspect(slow, &error), qPrintable(error));
++        require(book.inspectedReadMs() + book.inspectedHashMs() > 0,
++                "FB2 inspection must split its read and hash time in milliseconds");
+         require(!book.inspect(QByteArray("<rss>not a FictionBook document</rss>"), &error)
+                         && book.format() == Publication::PublicationFormat::Epub
+                         && book.names().isEmpty() && book.fingerprint().isEmpty(),
+                 "Failed reinspection retained previous FB2 state");
++        require(book.inspectedReadMs() == 0 && book.inspectedHashMs() == 0,
++                "Failed inspection must clear its read/hash split");
+     }
+     QTemporaryDir directory;
+     require(directory.isValid(), "temporary directory");

@@ -6,15 +6,25 @@
 
 ## Текущий checkpoint
 
-**Серия beta11 готова: 34 патча (010→072), CI PASS, device-приёмка PASS.**
+**Серия beta11 готова: 19 патчей (010→066), CI PASS, device-приёмка PASS.**
 [Статус серии](doc/reports/beta11-series-status.md).
 
 beta11 upstream `9f74370fb41571bc3a338cf979699077067d9c0d`, patch-only repository;
-профили beta10/beta11 закреплены в upstream.lock.json. Серия очищена от legacy
-кода миграций (commit `ee91b82c`): fingerprint record сброшен на `KFB2FP01`/"v1",
-удалён v2 magic, `removeLegacySiblingCaches` и legacy sha256 path.
-Все 34 патча применяются чисто от upstream base. Последующее обновление
-документов — не новая сборка.
+профили beta10/beta11 закреплены в upstream.lock.json. Серия консолидирована из 34
+промежуточных патчей в 19 финальных (010→066) для поддерживаемости; код идентичен.
+Серия очищена от legacy кода миграций (commit `ee91b82c`): fingerprint record
+сброшен на `KFB2FP01`/"v1", удалён v2 magic, `removeLegacySiblingCaches` и
+legacy sha256 path. Все 19 патчей применяются чисто от upstream base.
+Последующее обновление документов — не новая сборка.
+
+### Консолидация серии
+
+Эволюционные патчи FB2-цепочки объединены (34→19): 057+058→057,
+059+059a+059b→058, 059d+059e→059, 059f+059g+059h+059i→060,
+059c+061+062→061, 063+064+065→063, 066a→064, 067+068+069+070→065,
+071+072→066. Патчи 010–056 без изменений. Исторические ID (057–072) ниже —
+журнал разработки; текущие имена патчей в [`series.json`](platforms/beta11/series.json)
+и [`beta11-series-status.md`](doc/reports/beta11-series-status.md).
 
 ## Закрыто в текущем цикле
 

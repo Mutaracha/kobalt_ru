@@ -4,7 +4,7 @@
 **Артефакт:** `Kobalt-ru-beta11-candidate-qt5-UNVERIFIED-958f3540...` (48 МБ)
 **Overlay:** `Kobalt-ru-beta11-reader-library-qt5-958f3540...` (7 МБ)
 **Run URL:** https://github.com/Mutaracha/kobalt_ru/actions/runs/48372424414
-**Патч:** `068-full-document-reset-diagnostics.patch` (30-й в серии)
+**Патч:** `068-full-document-reset-diagnostics` (30-й в серии до консолидации → теперь в **065-fb2-defect-fixes**, 18-й)
 
 > Скачайте вручную (Azure blob не доступен из sandbox).
 

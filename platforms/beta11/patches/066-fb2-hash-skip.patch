@@ -187,18 +187,23 @@ index 73fe546..56fd38e 100644
                                         },
                                         [access](const QVector<qint64> &inspected) {
 diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
-index 63fb40d..cf586d3 100644
+index c91b095..cf586d3 100644
 --- a/src/publication/publication_fb2.cpp
 +++ b/src/publication/publication_fb2.cpp
-@@ -1,6 +1,7 @@
+@@ -1,9 +1,12 @@
  #include "publication.h"
  #include "fb2.h"
  #include "fb2_binary_document.h"
 +#include "resource_cache.h"
  #include "support/strings.h"
- #include "support/diagnostics.h"
++#include "support/diagnostics.h"
  #include <QElapsedTimer>
-@@ -26,6 +27,10 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+ #include <QFile>
++#include <QFileInfo>
+ #include <QCryptographicHash>
+ #include <QtEndian>
+ 
+@@ -24,6 +27,10 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
          const auto value = qToLittleEndian(n);
          out.append(reinterpret_cast<const char *>(&value), 4);
      };
@@ -209,7 +214,29 @@ index 63fb40d..cf586d3 100644
      // Recognize single-file FB2 before the ZIP end-of-directory scan. A raw
      // XML stream has no ZIP record, so the EPUB checks below must not run first.
      if (length >= 32 && length <= maxFileFb2Bytes) {
-@@ -125,54 +130,55 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+@@ -68,6 +75,21 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+                 fingerprintDriftMt_ = gate.driftMt;
+                 fingerprintDriftCt_ = gate.driftCt;
+                 fingerprintRecord_ = gate.record;
++                // B3 diagnostics: when the gate misses, log why — whether the
++                // fingerprint file exists, the live stable identity, and the
++                // record kind. One device run after suspend shows whether the
++                // file vanished or the identity drifted.
++                if (gate.record != "v1" || !gate.compared)
++                    diagnostic("fingerprint-gate-detail",
++                               { { "record", gate.record },
++                                 { "compared", gate.compared },
++                                 { "file_exists", QFileInfo::exists(fingerprintCachePath) },
++                                 { "size", stable.size() > 0 ? stable.at(0) : -1 },
++                                 { "mtime", stable.size() > 1 ? stable.at(1) : -1 },
++                                 { "ctime", stable.size() > 3 ? stable.at(3) : -1 },
++                                 { "drift_mt", gate.driftMt },
++                                 { "drift_ct", gate.driftCt },
++                                 { "reused", gate.record == "v1" && cached.size() == 64 } });
+                 if (cached.size() == 64) {
+                     format_ = PublicationFormat::Fb2;
+                     protected_ = false;
+@@ -108,54 +130,55 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
                      return Fb2Inspection::Accepted;
                  }
              }

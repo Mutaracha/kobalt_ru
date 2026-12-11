@@ -4,7 +4,7 @@
 **Артефакт:** `Kobalt-ru-beta11-candidate-qt5-UNVERIFIED-35323c99...` (device пакет)
 **Overlay:** `Kobalt-ru-beta11-reader-library-qt5-35323c99...`
 **Run URL:** https://github.com/Mutaracha/kobalt_ru/actions/runs/48571779888
-**Патч:** `072-sha-path-binary-index-fingerprint.patch` (34-й в серии, 010→072)
+**Патч:** `072-sha-path-binary-index-fingerprint` (34-й в серии до консолидации → теперь **066-fb2-hash-skip**, 19-й)
 
 > Скачайте артефакт `Kobalt-ru-beta11-candidate-qt5-UNVERIFIED-35323c99` и overlay
 > `Kobalt-ru-beta11-reader-library-qt5-35323c99` со страницы CI run. Azure blob

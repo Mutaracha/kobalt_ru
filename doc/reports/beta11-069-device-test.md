@@ -4,7 +4,7 @@
 **Артефакт:** `Kobalt-ru-beta11-candidate-qt5-UNVERIFIED-b872f7a5...` (48 МБ)
 **Overlay:** `Kobalt-ru-beta11-reader-library-qt5-b872f7a5...` (7 МБ)
 **Run URL:** https://github.com/Mutaracha/kobalt_ru/actions/runs/48383415257
-**Патч:** `069-preserve-full-rebind.patch` (31-й в серии)
+**Патч:** `069-preserve-full-rebind` (31-й в серии до консолидации → теперь в **065-fb2-defect-fixes**, 18-й)
 
 > Скачайте вручную (Azure blob не доступен из sandbox).
 
