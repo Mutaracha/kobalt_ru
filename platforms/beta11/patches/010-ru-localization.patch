@@ -19778,7 +19778,7 @@ index 0000000..c62a294
 +
 +inline std::atomic_int &localeStore()
 +{
-+    static std::atomic_int value(int(Locale::English));
++    static std::atomic_int value{int(Locale::English)};
 +    return value;
 +}
 +

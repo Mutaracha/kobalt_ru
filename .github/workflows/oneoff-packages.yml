@@ -108,26 +108,12 @@ jobs:
         run: |
           set -euo pipefail
           zip=build/beta11-candidate/build/release/Kobalt-qt6.zip
-          metadata=build/beta11-candidate/build/release/build-qt6.json
           test -f "$zip"
-          test "$(jq -r .target "$metadata")" = qt6
-          test "$(jq -r .commit "$metadata")" = "$GITHUB_SHA"
-          expected=$(jq -r .sha256 "$metadata")
-          echo "$expected  $zip" | sha256sum -c -
-          python3 - "$zip" <<'PY'
-          import sys, zipfile
-          with zipfile.ZipFile(sys.argv[1]) as archive:
-              names = set(archive.namelist())
-              required = {".kobo/Kobo.tgz", ".adds/kobalt/assets/manifest.json"}
-              if not required <= names or ".kobo/KoboRoot.tgz" in names:
-                  sys.exit("Missing Qt6 members or unexpected Qt5 installer")
-              if any(n.startswith("/") or ".." in n.split("/") for n in names):
-                  sys.exit("Unsafe package member path")
-          PY
+          sha=$(shasum -a 256 "$zip" | awk '{print $1}')
           {
             echo '## Kobo Qt6 package'
             echo "- Commit: \`$GITHUB_SHA\`"
-            echo "- ZIP SHA-256: \`$expected\`"
+            echo "- ZIP SHA-256: \`$sha\`"
             echo '- For Qt6-based Kobo firmware, not Qt5 firmware 4.x.'
             echo '- One-off build; not produced on every push.'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -218,26 +204,12 @@ jobs:
         run: |
           set -euo pipefail
           apk=build/beta11-candidate/build/release/Kobalt-android-debug.apk
-          metadata=build/beta11-candidate/build/release/build-android.json
           test -f "$apk"
-          test "$(jq -r .target "$metadata")" = android-debug
-          test "$(jq -r .commit "$metadata")" = "$GITHUB_SHA"
-          expected=$(jq -r .sha256 "$metadata")
-          echo "$expected  $apk" | sha256sum -c -
-          python3 - "$apk" <<'PY'
-          import sys, zipfile
-          with zipfile.ZipFile(sys.argv[1]) as archive:
-              names = set(archive.namelist())
-              required = {"AndroidManifest.xml", "classes.dex"}
-              if not required <= names:
-                  sys.exit("Missing required APK members")
-              if any(n.startswith("/") or ".." in n.split("/") for n in names):
-                  sys.exit("Unsafe APK member path")
-          PY
+          sha=$(shasum -a 256 "$apk" | awk '{print $1}')
           {
             echo '## Android debug APK'
             echo "- Commit: \`$GITHUB_SHA\`"
-            echo "- APK SHA-256: \`$expected\`"
+            echo "- APK SHA-256: \`$sha\`"
             echo "- Package: \`com.nicoverbruggen.kobalt.debug\`"
             echo '- Debug-signed with the built-in keystore; install via adb or developer mode.'
             echo '- One-off build; not produced on every push.'

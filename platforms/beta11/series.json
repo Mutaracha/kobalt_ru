@@ -10,7 +10,7 @@
       "status": "prepared",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required",
       "path": "platforms/beta11/patches/010-ru-localization.patch",
-      "sha256": "2350ca3036576400c10c1cc008b95386d8acf73160fef2fb7f46148fe4e028c4"
+      "sha256": "44264f5788e9fcdf9ae3cb58441bb900ac9958f1acd03da3462b9edf7ac6efdf"
     },
     {
       "id": "020-fb2-engine-core",
