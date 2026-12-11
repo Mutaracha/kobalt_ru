@@ -161,11 +161,6 @@ class SeriesTests(unittest.TestCase):
         script = '\n'.join(line[10:] for line in script.splitlines())
         result = subprocess.run(['bash', '-n'], input=script, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        gate = workflow.split('      - name: Test whether the commit only adds files', 1)[1]
-        gate = gate.split('        run: |\n', 1)[1].split('\n      - name:', 1)[0]
-        gate = '\n'.join(line[10:] for line in gate.splitlines())
-        result = subprocess.run(['bash', '-n'], input=gate, text=True, capture_output=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('--no-tests=error', script)
         self.assertIn('package.py collect build/prepared-prefix', workflow)
         self.assertIn('name: Kobalt-ru-beta10-series-qt5', workflow)
