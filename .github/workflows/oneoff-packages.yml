@@ -46,6 +46,8 @@ jobs:
           python3 scripts/prepare_source.py --offline --output build/beta11-candidate
       - name: Install host build tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake
+      - name: Pull Qt6 SDK image
+        run: docker pull "$(sh build/beta11-candidate/platforms/sdk-image.sh qt6)"
       - name: Restore content-addressed build dependencies
         id: dependencies
         uses: actions/cache/restore@v5
@@ -156,6 +158,8 @@ jobs:
           python3 scripts/prepare_source.py --offline --output build/beta11-candidate
       - name: Install host build tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake
+      - name: Pull Android SDK image
+        run: docker pull "$(sh build/beta11-candidate/platforms/sdk-image.sh android)"
       - name: Restore content-addressed build dependencies
         id: dependencies
         uses: actions/cache/restore@v5
