@@ -1,3 +1,191 @@
+diff --git a/assets/en.strings b/assets/en.strings
+index fd054c5..ce6c9db 100644
+--- a/assets/en.strings
++++ b/assets/en.strings
+@@ -2209,6 +2209,7 @@
+ "search_panel.matches_in_scope" = "%1 in %2";
+ "search_panel.matches_so_far_in_scope" = "%1 so far in %2";
+ "search_panel.search_complete" = "Search complete";
++"search_panel.search_in_progress" = "Search in progress, please wait for the result";
+ "search_panel.search_stopped" = "Search stopped";
+ /* These pages contain search results, not EPUB pages. */
+ "search_panel.result_pages" = "Page %1 of %2";
+diff --git a/assets/ru.strings b/assets/ru.strings
+index 3eba186..7bf3789 100644
+--- a/assets/ru.strings
++++ b/assets/ru.strings
+@@ -1242,6 +1242,7 @@
+ "search_panel.search" = "Найти";
+ "search_panel.search_complete" = "Поиск завершён";
+ "search_panel.search_hint" = "Поиск не учитывает регистр. Нажмите «Найти» на клавиатуре, чтобы начать.";
++"search_panel.search_in_progress" = "Идёт поиск, дождитесь результата";
+ "search_panel.search_stopped" = "Поиск остановлен";
+ "search_panel.search_this_book" = "Искать в этой книге";
+ "search_panel.searching" = "Поиск…";
+diff --git a/platforms/kobo/nickel-qt5/reader_controller.cpp b/platforms/kobo/nickel-qt5/reader_controller.cpp
+index 759c4d6..ab3fa8b 100644
+--- a/platforms/kobo/nickel-qt5/reader_controller.cpp
++++ b/platforms/kobo/nickel-qt5/reader_controller.cpp
+@@ -470,6 +470,9 @@ public:
+         kobalt::diagnostic("ready",
+                            kobalt::qt::object({ { "startup_ms", double(elapsed.elapsed()) },
+                                                 { "opener", fromOpener } }));
++        kobalt::diagnostic("interception-ready",
++                           kobalt::qt::object({ { "startup_ms", double(elapsed.elapsed()) },
++                                                { "opener", fromOpener } }));
+         candidate->finishStartup();
+         // Nickel has finished its startup. Get the book shown last ready, so
+         // tapping it opens at once.
+diff --git a/src/app/reader/panels/search_panel.cpp b/src/app/reader/panels/search_panel.cpp
+index 601e3cc..4e54f59 100644
+--- a/src/app/reader/panels/search_panel.cpp
++++ b/src/app/reader/panels/search_panel.cpp
+@@ -552,10 +552,14 @@ void SearchPanel::redraw()
+     const auto matches =
+             strings::get(shownCount == 1 ? "search_panel.match" : "search_panel.matches")
+                     .arg(strings::count(shownCount));
+-    scopeStatus->setText(searched ? strings::get(complete ? "search_panel.matches_in_scope"
+-                                                          : "search_panel.matches_so_far_in_scope")
+-                                            .arg(matches, scopeLabel())
+-                                  : strings::get("search_panel.now_searching").arg(scopeLabel()));
++    scopeStatus->setText(searched
++            ? (complete
++                    ? strings::get("search_panel.matches_in_scope").arg(matches, scopeLabel())
++                    : (shownCount == 0
++                            ? strings::get("search_panel.search_in_progress")
++                            : strings::get("search_panel.matches_so_far_in_scope")
++                                      .arg(matches, scopeLabel())))
++            : strings::get("search_panel.now_searching").arg(scopeLabel()));
+     scopeStatus->setAccessibleDescription(status->text());
+     scopeStatus->setGeometry(chrome::inset, chrome::actionHeight, textWidth, chrome::statusHeight);
+     const int listTop = scopeBottom + (returning ? metrics::list::twoLines : 0);
+diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
+index 252d9d7..c39e4de 100644
+--- a/src/engine/blaze/adapter/engine_document.cpp
++++ b/src/engine/blaze/adapter/engine_document.cpp
+@@ -716,10 +716,16 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+     properties->setString(PROP_FALLBACK_FONT_FACES, lString8(fallbackFontFaces));
+     // A saved position is an XPointer, whose form depends on the DOM version.
+     // Keep the version that wrote it, so that it still resolves after an engine
+-    // update. States without the field were written at 20260812.
+-    domVersion_ = saved.value("position").toString().isEmpty()
+-            ? gDOMVersionCurrent
+-            : saved.value("dom_version").toInt(20260812);
++    // update. States without the field were written at 20260812. The background
++    // full-document build strips position but carries dom_version from the main
++    // document's state(): use that too, so the build matches the main document's
++    // DOM version instead of re-deriving current (B5: main/build split-brain
++    // after a future DOM_VERSION_CURRENT bump).
++    domVersion_ = saved.contains("dom_version")
++            ? saved.value("dom_version").toInt(gDOMVersionCurrent)
++            : (saved.value("position").toString().isEmpty()
++               ? gDOMVersionCurrent
++               : 20260812);
+     if (domVersion_ <= 0 || domVersion_ > gDOMVersionCurrent)
+         domVersion_ = gDOMVersionCurrent;
+     properties->setInt(PROP_REQUESTED_DOM_VERSION, domVersion_);
+@@ -1133,7 +1139,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+     const bool bionicChanged = bionic != bionic_;
+     // Outline thickness changes pixels only. Keep the formatted page and its anchors.
+     const bool thicknessChanged = weight != weight_;
+-    const bool styled = comicsChanged || normalizeTextColors != comicsChanged || normalizeTextColors_
++    const bool styled = comicsChanged || normalizeTextColors != normalizeTextColors_
+             || normalizeLightWeights != normalizeLightWeights_
+             || inpageFootnotes != inpageFootnotes_ || beautifierInitials != beautifierInitials_
+             || beautifierSpacing != beautifierSpacing_ || beautifierIndent != beautifierIndent_
+diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
+index decb9ab..8c1579f 100644
+--- a/src/engine/blaze/adapter/reader_source.cpp
++++ b/src/engine/blaze/adapter/reader_source.cpp
+@@ -626,7 +626,17 @@ bool EngineDocument::rebindResources(const std::shared_ptr<ResourceCache> &resou
+ {
+     // A spine item that was opened ahead holds the source too. It reads
+     // through the old access, so it goes, with every other side document.
++    // The whole-book background document (full_) was built for this book and
++    // does not hold the resource access being rebound; preserve it so a
++    // retained reopen does not lose a ready full_ and force a «Расчёт…»
++    // rebuild. Side documents (ahead_, kept_, building_) still go.
++    auto preservedFull = std::move(full_);
++    auto preservedKey = std::move(fullKey_);
++    auto preservedSize = fullSize_;
+     dropSideDocuments();
++    full_ = std::move(preservedFull);
++    fullKey_ = std::move(preservedKey);
++    fullSize_ = preservedSize;
+     // A separated document owns a descriptor and source-generation resolver.
+     // Reopen it through fresh access rather than retaining a revoked endpoint.
+     if (source_ && source_->fb2Binary) return false;
+@@ -2010,8 +2020,17 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+     if (slicePages_ <= 0 || (!fb2StartupSlice_ && windowFirst_ < 0) || !source_ || source_->parent || !engine_)
+         return FullDocument::None;
+     const auto key = fullDocumentKey(settingsState());
+-    if (full_ && (key != fullKey_ || size_ != fullSize_))
++    if (full_ && (key != fullKey_ || size_ != fullSize_)) {
++        diagnostic("full-document-reset",
++                   { { "key_match", key == fullKey_ },
++                     { "size_match", size_ == fullSize_ },
++                     { "full_key", fullKey_ },
++                     { "live_key", key },
++                     { "full_size", QString("%1x%2").arg(fullSize_.width()).arg(fullSize_.height()) },
++                     { "live_size", QString("%1x%2").arg(size_.width()).arg(size_.height()) },
++                     { "fb2_startup_slice", fb2StartupSlice_ } });
+         full_.reset();
++    }
+     if (full_)
+         return FullDocument::Ready;
+     if (key == fullFailed_ || (cachedOnly && key == fullUncached_))
+@@ -2171,7 +2190,9 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+         diagnostic("full-document-ready",
+                    { { "pages", next->pages() },
+                      { "from_cache", next->openedFromCache() },
+-                     { "parks", parks } },
++                     { "parks", parks },
++                     { "key", key },
++                     { "size", QString("%1x%2").arg(size_.width()).arg(size_.height()) } },
+                    false);
+     if (externalChapters_)
+         next->setChapters(contents_, graph_);
+diff --git a/src/engine/blaze/adapter/reader_text.cpp b/src/engine/blaze/adapter/reader_text.cpp
+index cfa4ce9..8e02a4a 100644
+--- a/src/engine/blaze/adapter/reader_text.cpp
++++ b/src/engine/blaze/adapter/reader_text.cpp
+@@ -2413,7 +2413,7 @@ SearchBatch EngineDocument::searchText(const QString &query, SearchCursor cursor
+         result.done = !current || current();
+         return result;
+     }
+-    if (cursor.prepareWholeBook && windowFirst_ >= 0) {
++    if (cursor.prepareWholeBook && (windowFirst_ >= 0 || fb2StartupSlice_)) {
+         const auto ready = prepareFullDocument(current);
+         if (ready == FullDocument::Stopped)
+             return result;
+@@ -2423,7 +2423,14 @@ SearchBatch EngineDocument::searchText(const QString &query, SearchCursor cursor
+             result.done = true;
+             return result;
+         }
+-        cursor.prepareWholeBook = false;
++        // The whole book is not ready and cannot build right now. Block
++        // results instead of falling back to the prefix/window layout,
++        // whose page map covers only the loaded slice: the panel keeps
++        // showing the search-in-progress status and retries, and each
++        // retry steps the background build forward until the full document
++        // is ready and real pages are available. When prepareWholeBook is
++        // unset (direct/test calls), the slice search below still runs.
++        return result;
+     }
+     if (windowFirst_ < 0 || slicePages_ <= 0) {
+         if (setSearchBounds(bounds))
+@@ -2564,6 +2571,11 @@ QVector<SearchHit> EngineDocument::searchDetails(QVector<SearchHit> hits, Search
+         return {};
+     if (fullDocumentReady() && full_->setSearchBounds(bounds))
+         return full_->searchDetailsLoaded(std::move(hits), scope);
++    // In pre-full FB2 startup-slice mode, the slice page map covers only the
++    // loaded prefix, so estimatedBookPage/getBookmarkPage would map hits to
++    // wrong pages. Block details until the full document is ready.
++    if (fb2StartupSlice_ && !fullDocumentReady())
++        return {};
+     if (windowFirst_ < 0 || slicePages_ <= 0)
+         return setSearchBounds(bounds) ? searchDetailsLoaded(std::move(hits), scope)
+                                        : QVector<SearchHit>();
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
 index f44f79c..171861f 100644
 --- a/src/publication/fb2_binary_document.cpp
@@ -186,11 +374,70 @@ index 73fe546..56fd38e 100644
                                             return true;
                                         },
                                         [access](const QVector<qint64> &inspected) {
+diff --git a/src/publication/publication.cpp b/src/publication/publication.cpp
+index 7f219b1..ba17a8b 100644
+--- a/src/publication/publication.cpp
++++ b/src/publication/publication.cpp
+@@ -344,7 +344,8 @@ bool Publication::inspect(const QByteArray &source, QString *error, OpeningResul
+ }
+ 
+ bool Publication::inspect(QIODevice &source, QString *error, OpeningResult *result,
+-                           const QString &fingerprintCachePath)
++                           const QString &fingerprintCachePath,
++                           std::function<void(int)> progress)
+ {
+     if (result)
+         *result = {};
+@@ -371,7 +372,7 @@ bool Publication::inspect(QIODevice &source, QString *error, OpeningResult *resu
+     if (source.isSequential() || length < 22)
+         return inspectionFailure(error, result, OpeningFailureKind::Unsupported,
+                                  strings::key("error.unsupported_publication_size"));
+-    const auto singleFile = inspectFb2(source, length, error, result, fingerprintCachePath);
++    const auto singleFile = inspectFb2(source, length, error, result, fingerprintCachePath, progress);
+     if (singleFile != Fb2Inspection::NotMatched)
+         return singleFile == Fb2Inspection::Accepted;
+     zip::Directory contents;
+diff --git a/src/publication/publication.h b/src/publication/publication.h
+index 8ad2abc..9e6bc52 100644
+--- a/src/publication/publication.h
++++ b/src/publication/publication.h
+@@ -6,6 +6,7 @@
+ #include <QIODevice>
+ #include <QMap>
+ #include <QSet>
++#include <functional>
+ 
+ namespace kobalt {
+ // Lists archive members and checks decoded obfuscated fonts with FreeType.
+@@ -24,8 +25,12 @@ public:
+     // hashing again. Empty (buffers, archives, unknown callers) keeps the
+     // full verification, as does any unreadable, corrupt or mismatched
+     // record; fingerprintReused() reports which path the last inspection took.
++    // `progress` reports the full-content hash percentage (0-100) so the UI
++    // can show progress during the ~11s cold hash of a large FB2 instead of
++    // a frozen bar. Empty for warm gate hits and short inspections.
+     bool inspect(QIODevice &source, QString *error, OpeningResult *result = nullptr,
+-                 const QString &fingerprintCachePath = {});
++                 const QString &fingerprintCachePath = {},
++                 std::function<void(int)> progress = {});
+ 
+     const QMap<QString, qint64> &sizes() const { return sizes_; }
+ 
+@@ -80,7 +85,8 @@ public:
+ private:
+     enum class Fb2Inspection { NotMatched, Accepted, Failed };
+     Fb2Inspection inspectFb2(QIODevice &source, qint64 length, QString *error, OpeningResult *result,
+-                             const QString &fingerprintCachePath);
++                             const QString &fingerprintCachePath,
++                             std::function<void(int)> progress = {});
+     PublicationFormat format_ = PublicationFormat::Epub;
+     bool protected_ = false, zip64_ = false;
+     QStringList names_;
 diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
-index c91b095..cf586d3 100644
+index 2192243..cf586d3 100644
 --- a/src/publication/publication_fb2.cpp
 +++ b/src/publication/publication_fb2.cpp
-@@ -1,9 +1,12 @@
+@@ -1,16 +1,20 @@
  #include "publication.h"
  #include "fb2.h"
  #include "fb2_binary_document.h"
@@ -203,7 +450,16 @@ index c91b095..cf586d3 100644
  #include <QCryptographicHash>
  #include <QtEndian>
  
-@@ -24,6 +27,10 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+ namespace kobalt {
+ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 length, QString *error,
+                                                    OpeningResult *result,
+-                                                   const QString &fingerprintCachePath)
++                                                   const QString &fingerprintCachePath,
++                                                   std::function<void(int)> progress)
+ {
+     const auto fail = [error, result](const char *reason) {
+         if (result)
+@@ -23,6 +27,10 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
          const auto value = qToLittleEndian(n);
          out.append(reinterpret_cast<const char *>(&value), 4);
      };
@@ -214,7 +470,7 @@ index c91b095..cf586d3 100644
      // Recognize single-file FB2 before the ZIP end-of-directory scan. A raw
      // XML stream has no ZIP record, so the EPUB checks below must not run first.
      if (length >= 32 && length <= maxFileFb2Bytes) {
-@@ -68,6 +75,21 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+@@ -67,6 +75,21 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
                  fingerprintDriftMt_ = gate.driftMt;
                  fingerprintDriftCt_ = gate.driftCt;
                  fingerprintRecord_ = gate.record;
@@ -236,7 +492,7 @@ index c91b095..cf586d3 100644
                  if (cached.size() == 64) {
                      format_ = PublicationFormat::Fb2;
                      protected_ = false;
-@@ -108,54 +130,55 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+@@ -107,46 +130,55 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
                      return Fb2Inspection::Accepted;
                  }
              }
@@ -251,7 +507,6 @@ index c91b095..cf586d3 100644
 -            // milliseconds would truncate every fast chunk to zero.
 -            QElapsedTimer tick;
 -            qint64 readNs = 0, hashNs = 0;
--            int previousPercent = -1;
 -            while (!source.atEnd()) {
 -                tick.start();
 -                const auto chunk = source.read(64 * 1024);
@@ -261,12 +516,6 @@ index c91b095..cf586d3 100644
 -                tick.start();
 -                hash.addData(chunk);
 -                hashNs += tick.nsecsElapsed();
--                if (progress) {
--                    const int percent = int(source.pos() * 100 / length);
--                    if (percent != previousPercent) {
--                        progress(percent);
--                        previousPercent = percent;
--                    }
 +            // 066b: on a cold fingerprint-cache miss, skip the inspection hash
 +            // when the source is a backing file AND a fingerprint cache path
 +            // was supplied — the binary layer (BinaryIndex::build) produces the
@@ -303,7 +552,7 @@ index c91b095..cf586d3 100644
 +                    tick.start();
 +                    hash.addData(chunk);
 +                    hashNs += tick.nsecsElapsed();
-                 }
++                }
 +                inspectedReadMs_ = readNs / 1000000;
 +                inspectedHashMs_ = hashNs / 1000000;
 +                fingerprint_ = hash.result().toHex();
@@ -335,7 +584,7 @@ index c91b095..cf586d3 100644
                              qMin(length, qint64(fb2::fingerprintSampleBytes));
                      const auto position = source.pos();
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
-index fab2c35..f67b4fe 100644
+index fac429f..f67b4fe 100644
 --- a/src/reading/opening_job.cpp
 +++ b/src/reading/opening_job.cpp
 @@ -124,9 +124,40 @@ void bindResources(OpeningJob &job, OpeningState &state)
@@ -382,7 +631,17 @@ index fab2c35..f67b4fe 100644
      const auto userStyleSheet = readUserStyleSheet(job.userStyleSheetPath);
      // A deferred image failure or changed user CSS requires a fresh
      // layout, even when the publication and appearance are unchanged.
-@@ -190,35 +221,13 @@ void inspectSource(OpeningJob &job, OpeningState &state)
+@@ -180,7 +211,8 @@ void inspectSource(OpeningJob &job, OpeningState &state)
+                                               strings::key("error.cannot_read_the_publication"));
+     else if (!state.publication.inspect(
+                      file, nullptr, &state.outcome,
+-                     fb2::fingerprintCacheSlot(job.documentCachePath, job.path))) {
++                     fb2::fingerprintCacheSlot(job.documentCachePath, job.path),
++                     [&job](int percent) { job.report(OpeningStage::Content, percent); })) {
+         /* The inspector supplies the typed failure. */
+     } else if (!file.seek(0))
+         state.outcome = OpeningResult::failed(OpeningFailureKind::Io,
+@@ -189,35 +221,13 @@ void inspectSource(OpeningJob &job, OpeningState &state)
          state.directoryMs = state.timer.elapsed();
          state.digest = state.publication.fingerprint();
          state.syncDigest = kosync::documentDigest(file);
@@ -425,7 +684,7 @@ index fab2c35..f67b4fe 100644
          }
          job.report(OpeningStage::Content, 100);
          state.hashMs = state.timer.elapsed() - state.directoryMs;
-@@ -387,14 +396,27 @@ OpeningOutput runOpening(OpeningJob &job)
+@@ -386,14 +396,27 @@ OpeningOutput runOpening(OpeningJob &job)
      diagnostic("open-start");
      inspectSource(job, state);
      if (outcome.ready()) {
@@ -476,7 +735,7 @@ index d934c87..00fd550 100644
                  && index.error() == Index::Error::Cancelled, "pre-index cancellation");
      int checks = 0;
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
-index 470b39a..8ff4b15 100644
+index a908f43..8ff4b15 100644
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
 @@ -739,6 +739,9 @@ void separatedGenerationAndCache()
@@ -502,6 +761,30 @@ index 470b39a..8ff4b15 100644
          if (previous.isNull()) qunsetenv("KOBALT_FB2_BINARY");
          else qputenv("KOBALT_FB2_BINARY", previous);
      }
+@@ -1177,6 +1182,23 @@ void strictNotesCorpus()
+                 "Current chapter search escaped its native FB2 section");
+         require(prefix.partOfBook() && prefix.position() == origin && !prefix.fullDocumentStarted(),
+                 "Source search moved or eagerly promoted FB2 prefix");
++        // With prepareWholeBook set (the hybrid production path), a pre-full
++        // book search must NOT fall back to the prefix layout: it blocks,
++        // returning an empty batch that is not done, so the panel keeps the
++        // search-in-progress status and retries while the build advances.
++        {
++            SearchCursor wholeBook;
++            wholeBook.prepareWholeBook = true;
++            // A cancelling current mirrors the live pre-full state where the
++            // background build has not finished: prepareFullDocument returns
++            // Stopped, so the search must block (empty, not done) instead of
++            // leaking prefix-layout hits.
++            const auto blocked = prefix.searchText("Chaptermarker12", wholeBook, 2,
++                                                   SearchScope::Book, origin, true,
++                                                   [] { return false; });
++            require(blocked.hits.isEmpty() && !blocked.done,
++                    "Pre-full whole-book search leaked prefix-layout hits instead of blocking");
++        }
+         std::puts("AUDIT PASS: native source chapter selection and bounded search before full");
+     }
+     strictNotePagination(bytes, "synthetic-12-chapters", true);
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
 index 4d636ba..54b20a7 100644
 --- a/tests/model/local_resources.cpp

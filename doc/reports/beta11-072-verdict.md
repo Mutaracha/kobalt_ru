@@ -104,7 +104,7 @@ fingerprint, произведённый `BinaryIndex::build`. Feed-back persist'
 - Warm reopen: gate HIT, index reused, ~0.5с — feed-back корректно записал caches
 - B2 fix (069), B3 diagnostics (071), B4 fix (067) — не сломаны (проверено в ae5680a)
 
-Серия beta11: 010→066 (19 патчей после консолидации, было 34). Все дефекты закрыты:
+Серия beta11: 010→070 (7 патчей после консолидации, было 34). Все дефекты закрыты:
 - B2 FIXED (069), B4 FIXED (067), B5 FIXED preventive (070)
 - B3 REPRODUCED but не воспроизвёлся в последних прогонах (071 diagnostics готов)
 - B1/066b PASS (072) — cold open −9.1с

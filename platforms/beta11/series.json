@@ -6,174 +6,59 @@
   "patches": [
     {
       "id": "010-ru-localization",
-      "name": "010-ru-localization",
-      "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests. Standalone historical control overlay remains separate.",
+      "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests.",
       "status": "prepared",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required",
       "path": "platforms/beta11/patches/010-ru-localization.patch",
       "sha256": "2350ca3036576400c10c1cc008b95386d8acf73160fef2fb7f46148fe4e028c4"
     },
     {
-      "id": "020-publication-resources",
-      "name": "020-publication-resources",
-      "scope": "FB2 inspection/raw resource and Kobo routing integration, publication tests. Native BinaryIndex building block and tests (not yet wired to reader); no change to existing FB2 size policy.",
+      "id": "020-fb2-engine-core",
+      "scope": "FB2 inspection/raw resource and Kobo routing integration; FB2/comics engine integration with reference-based notes and numeric labels; session/resource cache lifecycle and Hybrid engine. Publication, engine and session tests.",
       "status": "prepared",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required",
-      "path": "platforms/beta11/patches/020-publication-resources.patch",
-      "sha256": "65c4a286bf7c26c363a2975360402714c5d4f38bb8b8dd7524d9e6020a12cae0"
+      "path": "platforms/beta11/patches/020-fb2-engine-core.patch",
+      "sha256": "9a7008854537c93c565eb1efb5576b046edc6847ae524172467ce6df35a92a17"
     },
     {
-      "id": "030-engine-integration",
-      "name": "030-engine-integration",
-      "scope": "FB2/comics engine integration; reference-based FB2 notes and numeric-only small FB2 labels; EPUB page-note marking/styles remain upstream. No upstream cache version bump.",
+      "id": "030-reader-ui",
+      "scope": "Reader window/host wiring, swipe/toolbar/settings/menu-status integration; shared UI/brand/sleep/annotation presentation; standby gate keeping the device awake during whole-book count. Reader, presentation and standby tests.",
       "status": "prepared",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required",
-      "path": "platforms/beta11/patches/030-engine-integration.patch",
-      "sha256": "32cb15c5a7336de4ec374b821a7bfda3505fc56d35fb43855dc44a3c0246adb0"
+      "path": "platforms/beta11/patches/030-reader-ui.patch",
+      "sha256": "4506b9f2dbd5f29375697fbb9fa5ba40e4df880e1fa62e60fd2267544e5c3a9c"
     },
     {
-      "id": "034-session-hybrid",
-      "name": "034-session-hybrid",
-      "scope": "Session/resource cache lifecycle, initial FB2 Hybrid and observation/replay/cancellation/note/image tests.",
+      "id": "040-fb2-binary-access",
+      "scope": "Local raw FB2 streaming binary access with generation guards, bounded decoded cache and runtime #id resolver; metadata-only parsed DOM checkpoint after cancellation; bounded atomic disk binary metadata cache with fresh full-file SHA verification across restarts; worker inspection fingerprint forwarding, Kobo endpoint preflight via bounded head recognition, and authorized generation for warm binary reuse. Supersedes the process-local memo.",
       "status": "prepared",
-      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required",
-      "path": "platforms/beta11/patches/034-session-hybrid.patch",
-      "sha256": "bd58f72d54dfd56c2cb068ce43b419724a7b00dcadf7ac59ed875abe40ecee09"
+      "validation": "native/Qt5 CI; device timing and slow-reopen retest required",
+      "path": "platforms/beta11/patches/040-fb2-binary-access.patch",
+      "sha256": "c00c083f089d54fd9810f93722411ad012afe707ef0c7d745a1371a29eb4b881"
     },
     {
-      "id": "035-standby-count-regression",
-      "name": "035-standby-count-regression",
-      "scope": "Standby: a running engine job (whole-book count) must keep the device out of sleep, and the gate records why it answered as it did. The regression itself stays a test; the recording is diagnostics only.",
+      "id": "050-fb2-gate-telemetry",
+      "scope": "Identity-gated fingerprint reuse: skip the raw-FB2 full-content hash when a checksummed record proves this exact file generation was hashed before. Per-book slots in the document cache directory with fingerprint-keyed parsed-index slots, bounded pruning. Boot-stable record identity, hour-quantum FAT-family reboot drift healing through head/tail content samples. Record magic KFB2FP01, index KFB2IDX1. Opening-phase telemetry: read/hash split, gate decision record, import-phase timings. Diagnostics only; misses fail closed.",
       "status": "prepared",
-      "validation": "desktop model/platform CI; device behaviour unchanged",
-      "path": "platforms/beta11/patches/035-standby-count-regression.patch",
-      "sha256": "08458d87750ed941689b75b4f04ea198cba944ad428d6e76171a8f9d80f51593"
+      "validation": "native/Qt5 CI; device gate-hit, drift-heal and opening-phases check required",
+      "path": "platforms/beta11/patches/050-fb2-gate-telemetry.patch",
+      "sha256": "4489e7dcb77fa783714fd32b53d986ca26410e0b661f0aa97bc174c3aa6dc44c"
     },
     {
-      "id": "040-reader-controls-settings",
-      "name": "040-reader-controls-settings",
-      "scope": "Final reader window/host wiring, swipe/toolbar/settings/menu-status integration and tests.",
-      "status": "prepared",
-      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required",
-      "path": "platforms/beta11/patches/040-reader-controls-settings.patch",
-      "sha256": "dbf957ce56b45da42de7b4853508c6aaa2a0100159b1d4d318cd864c840f6552"
-    },
-    {
-      "id": "050-presentation",
-      "name": "050-presentation",
-      "scope": "Shared UI/brand/sleep/annotation presentation and tests; no superseded intermediate fonts.",
-      "status": "prepared",
-      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required",
-      "path": "platforms/beta11/patches/050-presentation.patch",
-      "sha256": "0a69cfbea34fe9cb0710760694c1dc3aa110279b9ad877608cb62728a3afd783"
-    },
-    {
-      "id": "055-fb2-binary-reader",
-      "name": "055-fb2-binary-reader",
-      "scope": "Local raw FB2 streaming binary access, generation guards, bounded decoded cache, runtime #id resolver and reader/preview/cache tests. Original-book reader/RSS opt-in validation.",
-      "status": "prepared",
-      "validation": "integration candidate; native/Qt5 CI and device acceptance required",
-      "path": "platforms/beta11/patches/055-fb2-binary-reader.patch",
-      "sha256": "5a4a5dbb0d15f40a82a4cfb8a682badff0c8886c7718701439467f4b19e07155"
-    },
-    {
-      "id": "056-fb2-close-checkpoint",
-      "name": "056-fb2-close-checkpoint",
-      "scope": "Metadata-only parsed DOM checkpoint after normal session cancellation; binary read access stays cancelled. Reject changed/revoked/poisoned sources. Real separated ReaderSession close/reopen regression.",
-      "status": "prepared",
-      "validation": "native/Qt5 CI; device slow-reopen retest required",
-      "path": "platforms/beta11/patches/056-fb2-close-checkpoint.patch",
-      "sha256": "6aa90aebac80b9805cf6fb67602202169884642230c35bdae332386971de3c94"
-    },
-    {
-      "id": "057-fb2-persistent-index",
-      "name": "057-fb2-persistent-index",
-      "scope": "Bounded atomic disk binary metadata cache with fresh full-file SHA verification across process restarts; corruption fallback, independent leases, batched decoder output. Supersedes the process-local memo.",
-      "status": "prepared",
-      "validation": "native/Qt5 CI; device timing required",
-      "path": "platforms/beta11/patches/057-fb2-persistent-index.patch",
-      "sha256": "1e32d9ae8cc473d9cafe7379e9feae545ba14a85af1b1d949a264b6d2eef348b"
-    },
-    {
-      "id": "058-fb2-worker-inspection",
-      "name": "058-fb2-worker-inspection",
-      "scope": "Worker inspection: forward fingerprint to keyless preload resource access; Kobo OpeningJob raw-FB2 endpoint preflight via bounded head recognition instead of redundant full SHA; worker inspection arms the hashed file generation; warm binary reuse skips its duplicate full re-hash only on exact fingerprint plus descriptor identity match.",
-      "status": "prepared",
-      "validation": "native/Qt5 CI; device timing required",
-      "path": "platforms/beta11/patches/058-fb2-worker-inspection.patch",
-      "sha256": "1071090cc4549b190e3f0630d9515cd035ebb41abb1b2c231fe85cff32fd0685"
-    },
-    {
-      "id": "059-fb2-opening-phases",
-      "name": "059-fb2-opening-phases",
-      "scope": "Opening-phase telemetry: read/hash split in opening-phases diagnostics. The slow-inspection verifying caption and Content progress were added then dropped back to the standard loader; the split instrumentation stays.",
-      "status": "prepared",
-      "validation": "native/Qt5 CI; device split check required",
-      "path": "platforms/beta11/patches/059-fb2-opening-phases.patch",
-      "sha256": "63c8da9f7a5818e049ed00d7d98dc6d2976aa0d90ec37fbbc2dbfd11a1c7e5bc"
-    },
-    {
-      "id": "060-fb2-fingerprint-gate",
-      "name": "060-fb2-fingerprint-gate",
-      "scope": "Identity-gated fingerprint reuse: skip the raw-FB2 full-content hash when a checksummed record proves this exact file generation was hashed before. Per-book slots (path-hashed, pruned) inside the document cache directory with fingerprint-keyed parsed-index slots. Boot-stable record identity (size/mtime/ctime), hour-quantum FAT-family reboot drift healing through head/tail content samples. Record magic KFB2FP01, index KFB2IDX1. Fail-closed gate, hash-verified reads.",
-      "status": "prepared",
-      "validation": "native/Qt5 CI; device gate-hit and drift-heal check required",
-      "path": "platforms/beta11/patches/060-fb2-fingerprint-gate.patch",
-      "sha256": "efc384dd4c03e542af55287170f5874d7661e2e18a2e2c652fdb982e91d5b9ce"
-    },
-    {
-      "id": "061-fb2-telemetry",
-      "name": "061-fb2-telemetry",
-      "scope": "Gate and import telemetry for log forensics: locale-independent error-code resolution and busy/rejected reason on nickel-recent-book warning; fingerprint reader reports its decision record (slot kind, comparison flag, live-minus-stored stamp drift) through opening-phases; binary index cache/verify/build/save timings with build scan/validate split and lazy decode counters reach resource statistics and engine model phases. Diagnostics only, no behaviour change.",
-      "status": "prepared",
-      "validation": "native/Qt5 CI; device opening-phases field check required",
-      "path": "platforms/beta11/patches/061-fb2-telemetry.patch",
-      "sha256": "ceba847669f7f9195fc6f28007408beaf186a762a01c38e2720c6b47760178f4"
-    },
-    {
-      "id": "062-build-integration",
-      "name": "062-build-integration",
+      "id": "060-build-integration",
       "scope": "Final CMake/packaging/CI source integration and validation support.",
       "status": "prepared",
       "validation": "beta11 candidate; native/Qt5 CI and device acceptance required",
-      "path": "platforms/beta11/patches/062-build-integration.patch",
+      "path": "platforms/beta11/patches/060-build-integration.patch",
       "sha256": "0e6f077c5349d404f85abc30152c471a696abfa378e892b53568553dee64bb50"
     },
     {
-      "id": "063-fb2-search-pre-full",
-      "name": "063-fb2-search-pre-full",
-      "scope": "Pre-full Hybrid search: emit interception-ready diagnostic marker when reader controller is ready; block whole-book search results in pre-full Hybrid mode instead of falling back to prefix/slice layout, covering FB2 startup-slice documents; show explicit in-progress message when zero results so far. Keeps search panel in progress status.",
+      "id": "070-fb2-optimizations",
+      "scope": "Pre-full Hybrid search: interception-ready marker, block whole-book search in pre-full mode, in-progress message for zero results. Cold hash progress bar. Defect fixes: B2 preserve full_ through rebind; B4 normalize_text_colors restyle on member change; B5 domVersion from field presence. Hash skip (066b): BinaryIndex::build produces fingerprint as side effect, inspectFb2 skips SHA-256 on cold miss, feed-back adopts produced fingerprint. B3 fingerprint-gate diagnostics. Cold open −9.1s.",
       "status": "prepared",
-      "validation": "native/Qt5 CI; device pre-full search UX check required",
-      "path": "platforms/beta11/patches/063-fb2-search-pre-full.patch",
-      "sha256": "df1b37688b235e7b81ffe4b58292a27195e932241185e2af62740c650765b2ee"
-    },
-    {
-      "id": "064-fb2-hash-progress",
-      "name": "064-fb2-hash-progress",
-      "scope": "Latency hiding for the cold FB2 full-content hash: thread an OpeningStage::Content progress callback through Publication::inspect so the SHA-256 loop emits 0-100% instead of a frozen bar. Warm identity-gate hits return before the loop, so they stay instant and silent.",
-      "status": "prepared",
-      "validation": "native/Qt5 CI; device cold-open progress bar check required",
-      "path": "platforms/beta11/patches/064-fb2-hash-progress.patch",
-      "sha256": "45394389bc9884f6a8e3c9483e57d9d75fa6c814f2a76ee78e66e5ed4cb227f0"
-    },
-    {
-      "id": "065-fb2-defect-fixes",
-      "name": "065-fb2-defect-fixes",
-      "scope": "Defect fixes for retained reopen and DOM version: B4 normalize_text_colors restyle only on member change; B2 preserve full_ through rebindResources dropSideDocuments; B5 domVersion derived from field presence not position heuristic. B2 diagnostics (full-document-reset) included.",
-      "status": "prepared",
-      "validation": "native/Qt5 CI; device retained-reopen B2/B4 check required",
-      "path": "platforms/beta11/patches/065-fb2-defect-fixes.patch",
-      "sha256": "e4bbff5415e286df9a5bbd4a30177d7bd2e702e083073eb0c1c28dc1d0804c16"
-    },
-    {
-      "id": "066-fb2-hash-skip",
-      "name": "066-fb2-hash-skip",
-      "scope": "066b: BinaryIndex::build produces the fingerprint as a side effect of its single-pass scan, eliminating the separate ~11s inspection hash on cold fingerprint-cache misses. inspectFb2 skips its hash loop on a cold miss (fingerprint stays provisional/empty); BinaryDocument::open accepts an empty fingerprint and build() produces it; bindResources adopts the produced fingerprint via feed-back, persists the index cache under the correct path, and re-binds it for validation. B3 fingerprint-gate diagnostics included. Head-only endpoint rejects empty fingerprint when inspectedIdentity is also empty.",
-      "status": "prepared",
-      "validation": "CI SUCCESS (48571779888, 35323c99); device test PASS — cold open -9.1s",
-      "path": "platforms/beta11/patches/066-fb2-hash-skip.patch",
-      "sha256": "1454441ce70dcf233940c4c9c9a9c4742dcf248b69eb12f6d5374a50f48c6f27"
+      "validation": "CI SUCCESS; device test PASS — cold open 38.6s (was 47.7s)",
+      "path": "platforms/beta11/patches/070-fb2-optimizations.patch",
+      "sha256": "9e406766d2f469383a75c3c526e294f031368d11e7acd72051c50c18ee7d7884"
     }
   ]
 }
