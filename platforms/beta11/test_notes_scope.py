@@ -28,7 +28,7 @@ def patched(path):
             target.write_bytes(result.stdout)
         env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(Path(tmp).parent))
         subprocess.run(['git', 'apply', '--include=' + path,
-                        str(ROOT / 'platforms/beta11/patches/030-engine-integration.patch')],
+                        str(ROOT / 'platforms/beta11/patches/020-fb2-engine-core.patch')],
                        cwd=tmp, env=env, check=True)
         return target.read_text()
 
