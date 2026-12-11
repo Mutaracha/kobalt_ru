@@ -1,0 +1,246 @@
+name: One-off multi-platform packages
+
+# One-off Qt6 (Kobo) and Android debug package builder.
+# Not triggered automatically — use the "Run workflow" button on GitHub.
+# Normal development stays Qt5-first via beta11.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_qt6:
+        description: 'Build Kobo Qt6 package'
+        type: boolean
+        required: false
+        default: true
+      build_android:
+        description: 'Build Android debug APK'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oneoff-packages-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CONTAINER_ENGINE: docker
+  KOBALT_FORK_NAME: kobalt_ru
+
+jobs:
+  build-qt6:
+    if: ${{ inputs.build_qt6 }}
+    name: Kobo Qt6 package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch pinned beta11 and export full candidate
+        run: |
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 9f74370fb41571bc3a338cf979699077067d9c0d
+          python3 scripts/prepare_source.py --offline --output build/beta11-candidate
+      - name: Restore content-addressed build dependencies
+        id: dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/beta11-dependencies
+          key: beta11-dependencies-qt6-once-v1
+      - name: Build Qt6 package
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD/build/beta11-candidate"
+          log="$RUNNER_TEMP/qt6-build.log"
+          mkdir -p "$RUNNER_TEMP/beta11-dependencies"
+          set +e
+          (
+            set -euo pipefail
+            cd "$root"
+            export KOBALT_RELEASE_VERSION=$(bash platforms/ci/version.sh)
+            export JOBS=4
+            export KOBALT_DOCKER_CPUS=4
+            verbose=$(bash platforms/ci/diagnostics.sh "$KOBALT_RELEASE_VERSION")
+            KOBALT_VERBOSE_DIAGNOSTICS=$verbose bash platforms/kobo/build.sh qt6 --check
+            KOBALT_VERBOSE_DIAGNOSTICS=$verbose bash platforms/kobo/build.sh qt6
+            suffix=
+            [[ "$verbose" != ON ]] || suffix=-diagnostic
+            package="build/kobo-qt6/Kobalt-qt6$suffix.zip"
+            test -f "$package"
+            mkdir -p build/release
+            cp "$package" build/release/Kobalt-qt6.zip
+            jq -n --arg version "$KOBALT_RELEASE_VERSION" --arg target qt6 \
+                --arg commit "$GITHUB_SHA" \
+                --arg sha "$(shasum -a 256 "$package" | awk '{print $1}')" \
+                '{version:$version,target:$target,commit:$commit,sha256:$sha}' \
+                > build/release/build-qt6.json
+          ) >"$log" 2>&1
+          status=$?
+          set -e
+          tail -60 "$log"
+          if [ "$status" -ne 0 ]; then
+            {
+              echo '### Qt6 build failure'
+              echo '```'
+              tail -150 "$log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            awk '
+              /error:|Error|FAILED|FAIL|FATAL|not found|No rule|ninja:/ { context = 5 }
+              context > 0 && count < 200 {
+                gsub(/%/, "%25"); gsub(/\r/, "%0D")
+                report = report $0 "%0A"; context--; count++
+              }
+              END { if (count) print "::error::" report }
+            ' "$log"
+            exit 1
+          fi
+      - name: Validate Qt6 archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip=build/beta11-candidate/build/release/Kobalt-qt6.zip
+          metadata=build/beta11-candidate/build/release/build-qt6.json
+          test -f "$zip"
+          test "$(jq -r .target "$metadata")" = qt6
+          test "$(jq -r .commit "$metadata")" = "$GITHUB_SHA"
+          expected=$(jq -r .sha256 "$metadata")
+          echo "$expected  $zip" | sha256sum -c -
+          python3 - "$zip" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              names = set(archive.namelist())
+              required = {".kobo/Kobo.tgz", ".adds/kobalt/assets/manifest.json"}
+              if not required <= names or ".kobo/KoboRoot.tgz" in names:
+                  sys.exit("Missing Qt6 members or unexpected Qt5 installer")
+              if any(n.startswith("/") or ".." in n.split("/") for n in names):
+                  sys.exit("Unsafe package member path")
+          PY
+          {
+            echo '## Kobo Qt6 package'
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- ZIP SHA-256: \`$expected\`"
+            echo '- For Qt6-based Kobo firmware, not Qt5 firmware 4.x.'
+            echo '- One-off build; not produced on every push.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kobalt-ru-beta11-qt6-once
+          path: build/beta11-candidate/build/release/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+      - name: Save content-addressed dependencies
+        if: always() && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/beta11-dependencies
+          key: beta11-dependencies-qt6-once-v1
+
+  build-android:
+    if: ${{ inputs.build_android }}
+    name: Android debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch pinned beta11 and export full candidate
+        run: |
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 9f74370fb41571bc3a338cf979699077067d9c0d
+          python3 scripts/prepare_source.py --offline --output build/beta11-candidate
+      - name: Restore content-addressed build dependencies
+        id: dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/beta11-dependencies
+          key: beta11-dependencies-android-once-v1
+      - name: Build Android debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD/build/beta11-candidate"
+          log="$RUNNER_TEMP/android-build.log"
+          mkdir -p "$RUNNER_TEMP/beta11-dependencies"
+          set +e
+          (
+            set -euo pipefail
+            cd "$root"
+            export KOBALT_RELEASE_VERSION=$(bash platforms/ci/version.sh)
+            export JOBS=4
+            # Debug build: KOBALT_ANDROID_RELEASE unset (defaults to 0).
+            # Uses the built-in debug keystore; no signing keys required.
+            bash platforms/android/build.sh
+            arch=$(docker image inspect "$(sh platforms/sdk-image.sh android)" --format '{{.Architecture}}')
+            apk="build/android-$arch/android-build/build/outputs/apk/debug/android-build-debug.apk"
+            test -f "$apk" || { echo "Missing debug APK: $apk" >&2; exit 1; }
+            mkdir -p build/release
+            cp "$apk" build/release/Kobalt-android-debug.apk
+            jq -n --arg version "$KOBALT_RELEASE_VERSION" --arg target android-debug \
+                --arg commit "$GITHUB_SHA" --arg arch "$arch" \
+                --arg sha "$(shasum -a 256 "$apk" | awk '{print $1}')" \
+                '{version:$version,target:$target,commit:$commit,arch:$arch,sha256:$sha}' \
+                > build/release/build-android.json
+          ) >"$log" 2>&1
+          status=$?
+          set -e
+          tail -60 "$log"
+          if [ "$status" -ne 0 ]; then
+            {
+              echo '### Android build failure'
+              echo '```'
+              tail -150 "$log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            awk '
+              /error:|Error|FAILED|FAIL|FATAL|not found|No rule|ninja:|gradle/ { context = 5 }
+              context > 0 && count < 200 {
+                gsub(/%/, "%25"); gsub(/\r/, "%0D")
+                report = report $0 "%0A"; context--; count++
+              }
+              END { if (count) print "::error::" report }
+            ' "$log"
+            exit 1
+          fi
+      - name: Validate Android APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=build/beta11-candidate/build/release/Kobalt-android-debug.apk
+          metadata=build/beta11-candidate/build/release/build-android.json
+          test -f "$apk"
+          test "$(jq -r .target "$metadata")" = android-debug
+          test "$(jq -r .commit "$metadata")" = "$GITHUB_SHA"
+          expected=$(jq -r .sha256 "$metadata")
+          echo "$expected  $apk" | sha256sum -c -
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              names = set(archive.namelist())
+              required = {"AndroidManifest.xml", "classes.dex"}
+              if not required <= names:
+                  sys.exit("Missing required APK members")
+              if any(n.startswith("/") or ".." in n.split("/") for n in names):
+                  sys.exit("Unsafe APK member path")
+          PY
+          {
+            echo '## Android debug APK'
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- APK SHA-256: \`$expected\`"
+            echo "- Package: \`com.nicoverbruggen.kobalt.debug\`"
+            echo '- Debug-signed with the built-in keystore; install via adb or developer mode.'
+            echo '- One-off build; not produced on every push.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kobalt-ru-beta11-android-debug-once
+          path: build/beta11-candidate/build/release/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+      - name: Save content-addressed dependencies
+        if: always() && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/beta11-dependencies
+          key: beta11-dependencies-android-once-v1
