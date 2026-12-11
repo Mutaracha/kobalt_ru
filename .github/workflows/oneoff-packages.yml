@@ -1,8 +1,8 @@
 name: One-off multi-platform packages
 
 # One-off Qt6 (Kobo) and Android debug package builder.
-# Not triggered automatically — use the "Run workflow" button on GitHub.
-# Normal development stays Qt5-first via beta11.yml.
+# Triggers manually (workflow_dispatch) or on a push that touches the
+# .trigger-oneoff-build marker file. Normal development stays Qt5-first.
 
 on:
   workflow_dispatch:
@@ -17,6 +17,9 @@ on:
         type: boolean
         required: false
         default: true
+  push:
+    paths:
+      - '.trigger-oneoff-build'
 
 permissions:
   contents: read
@@ -31,7 +34,7 @@ env:
 
 jobs:
   build-qt6:
-    if: ${{ inputs.build_qt6 }}
+    if: ${{ inputs.build_qt6 == true || github.event_name == 'push' }}
     name: Kobo Qt6 package
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -139,7 +142,7 @@ jobs:
           key: beta11-dependencies-qt6-once-v1
 
   build-android:
-    if: ${{ inputs.build_android }}
+    if: ${{ inputs.build_android == true || github.event_name == 'push' }}
     name: Android debug APK
     runs-on: ubuntu-24.04
     timeout-minutes: 60
