@@ -177,6 +177,19 @@ index 9ad9652d..fdb179ac 100644
      in >> candidate.sourceSize_;
      const Limits bounds;
      if (!good || magic != "KFB2IDX1" || candidate.fingerprint_ != fingerprint
+diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
+index 56fd38ee..53381b48 100644
+--- a/src/publication/local_resources.cpp
++++ b/src/publication/local_resources.cpp
+@@ -269,7 +269,7 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
+                                            // provisional (inspection skipped its hash);
+                                            // accept it and let the binary build produce
+                                            // the real value, which is re-bound later.
+-                                           if (access->cancelled() || (!inspected.isEmpty() && inspected.size() != 64)
++                                           if (access->cancelled() || (!inspected.isEmpty() && inspected.size() != 8)
+                                                || (!access->fingerprint.isEmpty() && access->fingerprint != inspected))
+                                                return false;
+                                            access->fingerprint = inspected;
 diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
 index cf586d35..59ed5759 100644
 --- a/src/publication/publication_fb2.cpp
@@ -331,6 +344,19 @@ index 00fd5500..2c9dd397 100644
              "inspection fingerprint mismatch");
      // 066b: an empty expected asks build() to produce the fingerprint as a side
      // effect of its scan, so it now succeeds and exposes the produced value.
+diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
+index 8ff4b15f..cabf65da 100644
+--- a/tests/model/fb2_engine.cpp
++++ b/tests/model/fb2_engine.cpp
+@@ -767,7 +767,7 @@ void separatedGenerationAndCache()
+         require(!revoked->bindInspectedFingerprint(publication.fingerprint()), "revoked source accepted inspection");
+         QString rejection;
+         // 066b: empty fingerprint is now valid (provisional). A wrong-size
+-        // fingerprint (not empty, not 64 hex) still rejects as missing.
++        // fingerprint (not empty, not 8 hex) still rejects as missing.
+         require(!fb2::BinaryDocument::open(path, bytes.size(), QByteArray(32, '0'), lease, {}, {}, &rejection)
+                     && rejection == "missing-inspection-fingerprint", "wrong-size key rejection was not diagnosed");
+         if (previous.isNull()) qunsetenv("KOBALT_FB2_BINARY");
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
 index 54b20a71..8760b8e3 100644
 --- a/tests/model/local_resources.cpp
