@@ -332,7 +332,7 @@ index 00fd5500..2c9dd397 100644
      // 066b: an empty expected asks build() to produce the fingerprint as a side
      // effect of its scan, so it now succeeds and exposes the produced value.
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index 54b20a71..643d4b0b 100644
+index 54b20a71..501375c4 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
 @@ -200,13 +200,16 @@ int main(int argc, char **argv)
@@ -357,3 +357,44 @@ index 54b20a71..643d4b0b 100644
                                         f.size(), head, tail);
          }
          require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
+@@ -351,10 +354,10 @@ int main(int argc, char **argv)
+     // Parsed-index slots live in the same directory, keyed by content.
+     {
+         const auto cacheDir = QStringLiteral("/profile/.cache");
+-        const QByteArray digest("8eb41817cafc4873a0daf2d610a66a7eb89d9b1f9fe543023a4ff8f476c0c424");
++        const QByteArray digest("8eb41817");
+         require(fb2::binaryIndexSlot(cacheDir, digest)
+-                        == cacheDir + "/fb2-index-8eb41817cafc4873",
+-                "index slot must carry the fingerprint head");
++                        == cacheDir + "/fb2-index-8eb41817",
++                "index slot must carry the fingerprint");
+         require(fb2::binaryIndexSlot(cacheDir, digest)
+                         == fb2::binaryIndexSlot(cacheDir, digest),
+                 "index slot must be deterministic");
+@@ -391,7 +394,7 @@ int main(int argc, char **argv)
+     {
+         QTemporaryDir cacheHome;
+         require(cacheHome.isValid(), "eviction temporary directory");
+-        const QByteArray digest("8eb41817cafc4873a0daf2d610a66a7eb89d9b1f9fe543023a4ff8f476c0c424");
++        const QByteArray digest("8eb41817");
+         const auto slot = fb2::fingerprintCacheSlot(cacheHome.path(), "/books/a.fb2");
+         const auto index = fb2::binaryIndexSlot(cacheHome.path(), digest);
+         const auto other = fb2::fingerprintCacheSlot(cacheHome.path(), "/books/b.fb2");
+@@ -417,7 +420,7 @@ int main(int argc, char **argv)
+         const auto record =
+                 fb2::fingerprintCacheSlot(profile.path() + "/.cache", "/books/a.fb2");
+         const QVector<qint64> stable{ 1, 2, 3, 4, 5 };
+-        const QByteArray digest("8eb41817cafc4873a0daf2d610a66a7eb89d9b1f9fe543023a4ff8f476c0c424");
++        const QByteArray digest("8eb41817");
+         fb2::writeFingerprintCache(record, stable, digest, 1, "head", "tail");
+         require(QFile::exists(record), "writer must create the cache directory");
+         QByteArray body("H");
+@@ -434,7 +437,7 @@ int main(int argc, char **argv)
+         require(drift.isValid(), "drift temporary directory");
+         const auto record = drift.path() + "/drift.fp";
+         const QVector<qint64> stored{ 200000, 1000000, 0, 2000000, 370000000 };
+-        const QByteArray digest("8eb41817cafc4873a0daf2d610a66a7eb89d9b1f9fe543023a4ff8f476c0c424");
++        const QByteArray digest("8eb41817");
+         QByteArray body;
+         body.fill('h', 70000);
+         body.append(QByteArray(60000, 'm'));
