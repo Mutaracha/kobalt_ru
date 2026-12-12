@@ -89,7 +89,7 @@ index 171861fb..d2539076 100644
      result->path_ = path;
      result->lease_ = std::move(lease);
 diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
-index 9ad9652d..8585ab5f 100644
+index 9ad9652d..fdb179ac 100644
 --- a/src/publication/fb2_binary_index.cpp
 +++ b/src/publication/fb2_binary_index.cpp
 @@ -1,5 +1,6 @@
@@ -141,16 +141,34 @@ index 9ad9652d..8585ab5f 100644
      // 066b: an empty expected means the caller skipped the inspection hash and
      // asks build() to produce the fingerprint as a side effect of its scan.
      // The length prefix and every content byte are identical to inspectFb2's
-@@ -291,7 +307,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
- namespace {
- constexpr qint64 cacheLimit = 4 * 1024 * 1024;
- bool digest(const QByteArray &bytes) {
--    if (bytes.size() != 64) return false;
-+    if (bytes.size() != 8) return false;
+@@ -295,11 +311,16 @@ bool digest(const QByteArray &bytes) {
      for (char c : bytes) if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
      return true;
  }
-@@ -350,7 +366,7 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
++bool fingerprintDigest(const QByteArray &bytes) {
++    if (bytes.size() != 8) return false;
++    for (char c : bytes) if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
++    return true;
++}
+ }
+ 
+ bool BinaryIndex::saveCache(const QString &path) const
+ {
+-    if (path.isEmpty() || !digest(fingerprint_) || metadataBytes() > 2 * 1024 * 1024)
++    if (path.isEmpty() || !fingerprintDigest(fingerprint_) || metadataBytes() > 2 * 1024 * 1024)
+         return false;
+     QByteArray payload;
+     QDataStream out(&payload, QIODevice::WriteOnly);
+@@ -324,7 +345,7 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
+     // may otherwise trust an arbitrarily large serialized length in a bad file.
+     *this = {};
+     QFile file(path);
+-    if (path.isEmpty() || !digest(fingerprint) || !file.open(QIODevice::ReadOnly)
++    if (path.isEmpty() || !fingerprintDigest(fingerprint) || !file.open(QIODevice::ReadOnly)
+         || file.size() < 32 || file.size() > cacheLimit) return false;
+     auto payload = file.read(cacheLimit + 1);
+     if (payload.size() != file.size() || payload.size() < 32) return false;
+@@ -350,7 +371,7 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
      };
      BinaryIndex candidate;
      const auto magic = bytes(8);
@@ -253,15 +271,10 @@ index f67b4fe5..b6001656 100644
          if (!state.savedMatches)
              mergeSavedState(job, state);
 diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
-index 00fd5500..ef0da8d8 100644
+index 00fd5500..2c9dd397 100644
 --- a/tests/model/fb2_binary_index.cpp
 +++ b/tests/model/fb2_binary_index.cpp
-@@ -3,10 +3,12 @@
- #include "publication/fb2_binary_document.h"
- #include <QBuffer>
- #include <QCoreApplication>
-+#include <cstdio>
- #include <QElapsedTimer>
+@@ -7,6 +7,7 @@
  #include <QTemporaryDir>
  #include <QProcess>
  #include <QCryptographicHash>
@@ -269,7 +282,7 @@ index 00fd5500..ef0da8d8 100644
  #include <QFile>
  #include <QTemporaryFile>
  #include <QtEndian>
-@@ -16,11 +18,15 @@ namespace {
+@@ -16,11 +17,15 @@ namespace {
  QByteArray fingerprint(QIODevice &source)
  {
      require(source.seek(0), "fingerprint seek");
@@ -289,20 +302,7 @@ index 00fd5500..ef0da8d8 100644
  }
  QByteArray book(const QByteArray &payload, const QByteArray &extra = {})
  {
-@@ -39,8 +45,11 @@ int main(int argc, char **argv)
-         require(args.size() == 6, "persistent probe args");
-         QFile source(args[2]);
-         require(source.open(QIODevice::ReadOnly), "persistent probe source");
-+        QString rejection;
-         auto doc = fb2::BinaryDocument::open(args[2], source.size(), args[4].toLatin1(),
--            std::make_shared<SourceLease>(), {}, args[3]);
-+            std::make_shared<SourceLease>(), {}, args[3], &rejection);
-+        std::fprintf(stderr, "DEBUG probe: doc=%d reused=%d fp_size=%d rejection=%s\n",
-+            doc != nullptr, doc && doc->reusedIndex(), int(args[4].size()), qPrintable(rejection));
-         char byte = 0;
-         require(doc && doc->reusedIndex() == (args[5] == "warm")
-                     && doc->read("pic", 0, &byte, 1) == 1 && byte == 'a',
-@@ -78,7 +87,7 @@ int main(int argc, char **argv)
+@@ -78,7 +83,7 @@ int main(int argc, char **argv)
      require(!index.build(source, fingerprint(source)), "duplicate binary IDs");
      bytes = book("YWJj");
      auto expected = fingerprint(source);
