@@ -89,7 +89,7 @@ index 171861fb..d2539076 100644
      result->path_ = path;
      result->lease_ = std::move(lease);
 diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
-index 9ad9652d..c9d2befc 100644
+index 9ad9652d..8585ab5f 100644
 --- a/src/publication/fb2_binary_index.cpp
 +++ b/src/publication/fb2_binary_index.cpp
 @@ -1,5 +1,6 @@
@@ -141,6 +141,15 @@ index 9ad9652d..c9d2befc 100644
      // 066b: an empty expected means the caller skipped the inspection hash and
      // asks build() to produce the fingerprint as a side effect of its scan.
      // The length prefix and every content byte are identical to inspectFb2's
+@@ -291,7 +307,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+ namespace {
+ constexpr qint64 cacheLimit = 4 * 1024 * 1024;
+ bool digest(const QByteArray &bytes) {
+-    if (bytes.size() != 64) return false;
++    if (bytes.size() != 8) return false;
+     for (char c : bytes) if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+     return true;
+ }
 @@ -350,7 +366,7 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
      };
      BinaryIndex candidate;
@@ -244,7 +253,7 @@ index f67b4fe5..b6001656 100644
          if (!state.savedMatches)
              mergeSavedState(job, state);
 diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
-index 00fd5500..aed832dd 100644
+index 00fd5500..2c9dd397 100644
 --- a/tests/model/fb2_binary_index.cpp
 +++ b/tests/model/fb2_binary_index.cpp
 @@ -7,6 +7,7 @@
@@ -275,6 +284,15 @@ index 00fd5500..aed832dd 100644
  }
  QByteArray book(const QByteArray &payload, const QByteArray &extra = {})
  {
+@@ -78,7 +83,7 @@ int main(int argc, char **argv)
+     require(!index.build(source, fingerprint(source)), "duplicate binary IDs");
+     bytes = book("YWJj");
+     auto expected = fingerprint(source);
+-    require(!index.build(source, QByteArray(64, '0')) && index.error() == Index::Error::Changed,
++    require(!index.build(source, QByteArray(8, '0')) && index.error() == Index::Error::Changed,
+             "inspection fingerprint mismatch");
+     // 066b: an empty expected asks build() to produce the fingerprint as a side
+     // effect of its scan, so it now succeeds and exposes the produced value.
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
 index 54b20a71..643d4b0b 100644
 --- a/tests/model/local_resources.cpp
