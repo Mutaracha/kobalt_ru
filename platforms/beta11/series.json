@@ -63,7 +63,7 @@
     {
       "id": "080-crc32-fingerprint",
       "path": "platforms/beta11/patches/080-crc32-fingerprint.patch",
-      "sha256": "4f253d9b1a1b20a9a18549df5e3ec0aaddb6b8df0fadbfe5bfeaad7fc861df68",
+      "sha256": "f9811e078ef24dec7ca95f7578eb8cc9d676911e4b1b697c760fce682fd9d75d",
       "scope": "Switch FB2 document fingerprint from SHA-256 to CRC-32 for faster cache validation. Adds Crc32 wrapper, changes fingerprint format from 64-hex to 8-hex, updates KFB2FP01/KFB2IDX1 fields. Restores legacy SHA-256 path in opening_job for non-FB2 formats.",
       "status": "prepared"
     }

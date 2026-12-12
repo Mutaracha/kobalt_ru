@@ -332,9 +332,25 @@ index 00fd5500..2c9dd397 100644
      // 066b: an empty expected asks build() to produce the fingerprint as a side
      // effect of its scan, so it now succeeds and exposes the produced value.
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index 54b20a71..501375c4 100644
+index 54b20a71..1955ee6a 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
+@@ -127,11 +127,11 @@ int main(int argc, char **argv)
+         require(book.inspect(xml, &error) && book.fingerprint() != fingerprint,
+                 "Same-length FB2 edits must invalidate the fingerprint");
+         // The split is milliseconds with nanosecond accumulation, so a
+-        // multi-megabyte hash must land above zero in at least one side. A
+-        // host that reads and hashes 4MiB in under a millisecond does not
+-        // exist, which keeps this deterministic without any timing threshold.
++        // multi-megabyte hash must land above zero in at least one side.
++        // CRC-32 is ~10x faster than SHA-256, so 64MiB keeps the hash
++        // above a millisecond on any reasonable host.
+         QByteArray slow = xml;
+-        slow.append(QByteArray(4 * 1024 * 1024, ' '));
++        slow.append(QByteArray(64 * 1024 * 1024, ' '));
+         require(book.inspect(slow, &error), qPrintable(error));
+         // 066b: buffer sources (no backing file) still hash — no binary layer
+         // to produce the fingerprint.
 @@ -200,13 +200,16 @@ int main(int argc, char **argv)
              const auto tail = f.read(sample);
              // Use a known fingerprint (the file is small enough to hash here).
