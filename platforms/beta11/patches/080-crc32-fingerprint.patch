@@ -332,10 +332,10 @@ index 00fd5500..2c9dd397 100644
      // 066b: an empty expected asks build() to produce the fingerprint as a side
      // effect of its scan, so it now succeeds and exposes the produced value.
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index 54b20a71..1955ee6a 100644
+index 54b20a71..8760b8e3 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
-@@ -127,11 +127,11 @@ int main(int argc, char **argv)
+@@ -127,11 +127,12 @@ int main(int argc, char **argv)
          require(book.inspect(xml, &error) && book.fingerprint() != fingerprint,
                  "Same-length FB2 edits must invalidate the fingerprint");
          // The split is milliseconds with nanosecond accumulation, so a
@@ -343,15 +343,16 @@ index 54b20a71..1955ee6a 100644
 -        // host that reads and hashes 4MiB in under a millisecond does not
 -        // exist, which keeps this deterministic without any timing threshold.
 +        // multi-megabyte hash must land above zero in at least one side.
-+        // CRC-32 is ~10x faster than SHA-256, so 64MiB keeps the hash
-+        // above a millisecond on any reasonable host.
++        // CRC-32 is ~10x faster than SHA-256, so 32MiB keeps the hash
++        // above a millisecond on any reasonable host while staying below
++        // maxBytes (64MiB).
          QByteArray slow = xml;
 -        slow.append(QByteArray(4 * 1024 * 1024, ' '));
-+        slow.append(QByteArray(64 * 1024 * 1024, ' '));
++        slow.append(QByteArray(32 * 1024 * 1024, ' '));
          require(book.inspect(slow, &error), qPrintable(error));
          // 066b: buffer sources (no backing file) still hash — no binary layer
          // to produce the fingerprint.
-@@ -200,13 +200,16 @@ int main(int argc, char **argv)
+@@ -200,13 +201,16 @@ int main(int argc, char **argv)
              const auto tail = f.read(sample);
              // Use a known fingerprint (the file is small enough to hash here).
              // The prefix matches BinaryIndex::build's Input::prefix (LE uint64).
@@ -373,7 +374,7 @@ index 54b20a71..1955ee6a 100644
                                         f.size(), head, tail);
          }
          require(book.inspect(file, &error, nullptr, recordPath), qPrintable(error));
-@@ -351,10 +354,10 @@ int main(int argc, char **argv)
+@@ -351,10 +355,10 @@ int main(int argc, char **argv)
      // Parsed-index slots live in the same directory, keyed by content.
      {
          const auto cacheDir = QStringLiteral("/profile/.cache");
@@ -387,7 +388,7 @@ index 54b20a71..1955ee6a 100644
          require(fb2::binaryIndexSlot(cacheDir, digest)
                          == fb2::binaryIndexSlot(cacheDir, digest),
                  "index slot must be deterministic");
-@@ -391,7 +394,7 @@ int main(int argc, char **argv)
+@@ -391,7 +395,7 @@ int main(int argc, char **argv)
      {
          QTemporaryDir cacheHome;
          require(cacheHome.isValid(), "eviction temporary directory");
@@ -396,7 +397,7 @@ index 54b20a71..1955ee6a 100644
          const auto slot = fb2::fingerprintCacheSlot(cacheHome.path(), "/books/a.fb2");
          const auto index = fb2::binaryIndexSlot(cacheHome.path(), digest);
          const auto other = fb2::fingerprintCacheSlot(cacheHome.path(), "/books/b.fb2");
-@@ -417,7 +420,7 @@ int main(int argc, char **argv)
+@@ -417,7 +421,7 @@ int main(int argc, char **argv)
          const auto record =
                  fb2::fingerprintCacheSlot(profile.path() + "/.cache", "/books/a.fb2");
          const QVector<qint64> stable{ 1, 2, 3, 4, 5 };
@@ -405,7 +406,7 @@ index 54b20a71..1955ee6a 100644
          fb2::writeFingerprintCache(record, stable, digest, 1, "head", "tail");
          require(QFile::exists(record), "writer must create the cache directory");
          QByteArray body("H");
-@@ -434,7 +437,7 @@ int main(int argc, char **argv)
+@@ -434,7 +438,7 @@ int main(int argc, char **argv)
          require(drift.isValid(), "drift temporary directory");
          const auto record = drift.path() + "/drift.fp";
          const QVector<qint64> stored{ 200000, 1000000, 0, 2000000, 370000000 };
