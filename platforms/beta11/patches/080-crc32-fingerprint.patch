@@ -178,7 +178,7 @@ index 9ad9652d..fdb179ac 100644
      const Limits bounds;
      if (!good || magic != "KFB2IDX1" || candidate.fingerprint_ != fingerprint
 diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
-index cf586d35..11a6f551 100644
+index cf586d35..59ed5759 100644
 --- a/src/publication/publication_fb2.cpp
 +++ b/src/publication/publication_fb2.cpp
 @@ -8,7 +8,25 @@
@@ -207,6 +207,26 @@ index cf586d35..11a6f551 100644
  
  namespace kobalt {
  Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 length, QString *error,
+@@ -89,8 +107,8 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+                                  { "ctime", stable.size() > 3 ? stable.at(3) : -1 },
+                                  { "drift_mt", gate.driftMt },
+                                  { "drift_ct", gate.driftCt },
+-                                 { "reused", gate.record == "v1" && cached.size() == 64 } });
+-                if (cached.size() == 64) {
++                                 { "reused", gate.record == "v1" && cached.size() == 8 } });
++                if (cached.size() == 8) {
+                     format_ = PublicationFormat::Fb2;
+                     protected_ = false;
+                     fingerprint_ = cached;
+@@ -150,7 +168,7 @@ Publication::Fb2Inspection Publication::inspectFb2(QIODevice &source, qint64 len
+                 inspectedReadMs_ = 0;
+                 inspectedHashMs_ = 0;
+             } else {
+-                QCryptographicHash hash(QCryptographicHash::Sha256);
++                Crc32 hash;
+                 QByteArray sizePrefix;
+                 append32(sizePrefix, quint32(length));
+                 append32(sizePrefix, quint32(quint64(length) >> 32));
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
 index f67b4fe5..b6001656 100644
 --- a/src/reading/opening_job.cpp
