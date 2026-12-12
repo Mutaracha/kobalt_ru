@@ -253,7 +253,7 @@ index f67b4fe5..b6001656 100644
          if (!state.savedMatches)
              mergeSavedState(job, state);
 diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
-index 00fd5500..ccfaa6a3 100644
+index 00fd5500..ef0da8d8 100644
 --- a/tests/model/fb2_binary_index.cpp
 +++ b/tests/model/fb2_binary_index.cpp
 @@ -3,10 +3,12 @@
@@ -298,7 +298,7 @@ index 00fd5500..ccfaa6a3 100644
 -            std::make_shared<SourceLease>(), {}, args[3]);
 +            std::make_shared<SourceLease>(), {}, args[3], &rejection);
 +        std::fprintf(stderr, "DEBUG probe: doc=%d reused=%d fp_size=%d rejection=%s\n",
-+            doc != nullptr, doc && doc->reusedIndex(), args[4].size(), qPrintable(rejection));
++            doc != nullptr, doc && doc->reusedIndex(), int(args[4].size()), qPrintable(rejection));
          char byte = 0;
          require(doc && doc->reusedIndex() == (args[5] == "warm")
                      && doc->read("pic", 0, &byte, 1) == 1 && byte == 'a',
