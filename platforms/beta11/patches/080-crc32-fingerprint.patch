@@ -11,6 +11,67 @@ index 13f8251..c2ae77e 100644
              elseif(check STREQUAL "native_sync_network")
                  target_sources(kobalt-${name}-tests PRIVATE "${KOBALT_ROOT}/platforms/kobo/common/native_sync_network.cpp"
                      "${KOBALT_ROOT}/platforms/kobo/common/native_sync_network.h"
+diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
+index ac49875..acc222c 100644
+--- a/src/app/reader/window/reader.cpp
++++ b/src/app/reader/window/reader.cpp
+@@ -3,6 +3,7 @@
+ #include "app/reader/settings/sleep_editor.h"
+ #include "app/reader/settings/sleep_gallery.h"
+ #include "render/page_content.h"
++#include <cstdio>
+ #include "reading/remaining_time.h"
+ #include "ui/controls/buttons.h"
+ #include "ui/controls/text.h"
+@@ -324,6 +325,7 @@ void Reader::prepareTransition(std::function<void()> finished, bool usb)
+                                                    bool mapped) {
+         if (request != closeRequest)
+             return;
++        std::fprintf(stderr, "DIAG complete mapped=%d\n", mapped ? 1 : 0);
+         saveTransition(request, location, error, mapped, finished);
+     };
+     // Bound the engine mapping wait, not required storage acknowledgements.
+@@ -336,10 +338,12 @@ void Reader::prepareTransition(std::function<void()> finished, bool usb)
+         deadline->deleteLater();
+         if (std::exchange(*completed, true))
+             return;
++        std::fprintf(stderr, "DIAG deadline-timeout\n");
+         kobalt::diagnostic("shutdown-save-timeout");
+         complete({}, {}, false);
+     });
+     deadline->start(2000);
++    std::fprintf(stderr, "DIAG nativePosition-queue\n");
+     session->nativePosition([completed, complete, timer = QPointer<QTimer>(deadline)](
+                                     const QString &location, const QString &error) {
+         // Once the mapping has returned, the deadline has nothing left to do.
+@@ -347,6 +351,7 @@ void Reader::prepareTransition(std::function<void()> finished, bool usb)
+             timer->stop();
+             timer->deleteLater();
+         }
++        std::fprintf(stderr, "DIAG nativePosition-cb\n");
+         if (!std::exchange(*completed, true))
+             complete(location, error, true);
+     });
+@@ -377,6 +382,7 @@ void Reader::saveTransition(quint64 request, const QString &location,
+ {
+     if (request != closeRequest)
+         return;
++    std::fprintf(stderr, "DIAG saveTransition failures=%d pending=%d\n", failures, pendingStorageSave() ? 1 : 0);
+     const QPointer<Reader> guard(this);
+     const auto again = [this, request, location, error, mapped, finished](int failures) {
+         auto *timer = new QTimer(this);
+@@ -453,9 +459,11 @@ void Reader::saveTransition(quint64 request, const QString &location,
+                         if (!guard || request != closeRequest)
+                             return;
+                         if (!saved) {
++                            std::fprintf(stderr, "DIAG second-checkpoint-notsaved\n");
+                             retry();
+                             return;
+                         }
++                        std::fprintf(stderr, "DIAG finished\n");
+                         finished();
+                     });
+                 });
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
 index 8c1579f..65826d7 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
@@ -345,6 +406,36 @@ index 76b0b78..a42dae0 100644
              Qt::QueuedConnection);
  }
  
+diff --git a/src/reading/reading_book.cpp b/src/reading/reading_book.cpp
+index efd245d..5f8c53a 100644
+--- a/src/reading/reading_book.cpp
++++ b/src/reading/reading_book.cpp
+@@ -3,6 +3,7 @@
+ #include "reading_book.h"
+ #include "text_presets.h"
+ #include "appearance_settings.h"
++#include <cstdio>
+ #include "session_timeout.h"
+ #include "reader_session.h"
+ #include "storage/profile_database.h"
+@@ -1219,6 +1220,8 @@ void ReadingBook::checkpointForClose(std::function<void(bool)> done)
+ 
+ void ReadingBook::checkpointForClose(std::function<void(bool)> done, quint64 epoch)
+ {
++    std::fprintf(stderr, "DIAG checkpointForClose pending=%d deferred=%d\n",
++        closeCheckpointPending ? 1 : 0, int(deferredCloses.size()));
+     if (activityPending || appearancePending || closeCheckpointPending
+         || !deferredCloses.isEmpty()) {
+         deferredCheckpointEpoch = epoch;
+@@ -1288,6 +1291,8 @@ void ReadingBook::checkpointForClose(std::function<void(bool)> done, quint64 epo
+ void ReadingBook::finishCloseCheckpoint(const CloseCheckpoint &save, bool saved,
+                                         std::function<void(bool)> done)
+ {
++    std::fprintf(stderr, "DIAG finishCloseCheckpoint saved=%d histSaving=%d\n",
++        saved ? 1 : 0, (history && history->saving()) ? 1 : 0);
+     if (history && history->saving()) {
+         // The history writer reports when its write ends.
+         const std::weak_ptr<ReadingBook *> guard = alive;
 diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
 index 00fd550..2c9dd39 100644
 --- a/tests/model/fb2_binary_index.cpp
@@ -493,7 +584,7 @@ index 54b20a7..9af00a9 100644
          body.fill('h', 70000);
          body.append(QByteArray(60000, 'm'));
 diff --git a/tests/reader_lifecycle.cpp b/tests/reader_lifecycle.cpp
-index 35cae10..e30fbc8 100644
+index 35cae10..676812f 100644
 --- a/tests/reader_lifecycle.cpp
 +++ b/tests/reader_lifecycle.cpp
 @@ -104,6 +104,7 @@
@@ -504,15 +595,24 @@ index 35cae10..e30fbc8 100644
  #include <QScopeGuard>
  #include <QSemaphore>
  #include <QSlider>
-@@ -485,6 +486,7 @@ public:
+@@ -296,6 +297,7 @@ const QSize nativeSize(1264, 1680);
+ EngineFontInputs testFonts;
+ QString testPlaceholder;
+ QString profile;
++QString lastDiagStep;
+ QString coverBook, textBook;
+ std::atomic_bool delayShutdownEncoding{ false }, releaseShutdownEncoding{ false },
+         shutdownEncodingReturned{ false };
+@@ -485,6 +487,8 @@ public:
          if (!active || closing)
              return;
          closing = true;
++        lastDiagStep = QStringLiteral("shutdown-entry");
 +        std::fprintf(stderr, "DIAG shutdown-entry\n");
          // Release injected save failures before fixture cleanup. The real USB
          // barrier deliberately refuses to dispose a reader with failed saves.
          if (progress) {
-@@ -492,10 +494,16 @@ public:
+@@ -492,10 +496,19 @@ public:
                      progress->failFinish = false;
              progress->completeFinish(true);
          }
@@ -520,51 +620,74 @@ index 35cae10..e30fbc8 100644
 -            window_->prepareShutdown([this] { retire(); });
 -        else
 +        if (window_) {
++            lastDiagStep = QStringLiteral("prepareShutdown-start");
 +            std::fprintf(stderr, "DIAG prepareShutdown-start\n");
 +            window_->prepareShutdown([this] {
++                lastDiagStep = QStringLiteral("prepareShutdown-cb");
 +                std::fprintf(stderr, "DIAG prepareShutdown-cb\n");
 +                retire();
 +            });
 +        } else {
++            lastDiagStep = QStringLiteral("no-window-retire");
 +            std::fprintf(stderr, "DIAG no-window-retire\n");
              retire();
 +        }
      }
  
  signals:
-@@ -507,19 +515,30 @@ signals:
+@@ -507,19 +520,40 @@ signals:
  private:
      void retire()
      {
 -        if (lease)
++        lastDiagStep = QStringLiteral("retire-entry");
 +        std::fprintf(stderr, "DIAG retire-entry\n");
 +        if (lease) {
              lease->cancel();
++            lastDiagStep = QStringLiteral("lease-cancelled");
 +            std::fprintf(stderr, "DIAG lease-cancelled\n");
 +        }
          if (window_) {
              window_->finished = {};
++            lastDiagStep = QStringLiteral("delete-window-start");
 +            std::fprintf(stderr, "DIAG delete-window-start\n");
              delete window_.data();
++            lastDiagStep = QStringLiteral("delete-window-done");
 +            std::fprintf(stderr, "DIAG delete-window-done\n");
              book_ = nullptr;
          }
++        lastDiagStep = QStringLiteral("opening-reset-start");
 +        std::fprintf(stderr, "DIAG opening-reset-start\n");
          opening.reset();
++        lastDiagStep = QStringLiteral("drain-start");
 +        std::fprintf(stderr, "DIAG drain-start\n");
          ReaderSession::drain([this] {
++            lastDiagStep = QStringLiteral("drain-cb");
 +            std::fprintf(stderr, "DIAG drain-cb\n");
              source.reset();
++            lastDiagStep = QStringLiteral("source-reset");
 +            std::fprintf(stderr, "DIAG source-reset\n");
              releaseResourceConnections([this] {
++                lastDiagStep = QStringLiteral("release-conn-cb");
 +                std::fprintf(stderr, "DIAG release-conn-cb\n");
                  lease.reset();
                  active = closing = false;
++                lastDiagStep = QStringLiteral("retire-done");
 +                std::fprintf(stderr, "DIAG retire-done\n");
                  emit closed();
              });
          });
-@@ -1281,13 +1300,17 @@ private slots:
+@@ -536,6 +570,9 @@ private:
+     ReadingBook *book_ = nullptr;
+     QPointer<ReaderWindow> window_;
+     bool active = false, closing = false;
++public:
++    bool activeState() const { return active; }
++    bool closingState() const { return closing; }
+ };
+ 
+ struct CloseHost
+@@ -1281,13 +1318,17 @@ private slots:
          int opens = 0;
          for (const auto &path : QStringList{epub, fb2, epub, fb2}) {
              const bool isEpub = path == epub;
@@ -582,12 +705,22 @@ index 35cae10..e30fbc8 100644
              QTRY_COMPARE(host.session()->state().value("embedded_font_count").toInt(),
                           isEpub ? 1 : 0);
              if (isEpub) {
-@@ -1307,7 +1330,9 @@ private slots:
+@@ -1307,7 +1348,18 @@ private slots:
                  QVERIFY(!anchors[path].isEmpty());
              }
              host.shutdown();
+-            QTRY_VERIFY_WITH_TIMEOUT(host.idle(), 30000);
 +            std::fprintf(stderr, "DIAG shutdown[%d] start: %lldms\n", opens, stepTimer.restart());
-             QTRY_VERIFY_WITH_TIMEOUT(host.idle(), 30000);
++            {
++                QElapsedTimer drainTimer;
++                drainTimer.start();
++                while (!host.idle() && drainTimer.elapsed() < 30000)
++                    QTest::qWait(50);
++                QVERIFY2(host.idle(),
++                    QStringLiteral("host did not drain in 30s. lastDiagStep=%1 active=%2 closing=%3")
++                        .arg(lastDiagStep).arg(host.activeState()).arg(host.closingState())
++                        .toUtf8().constData());
++            }
 +            std::fprintf(stderr, "DIAG shutdown[%d] done: %lldms\n", opens, stepTimer.elapsed());
          }
      }
