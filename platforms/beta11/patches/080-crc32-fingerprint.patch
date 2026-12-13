@@ -1,5 +1,5 @@
 diff --git a/platforms/desktop/CMakeLists.txt b/platforms/desktop/CMakeLists.txt
-index 13f82516..316a3189 100644
+index 13f82516..c2ae77ef 100644
 --- a/platforms/desktop/CMakeLists.txt
 +++ b/platforms/desktop/CMakeLists.txt
 @@ -689,7 +689,7 @@ if(BUILD_TESTING)
@@ -11,15 +11,6 @@ index 13f82516..316a3189 100644
              elseif(check STREQUAL "native_sync_network")
                  target_sources(kobalt-${name}-tests PRIVATE "${KOBALT_ROOT}/platforms/kobo/common/native_sync_network.cpp"
                      "${KOBALT_ROOT}/platforms/kobo/common/native_sync_network.h"
-@@ -711,7 +711,7 @@ if(BUILD_TESTING)
-                 target_sources(kobalt-${name}-tests PRIVATE "${KOBALT_ROOT}/platforms/kobo/common/native_progress.cpp"
-                     "${KOBALT_ROOT}/platforms/kobo/common/native_progress.h")
-                 target_include_directories(kobalt-${name}-tests PRIVATE "${KOBALT_ROOT}" "${source}")
--                target_link_libraries(kobalt-${name}-tests PRIVATE Qt6::Core)
-+                target_link_libraries(kobalt-${name}-tests PRIVATE Qt6::Core z)
-                 target_compile_definitions(kobalt-${name}-tests PRIVATE KOBALT_READER_HARDWARE)
-                 set_target_properties(kobalt-${name}-tests PROPERTIES AUTOMOC ON ENABLE_EXPORTS ON)
-             elseif(check STREQUAL "native_lifecycle")
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
 index 171861fb..d2539076 100644
 --- a/src/publication/fb2_binary_document.cpp
