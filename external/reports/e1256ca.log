@@ -1,0 +1,772 @@
+Run set -euo pipefail
+ghcr.io/nicoverbruggen/kobuild@sha256:c08fdbb1a2bdb2878f32b1f985061ad2cb6bc9334872dda10296cb733f8834fe: Pulling from nicoverbruggen/kobuild
+478ceac1265a: Pulling fs layer
+1778b3b3ac23: Pulling fs layer
+22aebe992a79: Pulling fs layer
+e3019da156f4: Pulling fs layer
+df3d95ac7a71: Pulling fs layer
+58d7f8b81aec: Pulling fs layer
+637471cd5f4e: Pulling fs layer
+f5287bc28652: Pulling fs layer
+8c2d5b867fd4: Pulling fs layer
+07173315fb83: Pulling fs layer
+e3019da156f4: Waiting
+df3d95ac7a71: Waiting
+58d7f8b81aec: Waiting
+637471cd5f4e: Waiting
+f5287bc28652: Waiting
+8c2d5b867fd4: Waiting
+07173315fb83: Waiting
+22aebe992a79: Download complete
+478ceac1265a: Verifying Checksum
+478ceac1265a: Download complete
+df3d95ac7a71: Verifying Checksum
+df3d95ac7a71: Download complete
+58d7f8b81aec: Verifying Checksum
+58d7f8b81aec: Download complete
+478ceac1265a: Pull complete
+637471cd5f4e: Download complete
+f5287bc28652: Verifying Checksum
+f5287bc28652: Download complete
+8c2d5b867fd4: Verifying Checksum
+8c2d5b867fd4: Download complete
+07173315fb83: Verifying Checksum
+e3019da156f4: Verifying Checksum
+e3019da156f4: Download complete
+1778b3b3ac23: Download complete
+1778b3b3ac23: Pull complete
+22aebe992a79: Pull complete
+e3019da156f4: Pull complete
+df3d95ac7a71: Pull complete
+58d7f8b81aec: Pull complete
+637471cd5f4e: Pull complete
+f5287bc28652: Pull complete
+8c2d5b867fd4: Pull complete
+07173315fb83: Pull complete
+Digest: sha256:c08fdbb1a2bdb2878f32b1f985061ad2cb6bc9334872dda10296cb733f8834fe
+Status: Downloaded newer image for ghcr.io/nicoverbruggen/kobuild@sha256:c08fdbb1a2bdb2878f32b1f985061ad2cb6bc9334872dda10296cb733f8834fe
+ghcr.io/nicoverbruggen/kobuild@sha256:c08fdbb1a2bdb2878f32b1f985061ad2cb6bc9334872dda10296cb733f8834fe
+Preset CMake variables:
+
+  CMAKE_BUILD_TYPE="Debug"
+
+-- The C compiler identification is GNU 13.3.0
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE  
+-- Performing Test HAVE_STDATOMIC
+-- Performing Test HAVE_STDATOMIC - Success
+-- Found WrapAtomic: TRUE  
+-- Found OpenGL: /usr/lib/x86_64-linux-gnu/libOpenGL.so   
+-- Found WrapOpenGL: TRUE  
+-- Could NOT find WrapVulkanHeaders (missing: Vulkan_INCLUDE_DIR) 
+-- Found XKB: /usr/lib/x86_64-linux-gnu/libxkbcommon.so (found suitable version "1.6.0", minimum required is "0.9.0") 
+CMake Warning at /opt/Qt/6.11.3/linux/lib/cmake/Qt6/QtPublicDependencyHelpers.cmake:339 (message):
+  This project is using headers of the GuiPrivate module and will therefore
+  be tied to this specific Qt module build version.  Running this project
+  against other versions of the Qt modules may crash at any arbitrary point.
+  This is not a bug, but a result of using Qt internals.  You have been
+  warned!
+
+  You can disable this warning by setting QT_NO_PRIVATE_MODULE_WARNING to ON.
+Call Stack (most recent call first):
+  /opt/Qt/6.11.3/linux/lib/cmake/Qt6GuiPrivate/Qt6GuiPrivateConfig.cmake:48 (_qt_internal_show_private_module_warning)
+  /opt/Qt/6.11.3/linux/lib/cmake/Qt6/Qt6Config.cmake:257 (find_package)
+  CMakeLists.txt:27 (find_package)
+
+
+-- Found ZLIB: /usr/lib/x86_64-linux-gnu/libz.so (found version "1.3")  
+-- Found PNG: /usr/lib/x86_64-linux-gnu/libpng.so (found version "1.6.43") 
+-- Dependency set d14649295a3af1fb: /dependency-cache/d14649295a3af1fb
+-- Blaze: repository source /work/src/engine/blaze
+-- Desktop app: Kobalt, com.nicoverbruggen.kobalt.desktop
+-- Configuring done (2.3s)
+-- Generating done (0.2s)
+-- Build files have been written to: /work/build/desktop-linux
+[0/2] Re-checking globbed directories...
+[1/4] Building CXX object CMakeFiles/kobalt-fb2-binary-index-tests.dir/work/tests/model/fb2_binary_index.cpp.o
+[2/4] Building CXX object CMakeFiles/kobalt-fb2-binary-index-tests.dir/work/src/publication/fb2_binary_document.cpp.o
+[3/4] Building CXX object CMakeFiles/kobalt-fb2-binary-index-tests.dir/work/src/publication/fb2_binary_index.cpp.o
+[4/4] Linking CXX executable kobalt-fb2-binary-index-tests
+Internal ctest changing into directory: /work/build/desktop-linux
+Test project /work/build/desktop-linux
+    Start 538: model.fb2-binary-index
+1/1 Test #538: model.fb2-binary-index ...........   Passed    2.61 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+integration    =   2.61 sec*proc (1 test)
+model          =   2.61 sec*proc (1 test)
+reading        =   2.61 sec*proc (1 test)
+
+Total Test time (real) =   2.62 sec
+[0/2] Re-checking globbed directories...
+[1/249] cd /work/build/desktop-linux && /usr/bin/cmake -DKOBALT_BUILD_INFO_HEADER=/work/build/desktop-linux/build_info.h -DKOBALT_FORK_NAME=kobalt_ru -P /work/platforms/source-info.cmake
+[2/249] Creating directories for 'kobalt-local-engine'
+[3/249] No download step for 'kobalt-local-engine'
+[4/249] No update step for 'kobalt-local-engine'
+[5/249] No patch step for 'kobalt-local-engine'
+[6/249] Performing configure step for 'kobalt-local-engine'
+-- The C compiler identification is GNU 13.3.0
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found PkgConfig: /usr/bin/pkg-config (found version "1.8.1") 
+-- Checking for module 'freetype2'
+--   Found freetype2, version 26.7.20
+-- Checking for module 'fribidi'
+--   Found fribidi, version 1.0.18
+-- Checking for module 'harfbuzz >= 8.0'
+--   Found harfbuzz, version 15.1.0
+-- Checking for module 'libjpeg'
+--   Found libjpeg, version 3.1.4.1
+-- Checking for module 'libpng'
+--   Found libpng, version 1.6.43
+-- Checking for module 'libunibreak >= 6.0'
+--   Found libunibreak, version 7.0
+-- Checking for module 'libwebpdecoder libwebpdemux'
+--   Found libwebpdecoder libwebpdemux, version 1.6.0;1.6.0
+-- Checking for module 'lunasvg'
+--   Found lunasvg, version 2.3.9
+-- Checking for module 'libutf8proc'
+--   Found libutf8proc, version 2.11.3
+-- Checking for module 'zlib'
+--   Found zlib, version 1
+-- Checking for module 'libxxhash'
+--   Found libxxhash, version 0.8.3
+-- Looking for sys/types.h
+-- Looking for sys/types.h - found
+-- Looking for stdint.h
+-- Looking for stdint.h - found
+-- Looking for stddef.h
+-- Looking for stddef.h - found
+-- Check size of off64_t
+-- Check size of off64_t - done
+-- Configuring done (0.6s)
+-- Generating done (0.0s)
+CMake Warning:
+  Manually-specified variables were not used by the project:
+
+    CMAKE_POLICY_VERSION_MINIMUM
+
+
+-- Build files have been written to: /work/build/desktop-linux/blaze
+[6/249] Performing build step for 'kobalt-local-engine'
+[1/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/chmfmt.cpp.o
+[2/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/cp_stats.cpp.o
+[3/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/crtxtenc.cpp.o
+[4/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/fb3fmt.cpp.o
+[5/53] Building CXX object CMakeFiles/crengine.dir/crengine/qimagescale/qimagescale.cpp.o
+[6/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lstridmap.cpp.o
+[7/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/hist.cpp.o
+[8/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/drawutil.cpp.o
+[9/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvfnt.cpp.o
+[10/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/docxfmt.cpp.o
+[11/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/hyphman.cpp.o
+[12/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvmemman.cpp.o
+[13/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvdrawbuf.cpp.o
+[14/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvopc.cpp.o
+[15/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvimg.cpp.o
+[16/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvpagesplitter.cpp.o
+[17/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/epubfmt.cpp.o
+[18/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvstream.cpp.o
+[19/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvstring.cpp.o
+/work/src/engine/blaze/crengine/src/lvstring.cpp: In function ‘lString32 DecodeHTMLUrlString(lString32)’:
+/work/src/engine/blaze/crengine/src/lvstring.cpp:5879:24: warning: ‘c’ may be used uninitialized [-Wmaybe-uninitialized]
+ 5879 |                 c = (c << 6) | (hex & 0x3f);
+      |                     ~~~^~~~~
+/work/src/engine/blaze/crengine/src/lvstring.cpp:5864:17: note: ‘c’ was declared here
+ 5864 |         lChar32 c;
+      |                 ^
+[20/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvstyles.cpp.o
+[21/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvdocview.cpp.o
+[22/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvfntman.cpp.o
+[23/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/mathml.cpp.o
+[24/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/mdfmt.cpp.o
+[25/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvstsheet.cpp.o
+[26/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvxml.cpp.o
+[27/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/odxutil.cpp.o
+[28/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/odtfmt.cpp.o
+[29/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvtextfm.cpp.o
+In file included from /work/src/engine/blaze/crengine/src/lvtextfm.cpp:7866:
+/work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp: In function ‘void processParagraphVertical(LVFormatter*, int, int, bool)’:
+/work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp:1278:19: warning: unused variable ‘alignment’ [-Wunused-variable]
+ 1278 |         const int alignment = para->flags & LTEXT_FLAG_NEWLINE;
+      |                   ^~~~~~~~~
+In function ‘void collectVerticalJustifyGaps(std::vector<VertJustifyGap>&, int, formatted_word_t*, const VertWordLayoutInfo&, const VertWordLayoutInfo&, const JLReqVertGlueSpec&, bool)’,
+    inlined from ‘void alignLineHorizontalVerticalPostPass(LVFormatter*, formatted_line_t*, bool, int, int)’ at /work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp:890:43:
+/work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp:729:49: warning: ‘*(unsigned char*)((char*)&prev_info + offsetof(VertWordLayoutInfo, VertWordLayoutInfo::pad))’ may be used uninitialized [-Wmaybe-uninitialized]
+  729 |             || prev.image || curr.image || prev.pad || curr.pad )
+      |                                            ~~~~~^~~
+/work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp: In function ‘void alignLineHorizontalVerticalPostPass(LVFormatter*, formatted_line_t*, bool, int, int)’:
+/work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp:868:24: note: ‘*(unsigned char*)((char*)&prev_info + offsetof(VertWordLayoutInfo, VertWordLayoutInfo::pad))’ was declared here
+  868 |     VertWordLayoutInfo prev_info;
+      |                        ^~~~~~~~~
+In function ‘void collectVerticalJustifyGaps(std::vector<VertJustifyGap>&, int, formatted_word_t*, const VertWordLayoutInfo&, const VertWordLayoutInfo&, const JLReqVertGlueSpec&, bool)’,
+    inlined from ‘void alignLineHorizontalVerticalPostPass(LVFormatter*, formatted_line_t*, bool, int, int)’ at /work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp:890:43:
+/work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp:738:15: warning: ‘*(unsigned char*)((char*)&prev_info + offsetof(VertWordLayoutInfo, VertWordLayoutInfo::ends_with_space))’ may be used uninitialized [-Wmaybe-uninitialized]
+  738 |     if ( prev.ends_with_space && (prev_word->flags & LTEXT_WORD_CAN_ADD_SPACE_AFTER) ) {
+      |          ~~~~~^~~~~~~~~~~~~~~
+/work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp: In function ‘void alignLineHorizontalVerticalPostPass(LVFormatter*, formatted_line_t*, bool, int, int)’:
+/work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp:868:24: note: ‘*(unsigned char*)((char*)&prev_info + offsetof(VertWordLayoutInfo, VertWordLayoutInfo::ends_with_space))’ was declared here
+  868 |     VertWordLayoutInfo prev_info;
+      |                        ^~~~~~~~~
+In function ‘void collectVerticalJustifyGaps(std::vector<VertJustifyGap>&, int, formatted_word_t*, const VertWordLayoutInfo&, const VertWordLayoutInfo&, const JLReqVertGlueSpec&, bool)’,
+    inlined from ‘void alignLineHorizontalVerticalPostPass(LVFormatter*, formatted_line_t*, bool, int, int)’ at /work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp:890:43:
+/work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp:740:9: warning: ‘prev_info.VertWordLayoutInfo::em’ may be used uninitialized [-Wmaybe-uninitialized]
+  740 |         if ( gap.stretch_px < 1 )
+      |         ^~
+/work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp: In function ‘void alignLineHorizontalVerticalPostPass(LVFormatter*, formatted_line_t*, bool, int, int)’:
+/work/src/engine/blaze/crengine/src/../../extensions/vertical/lvtextfm_vert.cpp:868:24: note: ‘prev_info.VertWordLayoutInfo::em’ was declared here
+  868 |     VertWordLayoutInfo prev_info;
+      |                        ^~~~~~~~~
+[30/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/props.cpp.o
+[31/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/pdbfmt.cpp.o
+[32/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/renderutil.cpp.o
+[33/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvrend.cpp.o
+/work/src/engine/blaze/crengine/src/lvrend.cpp: In member function ‘int CCRTable::renderCells(LVRendPageContext&)’:
+/work/src/engine/blaze/crengine/src/lvrend.cpp:2328:17: warning: ‘min_row_height_for_split_by_line’ may be used uninitialized [-Wmaybe-uninitialized]
+ 2328 |                 if ( row->height < min_row_height_for_split_by_line ) {
+      |                 ^~
+/work/src/engine/blaze/crengine/src/lvrend.cpp:1834:13: note: ‘min_row_height_for_split_by_line’ was declared here
+ 1834 |         int min_row_height_for_split_by_line;
+      |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[34/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/wordfmt.cpp.o
+[35/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/txtselector.cpp.o
+[36/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/rtfimp.cpp.o
+[37/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/textlang.cpp.o
+[38/53] Building CXX object CMakeFiles/crengine.dir/extensions/css_ancestors.cpp.o
+[39/53] Building CXX object CMakeFiles/crengine.dir/extensions/layout_control.cpp.o
+[40/53] Building CXX object CMakeFiles/crengine.dir/extensions/css_class_index.cpp.o
+[41/53] Building CXX object CMakeFiles/crengine.dir/extensions/chapter_layout.cpp.o
+[42/53] Building CXX object CMakeFiles/crengine.dir/extensions/shaping_options.cpp.o
+[43/53] Building CXX object CMakeFiles/crengine.dir/extensions/spine_window.cpp.o
+[44/53] Building CXX object CMakeFiles/crengine.dir/extensions/document_fonts.cpp.o
+[45/53] Building CXX object CMakeFiles/crengine.dir/extensions/font_selection.cpp.o
+[46/53] Building CXX object CMakeFiles/crengine.dir/extensions/word_cache.cpp.o
+[47/53] Building CXX object CMakeFiles/crengine.dir/extensions/vertical/lvrend_vert_diag.cpp.o
+[48/53] Building CXX object CMakeFiles/crengine.dir/extensions/vertical/lvdocview_vert.cpp.o
+[49/53] Building CXX object CMakeFiles/crengine.dir/extensions/page_spacing.cpp.o
+[50/53] Building CXX object CMakeFiles/crengine.dir/extensions/vertical/lvfntman_vert.cpp.o
+[51/53] Building CXX object CMakeFiles/crengine.dir/extensions/vertical/vertical_boxes.cpp.o
+[52/53] Building CXX object CMakeFiles/crengine.dir/crengine/src/lvtinydom.cpp.o
+[53/53] Linking CXX static library libcrengine.a
+[8/249] No install step for 'kobalt-local-engine'
+[9/249] Completed 'kobalt-local-engine'
+[10/249] Automatic MOC for target kobalt-core
+[11/249] Building CXX object CMakeFiles/kobalt-core.dir/kobalt-core_autogen/mocs_compilation.cpp.o
+[12/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/engine/engine_worker.cpp.o
+[13/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/dictionaries/stardict.cpp.o
+[14/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/library/arrangement.cpp.o
+[15/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/dictionaries/manager.cpp.o
+[16/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/library/book_metadata.cpp.o
+[17/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/library/cover_thumbnails.cpp.o
+[18/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/library/library_database.cpp.o
+[19/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/library/library_index.cpp.o
+[20/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/library/library_store.cpp.o
+[21/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/reading/annotation_draft.cpp.o
+[22/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/library/scanner.cpp.o
+[23/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/reading/appearance_settings.cpp.o
+[24/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/reading/header_footer.cpp.o
+[25/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/reading/bookmark_session.cpp.o
+[26/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/reading/opening_job.cpp.o
+[77/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/platform/qt/export_file.cpp.o
+[78/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/engine/blaze/adapter/reader_text.cpp.o
+[79/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/engine/blaze/adapter/reader_source.cpp.o
+[80/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/engine/blaze/adapter/reader_word_counts.cpp.o
+[81/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/platform/posix/diagnostics.cpp.o
+[82/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/assets/bundled_fonts.cpp.o
+[83/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/assets/assets.cpp.o
+[84/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/assets/font_catalog.cpp.o
+[85/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/assets/system_fonts.cpp.o
+[86/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/support/main_thread.cpp.o
+[87/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/support/diagnostics.cpp.o
+[88/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/support/locale.cpp.o
+[89/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/support/debug_language.cpp.o
+[90/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/publication/zip_resource.cpp.o
+[91/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/publication/publication_fb2.cpp.o
+[92/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/publication/fb2_resources.cpp.o
+[93/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/publication/publication.cpp.o
+[94/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/publication/zip_resource_file.cpp.o
+[95/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/publication/fb2_binary_index.cpp.o
+[96/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/publication/fb2_binary_document.cpp.o
+[97/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/publication/resource_cache.cpp.o
+[98/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/publication/image_policy.cpp.o
+[99/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/publication/local_resources.cpp.o
+[100/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/publication/native_resources.cpp.o
+[101/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/publication/resource_server.cpp.o
+[102/249] Building CXX object CMakeFiles/kobalt-engine-activity-tests.dir/work/tests/model/engine_activity.cpp.o
+[103/249] Building CXX object CMakeFiles/kobalt-regression-runtime.dir/work/platforms/kobo/common/standby_diagnostics.cpp.o
+[104/249] Building CXX object CMakeFiles/kobalt-core.dir/work/src/publication/page_estimate.cpp.o
+[105/249] Linking CXX static library libkobalt-regression-runtime.a
+[106/249] Building CXX object CMakeFiles/kobalt-local-resources-tests.dir/work/tests/model/local_resources.cpp.o
+[107/249] Linking CXX executable kobalt-engine-activity-tests
+[108/249] Building CXX object CMakeFiles/kobalt-appearance-settings-tests.dir/work/tests/model/appearance_settings.cpp.o
+[109/249] Linking CXX executable kobalt-local-resources-tests
+[110/249] Linking CXX executable kobalt-appearance-settings-tests
+[111/249] Building CXX object CMakeFiles/kobalt-fb2-cache-session-tests.dir/work/tests/model/fb2_cache_session.cpp.o
+[112/249] Building CXX object CMakeFiles/kobalt-strings-locale-tests.dir/work/tests/model/strings_locale.cpp.o
+[113/249] Linking CXX executable kobalt-strings-locale-tests
+[114/249] Linking CXX executable kobalt-fb2-cache-session-tests
+[115/249] Building CXX object CMakeFiles/kobalt-font-sources-tests.dir/work/tests/model/font_sources.cpp.o
+[116/249] Linking CXX executable kobalt-font-sources-tests
+[117/249] Building CXX object CMakeFiles/kobalt-standby-input-tests.dir/work/tests/model/standby_input.cpp.o
+[118/249] Building CXX object CMakeFiles/kobalt-standby-input-tests.dir/work/platforms/kobo/common/standby_input.cpp.o
+[119/249] Linking CXX executable kobalt-standby-input-tests
+[120/249] Building CXX object CMakeFiles/kobalt-format-semantics-tests.dir/work/tests/model/format_semantics.cpp.o
+[121/249] Building CXX object CMakeFiles/kobalt-fb2-engine-tests.dir/work/tests/model/fb2_engine.cpp.o
+[122/249] Linking CXX executable kobalt-format-semantics-tests
+[123/249] Linking CXX executable kobalt-fb2-engine-tests
+[124/249] Building CXX object CMakeFiles/kobalt-comics-tests.dir/work/tests/model/comics.cpp.o
+[125/249] Linking CXX executable kobalt-comics-tests
+[126/249] Building CXX object CMakeFiles/kobalt-chapter-parity-tests.dir/work/tests/support/plain_archive.cpp.o
+[127/249] Automatic MOC for target kobalt-desktop
+[128/249] Running rcc for resource desktop_artwork
+[129/249] Running rcc for resource notices
+[130/249] Building CXX object CMakeFiles/kobalt-beautifier-tests.dir/work/tests/model/beautifier.cpp.o
+[131/249] Building CXX object CMakeFiles/kobalt-alignment-tests.dir/work/tests/model/alignment.cpp.o
+[132/249] Building CXX object CMakeFiles/kobalt-chapter-parity-tests.dir/work/tests/model/chapter_parity.cpp.o
+[133/249] Building CXX object CMakeFiles/kobalt-desktop.dir/kobalt-desktop_autogen/mocs_compilation.cpp.o
+[134/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/about/fork_about.cpp.o
+[135/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/about/about_page.cpp.o
+[136/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/library/about_screen.cpp.o
+[137/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/interface.cpp.o
+[138/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/panels/bookmark_list.cpp.o
+[139/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/library/library_view.cpp.o
+[140/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/panels/chapter_contents.cpp.o
+[141/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/panels/activity_view.cpp.o
+/work/src/app/reader/panels/activity_view.cpp: In function ‘QColor kobalt::{anonymous}::calendarColor(const QWidget*, int, bool, bool)’:
+/work/src/app/reader/panels/activity_view.cpp:185:17: warning: possibly dangling reference to a temporary [-Wdangling-reference]
+  185 |     const auto &gray = ui::themeColors(ui::darkTheme(widget));
+      |                 ^~~~
+/work/src/app/reader/panels/activity_view.cpp:185:39: note: the temporary was destroyed at the end of the full expression ‘kobalt::ui::themeColors(((int)kobalt::ui::darkTheme(widget)), QString())’
+  185 |     const auto &gray = ui::themeColors(ui::darkTheme(widget));
+      |                        ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+[142/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/panels/chapter_graph.cpp.o
+[143/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/panels/choice_screen.cpp.o
+[144/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/panels/dictionary_panel.cpp.o
+[145/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/panels/light_panel.cpp.o
+[146/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/panels/link_panel.cpp.o
+[147/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/panels/note_editor.cpp.o
+[148/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/panels/word_list.cpp.o
+[149/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/panels/search_panel.cpp.o
+[150/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/panels/word_page.cpp.o
+[151/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/settings/acknowledgments.cpp.o
+[152/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/settings/debug_language_dialog.cpp.o
+[153/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/settings/appearance_panel.cpp.o
+[154/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/settings/button_controls.cpp.o
+[155/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/settings/dictionaries_page.cpp.o
+[156/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/settings/header_footer_panel.cpp.o
+[157/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/settings/kosync_schedule_sheet.cpp.o
+[158/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/settings/kosync_page.cpp.o
+[159/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/settings/style_illustrations.cpp.o
+[160/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/settings/sleep_gallery.cpp.o
+[161/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/settings/sleep_editor.cpp.o
+[162/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/settings/settings_panel.cpp.o
+[163/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/views/appearance_preview.cpp.o
+[164/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/settings/text_presets_panel.cpp.o
+[165/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/views/annotation_exporter.cpp.o
+[166/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/views/fork_navigation.cpp.o
+[167/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/views/kosync_notice.cpp.o
+[168/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/views/image_viewer.cpp.o
+[169/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/views/navigation.cpp.o
+[170/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/views/opening.cpp.o
+[171/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/views/sleep_ribbon_text.cpp.o
+[172/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/views/sleep_designs.cpp.o
+[173/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/views/reading_page.cpp.o
+[174/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/views/sleep_screen.cpp.o
+[175/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/views/sync_choice.cpp.o
+[176/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/window/appearance_edit_session.cpp.o
+[177/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/window/fork_reader_actions.cpp.o
+[178/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/window/reader_activity.cpp.o
+[179/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/window/reader_annotations.cpp.o
+[180/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/window/reader.cpp.o
+[181/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/window/reader_debug.cpp.o
+[182/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/window/reader_kosync.cpp.o
+[183/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/window/reader_build.cpp.o
+[184/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/window/reader_dialogs.cpp.o
+[185/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/window/reader_refresh.cpp.o
+[186/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader_timing.cpp.o
+[187/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/controls/buttons.cpp.o
+[188/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/window/reader_settings.cpp.o
+[189/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/window/reader_words.cpp.o
+[190/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/app/reader/window/reader_text_presets.cpp.o
+[191/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/controls/fork_icon_geometry.cpp.o
+[192/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/controls/loading.cpp.o
+[193/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/controls/keyboard.cpp.o
+[194/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/controls/icons.cpp.o
+[195/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/controls/options.cpp.o
+[196/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/controls/paged_text.cpp.o
+[197/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/controls/page_scrubber.cpp.o
+[198/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/controls/paging.cpp.o
+[199/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/controls/panels.cpp.o
+[200/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/controls/rows.cpp.o
+[201/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/controls/sliders.cpp.o
+[202/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/dialogs/action_menu.cpp.o
+[203/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/controls/text.cpp.o
+[204/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/dialogs/choice_sheet.cpp.o
+[205/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/style/font_data.cpp.o
+[206/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/panel_timing.cpp.o
+[207/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/dialogs/modals.cpp.o
+[208/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/style/font_preview.cpp.o
+[209/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/style/fonts.cpp.o
+[210/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/style/theme.cpp.o
+[211/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/style/rich_text.cpp.o
+[212/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/ui/style/private_text.cpp.o
+/work/src/ui/style/private_text.cpp: In function ‘int kobalt::ui::privateTextOffsetAt(const QString&, const QFont&, qreal, Qt::LayoutDirection, QVector<PrivateTextStyle>&)’:
+/work/src/ui/style/private_text.cpp:1698:27: warning: missing initializer for member ‘kobalt::ui::PrivateTextHit::bounds’ [-Wmissing-field-initializers]
+ 1698 |     PrivateTextHit hit{ x };
+      |                           ^
+[213/249] Building CXX object CMakeFiles/kobalt-desktop.dir/services.cpp.o
+[214/249] Building CXX object CMakeFiles/kobalt-desktop.dir/engine_monitor.cpp.o
+[215/249] Building CXX object CMakeFiles/kobalt-desktop.dir/window.cpp.o
+[216/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/platforms/standalone/library_sleep_frame.cpp.o
+[217/249] Building CXX object CMakeFiles/kobalt-desktop.dir/.qt/rcc/qrc_desktop_artwork.cpp.o
+[218/249] Building CXX object CMakeFiles/kobalt-desktop.dir/.qt/rcc/qrc_notices.cpp.o
+[219/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/platforms/standalone/reader.cpp.o
+[220/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/src/platform/api/reader_orientation.cpp.o
+[221/249] Building CXX object CMakeFiles/kobalt-desktop.dir/work/platforms/standalone/start_screen.cpp.o
+[222/249] Linking CXX executable kobalt-chapter-parity-tests
+[223/249] Linking CXX executable kobalt-alignment-tests
+[224/249] Linking CXX executable kobalt-beautifier-tests
+[225/249] Automatic MOC for target kobalt-power-screen-tests
+[226/249] Building CXX object CMakeFiles/kobalt-power-screen-tests.dir/kobalt-power-screen-tests_autogen/mocs_compilation.cpp.o
+[227/249] Automatic MOC for target kobalt-reader-lifecycle-tests
+[228/249] Building CXX object CMakeFiles/kobalt-comics-ui-tests.dir/work/tests/model/comics_ui.cpp.o
+[229/249] Building CXX object CMakeFiles/kobalt-ru-control-ui-tests.dir/work/tests/model/ru_control_ui.cpp.o
+[230/249] Building CXX object CMakeFiles/kobalt-power-screen-tests.dir/work/platforms/kobo/common/window_presentation.cpp.o
+[231/249] Building CXX object CMakeFiles/kobalt-power-screen-tests.dir/work/platforms/kobo/common/home_sleep_screen.cpp.o
+[232/249] Building CXX object CMakeFiles/kobalt-power-screen-tests.dir/work/platforms/kobo/common/native_font_scale.cpp.o
+[233/249] Building CXX object CMakeFiles/kobalt-reader-lifecycle-tests.dir/kobalt-reader-lifecycle-tests_autogen/mocs_compilation.cpp.o
+[234/249] Building CXX object CMakeFiles/kobalt-power-screen-tests.dir/work/tests/kobo_power_screen.cpp.o
+[235/249] Linking CXX executable kobalt-comics-ui-tests
+[236/249] Linking CXX executable kobalt-ru-control-ui-tests
+[237/249] Building CXX object CMakeFiles/kobalt-reader-lifecycle-tests.dir/work/platforms/kobo/common/sync_exclusion.cpp.o
+[238/249] Automatic MOC for target kobalt-native-lifecycle-tests
+[239/249] Building CXX object CMakeFiles/kobalt-native-lifecycle-tests.dir/kobalt-native-lifecycle-tests_autogen/mocs_compilation.cpp.o
+[240/249] Linking CXX executable kobalt-power-screen-tests
+[241/249] Building CXX object CMakeFiles/kobalt-reader-lifecycle-tests.dir/work/platforms/kobo/common/engine_positions.cpp.o
+[242/249] Building CXX object CMakeFiles/kobalt-native-lifecycle-tests.dir/work/tests/model/native_lifecycle.cpp.o
+[243/249] Building C object CMakeFiles/kobalt-native-lifecycle-tests.dir/work/platforms/kobo/common/startup_recovery.c.o
+[244/249] Building CXX object CMakeFiles/kobalt-native-lifecycle-tests.dir/work/platforms/kobo/common/standby_input.cpp.o
+[245/249] Building CXX object CMakeFiles/kobalt-native-lifecycle-tests.dir/work/platforms/kobo/common/native_lifecycle.cpp.o
+[246/249] Building CXX object CMakeFiles/kobalt-native-lifecycle-tests.dir/work/platforms/kobo/common/screensaver_compatibility.cpp.o
+[247/249] Linking CXX executable kobalt-native-lifecycle-tests
+[248/249] Building CXX object CMakeFiles/kobalt-reader-lifecycle-tests.dir/work/tests/reader_lifecycle.cpp.o
+[249/249] Linking CXX executable kobalt-reader-lifecycle-tests
+PASS: local worker reads, stored and deflated CRCs, cache reuse, limits, image probes, cancellation and revocation
+
+whole-book words (trevelyan)
+  open                         SAME
+  wholeBookWords()             SAME
+
+0 actions differ
+PASS: chapter mode matches the whole book
+
+exclusive endpoints (trevelyan)
+  open                         SAME
+  exclusiveEndPages()          SAME
+
+0 actions differ
+PASS: chapter mode matches the whole book
+
+DIAG prepareFull-run fb2=1
+DIAG fullbuild-run-start
+DIAG fullbuild-run-wait
+DIAG fullbuild-run-end state=2
+DIAG fullbuild-dtor-start
+DIAG fullbuild-dtor-wait state=2
+DIAG fullbuild-dtor-threadwait
+DIAG fullbuild-dtor-done
+DIAG prepareFull-build-created
+DIAG prepareFull-run fb2=1
+DIAG fullbuild-run-start
+DIAG fullbuild-run-wait
+DIAG fullbuild-wanted parks
+DIAG fullbuild-run-end state=0
+DIAG fullbuild-dtor-start
+DIAG fullbuild-dtor-wait state=1
+DIAG fullbuild-dtor-threadwait
+DIAG fullbuild-dtor-done
+DIAG prepareFull-build-created
+DIAG prepareFull-run fb2=1
+DIAG fullbuild-run-start
+DIAG fullbuild-run-wait
+DIAG fullbuild-run-end state=2
+DIAG fullbuild-dtor-start
+DIAG fullbuild-dtor-wait state=2
+DIAG fullbuild-dtor-threadwait
+DIAG fullbuild-dtor-done
+DIAG prepareFull-build-created
+DIAG prepareFull-run fb2=1
+DIAG fullbuild-run-start
+DIAG fullbuild-run-wait
+DIAG fullbuild-run-end state=2
+DIAG fullbuild-dtor-start
+DIAG fullbuild-dtor-wait state=2
+DIAG fullbuild-dtor-threadwait
+DIAG fullbuild-dtor-done
+DIAG prepareFull-build-created
+DIAG prepareFull-run fb2=1
+DIAG fullbuild-run-start
+DIAG fullbuild-run-wait
+DIAG fullbuild-run-end state=2
+DIAG fullbuild-dtor-start
+DIAG fullbuild-dtor-wait state=2
+DIAG fullbuild-dtor-threadwait
+DIAG fullbuild-dtor-done
+AUDIT hidden-note-body notePage=5 pages shown=6 hidden=6
+PASS: inspected file generation skips duplicate binary re-hash with verified fallback
+AUDIT PASS: native source chapter selection and bounded search before full
+PAGINATION synthetic-12-chapters notes=0 hide=0 prefix=1 partial=45 full=294
+PREFIX synthetic-12-chapters notes=0 hide=0 firstDifferentPage=0
+READABLE synthetic-12-chapters pages=10
+DIAG prepareFull-build-created
+DIAG prepareFull-run fb2=1
+DIAG fullbuild-run-start
+DIAG fullbuild-run-wait
+DIAG fullbuild-run-end state=2
+DIAG fullbuild-dtor-start
+DIAG fullbuild-dtor-wait state=2
+DIAG fullbuild-dtor-threadwait
+DIAG fullbuild-dtor-done
+ADOPTED synthetic-12-chapters notes=0 hide=0 pages=294 firstDifferentPage=0
+PAGINATION synthetic-12-chapters notes=0 hide=1 prefix=1 partial=45 full=294
+PREFIX synthetic-12-chapters notes=0 hide=1 firstDifferentPage=0
+READABLE synthetic-12-chapters pages=10
+DIAG prepareFull-build-created
+DIAG prepareFull-run fb2=1
+DIAG fullbuild-run-start
+DIAG fullbuild-run-wait
+DIAG fullbuild-run-end state=2
+DIAG fullbuild-dtor-start
+DIAG fullbuild-dtor-wait state=2
+DIAG fullbuild-dtor-threadwait
+DIAG fullbuild-dtor-done
+ADOPTED synthetic-12-chapters notes=0 hide=1 pages=294 firstDifferentPage=0
+PAGINATION synthetic-12-chapters notes=1 hide=0 prefix=1 partial=100 full=1440
+PREFIX synthetic-12-chapters notes=1 hide=0 firstDifferentPage=0
+READABLE synthetic-12-chapters pages=14
+DIAG prepareFull-build-created
+DIAG prepareFull-run fb2=1
+DIAG fullbuild-run-start
+DIAG fullbuild-run-wait
+DIAG fullbuild-run-end state=2
+DIAG fullbuild-dtor-start
+DIAG fullbuild-dtor-wait state=2
+DIAG fullbuild-dtor-threadwait
+DIAG fullbuild-dtor-done
+ADOPTED synthetic-12-chapters notes=1 hide=0 pages=1440 firstDifferentPage=0
+PAGINATION synthetic-12-chapters notes=1 hide=1 prefix=1 partial=100 full=1440
+PREFIX synthetic-12-chapters notes=1 hide=1 firstDifferentPage=0
+READABLE synthetic-12-chapters pages=14
+DIAG prepareFull-build-created
+DIAG prepareFull-run fb2=1
+DIAG fullbuild-run-start
+DIAG fullbuild-run-wait
+DIAG fullbuild-run-end state=2
+DIAG fullbuild-dtor-start
+DIAG fullbuild-dtor-wait state=2
+DIAG fullbuild-dtor-threadwait
+DIAG fullbuild-dtor-done
+ADOPTED synthetic-12-chapters notes=1 hide=1 pages=1440 firstDifferentPage=0
+PAGINATION KOBALT_FB2_PAGINATION_BOOK1 notes=0 hide=0 prefix=1 partial=64 full=3582
+PREFIX KOBALT_FB2_PAGINATION_BOOK1 notes=0 hide=0 firstDifferentPage=0
+READABLE KOBALT_FB2_PAGINATION_BOOK1 pages=20
+DIAG prepareFull-build-created
+DIAG prepareFull-run fb2=1
+DIAG fullbuild-run-start
+DIAG fullbuild-run-wait
+DIAG fullbuild-run-end state=2
+DIAG fullbuild-dtor-start
+DIAG fullbuild-dtor-wait state=2
+DIAG fullbuild-dtor-threadwait
+DIAG fullbuild-dtor-done
+ADOPTED KOBALT_FB2_PAGINATION_BOOK1 notes=0 hide=0 pages=3582 firstDifferentPage=0
+PAGINATION KOBALT_FB2_PAGINATION_BOOK1 notes=0 hide=1 prefix=1 partial=64 full=3582
+PREFIX KOBALT_FB2_PAGINATION_BOOK1 notes=0 hide=1 firstDifferentPage=0
+READABLE KOBALT_FB2_PAGINATION_BOOK1 pages=20
+DIAG prepareFull-build-created
+DIAG prepareFull-run fb2=1
+DIAG fullbuild-run-start
+DIAG fullbuild-run-wait
+DIAG fullbuild-run-end state=2
+DIAG fullbuild-dtor-start
+DIAG fullbuild-dtor-wait state=2
+DIAG fullbuild-dtor-threadwait
+DIAG fullbuild-dtor-done
+ADOPTED KOBALT_FB2_PAGINATION_BOOK1 notes=0 hide=1 pages=3582 firstDifferentPage=0
+PAGINATION KOBALT_FB2_PAGINATION_BOOK1 notes=1 hide=0 prefix=1 partial=39 full=3574
+PREFIX KOBALT_FB2_PAGINATION_BOOK1 notes=1 hide=0 firstDifferentPage=0
+READABLE KOBALT_FB2_PAGINATION_BOOK1 pages=14
+DIAG prepareFull-build-created
+DIAG prepareFull-run fb2=1
+DIAG fullbuild-run-start
+DIAG fullbuild-run-wait
+DIAG fullbuild-run-end state=2
+DIAG fullbuild-dtor-start
+DIAG fullbuild-dtor-wait state=2
+DIAG fullbuild-dtor-threadwait
+DIAG fullbuild-dtor-done
+ADOPTED KOBALT_FB2_PAGINATION_BOOK1 notes=1 hide=0 pages=3574 firstDifferentPage=0
+PAGINATION KOBALT_FB2_PAGINATION_BOOK1 notes=1 hide=1 prefix=1 partial=39 full=3574
+PREFIX KOBALT_FB2_PAGINATION_BOOK1 notes=1 hide=1 firstDifferentPage=0
+READABLE KOBALT_FB2_PAGINATION_BOOK1 pages=14
+DIAG prepareFull-build-created
+DIAG prepareFull-run fb2=1
+DIAG fullbuild-run-start
+DIAG fullbuild-run-wait
+DIAG fullbuild-run-end state=2
+DIAG fullbuild-dtor-start
+DIAG fullbuild-dtor-wait state=2
+DIAG fullbuild-dtor-threadwait
+Internal ctest changing into directory: /work/build/desktop-linux
+Test project /work/build/desktop-linux
+      Start 252: lifecycle.fb2ComicsPreviewRoundTrip
+ 1/21 Test #252: lifecycle.fb2ComicsPreviewRoundTrip .................***Failed   11.38 sec
+********* Start testing of ReaderLifecycleTests *********
+Config: Using QtTest library 6.11.3, Qt 6.11.3 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 11.5.0 20240719 (Red Hat 11.5.0-5)), ubuntu 24.04
+PASS   : ReaderLifecycleTests::initTestCase()
+DIAG shutdown-entry
+DIAG prepareShutdown-start
+QFATAL : ReaderLifecycleTests::fb2ComicsPreviewRoundTrip(synthetic) Reader lifecycle test did not drain
+FAIL!  : ReaderLifecycleTests::fb2ComicsPreviewRoundTrip(synthetic) Received a fatal error.
+   Loc: [/work/tests/reader_lifecycle.cpp(568)]
+Totals: 1 passed, 1 failed, 0 skipped, 0 blacklisted, 10611ms
+********* Finished testing of ReaderLifecycleTests *********
+Received signal 6 (SIGABRT)
+         fb2ComicsPreviewRoundTrip function time: 10611ms, total time: 10612ms
+Subprocess aborted
+CMake Error at /work/platforms/desktop/run-test.cmake:44 (message):
+  Regression test failed: 1
+
+
+
+      Start 253: lifecycle.publisherCapabilitiesAcrossFormats
+ 2/21 Test #253: lifecycle.publisherCapabilitiesAcrossFormats ........***Failed  101.54 sec
+********* Start testing of ReaderLifecycleTests *********
+Config: Using QtTest library 6.11.3, Qt 6.11.3 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 11.5.0 20240719 (Red Hat 11.5.0-5)), ubuntu 24.04
+PASS   : ReaderLifecycleTests::initTestCase()
+DIAG open[1] publisher.epub: 70ms
+DIAG ready[1]: 19ms
+DIAG shutdown-entry
+DIAG prepareShutdown-start
+DIAG shutdown[1] start: 52ms
+DIAG prepareShutdown-cb
+DIAG retire-entry
+DIAG lease-cancelled
+DIAG delete-window-start
+DIAG delete-window-done
+DIAG opening-reset-start
+DIAG drain-start
+DIAG drain-queued
+DIAG drain-worker
+DIAG drain-cb
+DIAG source-reset
+DIAG release-conn-cb
+DIAG retire-done
+DIAG shutdown[1] done: 51ms
+DIAG open[2] capability.fb2: 54ms
+DIAG ready[2]: 7ms
+DIAG shutdown-entry
+DIAG prepareShutdown-start
+DIAG shutdown[2] start: 52ms
+FAIL!  : ReaderLifecycleTests::publisherCapabilitiesAcrossFormats(publisher-numbers-off) 'host.idle()' returned FALSE. ()
+   Loc: [/work/tests/reader_lifecycle.cpp(1334)]
+QFATAL : ReaderLifecycleTests::publisherCapabilitiesAcrossFormats(publisher-numbers-off) Reader lifecycle test did not drain
+FAIL!  : ReaderLifecycleTests::publisherCapabilitiesAcrossFormats(publisher-numbers-off) Received a fatal error.
+   Loc: [/work/tests/reader_lifecycle.cpp(568)]
+Totals: 1 passed, 1 failed, 0 skipped, 0 blacklisted, 101202ms
+********* Finished testing of ReaderLifecycleTests *********
+Received signal 6 (SIGABRT)
+         publisherCapabilitiesAcrossFormats function time: 101202ms, total time: 101202ms
+Subprocess aborted
+CMake Error at /work/platforms/desktop/run-test.cmake:44 (message):
+  Regression test failed: 1
+
+
+
+      Start 254: lifecycle.russianSearchScopeCopy
+ 3/21 Test #254: lifecycle.russianSearchScopeCopy ....................   Passed    0.35 sec
+      Start 255: lifecycle.fb2NotePopupRoundTrip
+ 4/21 Test #255: lifecycle.fb2NotePopupRoundTrip .....................   Passed    1.45 sec
+      Start 318: lifecycle.closedReaderSavesOnlyCoverBackdrop
+ 5/21 Test #318: lifecycle.closedReaderSavesOnlyCoverBackdrop ........   Passed    1.72 sec
+      Start 319: lifecycle.usbDoesNotSaveSleepScreen
+ 6/21 Test #319: lifecycle.usbDoesNotSaveSleepScreen .................   Passed    0.20 sec
+      Start 348: lifecycle.sleepLetterPreservesLiteralPlaceholders
+ 7/21 Test #348: lifecycle.sleepLetterPreservesLiteralPlaceholders ...   Passed    0.10 sec
+      Start 368: lifecycle.readingMenuStatusToggle
+ 8/21 Test #368: lifecycle.readingMenuStatusToggle ...................   Passed    0.59 sec
+      Start 369: lifecycle.readingTimeStatsVisibility
+ 9/21 Test #369: lifecycle.readingTimeStatsVisibility ................   Passed    1.40 sec
+      Start 371: lifecycle.readingTimeStatus
+10/21 Test #371: lifecycle.readingTimeStatus .........................   Passed    3.08 sec
+      Start 441: platform.kobo-power-screen
+11/21 Test #441: platform.kobo-power-screen ..........................   Passed    2.18 sec
+      Start 530: model.appearance-settings
+12/21 Test #530: model.appearance-settings ...........................   Passed    0.17 sec
+      Start 539: model.fb2-cache-session
+13/21 Test #539: model.fb2-cache-session .............................   Passed    1.06 sec
+      Start 565: model.strings-locale
+14/21 Test #565: model.strings-locale ................................   Passed    0.02 sec
+      Start 567: platform.font-sources
+15/21 Test #567: platform.font-sources ...............................   Passed    0.17 sec
+      Start 588: engine.comics
+16/21 Test #588: engine.comics .......................................   Passed    2.27 sec
+      Start 589: engine.format-semantics
+17/21 Test #589: engine.format-semantics .............................   Passed    0.10 sec
+      Start 609: engine.beautifier
+18/21 Test #609: engine.beautifier ...................................   Passed    1.58 sec
+      Start 610: engine.alignment
+19/21 Test #610: engine.alignment ....................................   Passed    2.61 sec
+      Start 639: component.comics-ui
+20/21 Test #639: component.comics-ui .................................   Passed    0.03 sec
+      Start 641: component.ru-control-ui
+21/21 Test #641: component.ru-control-ui .............................   Passed    0.12 sec
+
+90% tests passed, 2 tests failed out of 21
+Errors while running CTest
+
+Label Time Summary:
+chrome         =   5.08 sec*proc (3 tests)
+component      =   0.15 sec*proc (2 tests)
+engine         =   6.56 sec*proc (4 tests)
+fast           =   1.25 sec*proc (3 tests)
+fonts          =   0.17 sec*proc (1 test)
+integration    = 130.87 sec*proc (18 tests)
+layout         =   4.29 sec*proc (3 tests)
+lifecycle      = 121.81 sec*proc (10 tests)
+model          =   1.25 sec*proc (3 tests)
+platform       =   2.35 sec*proc (2 tests)
+reading        = 106.32 sec*proc (4 tests)
+sanitize       = 121.81 sec*proc (10 tests)
+settings       =  12.07 sec*proc (6 tests)
+sleep          =   4.19 sec*proc (4 tests)
+
+Total Test time (real) = 132.14 sec
+
+The following tests FAILED:
+	252 - lifecycle.fb2ComicsPreviewRoundTrip (Failed)
+	253 - lifecycle.publisherCapabilitiesAcrossFormats (Failed)
+Error: Process completed with exit code 8.
