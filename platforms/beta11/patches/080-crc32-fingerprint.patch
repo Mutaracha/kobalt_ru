@@ -407,7 +407,7 @@ index 76b0b78..a42dae0 100644
  }
  
 diff --git a/src/reading/reading_book.cpp b/src/reading/reading_book.cpp
-index efd245d..5f8c53a 100644
+index efd245d..221e034 100644
 --- a/src/reading/reading_book.cpp
 +++ b/src/reading/reading_book.cpp
 @@ -3,6 +3,7 @@
@@ -427,7 +427,49 @@ index efd245d..5f8c53a 100644
      if (activityPending || appearancePending || closeCheckpointPending
          || !deferredCloses.isEmpty()) {
          deferredCheckpointEpoch = epoch;
-@@ -1288,6 +1291,8 @@ void ReadingBook::checkpointForClose(std::function<void(bool)> done, quint64 epo
+@@ -1253,26 +1256,36 @@ void ReadingBook::checkpointForClose(std::function<void(bool)> done, quint64 epo
+              rememberAppearance, historySnapshot, speedState] {
+                 bool ok = storage::writeReadingActivity(paths, identity, persisted, speedState,
+                                                         historySnapshot.write, path);
++                std::fprintf(stderr, "DIAG writeActivity ok=%d\n", ok ? 1 : 0);
+                 if (historySnapshot.complete)
+                     historySnapshot.complete(ok);
+                 if (rememberAppearance) {
+                     const auto settings = storage::readPreferences(paths.preferences());
+                     if (settings.status == storage::ReadStatus::Ok
+-                        || settings.status == storage::ReadStatus::Missing) {
++                            || settings.status == storage::ReadStatus::Missing) {
+                         auto next = settings.object;
+                         appearance::rememberTextLayout(next, state);
+                         appearance::rememberPageMargins(next, state);
+-                        if (next != settings.object)
+-                            ok = storage::writePreferences(paths.preferences(), next) && ok;
++                        if (next != settings.object) {
++                            const bool prefsOk = storage::writePreferences(paths.preferences(), next);
++                            std::fprintf(stderr, "DIAG writePrefs ok=%d\n", prefsOk ? 1 : 0);
++                            ok = prefsOk && ok;
++                        }
+                     } else if (!skipsLayoutMemory(settings.status)) {
++                        std::fprintf(stderr, "DIAG prefs-read-failed status=%d\n", (int)settings.status);
+                         ok = false;
+                     }
+                 }
+                 // An unchanged book record can leave an earlier routine save in
+                 // WAL. Complete its sync before declaring the close saved.
+-                if (storage::profileHasUnsyncedWrites())
++                const bool beforeUnsynced = storage::profileHasUnsyncedWrites();
++                if (beforeUnsynced)
+                     storage::checkpointProfile();
+-                return ok && !storage::profileHasUnsyncedWrites();
++                const bool afterUnsynced = storage::profileHasUnsyncedWrites();
++                std::fprintf(stderr, "DIAG unsynced before=%d after=%d result=%d\n",
++                    beforeUnsynced ? 1 : 0, afterUnsynced ? 1 : 0,
++                    (ok && !afterUnsynced) ? 1 : 0);
++                return ok && !afterUnsynced;
+             },
+             [guard, save, done = std::move(done)](bool saved) {
+                 kobalt::qt::invoke(
+@@ -1288,6 +1301,8 @@ void ReadingBook::checkpointForClose(std::function<void(bool)> done, quint64 epo
  void ReadingBook::finishCloseCheckpoint(const CloseCheckpoint &save, bool saved,
                                          std::function<void(bool)> done)
  {
@@ -436,6 +478,15 @@ index efd245d..5f8c53a 100644
      if (history && history->saving()) {
          // The history writer reports when its write ends.
          const std::weak_ptr<ReadingBook *> guard = alive;
+@@ -1298,6 +1313,8 @@ void ReadingBook::finishCloseCheckpoint(const CloseCheckpoint &save, bool saved,
+         return;
+     }
+     saved = (!history || history->savesSucceeded()) && saved;
++    std::fprintf(stderr, "DIAG finishCloseCheckpoint final saved=%d histDirty=%d\n",
++        saved ? 1 : 0, (history && !history->savesSucceeded()) ? 1 : 0);
+     closeCheckpointPending = false;
+     saves::settled();
+     if (saved && save.request == checkpointRequest) {
 diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
 index 00fd550..2c9dd39 100644
 --- a/tests/model/fb2_binary_index.cpp
