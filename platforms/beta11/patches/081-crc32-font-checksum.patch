@@ -1,0 +1,76 @@
+diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
+index c39e4de..191f532 100644
+--- a/src/engine/blaze/adapter/engine_document.cpp
++++ b/src/engine/blaze/adapter/engine_document.cpp
+@@ -26,6 +26,7 @@
+ #include "render/page_refresh_regions.h"
+ #include "render/page_content.h"
+ #include "page_pixels.h"
++#include <zlib.h>
+ #include <QCryptographicHash>
+ #include <QFile>
+ #include <QFileInfo>
+@@ -182,6 +183,27 @@ EngineDocument::~EngineDocument()
+     }
+ }
+ 
++// A per-file checksum for cache keys: size + CRC-32 of the bytes. Fast and
++// sufficient for invalidation, matching beta 12's layoutFontChecksum().
++static QByteArray layoutFontChecksum(const QString &path)
++{
++    QFile file(path);
++    if (!file.open(QIODevice::ReadOnly))
++        return {};
++    QByteArray buffer(64 * 1024, Qt::Uninitialized);
++    uLong crc = crc32(0L, Z_NULL, 0);
++    qint64 size = 0;
++    for (;;) {
++        const auto count = file.read(buffer.data(), buffer.size());
++        if (count < 0)
++            return {};
++        if (!count)
++            return QByteArray::number(size) + ':' + QByteArray::number(quint32(crc), 16);
++        crc = crc32(crc, reinterpret_cast<const Bytef *>(buffer.constData()), uInt(count));
++        size += count;
++    }
++}
++
+ bool EngineDocument::initializeFonts()
+ {
+     // CREngine has one global font manager. A preview or retained document can
+@@ -230,14 +252,13 @@ bool EngineDocument::initializeFonts()
+         for (const auto &path : font.files) {
+             if (!fonts_.sources.systemFiles.contains(path))
+                 continue;
+-            QFile file(path);
+-            QCryptographicHash hash(QCryptographicHash::Sha256);
+-            if (!file.open(QIODevice::ReadOnly) || !hash.addData(&file)) {
++            const auto checksum = layoutFontChecksum(path);
++            if (checksum.isEmpty()) {
+                 readingFonts.clear();
+                 ShutdownFontManager();
+                 return false;
+             }
+-            const auto identity = QByteArray("kobalt-system-sha256:") + hash.result().toHex();
++            const auto identity = QByteArray("kobalt-system-crc:") + checksum;
+             fontMan->SetFontFileIdentity(lString8(path.toUtf8().constData()),
+                                         lString8(identity.constData()));
+         }
+@@ -294,13 +315,11 @@ QString EngineDocument::layoutFontDigest() const
+         files.append(font.files);
+     files.append(activeFonts.fallbackFiles);
+     for (const auto &path : files) {
++        // Bundled fonts keep their SHA-256 manifest digest; non-bundled and
++        // system fonts use the faster CRC-32+size checksum (beta 12).
+         auto digest = activeFonts.verifiedFontDigests.value(path);
+-        if (digest.isEmpty()) {
+-            QFile file(path);
+-            QCryptographicHash hash(QCryptographicHash::Sha256);
+-            if (file.open(QIODevice::ReadOnly) && hash.addData(&file))
+-                digest = hash.result().toHex();
+-        }
++        if (digest.isEmpty())
++            digest = layoutFontChecksum(path);
+         catalog.addData(digest + '\n');
+     }
+     registeredFontDigest = QString::fromLatin1(catalog.result().toHex());

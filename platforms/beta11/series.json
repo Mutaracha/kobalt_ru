@@ -66,6 +66,13 @@
       "sha256": "bc18ca98176973eb6505b2f63cc5d18e86061c9b89f6864f843efc278b25c869",
       "scope": "Switch FB2 document fingerprint from SHA-256 to CRC-32 for faster cache validation. Adds Crc32 wrapper, changes fingerprint format from 64-hex to 8-hex, updates KFB2FP01/KFB2IDX1 fields. Also fixes BookmarkStore::bookKey() regex to accept 8-hex CRC-32 fingerprints (was only accepting 64-hex SHA-256, causing empty book key → history save failure → shutdown hang).",
       "status": "prepared"
+    },
+    {
+      "id": "081-crc32-font-checksum",
+      "path": "platforms/beta11/patches/081-crc32-font-checksum.patch",
+      "sha256": "c5eee3481c6033e3b910402b50ecfebd0dd973487eda1ccb15289db6a6be54c4",
+      "scope": "Switch layoutFontChecksum() from SHA-256 to CRC-32+size for non-bundled and system fonts, matching beta 12. Adds layoutFontChecksum() helper using zlib crc32. Replaces kobalt-system-sha256: identity with kobalt-system-crc: for firmware fonts. Bundled fonts keep SHA-256 manifest digest.",
+      "status": "prepared"
     }
   ]
 }
