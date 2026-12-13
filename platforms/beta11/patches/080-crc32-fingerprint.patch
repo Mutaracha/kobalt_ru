@@ -11,6 +11,94 @@ index 13f8251..c2ae77e 100644
              elseif(check STREQUAL "native_sync_network")
                  target_sources(kobalt-${name}-tests PRIVATE "${KOBALT_ROOT}/platforms/kobo/common/native_sync_network.cpp"
                      "${KOBALT_ROOT}/platforms/kobo/common/native_sync_network.h"
+diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
+index 8c1579f..65826d7 100644
+--- a/src/engine/blaze/adapter/reader_source.cpp
++++ b/src/engine/blaze/adapter/reader_source.cpp
+@@ -1,6 +1,7 @@
+ #include "reader_comics.h"
+ #include "support/main_thread.h"
+ #include "engine/engine_worker.h"
++#include <cstdio>
+ #include "stop_point.h"
+ #include "support/qt_compat.h"
+ #include "support/strings.h"
+@@ -1771,6 +1772,7 @@ struct EngineDocument::FullBuild
+     {
+         if (!thread)
+             return;
++        std::fprintf(stderr, "DIAG fullbuild-dtor-start\n");
+         mainthread::blocking("whole-book-build-end");
+         {
+             // The build unwinds on its own thread, with the engine.
+@@ -1780,17 +1782,21 @@ struct EngineDocument::FullBuild
+                 state = State::Running;
+                 changed.wakeAll();
+             }
++            std::fprintf(stderr, "DIAG fullbuild-dtor-wait state=%d\n", (int)state);
+             while (state != State::Done)
+                 changed.wait(&mutex);
+         }
++        std::fprintf(stderr, "DIAG fullbuild-dtor-threadwait\n");
+         thread->wait();
+         delete thread;
++        std::fprintf(stderr, "DIAG fullbuild-dtor-done\n");
+     }
+ 
+     // Lets the build run until it parks or ends. Called by the thread that
+     // owns the engine otherwise; it does not touch the engine meanwhile.
+     State run(const std::function<bool()> &stillCurrent)
+     {
++        std::fprintf(stderr, "DIAG fullbuild-run-start\n");
+         mainthread::blocking("whole-book-build");
+         QMutexLocker lock(&mutex);
+         if (state == State::Done)
+@@ -1798,9 +1804,11 @@ struct EngineDocument::FullBuild
+         current = stillCurrent;
+         state = State::Running;
+         changed.wakeAll();
++        std::fprintf(stderr, "DIAG fullbuild-run-wait\n");
+         while (state == State::Running)
+             changed.wait(&mutex);
+         current = nullptr;
++        std::fprintf(stderr, "DIAG fullbuild-run-end state=%d\n", (int)state);
+         return state;
+     }
+ 
+@@ -1813,10 +1821,13 @@ struct EngineDocument::FullBuild
+     bool wanted()
+     {
+         QMutexLocker lock(&mutex);
+-        if (abandoned)
++        if (abandoned) {
++            std::fprintf(stderr, "DIAG fullbuild-wanted abandoned\n");
+             return false;
++        }
+         if (!current || current())
+             return true;
++        std::fprintf(stderr, "DIAG fullbuild-wanted parks\n");
+         // What the engine keeps for the document in work, outside that
+         // document: the stop check, the quote levels of the languages and
+         // the cache of parsed books. A chapter that has the engine meanwhile
+@@ -2162,16 +2173,14 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+         build->thread->start();
+         building_ = std::move(build);
+     }
+-    // The build makes short-lived documents for the package files, also
+-    // after a park. The engine has room for 16 documents, and a document
+-    // made without room shares the nodes of another one. The kept units
+-    // make room. Without room the build waits for a later idle moment.
++    std::fprintf(stderr, "DIAG prepareFull-build-created\n");
+     if (ldomDocument::koblazeFreeDocumentSlots() < 3) {
+         lookupUnit_ = {};
+         kept_.clear();
+     }
+     if (ldomDocument::koblazeFreeDocumentSlots() < 3)
+         return FullDocument::None;
++    std::fprintf(stderr, "DIAG prepareFull-run fb2=%d\n", fb2Document_ ? 1 : 0);
+     if (building_->run(current) != FullBuild::State::Done)
+         return FullDocument::Stopped;
+     auto next = std::move(building_->document);
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
 index 171861f..d253907 100644
 --- a/src/publication/fb2_binary_document.cpp
@@ -231,6 +319,32 @@ index cf586d3..59ed575 100644
                  QByteArray sizePrefix;
                  append32(sizePrefix, quint32(length));
                  append32(sizePrefix, quint32(quint64(length) >> 32));
+diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
+index 76b0b78..a42dae0 100644
+--- a/src/reading/reader_session.cpp
++++ b/src/reading/reader_session.cpp
+@@ -1,5 +1,6 @@
+ #include "reading/header_footer.h"
+ #include <cmath>
++#include <cstdio>
+ #include "support/qt_compat.h"
+ #include "support/percentage_text.h"
+ #include "reader_session.h"
+@@ -958,9 +959,13 @@ void ReaderSession::revokeSource()
+ 
+ void ReaderSession::drain(std::function<void()> finished)
+ {
++    std::fprintf(stderr, "DIAG drain-queued\n");
+     kobalt::qt::invoke(
+             engineWorker(),
+-            [finished] { kobalt::qt::invoke(qApp, finished, Qt::QueuedConnection); },
++            [finished] {
++                std::fprintf(stderr, "DIAG drain-worker\n");
++                kobalt::qt::invoke(qApp, finished, Qt::QueuedConnection);
++            },
+             Qt::QueuedConnection);
+ }
+ 
 diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
 index 00fd550..2c9dd39 100644
 --- a/tests/model/fb2_binary_index.cpp
@@ -379,7 +493,7 @@ index 54b20a7..9af00a9 100644
          body.fill('h', 70000);
          body.append(QByteArray(60000, 'm'));
 diff --git a/tests/reader_lifecycle.cpp b/tests/reader_lifecycle.cpp
-index 35cae10..7136d35 100644
+index 35cae10..e30fbc8 100644
 --- a/tests/reader_lifecycle.cpp
 +++ b/tests/reader_lifecycle.cpp
 @@ -104,6 +104,7 @@
@@ -390,7 +504,67 @@ index 35cae10..7136d35 100644
  #include <QScopeGuard>
  #include <QSemaphore>
  #include <QSlider>
-@@ -1281,13 +1282,17 @@ private slots:
+@@ -485,6 +486,7 @@ public:
+         if (!active || closing)
+             return;
+         closing = true;
++        std::fprintf(stderr, "DIAG shutdown-entry\n");
+         // Release injected save failures before fixture cleanup. The real USB
+         // barrier deliberately refuses to dispose a reader with failed saves.
+         if (progress) {
+@@ -492,10 +494,16 @@ public:
+                     progress->failFinish = false;
+             progress->completeFinish(true);
+         }
+-        if (window_)
+-            window_->prepareShutdown([this] { retire(); });
+-        else
++        if (window_) {
++            std::fprintf(stderr, "DIAG prepareShutdown-start\n");
++            window_->prepareShutdown([this] {
++                std::fprintf(stderr, "DIAG prepareShutdown-cb\n");
++                retire();
++            });
++        } else {
++            std::fprintf(stderr, "DIAG no-window-retire\n");
+             retire();
++        }
+     }
+ 
+ signals:
+@@ -507,19 +515,30 @@ signals:
+ private:
+     void retire()
+     {
+-        if (lease)
++        std::fprintf(stderr, "DIAG retire-entry\n");
++        if (lease) {
+             lease->cancel();
++            std::fprintf(stderr, "DIAG lease-cancelled\n");
++        }
+         if (window_) {
+             window_->finished = {};
++            std::fprintf(stderr, "DIAG delete-window-start\n");
+             delete window_.data();
++            std::fprintf(stderr, "DIAG delete-window-done\n");
+             book_ = nullptr;
+         }
++        std::fprintf(stderr, "DIAG opening-reset-start\n");
+         opening.reset();
++        std::fprintf(stderr, "DIAG drain-start\n");
+         ReaderSession::drain([this] {
++            std::fprintf(stderr, "DIAG drain-cb\n");
+             source.reset();
++            std::fprintf(stderr, "DIAG source-reset\n");
+             releaseResourceConnections([this] {
++                std::fprintf(stderr, "DIAG release-conn-cb\n");
+                 lease.reset();
+                 active = closing = false;
++                std::fprintf(stderr, "DIAG retire-done\n");
+                 emit closed();
+             });
+         });
+@@ -1281,13 +1300,17 @@ private slots:
          int opens = 0;
          for (const auto &path : QStringList{epub, fb2, epub, fb2}) {
              const bool isEpub = path == epub;
@@ -408,7 +582,7 @@ index 35cae10..7136d35 100644
              QTRY_COMPARE(host.session()->state().value("embedded_font_count").toInt(),
                           isEpub ? 1 : 0);
              if (isEpub) {
-@@ -1307,7 +1312,9 @@ private slots:
+@@ -1307,7 +1330,9 @@ private slots:
                  QVERIFY(!anchors[path].isEmpty());
              }
              host.shutdown();
