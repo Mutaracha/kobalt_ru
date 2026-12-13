@@ -178,7 +178,7 @@ index 9ad9652d..fdb179ac 100644
      const Limits bounds;
      if (!good || magic != "KFB2IDX1" || candidate.fingerprint_ != fingerprint
 diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
-index 56fd38ee..53381b48 100644
+index 56fd38ee..568bba6a 100644
 --- a/src/publication/local_resources.cpp
 +++ b/src/publication/local_resources.cpp
 @@ -269,7 +269,7 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
@@ -186,7 +186,7 @@ index 56fd38ee..53381b48 100644
                                             // accept it and let the binary build produce
                                             // the real value, which is re-bound later.
 -                                           if (access->cancelled() || (!inspected.isEmpty() && inspected.size() != 64)
-+                                           if (access->cancelled() || (!inspected.isEmpty() && inspected.size() != 8)
++                                           if (access->cancelled() || (!inspected.isEmpty() && inspected.size() != 8 && inspected.size() != 64)
                                                 || (!access->fingerprint.isEmpty() && access->fingerprint != inspected))
                                                 return false;
                                             access->fingerprint = inspected;
