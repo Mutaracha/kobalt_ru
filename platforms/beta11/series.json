@@ -63,8 +63,8 @@
     {
       "id": "080-crc32-fingerprint",
       "path": "platforms/beta11/patches/080-crc32-fingerprint.patch",
-      "sha256": "3c30e2c25fdd564a8ffa6a45343079f89f68adef2d7c8c7a1c320dad4045efb2",
-      "scope": "Switch FB2 document fingerprint from SHA-256 to CRC-32 for faster cache validation. Adds Crc32 wrapper, changes fingerprint format from 64-hex to 8-hex, updates KFB2FP01/KFB2IDX1 fields. Restores legacy SHA-256 path in opening_job for non-FB2 formats.",
+      "sha256": "bc18ca98176973eb6505b2f63cc5d18e86061c9b89f6864f843efc278b25c869",
+      "scope": "Switch FB2 document fingerprint from SHA-256 to CRC-32 for faster cache validation. Adds Crc32 wrapper, changes fingerprint format from 64-hex to 8-hex, updates KFB2FP01/KFB2IDX1 fields. Also fixes BookmarkStore::bookKey() regex to accept 8-hex CRC-32 fingerprints (was only accepting 64-hex SHA-256, causing empty book key → history save failure → shutdown hang).",
       "status": "prepared"
     }
   ]
