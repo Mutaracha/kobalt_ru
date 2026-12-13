@@ -1,5 +1,5 @@
 diff --git a/platforms/desktop/CMakeLists.txt b/platforms/desktop/CMakeLists.txt
-index 13f82516..c2ae77ef 100644
+index 13f8251..c2ae77e 100644
 --- a/platforms/desktop/CMakeLists.txt
 +++ b/platforms/desktop/CMakeLists.txt
 @@ -689,7 +689,7 @@ if(BUILD_TESTING)
@@ -12,7 +12,7 @@ index 13f82516..c2ae77ef 100644
                  target_sources(kobalt-${name}-tests PRIVATE "${KOBALT_ROOT}/platforms/kobo/common/native_sync_network.cpp"
                      "${KOBALT_ROOT}/platforms/kobo/common/native_sync_network.h"
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 171861fb..d2539076 100644
+index 171861f..d253907 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
 @@ -16,17 +16,17 @@
@@ -80,7 +80,7 @@ index 171861fb..d2539076 100644
      result->path_ = path;
      result->lease_ = std::move(lease);
 diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
-index 9ad9652d..fdb179ac 100644
+index 9ad9652..fdb179a 100644
 --- a/src/publication/fb2_binary_index.cpp
 +++ b/src/publication/fb2_binary_index.cpp
 @@ -1,5 +1,6 @@
@@ -169,7 +169,7 @@ index 9ad9652d..fdb179ac 100644
      const Limits bounds;
      if (!good || magic != "KFB2IDX1" || candidate.fingerprint_ != fingerprint
 diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
-index 56fd38ee..568bba6a 100644
+index 56fd38e..568bba6 100644
 --- a/src/publication/local_resources.cpp
 +++ b/src/publication/local_resources.cpp
 @@ -269,7 +269,7 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
@@ -182,7 +182,7 @@ index 56fd38ee..568bba6a 100644
                                                 return false;
                                             access->fingerprint = inspected;
 diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
-index cf586d35..59ed5759 100644
+index cf586d3..59ed575 100644
 --- a/src/publication/publication_fb2.cpp
 +++ b/src/publication/publication_fb2.cpp
 @@ -8,7 +8,25 @@
@@ -232,7 +232,7 @@ index cf586d35..59ed5759 100644
                  append32(sizePrefix, quint32(length));
                  append32(sizePrefix, quint32(quint64(length) >> 32));
 diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
-index 00fd5500..2c9dd397 100644
+index 00fd550..2c9dd39 100644
 --- a/tests/model/fb2_binary_index.cpp
 +++ b/tests/model/fb2_binary_index.cpp
 @@ -7,6 +7,7 @@
@@ -273,7 +273,7 @@ index 00fd5500..2c9dd397 100644
      // 066b: an empty expected asks build() to produce the fingerprint as a side
      // effect of its scan, so it now succeeds and exposes the produced value.
 diff --git a/tests/model/fb2_engine.cpp b/tests/model/fb2_engine.cpp
-index 8ff4b15f..cabf65da 100644
+index 8ff4b15..cabf65d 100644
 --- a/tests/model/fb2_engine.cpp
 +++ b/tests/model/fb2_engine.cpp
 @@ -767,7 +767,7 @@ void separatedGenerationAndCache()
@@ -286,7 +286,7 @@ index 8ff4b15f..cabf65da 100644
                      && rejection == "missing-inspection-fingerprint", "wrong-size key rejection was not diagnosed");
          if (previous.isNull()) qunsetenv("KOBALT_FB2_BINARY");
 diff --git a/tests/model/local_resources.cpp b/tests/model/local_resources.cpp
-index 54b20a71..9af00a9b 100644
+index 54b20a7..9af00a9 100644
 --- a/tests/model/local_resources.cpp
 +++ b/tests/model/local_resources.cpp
 @@ -126,17 +126,16 @@ int main(int argc, char **argv)
@@ -378,3 +378,43 @@ index 54b20a71..9af00a9b 100644
          QByteArray body;
          body.fill('h', 70000);
          body.append(QByteArray(60000, 'm'));
+diff --git a/tests/reader_lifecycle.cpp b/tests/reader_lifecycle.cpp
+index 35cae10..7136d35 100644
+--- a/tests/reader_lifecycle.cpp
++++ b/tests/reader_lifecycle.cpp
+@@ -104,6 +104,7 @@
+ #  include <QSensorManager>
+ #endif
+ #include <QSignalSpy>
++#include <cstdio>
+ #include <QScopeGuard>
+ #include <QSemaphore>
+ #include <QSlider>
+@@ -1281,13 +1282,17 @@ private slots:
+         int opens = 0;
+         for (const auto &path : QStringList{epub, fb2, epub, fb2}) {
+             const bool isEpub = path == epub;
++            QElapsedTimer stepTimer;
++            stepTimer.start();
+             host.open(path);
+             ++opens;
+             QTRY_COMPARE_WITH_TIMEOUT(opened.count(), opens, 30000);
++            std::fprintf(stderr, "DIAG open[%d] %s: %lldms\n", opens, qPrintable(QFileInfo(path).fileName()), stepTimer.restart());
+             QCOMPARE(failed.count(), 0);
+             host.window()->show();
+             QTRY_VERIFY_WITH_TIMEOUT(host.window()->readyForPresentation()
+                                             && !host.session()->busy(), 30000);
++            std::fprintf(stderr, "DIAG ready[%d]: %lldms\n", opens, stepTimer.restart());
+             QTRY_COMPARE(host.session()->state().value("embedded_font_count").toInt(),
+                          isEpub ? 1 : 0);
+             if (isEpub) {
+@@ -1307,7 +1312,9 @@ private slots:
+                 QVERIFY(!anchors[path].isEmpty());
+             }
+             host.shutdown();
++            std::fprintf(stderr, "DIAG shutdown[%d] start: %lldms\n", opens, stepTimer.restart());
+             QTRY_VERIFY_WITH_TIMEOUT(host.idle(), 30000);
++            std::fprintf(stderr, "DIAG shutdown[%d] done: %lldms\n", opens, stepTimer.elapsed());
+         }
+     }
+ 
