@@ -13,6 +13,12 @@
       "commit": "9f74370fb41571bc3a338cf979699077067d9c0d",
       "series": "platforms/beta11/series.json",
       "prepare": "platforms/beta11/prepare_candidate.py"
+    },
+    "beta12": {
+      "repository": "https://github.com/nicoverbruggen/kobalt.git",
+      "commit": "288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc",
+      "series": "platforms/beta12/series.json",
+      "prepare": "platforms/beta12/prepare_candidate.py"
     }
   }
 }

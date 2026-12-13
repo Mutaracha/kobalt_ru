@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "upstream": "288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc",
+  "fork_source": "65d656cb5058d3af2a905b99823e84083392e92e",
+  "policy": "ordered-full-stack",
+  "patches": []
+}

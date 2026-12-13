@@ -1,0 +1,68 @@
+name: Beta12 migration (audit gate)
+# Audit-only: the beta.12 patch series is empty (audit-only-not-installable).
+# This workflow validates the beta.12 infrastructure and runs the
+# patch-application probe of the beta.11 series against the beta.12 base.
+# Upload-only changes under external/ intentionally do not trigger CI.
+# A pure series.json edit does not trigger; patch-file/script/test changes do.
+on:
+  push:
+    paths:
+      - 'platforms/beta12/**'
+      - 'platforms/beta11/series.json'
+      - 'platforms/beta11/patches/**'
+      - 'platforms/patch-series/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'upstream.lock.json'
+      - '.github/workflows/beta12.yml'
+  pull_request:
+    paths:
+      - 'platforms/beta12/**'
+      - 'platforms/beta11/series.json'
+      - 'platforms/beta11/patches/**'
+      - 'platforms/patch-series/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'upstream.lock.json'
+      - '.github/workflows/beta12.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: beta12-migration-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    name: Beta11 patches against beta12 base (probe)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch pinned beta11 and beta12 upstream objects
+        run: |
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 9f74370fb41571bc3a338cf979699077067d9c0d 288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc
+      - name: Test external source lock and source layout
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Audit beta11 patch series against beta12 base
+        run: python3 platforms/beta12/audit.py --output build/beta12-audit
+      - name: Publish patch-application probe
+        run: cat build/beta12-audit/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify beta12 lock entry is consistent
+        run: |
+          python3 - <<'PYCODE'
+          import json
+          from pathlib import Path
+          lock = json.loads(Path('upstream.lock.json').read_text())
+          entry = lock['versions']['beta12']
+          series = json.loads(Path(entry['series']).read_text())
+          assert entry['commit'] == series['upstream'], 'Lock and beta12 series disagree'
+          assert entry['commit'] == '288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc', 'Unexpected beta12 commit'
+          assert series['fork_source'] == '65d656cb5058d3af2a905b99823e84083392e92e', 'Unexpected fork source'
+          print('beta12 lock entry consistent: upstream=' + entry['commit'])
+          PYCODE
+      - uses: actions/upload-artifact@v7
+        with:
+          name: beta12-migration-audit-AUDIT-ONLY
+          path: build/beta12-audit/
+          if-no-files-found: error
+          retention-days: 30
