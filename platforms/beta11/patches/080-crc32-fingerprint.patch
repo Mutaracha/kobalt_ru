@@ -487,6 +487,19 @@ index efd245d..221e034 100644
      closeCheckpointPending = false;
      saves::settled();
      if (saved && save.request == checkpointRequest) {
+diff --git a/src/storage/bookmark_store.cpp b/src/storage/bookmark_store.cpp
+index 3bf008b..c19abfe 100644
+--- a/src/storage/bookmark_store.cpp
++++ b/src/storage/bookmark_store.cpp
+@@ -245,7 +245,7 @@ QString BookmarkStore::bookKey(const QString &identity, const QByteArray &finger
+ {
+     static const QRegularExpression legacyUuid(
+             "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+-    static const QRegularExpression digest("^[0-9a-f]{64}$");
++    static const QRegularExpression digest("^[0-9a-f]{8}$|^[0-9a-f]{64}$");
+     // Keep existing UUID folders. Other server IDs get a case-sensitive hash
+     // so their length and filename characters cannot affect annotation paths.
+     if (legacyUuid.match(identity).hasMatch())
 diff --git a/tests/model/fb2_binary_index.cpp b/tests/model/fb2_binary_index.cpp
 index 00fd550..2c9dd39 100644
 --- a/tests/model/fb2_binary_index.cpp
