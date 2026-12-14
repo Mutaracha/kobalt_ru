@@ -7,7 +7,10 @@ name: Beta12 migration (audit gate)
 on:
   push:
     paths:
-      - 'platforms/beta12/**'
+      - 'platforms/beta12/patches/**'
+      - 'platforms/beta12/series.json'
+      - 'platforms/beta12/migration.json'
+      - 'platforms/beta12/*.py'
       - 'platforms/beta11/series.json'
       - 'platforms/beta11/patches/**'
       - 'platforms/patch-series/**'
@@ -17,7 +20,10 @@ on:
       - '.github/workflows/beta12.yml'
   pull_request:
     paths:
-      - 'platforms/beta12/**'
+      - 'platforms/beta12/patches/**'
+      - 'platforms/beta12/series.json'
+      - 'platforms/beta12/migration.json'
+      - 'platforms/beta12/*.py'
       - 'platforms/beta11/series.json'
       - 'platforms/beta11/patches/**'
       - 'platforms/patch-series/**'

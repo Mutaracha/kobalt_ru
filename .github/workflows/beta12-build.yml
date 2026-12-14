@@ -5,14 +5,20 @@ name: Beta12 build (qt5 device package)
 on:
   push:
     paths:
-      - 'platforms/beta12/**'
+      - 'platforms/beta12/patches/**'
+      - 'platforms/beta12/series.json'
+      - 'platforms/beta12/migration.json'
+      - 'platforms/beta12/*.py'
       - 'platforms/patch-series/**'
       - 'scripts/**'
       - 'upstream.lock.json'
       - '.github/workflows/beta12-build.yml'
   pull_request:
     paths:
-      - 'platforms/beta12/**'
+      - 'platforms/beta12/patches/**'
+      - 'platforms/beta12/series.json'
+      - 'platforms/beta12/migration.json'
+      - 'platforms/beta12/*.py'
       - 'platforms/patch-series/**'
       - 'scripts/**'
       - 'upstream.lock.json'
