@@ -2192,7 +2192,7 @@ index 488425b..d7f63e0 100644
 +            // token, never for a private book or a reading-page fallback.
 +            mainthread::AllowBlocking allow("home sleep cover fallback");
 +            finishSave();
-+            const auto token = readToken(database, identity);
++            const auto token = powerBookToken(volume, identity);
 +            const auto saved = storage::readSleepSnapshot(paths.sleepScreen(), token,
 +                                                          sleep::Mode::Cover);
 +            if (!saved.privateBook && !saved.dimPage && !saved.coverArea.isEmpty()
