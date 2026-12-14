@@ -71,7 +71,21 @@ jobs:
               message = '\n'.join(lines[max(0, i-1):i+4])
               message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
               print('::error::' + message)
+          # Also write a human-readable summary to the step summary
+          summary = Path(os.environ.get('GITHUB_STEP_SUMMARY', '/dev/null'))
+          summary.write_text('## Build failure excerpt\n\n```\n')
+          for i in matches[-40:]:
+              summary.open('a').write('\n'.join(lines[max(0, i-1):i+4]) + '\n')
+          summary.open('a').write('```\n')
           PYCODE
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: beta12-build-log-${{ github.sha }}
+          path: ${{ runner.temp }}/beta12-build.log
+          if-no-files-found: warn
+          retention-days: 7
       - name: Validate complete beta12 installer and collect device package
         run: python3 platforms/beta12/collect_candidate.py build/beta12-candidate build/beta12-device-package
       - name: Upload beta12 Qt5 candidate (device unverified)
