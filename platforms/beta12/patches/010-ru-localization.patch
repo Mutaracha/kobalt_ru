@@ -17179,10 +17179,10 @@ index 0000000..5a9d525
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/assets/ru.strings b/assets/ru.strings
 new file mode 100644
-index 0000000..5a5b30e
+index 0000000..7fe6768
 --- /dev/null
 +++ b/assets/ru.strings
-@@ -0,0 +1,1972 @@
+@@ -0,0 +1,2175 @@
 +/* Russian overlay based on 8bd576f; terminology review recorded in translation-review.md. */
 +
 +
@@ -17196,7 +17196,7 @@ index 0000000..5a5b30e
 +"acknowledgments.kobalt_is_distributed_under_the_gnu_agpl_v3_without_any_warranty" = "Kobalt распространяется по лицензии GNU AGPL v3 без каких-либо гарантий.";
 +"acknowledgments.license_text_is_unavailable" = "Текст лицензии недоступен.";
 +"acknowledgments.projects" = "Проектов: %1";
-+"acknowledgments.thanks_to_the_open_source_projects_that_make_this_reader_possible" = "Благодарим проекты с открытым исходным кодом, благодаря которым возможен этот ридер. Выберите проект, чтобы прочитать уведомления и условия лицензии.";
++"acknowledgments.thanks_to_the_open_source_projects_that_make_this_reader_possible" = "Благодарим проекты с открытым исходным кодом, сделавшие этот проект возможным. Выберите проект, чтобы прочитать его уведомления и условия лицензии.";
 +"activity.all_milestones" = "Все достижения";
 +"activity.all_time" = "За всё время";
 +"activity.around" = "≈ к %1";
@@ -17221,7 +17221,7 @@ index 0000000..5a5b30e
 +"activity.day_read" = "%1 день чтения";
 +"activity.days" = "дн.";
 +"activity.days_of" = "Дней: %1 из %2";
-+"activity.days_of_one" = "%1 из %2 дня";
++"activity.days_of_one" = "Дней: %1 из %2";
 +"activity.days_read" = "Дней чтения";
 +"activity.days_read_count" = "Дней чтения: %1";
 +"activity.delete_book" = "Удалить историю чтения";
@@ -17271,16 +17271,16 @@ index 0000000..5a5b30e
 +"activity.per_day" = "≈ %1 в день";
 +"activity.phrase_all" = "Вы достигли всех целей.";
 +"activity.phrase_books" = "Прочитано книг: %1.";
-+"activity.phrase_books_none" = "Вы ещё не дочитали здесь ни одной книги.";
++"activity.phrase_books_none" = "Вы ещё не дочитали ни одной книги.";
 +"activity.phrase_books_one" = "Вы прочитали одну книгу.";
 +"activity.phrase_current" = "Ваша текущая серия: %1 дн.";
-+"activity.phrase_current_none" = "Сейчас у вас нет серии чтения.";
++"activity.phrase_current_none" = "Сейчас у вас нет активной серии.";
 +"activity.phrase_current_one" = "Ваша текущая серия — один день.";
 +"activity.phrase_days" = "Дней чтения: %1.";
-+"activity.phrase_days_none" = "Здесь учитывается каждый день чтения.";
++"activity.phrase_days_none" = "У вас пока нет ни одного дня чтения.";
 +"activity.phrase_days_one" = "Вы читали один день.";
 +"activity.phrase_hours" = "Часов чтения: %1.";
-+"activity.phrase_hours_none" = "Здесь начинается отсчёт часов чтения.";
++"activity.phrase_hours_none" = "Вы пока не набрали и часа чтения.";
 +"activity.phrase_hours_one" = "Вы читали один час.";
 +"activity.phrase_next" = "До цели %2 осталось: %1.";
 +"activity.phrase_streak" = "Ваша самая длинная серия: %1 дн.";
@@ -17288,8 +17288,8 @@ index 0000000..5a5b30e
 +"activity.phrase_streak_ended_one" = "Ваша самая длинная серия (один день) завершилась %1.";
 +"activity.phrase_streak_none" = "Почитайте сегодня, чтобы начать серию.";
 +"activity.phrase_streak_one" = "Ваша самая длинная серия — один день.";
-+"activity.phrase_streak_ongoing" = "Ваша текущая серия: %1 дн.";
-+"activity.phrase_streak_ongoing_one" = "Ваша текущая серия — один день.";
++"activity.phrase_streak_ongoing" = "Ваша серия длится уже %1 дн.";
++"activity.phrase_streak_ongoing_one" = "Ваша серия длится уже 1 день.";
 +"activity.progress" = "Прогресс";
 +"activity.progress_of" = "%1 / %2";
 +"activity.projected_finish" = "Предполагаемое завершение: %1";
@@ -17333,7 +17333,7 @@ index 0000000..5a5b30e
 +"annotations.add_note_title" = "Добавить заметку";
 +"annotations.apply_changes" = "Применить изменения";
 +"annotations.cancel_selection" = "Снять выделение";
-+"annotations.change_not_saved" = "Не удалось сохранить последнее изменение выделения. Восстановлено сохранённое состояние.";
++"annotations.change_not_saved" = "Не удалось сохранить последнее изменение. Выделения возвращены к прежнему состоянию.";
 +"annotations.close" = "Закрыть аннотации";
 +"annotations.color" = "Цвет";
 +"annotations.color_blue" = "Синий";
@@ -17349,13 +17349,13 @@ index 0000000..5a5b30e
 +"annotations.edit_note" = "Изменить заметку";
 +"annotations.edit_note_title" = "Изменить заметку";
 +"annotations.empty" = "Аннотаций пока нет";
-+"annotations.empty_hint" = "Используйте «Аннотация» в меню чтения, чтобы сохранить фрагмент.";
++"annotations.empty_hint" = "Используйте «Выделить» в меню чтения, чтобы сохранить фрагмент.";
 +"annotations.end_here" = "Выделить до этого места";
 +"annotations.export" = "Экспорт всех аннотаций";
 +"annotations.export_action" = "Экспорт ZIP";
 +"annotations.export_complete" = "Аннотации экспортированы.";
 +"annotations.export_compression" = "Экспорт сохраняется в ZIP. Распакуйте архив, чтобы открыть Markdown или HTML.";
-+"annotations.export_description" = "Экспортировать все аннотации из «%1» в сжатый файл %2? Распакуйте ZIP, чтобы открыть %2.";
++"annotations.export_description" = "Экспортировать аннотации из «%1» в ZIP-архиве %2? Распакуйте его, чтобы открыть файл %2.";
 +"annotations.export_destination" = "Сохранить в %1.";
 +"annotations.export_failed" = "Не удалось экспортировать аннотации. Проверьте свободное место и повторите попытку.";
 +"annotations.export_filter" = "Архивы ZIP (*.zip)";
@@ -17363,7 +17363,7 @@ index 0000000..5a5b30e
 +"annotations.export_html" = "Экспорт в HTML…";
 +"annotations.export_markdown" = "Экспорт в Markdown…";
 +"annotations.export_replace_action" = "Заменить ZIP";
-+"annotations.export_replace_description" = "Для «%1» уже есть ZIP с %2. Заменить его всеми текущими аннотациями? Распакуйте ZIP, чтобы открыть %2.";
++"annotations.export_replace_description" = "Экспорт %2 для «%1» уже есть. Заменить его текущими аннотациями? Распакуйте архив, чтобы открыть файл %2.";
 +"annotations.export_replace_title" = "Заменить экспорт аннотаций?";
 +"annotations.export_saved" = "Аннотации сохранены в %1";
 +"annotations.export_title" = "Экспортировать аннотации?";
@@ -17371,7 +17371,7 @@ index 0000000..5a5b30e
 +"annotations.help_text" = "Нажмите и удерживайте слово, чтобы начать выделение. Коснитесь выделения, чтобы пометить текст.";
 +"annotations.help_title" = "Режим выделения включён";
 +"annotations.highlight_word" = "Выделить слово";
-+"annotations.load_failed" = "Не удалось прочитать сохранённые аннотации. Редактирование отключено. Снова откройте книгу, чтобы попробовать.";
++"annotations.load_failed" = "Не удалось загрузить аннотации. Редактирование отключено. Откройте книгу заново, чтобы повторить попытку.";
 +"annotations.loading" = "Поиск страниц…";
 +"annotations.look_up" = "Найти в словаре";
 +"annotations.mark_text" = "Пометить текст";
@@ -17381,7 +17381,7 @@ index 0000000..5a5b30e
 +"annotations.next_matches" = "Следующие выделения";
 +"annotations.note" = "Заметка";
 +"annotations.note_placeholder" = "Напишите заметку";
-+"annotations.note_save_failed" = "Не удалось сохранить заметку. Ваш текст сохранён в редакторе.";
++"annotations.note_save_failed" = "Не удалось сохранить заметку, но ваш текст остался на месте — можно попробовать снова.";
 +"annotations.note_too_long" = "Заметка слишком длинная для сохранения.";
 +"annotations.numbered_entry" = "Аннотация %1";
 +"annotations.overlap" = "Выделения не могут пересекаться. Скорректируйте выделение и попробуйте снова.";
@@ -17390,7 +17390,7 @@ index 0000000..5a5b30e
 +"annotations.remove" = "Удалить";
 +"annotations.remove_detail" = "Сохранённый фрагмент будет удалён из этой книги.";
 +"annotations.remove_prompt" = "Удалить это выделение?";
-+"annotations.save_failed" = "Не удалось сохранить пометку. Текущее выделение оставлено на экране.";
++"annotations.save_failed" = "Не удалось сохранить выделение, поэтому текст остался выделенным.";
 +"annotations.save_then_edit" = "Сохранить выделение и изменить пометку";
 +"annotations.stop" = "Завершить выделение";
 +"annotations.style" = "Стиль";
@@ -17418,14 +17418,14 @@ index 0000000..5a5b30e
 +"bookmarks.add_current" = "Добавить закладку на текущую страницу";
 +"bookmarks.close" = "Закрыть закладки";
 +"bookmarks.custom_errors_count" = "Не удалось загрузить файлов: %1";
-+"bookmarks.custom_errors_limit" = "Часть файлов не проверена. Kobalt загружает до 120 значков и проверяет до 256 элементов папки.";
++"bookmarks.custom_errors_limit" = "Часть файлов не проверена. Kobalt загружает до 120 значков и проверяет до 256 элементов в папке.";
 +"bookmarks.custom_errors_more" = "И ещё %1.";
 +"bookmarks.custom_errors_title" = "Значки не загружены";
 +"bookmarks.custom_help_action" = "Справка";
 +"bookmarks.custom_help_android" = "В библиотеке откройте «Ещё» > «Папки ресурсов» и выберите папку своих значков.";
 +"bookmarks.custom_help_desktop" = "Скопируйте SVG-файлы в:\n%1";
-+"bookmarks.custom_help_kobo" = "Скопируйте SVG-файлы в .adds/kobalt/custom-pins/ по USB.";
-+"bookmarks.custom_help_limits" = "Можно добавить 120 значков. В зависимости от формата они могут отображаться неверно.";
++"bookmarks.custom_help_kobo" = "Скопируйте SVG-файлы в .adds/kobalt/userdata/custom-pins/ по USB.";
++"bookmarks.custom_help_limits" = "Можно добавить до 120 значков. В зависимости от структуры файла некоторые из них могут не загрузиться.";
 +"bookmarks.custom_help_reload" = "Закройте и снова откройте книгу. Ваши значки появятся первыми.";
 +"bookmarks.custom_help_title" = "Свои значки закладок";
 +"bookmarks.custom_missing" = "Нет значка: %1";
@@ -17436,7 +17436,7 @@ index 0000000..5a5b30e
 +"bookmarks.icon_bookmark" = "Закладка";
 +"bookmarks.icon_books" = "Книги";
 +"bookmarks.icon_calendar" = "Календарь";
-+"bookmarks.icon_castle" = "Замок";
++"bookmarks.icon_castle" = "Крепость";
 +"bookmarks.icon_chapters" = "Главы";
 +"bookmarks.icon_chat" = "Сообщение";
 +"bookmarks.icon_check" = "Галочка";
@@ -17480,7 +17480,7 @@ index 0000000..5a5b30e
 +"bookmarks.icon_sword" = "Меч";
 +"bookmarks.icon_tree" = "Дерево";
 +"bookmarks.icon_warning" = "Предупреждение";
-+"bookmarks.load_failed" = "Не удалось прочитать сохранённые закладки. Редактирование отключено, чтобы сохранить файл в целости. Проверьте сохранённые закладки и снова откройте книгу.";
++"bookmarks.load_failed" = "Не удалось загрузить закладки. Редактирование отключено. Откройте книгу заново, чтобы повторить попытку.";
 +"bookmarks.modify" = "Изменить закреплённую закладку";
 +"bookmarks.modify_title" = "Изменить закреплённую закладку";
 +"bookmarks.next" = "Следующие закладки";
@@ -17505,10 +17505,10 @@ index 0000000..5a5b30e
 +"bookmarks.unpin" = "Открепить закладку";
 +"buttons.description" = "Выберите действие каждой кнопки перелистывания при чтении.";
 +"buttons.hardware_title" = "Физические кнопки";
-+"buttons.invert_landscape" = "Инвертировать кнопки в альбомной ориентации.";
++"buttons.invert_landscape" = "Инвертировать кнопки в альбомной ориентации";
 +"buttons.invert_landscape_hint" = "Включите, если в альбомной ориентации кнопки перелистывают в обратную сторону.";
 +"buttons.lower" = "Кнопка 2";
-+"buttons.navigation_hint" = "В меню, списках и предпросмотре страниц кнопки сохраняют обычные направления.";
++"buttons.navigation_hint" = "Направления кнопок в меню, списках и предпросмотре страниц не изменятся.";
 +"buttons.next" = "Следующая страница";
 +"buttons.none" = "Ничего не делать";
 +"buttons.none_description" = "Игнорировать эту кнопку при чтении.";
@@ -17521,9 +17521,14 @@ index 0000000..5a5b30e
 +"buttons.volume_title" = "Кнопки громкости";
 +"buttons.volume_up" = "Громкость (+)";
 +"buttons.while_reading" = "Выберите действие этой физической кнопки при чтении.";
++
++"buttons.left_page" = "Левая кнопка";
++"buttons.lower_page" = "Нижняя кнопка";
++"buttons.right_page" = "Правая кнопка";
++"buttons.upper_page" = "Верхняя кнопка";
 +"chapter_contents.additional_actions" = "Дополнительные действия";
 +"chapter_contents.both" = "Начало и конец";
-+"chapter_contents.chapter_destination_unavailable" = "Назначение главы недоступно";
++"chapter_contents.chapter_destination_unavailable" = "Переход к главе недоступен";
 +"chapter_contents.chapters" = "Главы";
 +"chapter_contents.close" = "Закрыть главы";
 +"chapter_contents.collapse_group" = "Свернуть %1";
@@ -17575,7 +17580,7 @@ index 0000000..5a5b30e
 +"closing.retry" = "Сохранить и закрыть";
 +"closing.return" = "Продолжить чтение";
 +"closing.sync_detail" = "Kobalt закроется после синхронизации. Если сохранённое место в книге отличается от текущего, вы сможете выбрать, какое оставить. Коснитесь экрана вне сообщения, чтобы продолжить чтение.";
-+"closing.sync_title" = "Синхронизация устройства";
++"closing.sync_title" = "Устройство синхронизируется";
 +"closing.timeout" = "Сохранение занимает больше времени, чем обычно";
 +"closing.timeout_detail" = "Сохранение ещё может завершиться. Вы можете продолжить чтение или снова попробовать закрыть книгу.";
 +"closing.wait_for_sync" = "Дождаться синхронизации";
@@ -17607,34 +17612,38 @@ index 0000000..5a5b30e
 +"common.size_medium_short" = "M";
 +"common.size_small" = "Маленький";
 +"common.size_small_short" = "S";
++
++"common.apply" = "Применить";
 +"components.battery_level_unavailable" = "Уровень заряда недоступен";
-+"components.battery_percent" = "Заряд %1 процент%2";
++"components.battery_percent" = "Заряд: %1 проц.%2";
 +"components.battery_unknown" = "--%";
-+"components.bluetooth_enabled" = "Bluetooth включён";
++"components.bluetooth_enabled" = "Bluetooth включён, нет подключённых устройств";
 +"components.charging" = ", идёт зарядка";
 +"components.wifi_connected" = "Wi-Fi подключён";
 +"components.wifi_disconnected" = "Wi-Fi включён, соединения нет";
 +"components.wifi_off" = "Wi-Fi выключен";
 +"components.wifi_signal" = "Сигнал Wi-Fi: %1 из 4";
++
++"components.bluetooth_connected" = "Устройство Bluetooth подключено";
 +"controls.currently" = "Сейчас:";
 +"controls.decrease" = "Уменьшить: %1";
 +"controls.increase" = "Увеличить: %1";
-+"controls.publisher_default" = "По умолчанию издателя";
++"controls.publisher_default" = "Настройка издателя";
 +"debug.clear" = "Очистить";
 +"debug.clear_caches" = "Очистить все кэши";
-+"debug.clear_caches_confirm_description" = "Kobalt закроется. При открытии каждая книга будет заново разобрана и свёрстана.";
-+"debug.clear_caches_description" = "Удалить разобранные копии всех книг и плитки предпросмотра, затем закрыть Kobalt. Данные чтения сохранятся.";
++"debug.clear_caches_confirm_description" = "Книга закроется. При следующем открытии каждая книга будет заново разобрана и свёрстана.";
++"debug.clear_caches_description" = "Очищает кэш вёрстки и миниатюр, затем закрывает книгу. Данные чтения сохранятся.";
 +"debug.clear_caches_title" = "Очистить все кэши?";
 +"debug.clear_log" = "Очистить диагностический журнал";
 +"debug.cores" = "Ядра процессора";
 +"debug.cores_value" = "Доступно %1 из %2";
 +"debug.detailed_diagnostics" = "Подробная диагностика";
-+"debug.detailed_diagnostics_description" = "Записывать время операций и фоновую работу в диагностический журнал. Применяется сразу и после перезапуска.";
++"debug.detailed_diagnostics_description" = "Записывает время операций и фоновые процессы в диагностический журнал. Начинает действовать сразу и остаётся включённой после перезапуска.";
 +"debug.detailed_diagnostics_fixed" = "В этой сборке время операций и фоновая работа всегда записываются в диагностический журнал.";
 +"debug.evict" = "Удалить";
 +"debug.evict_cache" = "Удалить кэш книги";
-+"debug.evict_cache_confirm_description" = "Kobalt закроется. При следующем открытии книга будет заново разобрана и свёрстана.";
-+"debug.evict_cache_description" = "Удалить разобранную копию и страницы этой книги, затем закрыть Kobalt. Место чтения, закладки и аннотации сохранятся.";
++"debug.evict_cache_confirm_description" = "Книга закроется. При следующем открытии Kobalt заново разберёт и сверстает её.";
++"debug.evict_cache_description" = "Очищает кэш вёрстки открытой книги и закрывает её. Позиция чтения, закладки и аннотации сохранятся.";
 +"debug.evict_cache_title" = "Удалить кэш книги?";
 +"debug.firmware" = "Прошивка";
 +"debug.qt" = "Qt";
@@ -17693,7 +17702,7 @@ index 0000000..5a5b30e
 +"dictionaries.no_dictionary_installed" = "Нет установленных словарей.";
 +"dictionaries.not_enough_space_for_this_dictionary" = "Недостаточно места для этого словаря.";
 +"dictionaries.remove" = "Удалить";
-+"dictionaries.remove_description" = "Будет освобождено %1. Его можно снова получить из этого списка.";
++"dictionaries.remove_description" = "Будет освобождено %1. Словарь можно снова скачать из этого списка.";
 +"dictionaries.remove_title" = "Удалить %1?";
 +"dictionaries.section_available" = "Доступные";
 +"dictionaries.section_installed" = "Установленные";
@@ -17707,6 +17716,13 @@ index 0000000..5a5b30e
 +"dictionaries.unsafe_download_redirect" = "Загрузка остановлена: небезопасное перенаправление.";
 +"dictionaries.unsupported_stardict_format" = "Неподдерживаемый формат StarDict.";
 +"dictionaries.wait_for_this_download_to_finish" = "Дождитесь окончания загрузки.";
++
++"dictionaries.extracting" = "Распаковка…";
++"dictionaries.indexing" = "Индексирование…";
++"dictionaries.wifi_description" = "Не удалось подключиться для загрузки словаря.";
++"dictionaries.wifi_download" = "Включить Wi-Fi и загрузить";
++"dictionaries.wifi_failed" = "Не удалось подключиться к Wi-Fi. Убедитесь, что авиарежим выключен и доступна сохранённая сеть.";
++"dictionaries.wifi_title" = "Подключиться к Wi-Fi?";
 +"dictionary_panel.actions" = "Действия со словом";
 +"dictionary_panel.cancel_edit" = "Отменить правку запроса";
 +"dictionary_panel.choose_dictionary" = "Выбрать словарь";
@@ -17726,6 +17742,11 @@ index 0000000..5a5b30e
 +"dictionary_panel.try_another_dictionary" = "Измените запрос выше или выберите другой словарь.";
 +"dictionary_panel.try_another_word" = "Измените запрос выше для поиска другого слова.";
 +"dictionary_panel.update_lookup" = "Искать";
++
++"dictionary_panel.search_web" = "Искать в интернете";
++"dictionary_panel.search_wikipedia" = "Искать в Wikipedia";
++"dictionary_panel.word_saved" = "Слово сохранено в «Моих словах».";
++"dictionary_panel.word_unsaved" = "Это слово ещё не сохранено.";
 +"error.a_book_resource_changed_during_reading" = "Ресурс книги изменился во время чтения";
 +"error.a_book_resource_exceeds_the_32_mib_limit" = "Ресурс книги превышает лимит 32 МиБ";
 +"error.ambiguous_native_chapter_path" = "Неоднозначный путь к системной главе";
@@ -17813,7 +17834,7 @@ index 0000000..5a5b30e
 +"error.opening_interrupted" = "Открытие прервано";
 +"error.position_has_no_source_chapter" = "У позиции нет исходной главы";
 +"error.position_has_no_source_path" = "У позиции нет исходного пути";
-+"error.profile_already_in_use" = "Этот профиль открыт в другом Kobalt. Закройте его там и повторите попытку.";
++"error.profile_already_in_use" = "Этот профиль открыт в другом экземпляре Kobalt. Закройте его там и повторите попытку.";
 +"error.profile_storage_failed" = "Не удалось прочитать данные или перенести их в резервную копию. Возможна неисправность накопителя. Исправьте файловую систему или сбросьте устройство.";
 +"error.publication_exceeds_the_memory_limit" = "Публикация превышает лимит памяти";
 +"error.publication_member_name_is_not_utf_8" = "Имя элемента публикации не в кодировке UTF-8";
@@ -17852,21 +17873,21 @@ index 0000000..5a5b30e
 +"error.unsupported_publication_member" = "Неподдерживаемый элемент публикации";
 +"error.unsupported_publication_size" = "Неподдерживаемый размер публикации";
 +"features.activity" = "Активность";
-+"features.activity_description" = "Скрывает раздел «Активность» в статистике. История чтения сохраняется и дальше.";
++"features.activity_description" = "Скрывает «Активность» в статистике. Kobalt продолжит вести историю чтения.";
 +"features.annotations" = "Аннотации";
-+"features.annotations_description" = "Скрывает инструменты и список аннотаций. Сохранённые выделения остаются видны в книгах.";
++"features.annotations_description" = "Скрывает инструменты и список аннотаций. Уже сделанные выделения останутся видны в книгах.";
 +"features.bookmarks" = "Закладки";
-+"features.bookmarks_description" = "Скрывает управление закладками, ленты и закреплённые ярлыки. Сохранённые закладки остаются.";
++"features.bookmarks_description" = "Скрывает управление закладками, ленты и закреплённые ярлыки. Закладки не удаляются.";
 +"features.highlight_links" = "Подсветка ссылок";
-+"features.highlight_links_description" = "Скрыть кнопку подсветки ссылок и их количество в меню чтения. Нажатия и удержания ссылок продолжат работать.";
++"features.highlight_links_description" = "Скрывает кнопку подсветки ссылок и их счётчик в меню чтения. Нажатия и удержания ссылок продолжат работать.";
 +"features.kosync" = "KOSync";
-+"features.kosync_description" = "Отключает KOSync и скрывает его настройки. Данные учётной записи сохраняются.";
++"features.kosync_description" = "Отключает KOSync и скрывает его настройки без выхода из учётной записи.";
 +"features.navigate" = "Навигация";
-+"features.navigate_description" = "Скрывает вкладку навигации и её параметры. Если она выбрана стартовой, стиль меню возвращается к варианту «По умолчанию».";
++"features.navigate_description" = "Скрывает вкладку «Навигация» и её настройки. Если режим навигации выбран по умолчанию, он сменится на минимальный.";
 +"features.stats" = "Статистика";
-+"features.stats_description" = "Скрывает вкладку статистики и её параметры. История чтения и расчёт времени сохраняются.";
++"features.stats_description" = "Скрывает вкладку «Статистика» и её параметры. История чтения и расчёт оставшегося времени продолжат работать в фоне.";
 +"features.words" = "Мои слова";
-+"features.words_description" = "Скрывает вкладку слов, кнопку сохранения в словаре и «Мои слова» в библиотеке. Новые слова не сохраняются; старые остаются.";
++"features.words_description" = "Скрывает вкладку слов, кнопку сохранения в словаре и «Мои слова» в библиотеке. Новые слова не сохраняются автоматически; сохранённые останутся.";
 +"finish.dont_ask_again" = "Больше не спрашивать для этой книги";
 +"finish.mark_finished" = "Отметить прочитанной";
 +"finish.prompt" = "Вы закончили эту книгу?";
@@ -17887,7 +17908,7 @@ index 0000000..5a5b30e
 +"header_footer.field.book_page" = "Страница в книге";
 +"header_footer.field.book_percent" = "Процент книги";
 +"header_footer.field.book_status" = "Состояние книги";
-+"header_footer.field.book_time_left" = "Времени до конца книги";
++"header_footer.field.book_time_left" = "Время до конца книги";
 +"header_footer.field.chapter" = "Глава";
 +"header_footer.field.chapter_and_page" = "Глава и страница в главе";
 +"header_footer.field.chapter_and_screen" = "Глава и экран в главе";
@@ -17897,14 +17918,14 @@ index 0000000..5a5b30e
 +"header_footer.field.chapter_percent" = "Процент главы";
 +"header_footer.field.chapter_screen" = "Экран в главе";
 +"header_footer.field.chapter_screens_left" = "Осталось экранов в главе";
-+"header_footer.field.chapter_time_left" = "Времени до конца главы";
++"header_footer.field.chapter_time_left" = "Время до конца главы";
 +"header_footer.field.nothing" = "Ничего";
 +"header_footer.field.page_turn_time" = "Время перелистывания";
 +"header_footer.field.time" = "Время";
 +"header_footer.field.title" = "Название книги";
 +"header_footer.field.title_and_page" = "Название и страница в книге";
 +"header_footer.field_description.battery_warning" = "Показывает заряд батареи, только когда он ниже %1.";
-+"header_footer.field_description.book_status" = "Время последнего перелистывания и состояние вёрстки: быстрая — пока свёрстана одна глава, полная — когда свёрстана вся книга. Обновляется каждые 5 секунд.";
++"header_footer.field_description.book_status" = "Показывает время последнего перелистывания и состояние вёрстки («быстрая» — пока готова одна глава, «полная» — когда свёрстана вся книга). Обновляется каждые 5 секунд.";
 +"header_footer.field_description.time_left" = "Оценивается по вашей скорости чтения.";
 +"header_footer.fields" = "Поля";
 +"header_footer.footer_off_hint" = "Нажмите на поле верхнего колонтитула, чтобы изменить его. Для настройки нижнего колонтитула сначала включите его.";
@@ -17928,7 +17949,7 @@ index 0000000..5a5b30e
 +"header_footer.progress_bar_top" = "Сверху";
 +"header_footer.progress_ticks" = "Метки глав";
 +"header_footer.replace_custom" = "Заменить";
-+"header_footer.replace_custom_detail" = "Настройка «%1» заменит раскладку, сохранённую как «Свой».";
++"header_footer.replace_custom_detail" = "Изменение варианта «%1» заменит вашу сохранённую раскладку «Свой».";
 +"header_footer.replace_custom_prompt" = "Заменить вашу собственную раскладку?";
 +"header_footer.shows" = "Показывает";
 +"header_footer.slot.bottom_center" = "Снизу по центру";
@@ -17984,7 +18005,7 @@ index 0000000..5a5b30e
 +"kosync.connecting" = "Подключение к Wi-Fi…";
 +"kosync.connection_closed" = "Соединение закрылось до завершения синхронизации. Проверьте сервер и сеть, затем повторите попытку.";
 +"kosync.connection_refused" = "Сервер синхронизации отклонил подключение. Проверьте адрес, порт и работу сервера.";
-+"kosync.connection_timeout" = "Сеть не появилась за время ожидания синхронизации. Подключитесь к Wi-Fi и повторите попытку. Позиция сохранена на устройстве.";
++"kosync.connection_timeout" = "Истекло время ожидания подключения к сети. Подключитесь к Wi-Fi и повторите попытку. Позиция сохранена на устройстве.";
 +"kosync.description" = "Синхронизация места в книге по протоколу KOSync от KOReader.";
 +"kosync.device" = "Устройство";
 +"kosync.device_name" = "Имя устройства";
@@ -17993,14 +18014,14 @@ index 0000000..5a5b30e
 +"kosync.device_unknown" = "Неизвестное устройство";
 +"kosync.dns_error" = "Не удалось определить адрес сервера синхронизации. Проверьте адрес сервера и работу DNS в вашей сети.";
 +"kosync.filename_unavailable" = "Исходное имя файла недоступно. Импортируйте книгу на Android заново или выберите сопоставление «По файлу».";
-+"kosync.forbidden" = "Сервер запретил синхронизацию. Проверьте права учётной записи и поддержку авторизации KOSync x-auth по этому адресу.";
++"kosync.forbidden" = "Сервер запретил доступ. Проверьте права учётной записи и убедитесь, что адрес ведёт к совместимому с KOSync сервису.";
 +"kosync.from" = "Сейчас";
 +"kosync.go_back" = "Вернуться назад";
 +"kosync.here" = "Здесь";
 +"kosync.hide_password" = "Скрыть";
 +"kosync.hide_password_accessible" = "Скрыть пароль";
-+"kosync.http_error" = "Сервер синхронизации вернул неожиданный HTTP-статус. Проверьте адрес и совместимость сервера с KOSync.";
-+"kosync.interrupted" = "Соединение синхронизации прервано. Повторите попытку. Позиция чтения сохранена.";
++"kosync.http_error" = "Сервер синхронизации вернул неожиданную ошибку. Проверьте адрес и убедитесь, что он ведёт к сервису KOSync.";
++"kosync.interrupted" = "Соединение прервано. Повторите попытку; позиция чтения не изменилась.";
 +"kosync.interval_0" = "Каждую страницу";
 +"kosync.interval_1" = "Каждую минуту";
 +"kosync.interval_15" = "Каждые 15 минут";
@@ -18009,13 +18030,13 @@ index 0000000..5a5b30e
 +"kosync.interval_60" = "Каждый час";
 +"kosync.interval_description" = "Выберите частоту синхронизации при открытой книге. Более частая синхронизация расходует больше заряда.";
 +"kosync.interval_never" = "Никогда";
-+"kosync.invalid_response" = "Ответ сервера несовместим с KOSync. Проверьте адрес сервера и префикс пути. Позиция чтения сохранена.";
-+"kosync.invalid_server" = "Введите HTTP- или HTTPS-адрес сервера без учётных данных, параметров запроса и фрагмента.";
++"kosync.invalid_response" = "Сервер вернул некорректный ответ KOSync. Проверьте адрес сервера и путь, затем повторите попытку.";
++"kosync.invalid_server" = "Введите обычный адрес http:// или https:// без имени пользователя, пароля и лишних параметров запроса.";
 +"kosync.invalid_username" = "Введите корректное имя пользователя KOSync.";
 +"kosync.jump_ahead" = "Перейти вперёд";
 +"kosync.jump_label" = "%1 · %2";
-+"kosync.kept_local" = "Ваша позиция сохранена. Отправим её при следующей синхронизации.";
-+"kosync.kobo_cloud" = "Эта книга синхронизирует прогресс через Kobo Cloud. KOSync недоступен для этой копии.";
++"kosync.kept_local" = "Сохранена текущая позиция чтения. Она будет отправлена при следующей синхронизации.";
++"kosync.kobo_cloud" = "Эта книга синхронизируется через Kobo Cloud";
 +"kosync.last_synced" = "Последняя синхронизация: %1";
 +"kosync.learn_more" = "Подробнее";
 +"kosync.learn_more_description" = "Если книга использует встроенную синхронизацию, место в ней сохраняет само устройство. Это касается и книг без DRM.\n\nKOSync — отдельный сервис для KOReader и Kobalt. Чтобы пользоваться им для этой книги, вручную добавьте на устройство отдельную копию без DRM и откройте её.\n\nНа всех устройствах нужен один и тот же файл книги. Синхронизируется только место чтения — сами книги, закладки и аннотации не передаются.";
@@ -18023,8 +18044,8 @@ index 0000000..5a5b30e
 +"kosync.login" = "Войти";
 +"kosync.logout" = "Выйти";
 +"kosync.manual_prompt" = "Синхронизировать прогресс с KOSync?";
-+"kosync.manual_prompt_description" = "Эта кнопка запускает синхронизацию вручную. Автосинхронизация выключена: при открытии, закрытии, сне и пробуждении синхронизация не выполняется. Следующие нажатия запускают её сразу.";
-+"kosync.match_binary" = "По файлу";
++"kosync.manual_prompt_description" = "Синхронизирует прогресс только по этой кнопке. Автосинхронизация при открытии, закрытии, сне и пробуждении выключена. Следующие нажатия запускают синхронизацию сразу.";
++"kosync.match_binary" = "По файлу (по умолчанию)";
 +"kosync.match_binary_description" = "Сопоставляет одинаковые файлы книг, даже переименованные. Используйте один способ на всех устройствах.";
 +"kosync.match_filename" = "По имени файла";
 +"kosync.match_filename_description" = "Точное имя файла, включая расширение. Разные файлы с одинаковым именем имеют общий прогресс.";
@@ -18047,16 +18068,16 @@ index 0000000..5a5b30e
 +"kosync.password" = "Пароль";
 +"kosync.pending" = "Вернитесь к чтению, чтобы выбрать позицию.";
 +"kosync.percent" = "%1";
-+"kosync.position_error" = "Не удалось открыть полученную позицию. Ваша позиция сохранена, автосинхронизация выключена.";
++"kosync.position_error" = "Не удалось перейти к синхронизированной позиции: вы остались на текущей странице, а автосинхронизация отключена.";
 +"kosync.rate_limited" = "Сервер ограничивает частоту запросов. Повторите синхронизацию позже.";
-+"kosync.reader_timeout" = "Синхронизация не завершилась, пока ридер был занят. Повторите попытку после завершения текущей операции. Позиция чтения сохранена.";
-+"kosync.redirect_error" = "Сервер перенаправил запрос синхронизации. Данные входа не передавались. Проверьте адрес KOSync и префикс пути.";
-+"kosync.response_too_large" = "Ответ сервера превышает допустимый размер. Проверьте адрес и совместимость сервера с KOSync.";
++"kosync.reader_timeout" = "Не удалось завершить синхронизацию, пока приложение было занято. Повторите попытку чуть позже; позиция чтения не изменилась.";
++"kosync.redirect_error" = "Сервер перенаправил запрос. Kobalt не стал передавать ваши учётные данные. Проверьте адрес сервера и путь.";
++"kosync.response_too_large" = "Ответ сервера слишком велик для чтения. Проверьте адрес и убедитесь, что он ведёт к сервису KOSync.";
 +"kosync.resume_description" = "Другое устройство сохранило позицию %1 (%2). Выберите, какую позицию оставить.";
 +"kosync.resume_title" = "Продолжить с полученной позиции?";
 +"kosync.resumed" = "Чтение продолжено с полученной позиции.";
 +"kosync.retry_later" = "Ридер занят. Повторим синхронизацию позже.";
-+"kosync.route_error" = "По этому пути нет сервиса KOSync. Проверьте адрес, префикс пути и поддержку авторизации KOSync x-auth.";
++"kosync.route_error" = "Похоже, по этому адресу на сервере нет точки входа KOSync. Перепроверьте адрес и путь.";
 +"kosync.same_chapter" = "Та же глава";
 +"kosync.saved_locally" = "Синхронизация не удалась. Позиция сохранена на устройстве.";
 +"kosync.screens_ahead" = "Вперёд на %1 экр.";
@@ -18075,15 +18096,15 @@ index 0000000..5a5b30e
 +"kosync.signing_in" = "Вход…";
 +"kosync.skipped" = "Синхронизация пропущена. Позиция сохранена на устройстве.";
 +"kosync.stay_here" = "Остаться здесь";
-+"kosync.storage_error" = "Не удалось прочитать или сохранить учётную запись. Прежние данные сохранены.";
++"kosync.storage_error" = "Не удалось прочитать или сохранить учётную запись синхронизации. Прежние данные не изменились.";
 +"kosync.sync_now" = "Синхронизировать";
 +"kosync.synced" = "Синхронизировано";
 +"kosync.synced_label" = "Синхронизировано";
 +"kosync.syncing" = "Синхронизация прогресса…";
 +"kosync.time_unavailable" = "Время синхронизации неизвестно";
-+"kosync.timeout_error" = "Время ожидания синхронизации истекло. Проверьте сервер и сеть, затем повторите попытку. Позиция чтения сохранена.";
-+"kosync.title" = "KOsync";
-+"kosync.tls_error" = "Не удалось установить доверенное защищённое соединение. Проверьте сертификат, имя сервера и дату на устройстве. Не отключайте проверку сертификата.";
++"kosync.timeout_error" = "Истекло время ожидания синхронизации. Проверьте сервер и подключение к Wi-Fi, затем повторите попытку. Позиция чтения не изменилась.";
++"kosync.title" = "KOSync";
++"kosync.tls_error" = "Не удалось проверить защищённое соединение. Проверьте SSL-сертификат, имя сервера, дату и время устройства.";
 +"kosync.to" = "После перехода";
 +"kosync.today_at" = "Сегодня в %1";
 +"kosync.unavailable" = "Синхронизация недоступна для этой книги или учётной записи.";
@@ -18131,7 +18152,7 @@ index 0000000..5a5b30e
 +"library.folder_not_selected" = "Выберите папку";
 +"library.folder_unavailable" = "Эту папку не удаётся прочитать. Добавьте её заново, чтобы вернуть доступ Kobalt.";
 +"library.folders" = "Папки библиотеки";
-+"library.folders_description" = "Удаление папки убирает её книги из библиотеки. Файлы и прогресс чтения остаются на устройстве.";
++"library.folders_description" = "Удаление папки убирает её книги из библиотеки, не затрагивая сами файлы и прогресс чтения.";
 +"library.folders_summary" = "Папки · %1";
 +"library.font_folder" = "Шрифты";
 +"library.hide_finished" = "Скрыть прочитанные";
@@ -18149,9 +18170,9 @@ index 0000000..5a5b30e
 +"library.progress_heading" = "Прогресс";
 +"library.remove" = "Удалить";
 +"library.remove_book" = "Убрать из библиотеки";
-+"library.remove_book_description" = "Файл книги и прогресс чтения остаются на устройстве. Книга из папки библиотеки вернётся при повторном сканировании папки.";
++"library.remove_book_description" = "Файл книги и прогресс чтения не будут удалены. Если книга находится в папке библиотеки, она появится снова при следующем сканировании этой папки.";
 +"library.remove_book_title" = "Убрать из библиотеки?";
-+"library.remove_copy_description" = "Копия книги в Kobalt будет удалена. Прогресс чтения остаётся на устройстве.";
++"library.remove_copy_description" = "Удаляет книгу из библиотеки и её копию в Kobalt. Исходный EPUB и прогресс чтения сохранятся.";
 +"library.remove_folder" = "Удалить папку";
 +"library.rescan" = "Пересканировать все папки";
 +"library.resource_folders" = "Папки ресурсов";
@@ -18179,7 +18200,7 @@ index 0000000..5a5b30e
 +"light_panel.automatic_brightness" = "Автоматическая яркость";
 +"light_panel.automatic_brightness_description" = "Использует датчик внешнего освещения. Ручная регулировка отключает этот режим.";
 +"light_panel.automatic_warmth" = "Тёплый свет по расписанию устройства";
-+"light_panel.automatic_warmth_description" = "Использовать время отхода ко сну из настроек устройства. Ручное изменение тёплого света отключает этот режим.";
++"light_panel.automatic_warmth_description" = "Использует время отхода ко сну из настроек устройства. Ручное изменение тёплого света отключает этот режим.";
 +"light_panel.brightness" = "Яркость";
 +"light_panel.brightness_swipe_hint" = "Проводите вверх или вниз вдоль левого края для регулировки яркости.";
 +"light_panel.swipe_hint" = "Проводите вверх или вниз вдоль краёв для быстрой регулировки.";
@@ -18217,6 +18238,18 @@ index 0000000..5a5b30e
 +"native_ui.recovered_assets_message" = "Обнаружено повреждение файловой системы или файл был передан некорректно. Переустановите Kobalt и попробуйте снова.\n\nУстановленная версия: %1";
 +"native_ui.removing_kobalt" = "Удаление Kobalt";
 +"native_ui.restarting_device" = "Перезапуск устройства...";
++
++"native_ui.applying_standalone_mode" = "Применение независимого режима";
++"native_ui.build" = "Сборка";
++"native_ui.manage_kobalt" = "Управление Kobalt";
++"native_ui.no" = "Нет";
++"native_ui.standalone_mode_note" = "В обоих режимах Kobalt отдельно хранит прогресс, выделения и статистику. При смене режима устройство перезагрузится.";
++"native_ui.standalone_off" = "Выкл.";
++"native_ui.standalone_on" = "Вкл.";
++"native_ui.standalone_row_activity" = "Время чтения в «Активности»";
++"native_ui.standalone_row_my_books" = "Открытие из «Моих книг»";
++"native_ui.standalone_row_progress" = "Прогресс в «Моих книгах»";
++"native_ui.yes" = "Да";
 +"navigation.annotate" = "ВЫДЕЛИТЬ";
 +"navigation.annotations" = "ПОМЕТКИ";
 +"navigation.bookmarks" = "ЗАКЛАДКИ";
@@ -18251,8 +18284,8 @@ index 0000000..5a5b30e
 +"reader.auto_alignment" = "Автовыравнивание";
 +"reader.automatic_rotation" = "Автоповорот";
 +"reader.bionic_description" = "Выделяет начала слов жирным. Толщина и вариативная насыщенность недоступны, пока режим включён.";
-+"reader.bionic_weight_locked" = "Включено";
-+"reader.bold_reading" = "Бионическое чтение";
++"reader.bionic_weight_locked" = "Жирное чтение";
++"reader.bold_reading" = "Режим выделения";
 +"reader.book_beautifier" = "Нормализация книги";
 +"reader.book_defaults_selected" = "Выбраны настройки книги по умолчанию";
 +"reader.book_marked_finished" = "Книга отмечена прочитанной";
@@ -18279,7 +18312,7 @@ index 0000000..5a5b30e
 +
 +"reader.debug_progress" = "Отладочный прогресс";
 +"reader.default_font" = "Шрифт по умолчанию";
-+"reader.default_font_instructions" = "Удерживайте шрифт, включая «Шрифты издателя», чтобы выбрать его для новых книг. Под ним появится подпись «Шрифт по умолчанию». «Шрифты издателя» сохраняет шрифты книги и автоматические замены.";
++"reader.default_font_instructions" = "Удерживайте шрифт, чтобы выбрать его для новых книг. Вариант «Шрифты издателя» использует встроенные шрифты книги, если они есть.";
 +"reader.defaults_selected" = "Выбраны значения по умолчанию";
 +"reader.disabling_bold_reading" = "Выключение бионического чтения...";
 +"reader.dismiss_link" = "Закрыть";
@@ -18317,7 +18350,7 @@ index 0000000..5a5b30e
 +"reader.lock_portrait" = "Закрепить книжную ориентацию";
 +"reader.make_default" = "Сделать по умолчанию";
 +"reader.make_default_font" = "Сделать %1 шрифтом по умолчанию?";
-+"reader.make_default_font_description" = "Под ним появится подпись «Шрифт по умолчанию», и он будет выбираться для новых книг. «Шрифты издателя» сохраняет шрифты книги и автоматические замены.";
++"reader.make_default_font_description" = "Новые книги будут использовать этот шрифт. Вариант «Шрифты издателя» использует встроенные шрифты книги, если они есть.";
 +"reader.margins" = "Горизонтальные поля: ";
 +"reader.menu_page_of" = "СТР. %1 ИЗ %2";
 +"reader.menu_screen_of" = "ЭКРАН %1 ИЗ %2";
@@ -18341,9 +18374,9 @@ index 0000000..5a5b30e
 +"reader.restore_appearance_defaults" = "Восстановить оформление по умолчанию";
 +"reader.restore_appearance_defaults_prompt" = "Восстановить оформление по умолчанию?";
 +"reader.restore_book_defaults" = "Восстановить настройки книги по умолчанию";
-+"reader.restore_book_defaults_detail" = "Шрифт, размер, межстрочный интервал, выравнивание, насыщенность и переносы этой книги вернутся к настройкам «Текст новых книг» либо к варианту «Как в книге», если выбрано «Как в прошлой книге». Другие книги и настройки не изменятся. Настройки применятся после закрытия раздела «Настройки».";
++"reader.restore_book_defaults_detail" = "Шрифт, размер, межстрочный интервал, выравнивание, насыщенность и переносы этой книги вернутся к настройкам «Текст новых книг» либо к варианту «Как в книге», если выбрано «Как в прошлой книге». Другие книги и настройки не изменятся. Изменения вступят в силу после закрытия настроек.";
 +"reader.restore_book_defaults_prompt" = "Восстановить настройки книги по умолчанию?";
-+"reader.restore_default_font_description" = "NV Literata станет шрифтом по умолчанию для новых книг. Под ним появится подпись «Шрифт по умолчанию».";
++"reader.restore_default_font_description" = "Новые книги снова будут открываться со шрифтом Libron по умолчанию.";
 +"reader.restore_defaults" = "Восстановить значения по умолчанию";
 +"reader.return_page" = "Вернуться на страницу %1";
 +"reader.return_screen" = "Вернуться к экрану %1";
@@ -18382,7 +18415,7 @@ index 0000000..5a5b30e
 +"reader.your_reading_position_stays_the_same_the_defaults_apply_when_you_c" = "Тема, шрифты интерфейса, настройки экрана и текста этой книги вернутся к исходным значениям. Текст других книг и позиция чтения не изменятся. Изменения применятся после закрытия настроек.";
 +"reader.zoom_in" = "Приблизить шкалу";
 +"reader.zoom_out" = "Отдалить шкалу";
-+"reader.zoom_overview" = "Провести увеличенный фрагмент по всей книге";
++"reader.zoom_overview" = "Перемещать увеличенный участок по всей книге";
 +"reader.zoom_range" = "Страницы с %1 по %2 из %3";
 +"reader.zoom_scale" = "Масштаб %1×";
 +"reader.zoom_screen_range" = "Экраны с %1 по %2 из %3";
@@ -18390,9 +18423,9 @@ index 0000000..5a5b30e
 +"reader_controller.native_publication_does_not_match_the_opening_request" = "Системная публикация не соответствует запросу на открытие";
 +"reader_controller.native_publication_service_closed" = "Служба системной публикации закрыта";
 +"recovery.backups" = "Исходные файлы находятся в %1.";
-+"recovery.database" = "Позиции чтения, закладки и аннотации Kobalt недоступны. Работа начата с пустыми данными.";
-+"recovery.settings" = "Настройки Kobalt недоступны. Восстановлены значения по умолчанию.";
-+"recovery.sync_account" = "Учётная запись синхронизации недоступна. Войдите заново для продолжения синхронизации.";
++"recovery.database" = "Kobalt не удалось прочитать базу данных с позициями чтения, закладками и аннотациями, поэтому была создана новая пустая база.";
++"recovery.settings" = "К сожалению, Kobalt не удалось прочитать файл настроек, поэтому параметры сброшены к значениям по умолчанию.";
++"recovery.sync_account" = "Kobalt не удалось прочитать данные учётной записи синхронизации. Войдите заново, чтобы продолжить синхронизацию.";
 +"recovery.title" = "Сохранённые данные сброшены";
 +"search_panel.after_here" = "После этой страницы";
 +"search_panel.after_here_description" = "Ищет на всех следующих страницах, но не на предыдущих.";
@@ -18426,7 +18459,7 @@ index 0000000..5a5b30e
 +"search_panel.screen_detail" = "Экран %1: %2";
 +"search_panel.search" = "Найти";
 +"search_panel.search_complete" = "Поиск завершён";
-+"search_panel.search_hint" = "Поиск не учитывает регистр. Нажмите «Найти» на клавиатуре, чтобы начать.";
++"search_panel.search_hint" = "Нажмите «Найти» на клавиатуре, чтобы начать поиск.";
 +"search_panel.search_stopped" = "Поиск остановлен";
 +"search_panel.search_this_book" = "Искать в этой книге";
 +"search_panel.searching" = "Поиск…";
@@ -18434,6 +18467,14 @@ index 0000000..5a5b30e
 +"search_panel.up_to_here_description" = "Ищет на всех предыдущих страницах, но не после открытой.";
 +"search_panel.whole_book" = "Вся книга";
 +"search_panel.whole_book_description" = "Ищет указанный текст во всей книге.";
++
++"search_panel.back_to_results" = "Вернуться к поиску";
++"search_panel.match_case" = "Учитывать регистр";
++"search_panel.matches_by_page" = "%1 %2";
++"search_panel.matches_so_far_by_page" = "Пока %1 %2";
++"search_panel.options" = "Параметры поиска";
++"search_panel.show_previous_results" = "Показать предыдущие результаты";
++"search_panel.whole_words" = "Только слова целиком";
 +"settings.about" = "О программе";
 +"settings.animations_description" = "Анимация полностью поддерживается на этом устройстве в светлом и тёмном режимах.";
 +"settings.animations_uncertain_description" = "На этом устройстве анимация может работать только в светлом режиме. Выключите её, если она работает некорректно.";
@@ -18442,20 +18483,20 @@ index 0000000..5a5b30e
 +"settings.annotation_interaction_quick" = "Быстрый режим аннотаций";
 +"settings.annotation_interaction_quick_description" = "Удерживайте текст, чтобы выделить его, добавить заметку или найти в словаре. Кнопка аннотаций скрыта.";
 +"settings.annotation_interaction_toggle" = "Переключаемый режим аннотаций";
-+"settings.annotation_interaction_toggle_description" = "Включите режим аннотаций в меню чтения, затем удерживайте текст для выделения. Вне этого режима удержание текста открывает поиск в выбранном словаре.";
++"settings.annotation_interaction_toggle_description" = "Включите «Выделить» в меню чтения, затем удерживайте текст для выделения. Вне этого режима удержание текста открывает поиск в выбранном словаре.";
 +"settings.asks_first" = "С ПОДТВЕРЖДЕНИЕМ";
 +"settings.automatic_book_opening" = "Автоматически открывать книги в Kobalt";
-+"settings.automatic_book_opening_description" = "Открывать поддерживаемые книги из библиотеки в Kobalt. Это также можно изменить в настройках чтения устройства.";
-+"settings.automatic_book_opening_off" = "Использовать ридер Kobo";
++"settings.automatic_book_opening_description" = "Открывает поддерживаемые книги в Kobalt по умолчанию. Это также можно изменить в разделе «Управление Kobalt».";
++"settings.automatic_book_opening_off" = "Использовать встроенное приложение";
 +"settings.automatic_book_opening_off_description" = "Книги из библиотеки будут открываться во встроенном ридере. Чтобы открыть книгу в Kobalt, нажмите и удерживайте её, затем выберите «Читать в Kobalt».";
 +"settings.automatic_book_opening_off_title" = "Открывать книги во встроенном ридере по умолчанию?";
-+"settings.beautifier_description" = "Экспериментально. Действует во всех книгах. Снимите все галочки для отключения. Файлы книг не меняются.";
++"settings.beautifier_description" = "Отмеченные параметры действуют на все книги без изменения исходных файлов EPUB.";
 +"settings.beautifier_indent" = "Единый отступ первой строки";
-+"settings.beautifier_indent_description" = "Обычные абзацы: красная строка 120%. Явный отступ в окне «Настройка абзацев» имеет приоритет.";
++"settings.beautifier_indent_description" = "Ваши настройки абзацев имеют приоритет.";
 +"settings.beautifier_initials" = "Нормализовать буквицы";
 +"settings.beautifier_initials_description" = "Превращать текстовые буквицы в обычные буквы.";
 +"settings.beautifier_spacing" = "Убрать интервалы между абзацами";
-+"settings.beautifier_spacing_description" = "Убирать пустое место между обычными абзацами. Разрывы сцен и особые блоки сохраняются.";
++"settings.beautifier_spacing_description" = "Не затрагивает распознанные разрывы сцен и особые фрагменты.";
 +"settings.beautifier_summary" = "Выберите набор правил или настройте, как корректировать оформление издателя.";
 +"settings.brightness_gesture_feedback" = "Индикация регулировки яркости";
 +"settings.chapter_groups" = "Сворачиваемые главы";
@@ -18477,17 +18518,17 @@ index 0000000..5a5b30e
 +"settings.debug" = "Отладка";
 +"settings.debug_mode" = "Режим отладки";
 +"settings.debug_mode_description" = "Показать вкладку отладки, отладочные поля колонтитулов и движок Faster.";
-+"settings.default_menu_view" = "Стиль меню";
++"settings.default_menu_view" = "Стиль меню по умолчанию";
 +"settings.default_menu_view_description" = "Выберите вид, который показывается при открытии меню чтения.";
 +"settings.defaults" = "Стандартные";
 +"settings.dictionaries" = "Словари";
-+"settings.dictionary_font" = "Шрифт словаря";
-+"settings.dictionary_font_extra_large" = "Максимальный";
++"settings.dictionary_font" = "Шрифт";
++"settings.dictionary_font_extra_large" = "Очень большой";
 +"settings.dictionary_font_extra_large_short" = "XL";
 +"settings.dictionary_font_large" = "Большой";
 +"settings.dictionary_font_large_short" = "L";
-+"settings.dictionary_font_sample" = "Определение.";
-+"settings.dictionary_font_size" = "Размер шрифта словаря";
++"settings.dictionary_font_sample" = "Короткое определение.";
++"settings.dictionary_font_size" = "Размер шрифта";
 +"settings.dictionary_font_small" = "Маленький";
 +"settings.dictionary_font_small_short" = "S";
 +"settings.dictionary_font_standard" = "Обычный";
@@ -18500,7 +18541,7 @@ index 0000000..5a5b30e
 +"settings.disable_reader_standby_warning" = "Отключение режима ожидания может значительно сократить время работы от батареи. На некоторых устройствах это может помочь при периодических зависаниях или пропусках перелистывания, но в целом не рекомендуется. Устройство по-прежнему можно перевести в сон. Вы уверены, что хотите отключить режим ожидания?";
 +"settings.display" = "Экран";
 +"settings.edge_brightness_description" = "Проводите вверх или вниз вдоль левого края для регулировки яркости.";
-+"settings.edge_light_description" = "Свайпы у самой границы экрана: слева — яркость, справа — теплота подсветки.";
++"settings.edge_light_description" = "Проводите вверх или вниз вдоль левого края экрана для яркости, а вдоль правого — для теплоты подсветки.";
 +"settings.font_default_value" = "По умолчанию · %1";
 +"settings.font_families" = "Резервные шрифты";
 +"settings.font_too_large" = "Шрифт недоступен из-за ограничений размера.";
@@ -18511,18 +18552,18 @@ index 0000000..5a5b30e
 +"settings.hanging_punctuation_on" = "Вкл.";
 +"settings.hanging_punctuation_on_description" = "Выносить пунктуацию и знаки переноса за край текста.";
 +"settings.hanging_punctuation_summary" = "Выносить пунктуацию и знаки переноса в боковые поля.";
-+"settings.header_footer_font" = "Шрифт интерфейса колонтитулов";
++"settings.header_footer_font" = "Шрифт интерфейса";
 +"settings.header_footer_weight" = "Насыщенность шрифта колонтитулов";
 +"settings.header_footer_weight_heavier" = "Жирнее · +%1";
 +"settings.header_footer_weight_lighter" = "Тоньше · 0";
 +"settings.hidden_features" = "Скрытые функции";
 +"settings.hidden_features_none" = "Нет";
-+"settings.hide_book_on_sleep_screen" = "Скрывать эту книгу во сне";
-+"settings.hide_book_on_sleep_screen_description" = "Сохраняет стиль и прогресс, но скрывает обложку и сведения о книге на экранах сна и выключения. Только для этой книги.";
++"settings.hide_book_on_sleep_screen" = "Скрывать книгу в режиме сна";
++"settings.hide_book_on_sleep_screen_description" = "Скрывает обложку и сведения о книге в режиме сна и при выключении.";
 +"settings.hide_nonlinear_fragments_description" = "Дополнительные разделы пропускаются при перелистывании, но открываются по ссылкам, из оглавления и по номерам страниц.";
 +"settings.hide_tab_labels" = "Скрыть подписи вкладок";
 +"settings.hide_tab_labels_description" = "В меню чтения на вкладках показываются только значки, без подписей.";
-+"settings.icon_color" = "Разноцветные";
++"settings.icon_color" = "Разноцветный";
 +"settings.icon_monochrome" = "Монохромные";
 +
 +"settings.icon_rings" = "Кольца";
@@ -18530,7 +18571,7 @@ index 0000000..5a5b30e
 +"settings.inherit_header_footer" = "Наследовать колонтитулы от последней книги";
 +"settings.inherit_header_footer_description" = "Новые книги начинают с колонтитулов последней книги. Книги с сохранёнными настройками сохраняют свои.";
 +"settings.inpage_footnotes" = "Сноски внизу страницы";
-+"settings.inpage_footnotes_description" = "Показывает распознанные сноски под текстом. Длинные продолжаются на следующей странице. Ссылки по-прежнему открывают всплывающее окно.";
++"settings.inpage_footnotes_description" = "Показывает сноски внизу страницы; длинные переносятся на следующую страницу. Нажатие на ссылку сноски по-прежнему открывает всплывающее окно.";
 +"settings.justification_tracking" = "Межбуквенная подгонка";
 +"settings.justification_tracking_current_justified" = "Сейчас текст выровнен по ширине, поэтому эта настройка может повлиять на межбуквенный интервал. Она влияет на все книги.";
 +"settings.justification_tracking_current_left" = "Сейчас текст выровнен по левому краю, поэтому прямо сейчас эта настройка ничего не изменит, но она влияет на все книги.";
@@ -18546,8 +18587,8 @@ index 0000000..5a5b30e
 +"settings.landscape_column_layout" = "Несколько колонок в альбомной ориентации";
 +"settings.landscape_columns" = "Две колонки в альбомной ориентации";
 +"settings.landscape_columns_description" = "В книжной ориентации используется одна колонка. Применяется ко всем книгам.";
-+"settings.light_gesture_feedback" = "Индикация регулировки подсветки";
-+"settings.light_gesture_feedback_description" = "Показывать всплывающее окно с процентами после изменения подсветки свайпом.";
++"settings.light_gesture_feedback" = "Показывать индикатор жестов подсветки";
++"settings.light_gesture_feedback_description" = "Показывает уровень при остановке свайпа. Отключите, чтобы регулировать подсветку без всплывающего окна и лишнего обновления экрана.";
 +"settings.lookup" = "Поиск";
 +
 +
@@ -18565,9 +18606,9 @@ index 0000000..5a5b30e
 +"settings.navigation_bar_pages" = "Переходы по страницам";
 +"settings.navigation_bar_pages_description" = "Предпросмотр предыдущей или следующей страницы.";
 +"settings.navigation_buttons_only" = "Только физические кнопки";
-+"settings.navigation_buttons_only_description" = "Используйте кнопки устройства для перелистывания.";
++"settings.navigation_buttons_only_description" = "Используйте кнопки перелистывания для смены страниц.";
 +"settings.navigation_choice" = "Способ навигации";
-+"settings.navigation_menu_hint" = "Коснитесь центра страницы, чтобы открыть меню в любом режиме.";
++"settings.navigation_menu_hint" = "Откройте меню касанием середины страницы или нажмите на заголовок.";
 +"settings.navigation_needs_swipes" = "Выберите другую схему зон касаний, чтобы отключить свайпы.";
 +"settings.navigation_swipes_only" = "Только свайпы";
 +"settings.navigation_swipes_only_description" = "Проводите влево или вправо для перелистывания.";
@@ -18584,10 +18625,10 @@ index 0000000..5a5b30e
 +"settings.normalization_custom" = "Свой";
 +"settings.normalization_full" = "Полный";
 +"settings.normalization_margins" = "Использовать поля Kobalt";
-+"settings.normalization_margins_description" = "Использовать отступы из «Раскладки».";
++"settings.normalization_margins_description" = "Игнорирует поля страницы издателя, применяя заданные вами поля в Kobalt.";
 +"settings.normalization_recommended" = "Рекомендуемый";
 +"settings.normalization_text_colors" = "Нормализация цвета текста";
-+"settings.normalization_text_colors_description" = "Чёрный текст или белый в тёмной теме. Убирает фон издателя.";
++"settings.normalization_text_colors_description" = "Использует чёрный текст (или белый в тёмной теме) и убирает цвет фона, заданный издателем.";
 +"settings.opening_cover" = "Не показывать обложку при открытии";
 +"settings.opening_cover_description" = "При открытии книги всегда показывать логотип Kobalt.";
 +"settings.page_navigation" = "Навигация по страницам";
@@ -18601,7 +18642,7 @@ index 0000000..5a5b30e
 +"settings.paragraph_gap" = "Интервал";
 +"settings.paragraph_indent" = "Отступ первой строки";
 +"settings.paragraph_spacing" = "Настройка абзацев";
-+"settings.paragraph_spacing_description" = "Значения — в процентах от размера текста: при 12 пт отступ %1 равен 12 пт. Для всех книг. Заголовки и особые блоки сохраняют оформление.";
++"settings.paragraph_spacing_description" = "Вариант «Как в книге» сохраняет её собственное оформление; заголовки и особые блоки не меняются. Штриховка обозначает дополнительный интервал между абзацами, а отступ %1 равен высоте одной строки (12 пт при размере текста 12 пт). Действует для всех книг.";
 +"settings.paragraph_spacing_summary" = "Интервалы и отступы первой строки.";
 +"settings.percentage_decimal" = "Один знак после запятой";
 +"settings.percentage_decimal_description" = "Например, %1";
@@ -18609,9 +18650,9 @@ index 0000000..5a5b30e
 +"settings.percentage_format_description" = "Выберите формат прогресса книги и главы в колонтитулах.";
 +"settings.percentage_whole" = "Целые проценты";
 +"settings.percentage_whole_description" = "Например, %1";
-+"settings.primary_typography" = "Основные шрифты";
-+"settings.publisher_page_numbers" = "Номера страниц издателя";
-+"settings.publisher_page_numbers_description" = "Использовать номера страниц печатного издания, если они есть. Страницы собственной вёрстки Kobalt считает в экранах.";
++"settings.primary_typography" = "Типографика интерфейса";
++"settings.publisher_page_numbers" = "Всегда показывать номера страниц издателя";
++"settings.publisher_page_numbers_description" = "Использовать нумерацию страниц печатного издания, если она доступна.";
 +"settings.refresh_every_chapter" = "Каждую главу";
 +"settings.refresh_every_page" = "Каждую страницу";
 +"settings.refresh_every_pages" = "Каждые %1 стр.";
@@ -18621,12 +18662,12 @@ index 0000000..5a5b30e
 +"settings.refresh_smart_description" = "В начале глав, не чаще одного раза в %1 перелистываний.";
 +"settings.rendering" = "Режим рендеринга";
 +"settings.rendering_accurate" = "Точный";
-+"settings.rendering_accurate_description" = "Сначала рассчитывает вёрстку всей книги. Большие книги открываются дольше.";
++"settings.rendering_accurate_description" = "Сначала верстает всю книгу перед открытием. Большие книги открываются дольше.";
 +"settings.rendering_description" = "После закрытия настроек книга перезагрузится на текущем месте.";
 +"settings.rendering_fast" = "Быстро";
-+"settings.rendering_fast_description" = "Рассчитывает только текущую главу. Страницы приблизительные. Быстрее всего.";
++"settings.rendering_fast_description" = "Верстает только текущую главу, поэтому общее число страниц оценивается приблизительно.";
 +"settings.rendering_hybrid" = "Гибридный";
-+"settings.rendering_hybrid_description" = "Рассчитывает текущую главу, затем всю книгу в фоне. Быстро.";
++"settings.rendering_hybrid_description" = "Быстро открывает книгу, а остальную часть верстает в фоне.";
 +"settings.rendering_summary" = "Гибридный режим быстро открывает книгу и подготавливает полную вёрстку в фоне. После этого он работает так же, как режим «Точный».";
 +"settings.reverse_swipe_direction" = "Обратное направление свайпа";
 +"settings.reverse_swipe_direction_hint" = "Только для включённых свайпов перелистывания. Не меняет касания и кнопки.";
@@ -18640,7 +18681,7 @@ index 0000000..5a5b30e
 +"settings.secondary_prefixed" = "С префиксом раздела";
 +"settings.secondary_preview" = "До текста  %1   ·   После текста  %2";
 +"settings.secondary_roman" = "Римские строчные";
-+"settings.secondary_typography" = "Дополнительные шрифты";
++"settings.secondary_typography" = "Колонтитулы";
 +"settings.secondary_upper_roman" = "Римские прописные";
 +"settings.section_advanced" = "Дополнительно";
 +"settings.section_annotations" = "Аннотации";
@@ -18676,8 +18717,8 @@ index 0000000..5a5b30e
 +"settings.session_timeout_360" = "После 6 часов сна";
 +"settings.session_timeout_60" = "После 1 часа сна";
 +"settings.session_timeout_720" = "После 12 часов сна";
-+"settings.session_timeout_description" = "Если устройство спало не меньше выбранного времени, после пробуждения время текущего сеанса чтения начнётся с нуля. Позиция в книге и общая статистика сохраняются.";
-+"settings.session_timeout_never_description" = "После сна любой длительности время текущего сеанса продолжает отсчитываться с прежнего значения. Время сна не учитывается как чтение.";
++"settings.session_timeout_description" = "Пробуждение устройства по истечении этого времени запускает новый сеанс чтения. Закрывать и снова открывать книгу не нужно — это происходит автоматически.";
++"settings.session_timeout_never_description" = "Текущий сеанс чтения всегда продолжается с прежнего места после пробуждения устройства, даже после долгого перерыва.";
 +"settings.sideloaded_fonts_first" = "Сначала пользовательские шрифты";
 +"settings.sideloaded_fonts_first_description" = "Во всех списках выбора показывать ваши шрифты перед рекомендуемыми.";
 +"settings.single_column" = "Одна колонка";
@@ -18692,9 +18733,9 @@ index 0000000..5a5b30e
 +"settings.sleep_stock_description" = "Использовать обычный экран сна Kobo.";
 +"settings.sleep_tile" = "Индикатор на экране сна";
 +"settings.sleep_tile_bookmark" = "Закладка";
-+"settings.sleep_tile_bookmark_description" = "Ленточка в правом верхнем углу экрана, показывает процент прочитанного";
++"settings.sleep_tile_bookmark_description" = "Ленточка в правом верхнем углу экрана, показывающая процент прочитанного.";
 +"settings.sleep_tile_card" = "Карточка";
-+"settings.sleep_tile_card_description" = "Область с информацией о чтении в левом нижнем углу экрана.";
++"settings.sleep_tile_card_description" = "Карточка в левом нижнем углу.";
 +"settings.sleep_tile_none" = "Нет";
 +"settings.sleep_tile_none_description" = "Показывать изображение сна без индикатора состояния.";
 +"settings.styling" = "Стили";
@@ -18707,7 +18748,7 @@ index 0000000..5a5b30e
 +"settings.tap_reversed" = "Перевёрнутые";
 +"settings.tap_top_bottom" = "Сверху / снизу";
 +"settings.tap_zones" = "Зоны касаний";
-+"settings.tap_zones_hint" = "Выберите, куда касаться для перелистывания. Выделенная центральная зона всегда открывает меню.";
++"settings.tap_zones_hint" = "Выделенная область открывает меню.";
 +"settings.tappable_links" = "Ссылки по касанию";
 +"settings.tappable_links_all" = "Сноски и ссылки";
 +"settings.tappable_links_all_description" = "Касайтесь сносок и ссылок для открытия.";
@@ -18720,38 +18761,38 @@ index 0000000..5a5b30e
 +"settings.text_for_new_books_title" = "Текст новых книг";
 +"settings.theme_classic" = "Классическая";
 +"settings.theme_custom" = "Своя";
-+"settings.theme_details" = "Оформление";
++"settings.theme_details" = "Внешний вид";
 +"settings.theme_notebook" = "Блокнот";
 +"settings.theme_playful" = "Неформальная";
 +"settings.theme_preset" = "Готовая тема";
 +"settings.theme_selection" = "Готовая тема";
 +"settings.theming" = "Оформление";
 +"settings.time_remaining_approximate" = "С округлением";
-+"settings.time_remaining_approximate_description" = "Например: «Осталось около 2 ч».";
++"settings.time_remaining_approximate_description" = "Использовать примерные оценки, например: «около 2 ч до конца».";
 +"settings.time_remaining_detailed" = "В минутах";
-+"settings.time_remaining_detailed_description" = "Например: «Осталось 83 мин».";
++"settings.time_remaining_detailed_description" = "Использовать точные оценки, например: «осталось 83 мин».";
 +"settings.time_remaining_format" = "Вид оставшегося времени";
 +"settings.time_remaining_format_description" = "Для оценки времени в колонтитулах и на экране сна.";
 +"settings.title" = "Настройки";
 +"settings.two_in_landscape" = "Две в альбомной ориентации";
-+"settings.ui_font" = "Шрифт интерфейса без засечек";
-+"settings.ui_mono_font" = "Моноширинный шрифт интерфейса";
++"settings.ui_font" = "Шрифт интерфейса (без засечек)";
++"settings.ui_mono_font" = "Шрифт интерфейса (моноширинный)";
 +"settings.unsupported_caption" = "Выключено: не поддерживается этим устройством.";
 +"settings.unsupported_description" = "Выключено, поскольку эта опция не поддерживается данным устройством.";
 +"settings.vertical_spacing" = "Вертикальные интервалы";
-+"settings.vertical_spacing_center" = "Центрировать текст";
-+"settings.vertical_spacing_center_description" = "Центрировать текст, занимающий не менее %1 высоты области чтения. Межстрочный интервал не меняется.";
++"settings.vertical_spacing_center" = "Центрировать почти заполненные страницы";
++"settings.vertical_spacing_center_description" = "Выравнивает по вертикальному центру страницы, заполненные не менее чем на %1, не меняя межстрочный интервал.";
 +"settings.vertical_spacing_center_short" = "По центру";
 +"settings.vertical_spacing_description" = "Распределение свободного места на почти заполненных страницах.";
 +"settings.vertical_spacing_expand" = "Растянуть строки";
-+"settings.vertical_spacing_expand_description" = "Распределяет свободную высоту между строками. Первая строка остаётся на месте.";
++"settings.vertical_spacing_expand_description" = "Равномерно распределяет оставшееся место по вертикали между строками, не сдвигая первую строку.";
 +"settings.vertical_spacing_expand_short" = "Растянуть";
 +"settings.vertical_spacing_mode" = "Вертикальные интервалы";
 +"settings.vertical_spacing_off" = "Обычные";
-+"settings.vertical_spacing_off_description" = "Обычный межстрочный интервал, выравнивание по верху.";
-+"settings.vertical_spacing_scope" = "Область применения";
++"settings.vertical_spacing_off_description" = "Сохраняет обычный межстрочный интервал и выравнивание по верхнему краю.";
++"settings.vertical_spacing_scope" = "Какие страницы корректировать";
 +"settings.vertical_spacing_scope_all" = "Все подходящие";
-+"settings.vertical_spacing_scope_all_description" = "Корректирует свободное место внизу всех подходящих, почти полных страниц прозы.";
++"settings.vertical_spacing_scope_all_description" = "Корректирует также обычные отступы снизу на почти заполненных текстовых страницах.";
 +"settings.vertical_spacing_scope_all_short" = "Все страницы";
 +"settings.vertical_spacing_scope_description" = "Когда корректировать свободное место внизу страницы.";
 +"settings.vertical_spacing_scope_protection" = "Только зазоры от висячих строк";
@@ -18766,8 +18807,8 @@ index 0000000..5a5b30e
 +"settings.widows_orphans_publisher" = "Из книги";
 +"settings.widows_orphans_publisher_description" = "Использовать правила книги.";
 +"settings.widows_orphans_summary" = "Одиночные строки у краёв страницы.";
-+"settings.wifi_power_saver" = "Энергосбережение Wi-Fi";
-+"settings.wifi_power_saver_description" = "Выключать Wi-Fi при открытии книги и переходе в сон, кроме случаев, когда включён Bluetooth или Wi-Fi нужен для синхронизации.";
++"settings.wifi_power_saver" = "Умное энергосбережение Wi-Fi";
++"settings.wifi_power_saver_description" = "Выключает Wi-Fi при открытии книги и переходе в сон. Wi-Fi остаётся включённым, пока активен Bluetooth или требуется синхронизация.";
 +"settings.word_spacing" = "Межсловный интервал";
 +"settings.word_spacing_description" = "Меняет ширину пробела относительно обычного интервала шрифта. Это может изменить переносы строк и число страниц. Строки по ширине всё равно могут растягивать пробелы. Применяется ко всем книгам.";
 +"settings.word_spacing_narrow" = "Узкий";
@@ -18778,10 +18819,10 @@ index 0000000..5a5b30e
 +"settings.word_spacing_wide" = "Широкий";
 +"settings.word_spacing_wide_description" = "Использовать %1 обычной ширины пробела.";
 +"settings.zen_about" = "О Kobalt";
-+"settings.zen_leave" = "Удерживайте для выхода из дзен";
++"settings.zen_leave" = "Удерживайте для выхода из режима дзен";
 +"settings.zen_leave_holding" = "Продолжайте удерживать";
-+"settings.zen_leave_note" = "При выходе из дзен все настройки возвращаются.";
-+"settings.zen_leave_release" = "Отпустите, чтобы остаться в дзен.";
++"settings.zen_leave_note" = "При выходе из режима дзен вернутся полное меню и настройки.";
++"settings.zen_leave_release" = "Отпустите, чтобы остаться в режиме дзен.";
 +"settings.zen_light" = "Подсветка";
 +"settings.zen_light_brightness" = "Яркость";
 +"settings.zen_light_caption" = "Яркость и теплота";
@@ -18842,8 +18883,8 @@ index 0000000..5a5b30e
 +"sleep.letter_progress" = "Я перешёл в спящий режим. Прочитано %1 книги «%2».%3";
 +"sleep.letter_progress_off" = "Я выключен. Прочитано %1 книги «%2».%3";
 +"sleep.letter_remaining" = "Осталось читать примерно %1.";
-+"sleep.letter_restart" = "Нажмите кнопку питания, чтобы включить ридер.";
-+"sleep.letter_wake" = "Нажмите кнопку питания, чтобы продолжить чтение.";
++"sleep.letter_restart" = "Нажмите кнопку питания, чтобы снова включить меня.";
++"sleep.letter_wake" = "Нажмите кнопку питания, и мы продолжим читать эту книгу.";
 +"sleep.missing_cover" = "?";
 +"sleep.now_reading" = "Сейчас читаю";
 +"sleep.of_reading" = "чтения";
@@ -18885,8 +18926,8 @@ index 0000000..5a5b30e
 +"stats.chapter" = "Глава";
 +"stats.chapter_words" = "Глава %1 · %2";
 +"stats.contents_position" = "Содержание · %1 из %2";
-+"stats.count_words_in" = "Область статистики книги";
-+"stats.count_words_in_title" = "Область статистики книги";
++"stats.count_words_in" = "Статистика книги для";
++"stats.count_words_in_title" = "Статистика книги";
 +"stats.counting" = "Подсчёт слов…";
 +"stats.duration_clock" = "%1:%2";
 +"stats.duration_hours" = "%1 ч %2 мин";
@@ -18903,7 +18944,7 @@ index 0000000..5a5b30e
 +"stats.scope_main" = "Основной текст";
 +"stats.scope_main_hint" = "От начала до конца основного текста: по меткам в книге или в разделе «Главы».";
 +"stats.scope_volume" = "Весь том";
-+"stats.scope_volume_hint" = "Все книги тома, включая материалы до и после основного текста.";
++"stats.scope_volume_hint" = "Включает вводную и заключительную части, а также все книги тома.";
 +"stats.screen_left" = "экр. остался";
 +"stats.screen_of" = "Экран %1 из %2";
 +"stats.screens_left" = "экр. осталось";
@@ -18916,13 +18957,13 @@ index 0000000..5a5b30e
 +"sync.before" = "Ваше устройство только что завершило синхронизацию. В прошлый раз при синхронизации прогресса вы читали раньше текущей позиции. Вернуться к той позиции?";
 +"sync.finished" = "Синхронизированное состояние чтения отмечает эту книгу как прочитанную.";
 +"sync.position_unavailable" = "Не удалось найти синхронизированную позицию. Позиция чтения не изменилась.";
-+"sync.same" = "Синхронизированное место совпадает с текущей позицией чтения. Использовать это синхронизированное состояние чтения?";
++"sync.same" = "Синхронизированная позиция совпадает с текущей. Всё равно применить синхронизированное состояние?";
 +"sync.title" = "Синхронизированная позиция чтения";
 +"sync.unlocated" = "Доступна более новая синхронизированная позиция чтения, но её расположение не удалось сравнить с текущей позицией.";
 +"text_presets.all" = "Все";
 +"text_presets.could_not_save" = "Не удалось сохранить стили текста.";
 +"text_presets.delete" = "Удалить стиль";
-+"text_presets.delete_detail" = "Текст книг не изменится. Удаляется только стиль.";
++"text_presets.delete_detail" = "Будет удалён только сам стиль. Книги, которые его используют, не изменятся.";
 +"text_presets.delete_prompt" = "Удалить %1?";
 +"text_presets.example_bookish" = "Книжный";
 +"text_presets.example_classic" = "Классический";
@@ -18941,7 +18982,7 @@ index 0000000..5a5b30e
 +"text_presets.rename_title" = "Переименование стиля";
 +"text_presets.restore" = "Восстановить стандартные стили";
 +"text_presets.restore_confirm" = "Восстановить стили";
-+"text_presets.restore_detail" = "Встроенные стили вернутся к исходным. Ваши стили сохранятся. Изменения применятся после закрытия настроек.";
++"text_presets.restore_detail" = "Сбрасывает встроенные стили Kobalt к исходным параметрам, не удаляя ваши собственные. Изменения вступят в силу после закрытия настроек.";
 +"text_presets.restore_prompt" = "Восстановить стандартные стили?";
 +"text_presets.restore_selected" = "Выбраны стандартные стили";
 +"text_presets.save_as_new" = "Сохранить как новый…";
@@ -18952,6 +18993,8 @@ index 0000000..5a5b30e
 +"text_presets.update" = "Обновить выбранный стиль";
 +"text_presets.update_from_current" = "Обновить из текущего текста";
 +"text_presets.used_for_new_books" = "Для новых книг";
++
++"text_presets.example_editorial" = "Editorial";
 +"time_remaining.about_hour" = "около часа";
 +"time_remaining.about_hours" = "около %1 ч";
 +"time_remaining.about_minutes" = "около %1 мин";
@@ -18969,7 +19012,7 @@ index 0000000..5a5b30e
 +"words.go_to_screen" = "Перейти к экрану %1";
 +"words.in_context" = "В контексте";
 +"words.loading" = "Загрузка слов…";
-+"words.looked_up" = "поиск: %1 раз";
++"words.looked_up" = "просмотрено: %1×";
 +"words.no_entry" = "Нет в словаре · добавлено вами";
 +"words.no_entry_detail" = "В словаре не было этого слова. Вы добавили его в «Мои слова» сами.";
 +"words.open_book_first" = "Откройте книгу для перехода к отрывку.";
@@ -18977,7 +19020,7 @@ index 0000000..5a5b30e
 +"words.passage_missing" = "Этого отрывка больше нет в книге.";
 +"words.remove" = "Удалить слово";
 +"words.remove_confirm" = "Удалить";
-+"words.remove_detail" = "«%1» будет удалено из «Моих слов».";
++"words.remove_detail" = "Слово «%1» будет удалено из «Моих слов».";
 +"words.remove_prompt" = "Удалить это слово?";
 +"words.removed" = "Удалено из «Моих слов»";
 +"words.sort_alphabetical" = "От А до Я";
@@ -19027,6 +19070,20 @@ index 0000000..5a5b30e
 +
 +"debug.language_failed" = "Не удалось сохранить язык. Проверьте папку diagnostics и повторите попытку.";
 +
++"debug.radio_host" = "Профиль радиомодулей";
++"debug.radio_host_description" = "Имитирует радиомодули устройства. Только для ПК.";
++"debug.radio_kobo4" = "Kobo 4.x";
++"debug.radio_kobo4_description" = "Вместе с Bluetooth включается и Wi-Fi.";
++"debug.radio_kobo4_no_bluetooth" = "Kobo 4.x без Bluetooth";
++"debug.radio_kobo4_no_bluetooth_description" = "Только Wi-Fi.";
++"debug.radio_kobo6" = "Kobo 6.x";
++"debug.radio_kobo6_description" = "Wi-Fi и Bluetooth независимы.";
++"debug.radio_none" = "Без управления радиомодулями";
++"debug.radio_none_description" = "Как на Android. Кнопка «Wi-Fi и Bluetooth» скрыта.";
++"debug.section_radios" = "Имитация радиомодулей";
++"debug.slow_radios" = "Медленное переключение";
++"debug.slow_radios_description" = "Добавляет задержку в 3 секунды при переключении радиомодулей для проверки загрузки.";
++
 +"activity.book_unit_few" = "книги";
 +
 +"activity.book_unit_many" = "книг";
@@ -19047,15 +19104,22 @@ index 0000000..5a5b30e
 +
 +"annotations.actions_section" = "Действия";
 +
++"annotations.adjust_selection" = "Изменить выделение";
++"annotations.end_on_previous_page" = "До предыдущей страницы";
++"annotations.extend_next_page" = "Продлить на следующую страницу";
++"annotations.page_action_failed" = "Не удалось перенести выделение.";
++
 +"activity.book_unit_one" = "книга";
 +
 +"activity.hour_unit_one" = "час";
++
++"activity.finish_needs_reading" = "почитайте ещё для оценки";
 +
 +"about.android_update_offer" = "Доступна сборка Kobalt %1. Скачайте APK и установите обновление в Android.";
 +"about.automatic_updates" = "Проверять обновления автоматически";
 +"about.automatic_updates_detail" = "Проверять раз в день при открытии книги, если Wi-Fi уже включён. Специально для проверки Kobalt его не включает.";
 +"about.automatic_updates_off_detail" = "Проверять только по кнопке «Проверить обновления сейчас».";
-+"about.available_notice" = "Доступен Kobalt %1. При обновлении место в книге сохранится, а устройство перезагрузится.";
++"about.available_notice" = "Доступен Kobalt %1. При обновлении прогресс чтения сохранится, а устройство перезагрузится.";
 +"about.available_title" = "Доступна новая версия Kobalt";
 +"about.build_number" = "Сборка %1";
 +"about.by_author" = "от Nico Verbruggen";
@@ -19099,7 +19163,7 @@ index 0000000..5a5b30e
 +"about.version_stage" = "%1 (%2)";
 +"closing.close_now_detail_kobo" = "Место в книге сохранено. Если закрыть Kobalt сейчас, время чтения и прогресс в Kobo могут не обновиться.";
 +"closing.close_now_detail_tolino" = "Место в книге сохранено. Если закрыть Kobalt сейчас, прогресс во встроенном ридере может не обновиться.";
-+"closing.sync_title_brand" = "Синхронизация %1";
++"closing.sync_title_brand" = "%1 синхронизируется";
 +"features.kosync_native_sync" = "Встроенная синхронизация %1 продолжит работать.";
 +"features.menu_book_progress" = "Прогресс книги в меню";
 +"features.menu_book_progress_description" = "Скрывает страницу и полосу прогресса над вкладками меню чтения. Эта панель доступна в стиле меню «Стандартный».";
@@ -19112,10 +19176,10 @@ index 0000000..5a5b30e
 +"header_footer.slot_options" = "Настройки поля колонтитула";
 +"header_footer.uppercase_description" = "Показывать весь текст ЗАГЛАВНЫМИ буквами.";
 +"kosync.auto_apply_forward" = "Переходить вперёд без подтверждения";
-+"kosync.auto_apply_forward_description" = "Если сохранённая на сервере позиция позади текущей, Kobalt спросит, куда перейти.";
++"kosync.auto_apply_forward_description" = "Kobalt предложит выбрать позицию, прежде чем возвращать вас назад.";
 +"kosync.basic_https_required" = "Для входа на этот сервер нужен адрес, начинающийся с https://.";
 +"kosync.basic_invalid_credentials" = "Этот сервер синхронизации не принимает указанные данные для входа.";
-+"kosync.logout_description" = "KOSync на этом устройстве будет отключён. Место в книге сохранится.";
++"kosync.logout_description" = "Kobalt прекратит синхронизацию на этом устройстве, но локальный прогресс чтения не удалится.";
 +"kosync.logout_title" = "Выйти из KOSync?";
 +"kosync.system_bookorbit" = "BookOrbit (определено автоматически)";
 +"kosync.system_compatible" = "Совместимый с KOSync";
@@ -19123,15 +19187,26 @@ index 0000000..5a5b30e
 +"kosync.system_cwng" = "Calibre-Web NextGen (определено автоматически)";
 +"kosync.system_grimmory" = "Grimmory (определено автоматически)";
 +"kosync.system_koreader" = "Официальный сервер KOReader Sync";
++
++"kosync.kobo_local_data" = "Ваши заметки, закладки и сохранённые слова хранятся только на этом устройстве, так как их формат несовместим с базой данных Kobo.";
++"kosync.native_local_data" = "Ваши заметки, закладки и сохранённые слова хранятся только на этом устройстве.";
++"kosync.native_sync_disabled" = "Для этой книги уже работает встроенная синхронизация устройства, поэтому KOSync отключён.";
++"kosync.native_sync_title" = "Встроенная синхронизация";
 +"library.fixed_folder_body" = "Скопируйте файлы EPUB в %1 и нажмите «Найти книги заново».";
 +"library.rescan_books" = "Найти книги заново";
++
++"library.remove_single_book_description" = "Книга будет убрана из библиотеки. Прогресс чтения и файл EPUB сохранятся.";
 +"opening.failed_detail_brand" = "Не удалось открыть этот EPUB в Kobalt. Попробуйте встроенный ридер %1.";
-+"opening.native_brand" = "Открытие во встроенном ридере %1";
++"opening.native_brand" = "Открытие книги средствами %1";
 +"opening.remembered_brand" = "Эта книга открывается во встроенном ридере %1";
 +"reader.edge_brightness_and_warmth" = "Подсветка: жесты у края экрана";
 +"reader.highlight_links_short" = "Подсветить ссылки";
++
++"reader.memory_limit_warning" = "Ограничение памяти";
++"reader.memory_limit_warning_description" = "Kobalt не может загрузить всю книгу в память устройства сразу. С книгой всё в порядке, но есть ограничения:\n\n- Главы загружаются по одной для быстрого перелистывания\n- Число страниц в книге приблизительное\n\nДля этой книги предупреждение больше не появится.";
++"reader.today_minutes" = "Сегодня вы читали %1 мин";
 +"settings.brightness_and_warmth_gesture_feedback" = "Показывать индикатор при настройке подсветки жестом";
-+"settings.icon_colors" = "Цвет значков";
++"settings.icon_colors" = "Акцентный цвет";
 +"settings.icon_default" = "По умолчанию";
 +"settings.icon_inset_badge" = "Значок в рамке";
 +"settings.icon_keyline" = "Контур";
@@ -19146,15 +19221,144 @@ index 0000000..5a5b30e
 +"settings.menu_view_standard" = "Стандартный";
 +"settings.menu_view_standard_description" = "Показывает в меню чтения страницу, главу и прогресс книги.";
 +"settings.normalization_light_weights" = "Заменять тонкие начертания обычными";
-+"settings.normalization_light_weights_description" = "Показывать слишком тонкий текст обычным начертанием. Применяется ко всем шрифтам.";
++"settings.normalization_light_weights_description" = "Использует обычное начертание вместо тонкого или облегчённого.";
 +"settings.page_turn_refresh_strength" = "Обновление экрана при перелистывании";
 +"settings.refresh_strength_standard" = "Обычное";
 +"settings.refresh_strength_standard_description" = "Обычное обновление экрана при перелистывании.";
 +"settings.refresh_strength_strong" = "Усиленное";
 +"settings.refresh_strength_strong_description" = "Усиленное обновление экрана при перелистывании, где оно поддерживается. Экран может мигать чаще.";
++
++"settings.automatic_book_opening_standalone" = "Не используется в независимом режиме. Книги из «Моих книг» открываются во встроенном ридере.";
++"settings.bold_mode_subtitle" = "Жирные первые буквы слов.";
++"settings.dark_mode_subtitle" = "Белый текст на чёрном.";
++"settings.dictionary_alignment" = "Выравнивание текста";
++"settings.dictionary_alignment_center" = "По центру";
++"settings.dictionary_alignment_default" = "По умолчанию";
++"settings.dictionary_alignment_left" = "По левому краю";
++"settings.dictionary_alignment_right" = "По правому краю";
++"settings.disable_warmth_swipes" = "Отключить свайпы теплоты";
++"settings.disable_warmth_swipes_description" = "Свайп вдоль правого края больше не меняет теплоту.";
++"settings.header_footer_weight_sample" = "Образец / ОБРАЗЕЦ";
++"settings.ignore_inactive_reading_time" = "Не учитывать время простоя";
++"settings.ignore_inactive_reading_time_description" = "Приостанавливает таймер чтения, пока открыто меню чтения или настройки.";
++"settings.immediately_save_highlight" = "Сохранять выделение сразу";
++"settings.immediately_save_highlight_description" = "Отпустите палец, чтобы сохранить выделение с последними цветом и стилем.";
++"settings.long_press_duration" = "Длительность долгого нажатия";
++"settings.long_press_hint" = "Время удержания пальца на экране для срабатывания долгого нажатия. Увеличьте его, если при перелистывании случайно открывается словарь.";
++"settings.menu_gesture" = "Открытие меню чтения";
++"settings.menu_gesture_hint" = "Начинайте свайп в средней трети страницы по ширине.";
++"settings.menu_gesture_swipe_down" = "Свайп вниз";
++"settings.menu_gesture_swipe_up" = "Свайп вверх";
++"settings.menu_gesture_tap" = "Касание";
++"settings.menu_gesture_tap_default" = "Касание (по умолчанию)";
++"settings.menu_gesture_tap_or_swipe" = "Касание или свайп";
++"settings.menu_reading_time" = "Время чтения в строке состояния";
++"settings.menu_reading_time_description" = "Выберите, что показывать над меню после пяти минут чтения.";
++"settings.menu_reading_time_off" = "Не показывать время чтения в строке состояния.";
++"settings.menu_reading_time_preview" = "«%1»";
++"settings.nitpicks_description" = "Настройте Kobalt именно так, как вам удобно.";
++"settings.nitpicks_page_numbers" = "Номера страниц";
++"settings.nitpicks_progress" = "Прогресс и оставшееся время";
++"settings.nitpicks_startup" = "Запуск";
++"settings.nitpicks_typography" = "Типографика";
++"settings.normalization_blank_pages" = "Пропускать пустые страницы";
++"settings.normalization_blank_pages_description" = "Убирает пустые страницы из вёрстки книги.";
++"settings.normalization_body_font_size" = "Нормализовать размер основного текста";
++"settings.normalization_body_font_size_description" = "Применяет выбранный размер к основному тексту, пропорционально меняя заголовки и сноски. Отключите, если размеры текста выглядят неверно.";
++"settings.normalization_preset" = "Набор правил";
++"settings.normalization_section_ink" = "Цвет и насыщенность";
++"settings.normalization_section_page" = "Страница";
++"settings.normalization_section_text" = "Текст";
++"settings.normalization_wrapper_margins" = "Убрать лишние отступы контейнеров";
++"settings.normalization_wrapper_margins_description" = "Убирает боковые отступы контейнеров глав. Включайте, только если в книгах остались лишние отступы: настройка может убрать и нужные.";
++"settings.paragraph_indent_skip_opening" = "Без отступа в начале разделов";
++"settings.paragraph_indent_skip_opening_description" = "В том числе после разделителей сцен. Результат зависит от структуры файла книги.";
++"settings.restart_now" = "Перезагрузить сейчас";
++"settings.section_dictionary_and_footnotes" = "Словарь и сноски";
++"settings.section_experimental" = "Экспериментальное";
++"settings.section_power_savings" = "Энергосбережение";
++"settings.softer_dividers" = "Мягкие разделители";
++"settings.softer_dividers_description" = "Уменьшает контрастность разделителей в меню и на панелях.";
++"settings.space_width" = "Ширина пробела";
++"settings.standalone_mode" = "Независимый режим";
++"settings.standalone_mode_description" = "Использовать Kobalt как отдельный ридер со своей библиотекой и вкладкой.";
++"settings.standalone_mode_off_description" = "Книги из библиотеки («Мои книги») снова будут открываться в Kobalt. Прогресс из независимого режима не перенесётся во встроенный ридер. Устройство перезагрузится.";
++"settings.standalone_mode_off_title" = "Выключить независимый режим?";
++"settings.standalone_mode_on_description" = "Kobalt будет использовать собственную библиотеку и отслеживать прогресс чтения, как KOReader. Книги из встроенной библиотеки («Мои книги») будут открываться только во встроенном приложении, а Kobalt перестанет обмениваться с ним прогрессом и данными о сеансах чтения. Для применения изменений устройство перезагрузится.";
++"settings.standalone_mode_on_title" = "Включить независимый режим?";
++"settings.swipe_limits" = "Пределы свайпов по краю";
++"settings.tap_zones_swipe_down_hint" = "Проведите вниз в средней трети страницы, чтобы открыть меню. Зоны перелистывания действуют, если касания включены.";
++"settings.tap_zones_swipe_up_hint" = "Проведите вверх в средней трети страницы, чтобы открыть меню. Зоны перелистывания действуют, если касания включены.";
++"settings.tap_zones_tap_or_swipe_hint" = "Коснитесь отмеченной области или проведите вверх либо вниз в средней трети страницы.";
++"settings.text_size_large_print" = "В Kobo включён крупный шрифт, поэтому размер текста интерфейса начинается с %1.";
++"settings.text_size_sample_description" = "Так будет выглядеть текст описания.";
++"settings.text_size_sample_second_description" = "Длинные описания переносятся на вторую строку — как в этом примере.";
++"settings.text_size_sample_second_title" = "Ещё один пункт";
++"settings.text_size_sample_title" = "Название пункта";
++"settings.text_size_system" = "В системе выбран крупный шрифт, поэтому размер текста интерфейса начинается с %1.";
++"settings.text_size_title" = "Размер текста";
++"settings.theming_description" = "Настройте внешний вид Kobalt.";
++"settings.ui_font_weight" = "Насыщенность шрифта интерфейса";
++"settings.ui_font_weight_sample" = "Образец";
++"settings.web_search_duckduckgo" = "DuckDuckGo Lite";
++"settings.web_search_duckduckgo_description" = "Без JavaScript. Рекомендуется для E Ink.";
++"settings.web_search_google" = "Google";
++"settings.web_search_google_description" = "Обычный поиск Google. Может медленно загружаться на E Ink.";
++"settings.web_search_provider" = "Поисковая система";
++"settings.web_search_provider_description" = "Используется для поиска в интернете из словаря.";
++"settings.zen_mode_subtitle" = "Фокус на чтении.";
 +"sleep.design_stock_brand" = "Экран сна %1";
 +"words.show_grid" = "Крупные карточки слов";
++
++"connections.bluetooth" = "Bluetooth";
++"connections.bluetooth_connected" = "Подключено";
++"connections.bluetooth_not_connected" = "Вкл., нет подключения";
++"connections.bluetooth_turns_on_wifi" = "Выключен. Вместе с ним включится и Wi-Fi.";
++"connections.open" = "Wi-Fi и Bluetooth";
++"connections.title" = "Подключения";
++"connections.turning_off" = "Выключение…";
++"connections.turning_on" = "Включение…";
++"connections.wifi" = "Wi-Fi";
++"connections.wifi_not_connected" = "Вкл., нет подключения";
++"kindle.restarting_home" = "Перезапуск Kindle Home. Это может занять несколько минут.";
++"kindle.returning_to_home" = "ВОЗВРАТ В KINDLE";
++"kindle.starting_kobalt" = "ЗАПУСК, ПОДОЖДИТЕ";
++"pocketbook.change_default" = "Чтобы изменить это позже, откройте Kobalt из меню «Приложения» в PocketBook.";
++"pocketbook.change_standalone" = "Чтобы изменить это позже, в библиотеке Kobalt откройте «Ещё» (⋯) > «Интеграция с PocketBook».";
++"pocketbook.continue" = "Продолжить";
++"pocketbook.default_reader" = "Kobalt — приложение для EPUB по умолчанию";
++"pocketbook.default_reader_description" = "Открывает книги EPUB и EPUB3 из PocketBook в Kobalt.";
++"pocketbook.default_reader_off" = "Вернуть прежние";
++"pocketbook.default_reader_off_description" = "PocketBook вернёт прежнее приложение для каждого расширения. Kobalt останется доступен через «Открыть с помощью».";
++"pocketbook.default_reader_off_title" = "Вернуть прежнее приложения EPUB?";
++"pocketbook.finish" = "Готово";
++"pocketbook.integration" = "Интеграция с PocketBook";
++"pocketbook.integration_default" = "Пользуйтесь библиотекой PocketBook. Книги EPUB будут открываться в Kobalt.";
++"pocketbook.integration_error" = "Не удалось обновить список приложений для EPUB. Убедитесь, что память устройства доступна для записи, а строки для EPUB в extensions.cfg корректны.";
++"pocketbook.integration_intro" = "Как вы хотите использовать Kobalt?";
++"pocketbook.integration_restore_error" = "Не удалось сменить приложение для EPUB по умолчанию в PocketBook. Независимый режим выключен. Выберите режим, чтобы попробовать снова.";
++"pocketbook.integration_standalone" = "Выбирайте книги и управляйте ими в библиотеке Kobalt.";
++"pocketbook.no_book" = "PocketBook запустил Kobalt без подходящего файла EPUB. Выберите книгу заново в библиотеке PocketBook.";
++"pocketbook.standalone" = "Независимый режим";
++"reading_card.collapse" = "Свернуть панель";
++"reading_card.expand" = "Развернуть панель";
++"standalone.open" = "Открыть библиотеку";
++"standalone.panel_body" = "Kobalt установлен и сейчас работает в независимом режиме, поэтому он не интегрирован с библиотекой вашего Kobo.";
++"standalone.panel_body_tolino" = "Kobalt установлен и сейчас работает в независимом режиме, поэтому он не интегрирован с библиотекой вашего tolino.";
++"standalone.tab" = "Kobalt";
++"swipe_limits.description" = "Задайте пределы свайпов по краю. Чтобы выйти за предел, проведите ещё раз.";
++"swipe_limits.description_brightness" = "Задайте пределы регулировки яркости. Чтобы выйти за предел, проведите ещё раз.";
++"swipe_limits.enter_value" = "Введите значение в процентах: от %1 до %2.";
++"swipe_limits.highest" = "Макс.";
++"swipe_limits.highest_brightness" = "Максимальная яркость";
++"swipe_limits.highest_warmth" = "Максимальная теплота";
++"swipe_limits.lowest" = "Мин.";
++"swipe_limits.lowest_brightness" = "Минимальная яркость";
++"swipe_limits.lowest_warmth" = "Минимальная теплота";
++"swipe_limits.set" = "Задать";
++"swipe_limits.title" = "Пределы свайпов по краю";
 +"words.show_list" = "Подробный список";
+\ No newline at end of file
 diff --git a/src/app/reader/settings/debug_language_dialog.cpp b/src/app/reader/settings/debug_language_dialog.cpp
 new file mode 100644
 index 0000000..c3242e4
