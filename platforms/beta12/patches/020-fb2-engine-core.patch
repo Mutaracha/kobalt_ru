@@ -134,6 +134,22 @@ index 9395887..74d1ff1 100644
              LVDocView::getCurrentPageLinks(list);
              return;
          }
+@@ -368,4 +426,15 @@
+     const std::shared_ptr<CallbackTarget> callbackTarget_ =
+             std::make_shared<CallbackTarget>(CallbackTarget{ this });
+     lvRect margins;
++
++    bool comicSpreads = false;
++    QVector<int> comicStarts;
++    int comicInternalPages = 0;
++    QVector<ldomNode *> comicCenters;
++    QVector<ldomNode *> comicImages;
++    QVector<int> comicVerticalOffsets;
++    QVector<QRect> comicImageRects;
++
++    int firstPage(int screen) const { return firstColumn(screen); }
++    int comicOffset(int physical) const { return physical * (viewportWidth / 2); }
+ };
 diff --git a/src/engine/blaze/adapter/column_view_comics.cpp b/src/engine/blaze/adapter/column_view_comics.cpp
 new file mode 100644
 index 0000000..f2907e5
