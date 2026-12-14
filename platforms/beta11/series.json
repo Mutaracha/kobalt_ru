@@ -7,56 +7,56 @@
     {
       "id": "010-ru-localization",
       "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests.",
-      "status": "prepared",
-      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required",
+      "status": "ready",
+      "validation": "Finalized stable release. beta11 candidate; native/Qt5 CI and device acceptance required",
       "path": "platforms/beta11/patches/010-ru-localization.patch",
       "sha256": "44264f5788e9fcdf9ae3cb58441bb900ac9958f1acd03da3462b9edf7ac6efdf"
     },
     {
       "id": "020-fb2-engine-core",
       "scope": "FB2 inspection/raw resource and Kobo routing integration; FB2/comics engine integration with reference-based notes and numeric labels; session/resource cache lifecycle and Hybrid engine. Publication, engine and session tests.",
-      "status": "prepared",
-      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required",
+      "status": "ready",
+      "validation": "Finalized stable release. beta11 candidate; native/Qt5 CI and device acceptance required",
       "path": "platforms/beta11/patches/020-fb2-engine-core.patch",
       "sha256": "9a7008854537c93c565eb1efb5576b046edc6847ae524172467ce6df35a92a17"
     },
     {
       "id": "030-reader-ui",
       "scope": "Reader window/host wiring, swipe/toolbar/settings/menu-status integration; shared UI/brand/sleep/annotation presentation; standby gate keeping the device awake during whole-book count. Reader, presentation and standby tests.",
-      "status": "prepared",
-      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required",
+      "status": "ready",
+      "validation": "Finalized stable release. beta11 candidate; native/Qt5 CI and device acceptance required",
       "path": "platforms/beta11/patches/030-reader-ui.patch",
       "sha256": "4506b9f2dbd5f29375697fbb9fa5ba40e4df880e1fa62e60fd2267544e5c3a9c"
     },
     {
       "id": "040-fb2-binary-access",
       "scope": "Local raw FB2 streaming binary access with generation guards, bounded decoded cache and runtime #id resolver; metadata-only parsed DOM checkpoint after cancellation; bounded atomic disk binary metadata cache with fresh full-file SHA verification across restarts; worker inspection fingerprint forwarding, Kobo endpoint preflight via bounded head recognition, and authorized generation for warm binary reuse. Supersedes the process-local memo.",
-      "status": "prepared",
-      "validation": "native/Qt5 CI; device timing and slow-reopen retest required",
+      "status": "ready",
+      "validation": "Finalized stable release. native/Qt5 CI; device timing and slow-reopen retest required",
       "path": "platforms/beta11/patches/040-fb2-binary-access.patch",
       "sha256": "c00c083f089d54fd9810f93722411ad012afe707ef0c7d745a1371a29eb4b881"
     },
     {
       "id": "050-fb2-gate-telemetry",
       "scope": "Identity-gated fingerprint reuse: skip the raw-FB2 full-content hash when a checksummed record proves this exact file generation was hashed before. Per-book slots in the document cache directory with fingerprint-keyed parsed-index slots, bounded pruning. Boot-stable record identity, hour-quantum FAT-family reboot drift healing through head/tail content samples. Record magic KFB2FP01, index KFB2IDX1. Opening-phase telemetry: read/hash split, gate decision record, import-phase timings. Diagnostics only; misses fail closed.",
-      "status": "prepared",
-      "validation": "native/Qt5 CI; device gate-hit, drift-heal and opening-phases check required",
+      "status": "ready",
+      "validation": "Finalized stable release. native/Qt5 CI; device gate-hit, drift-heal and opening-phases check required",
       "path": "platforms/beta11/patches/050-fb2-gate-telemetry.patch",
       "sha256": "4489e7dcb77fa783714fd32b53d986ca26410e0b661f0aa97bc174c3aa6dc44c"
     },
     {
       "id": "060-build-integration",
-      "scope": "Final CMake/packaging/CI source integration and validation support.",
-      "status": "prepared",
-      "validation": "beta11 candidate; native/Qt5 CI and device acceptance required",
+      "scope": "Final CMake/packaging/CI source integration and validation support. Includes the fork updater guard (KOBALT_FORK_DISABLE_UPSTREAM_UPDATES) and fork_update_guard test; supersedes standalone 000-disable-upstream-updates.patch.",
+      "status": "ready",
+      "validation": "Finalized stable release. beta11 candidate; native/Qt5 CI and device acceptance required",
       "path": "platforms/beta11/patches/060-build-integration.patch",
       "sha256": "0e6f077c5349d404f85abc30152c471a696abfa378e892b53568553dee64bb50"
     },
     {
       "id": "070-fb2-optimizations",
       "scope": "Pre-full Hybrid search: interception-ready marker, block whole-book search in pre-full mode, in-progress message for zero results. Cold hash progress bar. Defect fixes: B2 preserve full_ through rebind; B4 normalize_text_colors restyle on member change; B5 domVersion from field presence. Hash skip (066b): BinaryIndex::build produces fingerprint as side effect, inspectFb2 skips SHA-256 on cold miss, feed-back adopts produced fingerprint. B3 fingerprint-gate diagnostics. Cold open −9.1s.",
-      "status": "prepared",
-      "validation": "CI SUCCESS; device test PASS — cold open 38.6s (was 47.7s)",
+      "status": "ready",
+      "validation": "Finalized stable release. CI SUCCESS; device test PASS — cold open 38.6s (was 47.7s)",
       "path": "platforms/beta11/patches/070-fb2-optimizations.patch",
       "sha256": "9e406766d2f469383a75c3c526e294f031368d11e7acd72051c50c18ee7d7884"
     },
@@ -65,14 +65,16 @@
       "path": "platforms/beta11/patches/080-crc32-fingerprint.patch",
       "sha256": "bc18ca98176973eb6505b2f63cc5d18e86061c9b89f6864f843efc278b25c869",
       "scope": "Switch FB2 document fingerprint from SHA-256 to CRC-32 for faster cache validation. Adds Crc32 wrapper, changes fingerprint format from 64-hex to 8-hex, updates KFB2FP01/KFB2IDX1 fields. Also fixes BookmarkStore::bookKey() regex to accept 8-hex CRC-32 fingerprints (was only accepting 64-hex SHA-256, causing empty book key → history save failure → shutdown hang).",
-      "status": "prepared"
+      "status": "prepared",
+      "validation": "Experimental — retained in working branch; not part of the finalized stable release. CI green (49159293293); device acceptance pending."
     },
     {
       "id": "081-crc32-font-checksum",
       "path": "platforms/beta11/patches/081-crc32-font-checksum.patch",
       "sha256": "c5eee3481c6033e3b910402b50ecfebd0dd973487eda1ccb15289db6a6be54c4",
       "scope": "Switch layoutFontChecksum() from SHA-256 to CRC-32+size for non-bundled and system fonts, matching beta 12. Adds layoutFontChecksum() helper using zlib crc32. Replaces kobalt-system-sha256: identity with kobalt-system-crc: for firmware fonts. Bundled fonts keep SHA-256 manifest digest.",
-      "status": "prepared"
+      "status": "prepared",
+      "validation": "Experimental — retained in working branch; not part of the finalized stable release. CI green (49161234227); device acceptance pending. Largely upstream-absorbed by beta.12 commit 6ae995c7f."
     }
   ]
 }
