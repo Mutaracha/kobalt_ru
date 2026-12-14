@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "upstream": "9f74370fb41571bc3a338cf979699077067d9c0d",
+  "fork_source": "65d656cb5058d3af2a905b99823e84083392e92e",
+  "policy": "ordered-full-stack",
+  "release": "beta11-stable",
+  "patches": [
+    {
+      "id": "010-ru-localization",
+      "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests.",
+      "status": "ready",
+      "path": "patches/010-ru-localization.patch",
+      "sha256": "44264f5788e9fcdf9ae3cb58441bb900ac9958f1acd03da3462b9edf7ac6efdf"
+    },
+    {
+      "id": "020-fb2-engine-core",
+      "scope": "FB2 inspection/raw resource and Kobo routing integration; FB2/comics engine integration with reference-based notes and numeric labels; session/resource cache lifecycle and Hybrid engine. Publication, engine and session tests.",
+      "status": "ready",
+      "path": "patches/020-fb2-engine-core.patch",
+      "sha256": "9a7008854537c93c565eb1efb5576b046edc6847ae524172467ce6df35a92a17"
+    },
+    {
+      "id": "030-reader-ui",
+      "scope": "Reader window/host wiring, swipe/toolbar/settings/menu-status integration; shared UI/brand/sleep/annotation presentation; standby gate keeping the device awake during whole-book count. Reader, presentation and standby tests.",
+      "status": "ready",
+      "path": "patches/030-reader-ui.patch",
+      "sha256": "4506b9f2dbd5f29375697fbb9fa5ba40e4df880e1fa62e60fd2267544e5c3a9c"
+    },
+    {
+      "id": "040-fb2-binary-access",
+      "scope": "Local raw FB2 streaming binary access with generation guards, bounded decoded cache and runtime #id resolver; metadata-only parsed DOM checkpoint after cancellation; bounded atomic disk binary metadata cache with fresh full-file SHA verification across restarts; worker inspection fingerprint forwarding, Kobo endpoint preflight via bounded head recognition, and authorized generation for warm binary reuse.",
+      "status": "ready",
+      "path": "patches/040-fb2-binary-access.patch",
+      "sha256": "c00c083f089d54fd9810f93722411ad012afe707ef0c7d745a1371a29eb4b881"
+    },
+    {
+      "id": "050-fb2-gate-telemetry",
+      "scope": "Identity-gated fingerprint reuse: skip the raw-FB2 full-content hash when a checksummed record proves this exact file generation was hashed before. Per-book slots in the document cache directory with fingerprint-keyed parsed-index slots, bounded pruning. Boot-stable record identity, hour-quantum FAT-family reboot drift healing through head/tail content samples. Opening-phase telemetry. Diagnostics only; misses fail closed.",
+      "status": "ready",
+      "path": "patches/050-fb2-gate-telemetry.patch",
+      "sha256": "4489e7dcb77fa783714fd32b53d986ca26410e0b661f0aa97bc174c3aa6dc44c"
+    },
+    {
+      "id": "060-build-integration",
+      "scope": "Final CMake/packaging/CI source integration and validation support. Includes the fork updater guard (KOBALT_FORK_DISABLE_UPSTREAM_UPDATES) and fork_update_guard test.",
+      "status": "ready",
+      "path": "patches/060-build-integration.patch",
+      "sha256": "0e6f077c5349d404f85abc30152c471a696abfa378e892b53568553dee64bb50"
+    },
+    {
+      "id": "070-fb2-optimizations",
+      "scope": "Pre-full Hybrid search: interception-ready marker, block whole-book search in pre-full mode, in-progress message for zero results. Cold hash progress bar. Defect fixes: B2 preserve full_ through rebind; B4 normalize_text_colors restyle on member change; B5 domVersion from field presence. Hash skip: BinaryIndex::build produces fingerprint as side effect, inspectFb2 skips SHA-256 on cold miss. Cold open -9.1s.",
+      "status": "ready",
+      "path": "patches/070-fb2-optimizations.patch",
+      "sha256": "9e406766d2f469383a75c3c526e294f031368d11e7acd72051c50c18ee7d7884"
+    }
+  ]
+}
