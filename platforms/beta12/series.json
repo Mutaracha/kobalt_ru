@@ -27,6 +27,14 @@
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 + 020 (git apply --check exit=0 on full stack). 31 files (5 created + 26 modified), 119171 bytes. CI compilation pending (requires full stack).",
       "path": "platforms/beta12/patches/040-fb2-binary-access.patch",
       "sha256": "0d1de9ac764242e13cccab35f66f1dd41229716879379dd78458cb4e0a5dd94f"
+    },
+    {
+      "id": "050-fb2-gate-telemetry",
+      "scope": "FB2 gate telemetry: fingerprint cache reuse (stableIdentity, readFingerprintCache/writeFingerprintCache with boot-stable identity matching), inspection timing (QElapsedTimer read/hash split), opening model phases (modelPrepareMs/ParseMs/PaginateMs), document cache eviction with fb2::removeBookCaches, native progress diagnostics, pewter test coverage for recent-book failures and diagnostic observer. Also completes the CRC-32 cache format merge (080): fixes fb2_binary_document.cpp hex64→hex8, fingerprintRecordBytes 64→8, binaryIndexSlot/fingerprintCacheSlot constData 16→8, readFingerprintCache mid(72,8); publication_fb2.cpp cached.size()==8 and crc32.h include. ru.strings about.by_author drops 'от' prefix.",
+      "status": "prepared",
+      "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 (git apply --check exit=0 on full stack). 30 files (0 created + 30 modified), 96498 bytes. CI compilation pending (requires full stack).",
+      "path": "platforms/beta12/patches/050-fb2-gate-telemetry.patch",
+      "sha256": "01d921266ead9e403dfe6f150a80a978d5c7b14129ce26869db23c616b5d9a73"
     }
   ]
 }
