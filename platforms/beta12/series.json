@@ -42,7 +42,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 (git apply --check exit=0 on full stack). 30 files (0 created + 30 modified), 96498 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/050-fb2-gate-telemetry.patch",
-      "sha256": "01d921266ead9e403dfe6f150a80a978d5c7b14129ce26869db23c616b5d9a73"
+      "sha256": "a0abd91fd4008d954aabcb4307b886cc3d6f8849f59586fe5e77b4b96971ae4c"
     },
     {
       "id": "060-build-integration",
