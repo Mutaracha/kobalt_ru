@@ -97,7 +97,7 @@ index c8cc613..fba881e 100644
 +"dictionary_panel.dictionary_sources" = "Dictionary sources: %1";
 +"kosync.learn_more" = "Learn more";
 +"kosync.learn_more_title" = "Built-in sync and KOSync";
-+"kosync.learn_more_description" = "If a book uses built-in sync, the device itself saves its position. This also applies to DRM-free books.\n\nKOSync is a separate service for KOReader and Kobalt. To use it for this book, manually add a separate DRM-free copy to the device and open it.\n\nThe same book file is needed on all devices. Only the reading position is synced \u2014 the books themselves, bookmarks and annotations are not transferred.";
++"kosync.learn_more_description" = "If a book uses built-in sync, the device itself saves its position. This also applies to DRM-free books.\n\nKOSync is a separate service for KOReader and Kobalt. To use it for this book, manually add a separate DRM-free copy to the device and open it.\n\nThe same book file is needed on all devices. Only the reading position is synced — the books themselves, bookmarks and annotations are not transferred.";
 +"kosync.sideload_copy" = "For KOSync, download a DRM-free copy and add it to the device separately.";
 +"reader.bionic_description" = "Bolds the beginnings of words. Weight and variable weight are unavailable while the mode is on.";
 +"settings.section_engine" = "Engine";
