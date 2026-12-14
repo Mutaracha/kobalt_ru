@@ -446,3 +446,28 @@ index 0000000..fadacdf
 +    }
 +    return 0;
 +}
+diff --git a/src/publication/CMakeLists.txt b/src/publication/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/src/publication/CMakeLists.txt
++++ b/src/publication/CMakeLists.txt
+@@ -2,6 +2,10 @@ add_library(kobalt_publication STATIC
+     image_policy.cpp
+     local_resources.cpp
+     native_resources.cpp
++    fb2_binary_document.cpp
++    fb2_binary_index.cpp
++    fb2_resources.cpp
++    publication_fb2.cpp
+     page_estimate.cpp
+     publication.cpp
+     resource_cache.cpp
+diff --git a/src/support/CMakeLists.txt b/src/support/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/src/support/CMakeLists.txt
++++ b/src/support/CMakeLists.txt
+@@ -1,4 +1,4 @@
+-add_library(kobalt_support STATIC diagnostics.cpp main_thread.cpp page_labels.cpp)
++add_library(kobalt_support STATIC debug_language.cpp diagnostics.cpp locale.cpp main_thread.cpp page_labels.cpp)
+ set_target_properties(kobalt_support PROPERTIES AUTOMOC OFF POSITION_INDEPENDENT_CODE ON)
+ target_link_libraries(kobalt_support PUBLIC ${qt_core})
+ # diagnostics.cpp reads build_info.h and the public strings.h reads kobalt_strings.inc.
