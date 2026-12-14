@@ -3,5 +3,14 @@
   "upstream": "288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc",
   "fork_source": "65d656cb5058d3af2a905b99823e84083392e92e",
   "policy": "ordered-full-stack",
-  "patches": []
+  "patches": [
+    {
+      "id": "010-ru-localization",
+      "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests. Re-targeted to beta.12: platforms/ → src/hosts/, tests/model/ → tests/unit/. setLocale moved from begin() to showReader(). wordmarkFont added after brandFont (new brandFontForText context). ShantellSans entries added after PlaypenSans in manifest.json.",
+      "status": "prepared",
+      "validation": "beta12 re-targeted; applies cleanly to beta.12 base. CI compilation pending (requires full stack).",
+      "path": "platforms/beta12/patches/010-ru-localization.patch",
+      "sha256": "0f71aff2d32dd9d81e8a76334c7b81626e2e02244f1d49f3c0bbace66ea66cc6"
+    }
+  ]
 }
