@@ -2190,17 +2190,6 @@ index 6342bde..ed23921 100644
      if (viewport.isEmpty())
          viewport = bodySize();
      kobalt::diagnostic(
-@@ -1655,6 +1668,10 @@
- 
- void Reader::updateAppearanceHeader()
- {
-+    const bool comics =
-+            session->requestedAppearance().fields().value(appearance::comicsModeKey).toBool(false);
-+    if (page->comicsMode != comics)
-+        page->comicsMode = comics;
-     header->setGeometry(0, 0, width(), page->topHeight());
-     header->setVisible(page->topHeight() > 0);
- }
 diff --git a/src/engine/engine_activity.h b/src/engine/engine_activity.h
 index e277bcd..cb59bcf 100644
 --- a/src/engine/engine_activity.h
