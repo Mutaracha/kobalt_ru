@@ -49,7 +49,7 @@ jobs:
           image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
           docker pull "$image"
           mkdir -p "$RUNNER_TEMP/beta12-dependencies"
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" -e SOURCE_BUILD_NUMBER="$((100000 + GITHUB_RUN_NUMBER))" \
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" -e SOURCE_BUILD_NUMBER="$((100000 + GITHUB_RUN_NUMBER))" -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
             -v "$root:/work" -v "$RUNNER_TEMP/beta12-dependencies:/dependency-cache" -w /work "$image" bash -euc '
               cmake --preset qt5 -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_NUMBER="$SOURCE_BUILD_NUMBER" -DKOBALT_VERBOSE_DIAGNOSTICS=OFF -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
               cmake --build --preset qt5 --parallel 4
