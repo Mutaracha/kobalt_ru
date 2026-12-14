@@ -1138,7 +1138,11 @@ diff --git a/src/app/reader/views/navigation.h b/src/app/reader/views/navigation
 index 2130229..89207dc 100644
 --- a/src/app/reader/views/navigation.h
 +++ b/src/app/reader/views/navigation.h
-@@ -248,6 +248,8 @@ public:
+@@ -61,2 +61,3 @@
+     QPushButton *search = nullptr, *sync = nullptr;
++    QPushButton *darkTheme = nullptr, *comics = nullptr;
+ };
+@@ -248,6 +249,8 @@ public:
      bool contains(QPoint global) const;
  
  private:
@@ -1147,7 +1151,7 @@ index 2130229..89207dc 100644
      void buildZenToolbar();
      void resetZenToolbar();
      void placeZenBar(QSize size, int height, bool zenView);
-@@ -284,7 +286,11 @@ private:
+@@ -284,7 +287,11 @@ private:
      QPushButton *formattingWarning;
      QPushButton *memoryLimitWarning;
      QPushButton *search, *sync;
