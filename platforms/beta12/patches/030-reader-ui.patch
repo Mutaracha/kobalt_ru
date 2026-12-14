@@ -908,7 +908,15 @@ diff --git a/src/app/reader/settings/style_illustrations.cpp b/src/app/reader/se
 index f956854..a533594 100644
 --- a/src/app/reader/settings/style_illustrations.cpp
 +++ b/src/app/reader/settings/style_illustrations.cpp
-@@ -25,7 +25,7 @@ QImage drawPage(const Page &page, const QRectF &view, const QSize &size, bool da
+@@ -1,6 +1,7 @@
+ #include "style_illustrations.h"
+ #include "ui/style/private_text.h"
+ #include "model/appearance.h"
++#include "reading/locale_font_roles.h"
+ #include "style_illustration_layouts.h"
+ #include <QPainter>
+ #include <QtMath>
+@@ -25,7 +26,7 @@ QImage drawPage(const Page &page, const QRectF &view, const QSize &size, bool da
              continue;
          for (int wordIndex = 0; wordIndex < line.count; ++wordIndex) {
              const auto &word = line.words[wordIndex];
@@ -1316,7 +1324,15 @@ diff --git a/src/app/reader/views/sleep_designs.cpp b/src/app/reader/views/sleep
 index ada5f97..0181eae 100644
 --- a/src/app/reader/views/sleep_designs.cpp
 +++ b/src/app/reader/views/sleep_designs.cpp
-@@ -504,8 +504,16 @@ void paintWidgets(QPainter &painter, const Frame &frame, const Content &content,
+@@ -1,6 +1,7 @@
+ #include "sleep_screen.h"
+ #include "sleep_design_style.h"
++#include "reading/locale_font_roles.h"
+ #include "render/sleep_paint.h"
+ #include "ui/style/fonts.h"
+ #include "ui/style/private_text.h"
+ #include "ui/style/theme.h"
+@@ -504,8 +505,16 @@ void paintWidgets(QPainter &painter, const Frame &frame, const Content &content,
                QPointF(layout.left.left() + pad, layout.left.center().y() - caption->height / 2.0),
                colors.ink);
      const auto &left = content.shot.details.left;
@@ -1335,7 +1351,7 @@ index ada5f97..0181eae 100644
  }
  
  // ---------------------------------------------------------------- C09
-@@ -924,43 +932,27 @@ QStringList letterParagraphs(const Content &content, const Palette &colors)
+@@ -924,43 +933,27 @@ QStringList letterParagraphs(const Content &content, const Palette &colors)
      const auto title = content.shot.privateBook
              ? escaped(strings::get("sleep.private_book"))
              : QStringLiteral("<i>%1</i>").arg(escaped(details.title));
@@ -1384,7 +1400,7 @@ index ada5f97..0181eae 100644
      }
      paragraphs.append(escaped(strings::get(off ? "sleep.letter_restart" : "sleep.letter_wake")));
      return paragraphs;
-@@ -984,8 +976,9 @@ void paintLetter(QPainter &painter, const Frame &frame, const Content &content,
+@@ -984,8 +977,9 @@ void paintLetter(QPainter &painter, const Frame &frame, const Content &content,
      // The reader's chosen body face; Libron, the default, when none is known.
      const auto &family = content.shot.details.font;
      const QFont font =
@@ -1396,7 +1412,7 @@ index ada5f97..0181eae 100644
      const qreal signatureTop = frame.bottom(12) - lineHeight(signature) * 1.1;
      const qreal gap = 2.4 * frame.v;
      const qreal available = signatureTop - lineHeight(font) - gap - frame.y(20);
-@@ -1051,7 +1044,8 @@ void paintLetter(QPainter &painter, const Frame &frame, const Content &content,
+@@ -1051,7 +1045,8 @@ void paintLetter(QPainter &painter, const Frame &frame, const Content &content,
  QVector<QRect> letterAreas(const Frame &frame, QSize size)
  {
      // The charging line moves the paragraph after it, so the whole body repaints.
@@ -2373,7 +2389,13 @@ diff --git a/src/reading/appearance_settings.cpp b/src/reading/appearance_settin
 index dc6765c..5df1d6b 100644
 --- a/src/reading/appearance_settings.cpp
 +++ b/src/reading/appearance_settings.cpp
-@@ -185,9 +185,9 @@ void applyFontDefault(QJsonObject &saved, const QJsonObject &preferences)
+@@ -1,4 +1,5 @@
+ #include "appearance_settings.h"
+ #include "settings/text_presets.h"
+ #include "support/qt_compat.h"
++#include "reading/locale_font_roles.h"
+ 
+@@ -185,9 +186,9 @@ void applyFontDefault(QJsonObject &saved, const QJsonObject &preferences)
      // Global fallbacks also replace stale values in an existing book's state.
      for (const auto *key : fallbackFontKeys)
          saved[key] = preferences.value(key).toString();
@@ -2385,7 +2407,7 @@ index dc6765c..5df1d6b 100644
      if (!saved.contains("font_face"))
          saved["font_face"] = face;
  }
-@@ -195,7 +195,7 @@ void applyFontDefault(QJsonObject &saved, const QJsonObject &preferences)
+@@ -195,7 +196,7 @@ void applyFontDefault(QJsonObject &saved, const QJsonObject &preferences)
  QJsonObject benchmarkTypography()
  {
      return qt::object({ { "font_face", QString() },
@@ -2394,7 +2416,7 @@ index dc6765c..5df1d6b 100644
                          { "font_pixels", defaultFontPixels() },
                          { "line_spacing", 144 },
                          { "line_spacing_version", 1 },
-@@ -214,7 +214,7 @@ QJsonObject benchmarkTypography()
+@@ -214,7 +215,7 @@ QJsonObject benchmarkTypography()
  QJsonObject typographyDefaults()
  {
      return qt::object(
