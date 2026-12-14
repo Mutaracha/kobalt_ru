@@ -1820,7 +1820,24 @@ index 0f9aa76..32a1ece 100644
  
  protected:
      void paintEvent(QPaintEvent *) override
-@@ -1617,6 +1621,19 @@ void Reader::buildAppearance(const kobalt::reader::AppearanceLayout &layout)
+@@ -1106,2 +1110,6 @@ static void prepareToolbar(PreparedControls &controls)
+                                       strings::get("reader.chapter_lengths"), ControlIcon::Graph);
++    toolbarComposition.darkTheme = iconButton(topControls, top, "rrDarkTheme",
++            strings::get("settings.dark_mode"), ControlIcon::DarkTheme);
++    toolbarComposition.comics = iconButton(topControls, top, "rrComicsToggle",
++            strings::get("reader.comics_reading_mode"), ControlIcon::Comics);
+     toolbarComposition.search = iconButton(topControls, top, "readingMenuSearchOpen",
+@@ -1321,2 +1329,9 @@ void Reader::buildToolbar()
+     connect(prepared.graphButton, &QPushButton::clicked, this, [this] { toggleGraph(); });
++    connect(toolbarComposition.darkTheme, &QPushButton::clicked, this, [this] {
++        applyDarkMode(!preferences.value("dark_mode").toBool(false));
++    });
++    connect(toolbarComposition.comics, &QPushButton::clicked, this, [this] {
++        toggleComicsMode();
++    });
++    styleForkToolbarActions();
+     connect(toolbarComposition.search, &QPushButton::clicked, this,
+@@ -1617,6 +1632,19 @@ void Reader::buildAppearance(const kobalt::reader::AppearanceLayout &layout)
      spacingSlider = appearance.spacingSlider;
      marginSlider = appearance.marginSlider;
      verticalMarginSlider = appearance.verticalMarginSlider;
@@ -1840,7 +1857,7 @@ index 0f9aa76..32a1ece 100644
      textPresets.attachSection(*appearance.presets);
      appearancePreview = new kobalt::reader::AppearancePreview(this);
      appearancePreview->followPanel(menu, [this] { syncAppearancePreview(); });
-@@ -2582,11 +2599,11 @@ void Reader::showFontPicker()
+@@ -2582,11 +2610,11 @@ void Reader::showFontPicker()
                               strings::get("reader.recommended_fonts") } };
      pickerNativeFamilies = services.display.fontFamilies();
      const auto state = settings->state();
@@ -1854,7 +1871,7 @@ index 0f9aa76..32a1ece 100644
              items[0].fontFiles = font.files;
      for (int row = fonts.size() - 1; row >= 0; --row) {
          const auto &font = fonts[row];
-@@ -2616,13 +2633,13 @@ void Reader::showFontPicker()
+@@ -2616,13 +2644,13 @@ void Reader::showFontPicker()
          if (items[i].value == defaultFace)
              defaultIndex = i;
      if (defaultIndex < 0 && !settings->fontFaces().contains(defaultFace)) {
@@ -1870,7 +1887,7 @@ index 0f9aa76..32a1ece 100644
      items[personalCount].detail = embedded > 0
              ? (embedded == 1 ? strings::get("reader.one_embedded_font")
                               : strings::get("reader.embedded_fonts").arg(embedded))
-@@ -2640,7 +2657,7 @@ void Reader::showFontPicker()
+@@ -2640,7 +2668,7 @@ void Reader::showFontPicker()
      slot.placeholder = true;
      // The Publisher fonts row samples Libron to fit its two-line caption.
      // Without this registration the sample can measure a fallback face.
@@ -2173,6 +2190,17 @@ index 6342bde..ed23921 100644
      if (viewport.isEmpty())
          viewport = bodySize();
      kobalt::diagnostic(
+@@ -1655,6 +1668,10 @@
+ 
+ void Reader::updateAppearanceHeader()
+ {
++    const bool comics =
++            session->requestedAppearance().fields().value(appearance::comicsModeKey).toBool(false);
++    if (page->comicsMode != comics)
++        page->comicsMode = comics;
+     header->setGeometry(0, 0, width(), page->topHeight());
+     header->setVisible(page->topHeight() > 0);
+ }
 diff --git a/src/engine/engine_activity.h b/src/engine/engine_activity.h
 index e277bcd..cb59bcf 100644
 --- a/src/engine/engine_activity.h
@@ -3085,7 +3113,7 @@ new file mode 100644
 index 0000000..821fbf1
 --- /dev/null
 +++ b/src/ui/controls/return_title_text.h
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,62 @@
 +#pragma once
 +#include "ui/controls/text.h"
 +#include "ui/style/fonts.h"
@@ -3097,26 +3125,10 @@ index 0000000..821fbf1
 +#include <QPair>
 +
 +namespace kobalt::ui {
-+// Shared measurement/painting of an interface caption with a serif brand run.
++// Measurement/painting of the return caption using the label's own interface font.
 +inline QVector<QPair<QString, QFont>> returnTitleRuns(const InterfaceLabel &label) {
 +    QVector<QPair<QString, QFont>> runs;
-+    // The label's QSS already uses the scaled locale font. Keep its nominal
-+    // design size separately so the brand is neither shrunk nor double-scaled.
-+    const int pixels = label.property("wordmark_pixels").isValid()
-+            ? label.property("wordmark_pixels").toInt() : label.font().pixelSize();
-+    auto face = brandFont(pixels, false);
-+    face.setItalic(false);
-+    // Enlarge only the RU close caption, not Kobalt or the global serif role.
-+    if (strings::locale() == strings::Locale::Russian)
-+        face.setPixelSize(qMax(1, qRound(pixels * .90)));
-+    const int at = label.text().indexOf(QStringLiteral("Kobalt"), 0, Qt::CaseInsensitive);
-+    if (at < 0) {
-+        runs.append({label.text(), face});
-+    } else {
-+        if (at) runs.append({label.text().left(at), face});
-+        runs.append({label.text().mid(at, 6), wordmarkFont(pixels)});
-+        if (at + 6 < label.text().size()) runs.append({label.text().mid(at + 6), face});
-+    }
++    runs.append({label.text(), label.font()});
 +    return runs;
 +}
 +
