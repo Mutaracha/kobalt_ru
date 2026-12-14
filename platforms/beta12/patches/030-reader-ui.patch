@@ -1536,7 +1536,7 @@ index 6f10be0..38f87bf 100644
                                Qt::AlignHCenter | Qt::AlignVCenter);
      };
      painter.setPen(QPen(ink, int(sleepMetrics::border)));
-@@ -253,8 +261,19 @@ void paintBookmark(QPainter &painter, const QRect &ribbon, const Content &conten
+@@ -253,8 +261,21 @@ void paintBookmark(QPainter &painter, const QRect &ribbon, const Content &conten
      else
          centered(content.progress, lines.detail, y, lines.figureHeight);
      y += lines.figureHeight + int(sleepMetrics::ribbonGap) / 2;
@@ -1552,8 +1552,10 @@ index 6f10be0..38f87bf 100644
 +            - int(sleepMetrics::ribbonGap) - lines.batteryHeight;
 +    if (content.showsBattery()) {
 +        const auto battery = sleepBattery(content.batteryPercent);
-+        paintSleepBattery(painter, battery, ribbon.left() + (ribbon.width() - battery.width()) / 2,
-+                          y, lines.batteryHeight, content, ink, fill);
++        const int batteryLeft = ribbon.left() + (ribbon.width() - battery.width()) / 2;
++        paintSleepBattery(painter, QRect(batteryLeft, y, battery.textWidth, lines.batteryHeight),
++                          battery.text, batteryLeft + battery.textWidth + battery.gap,
++                          battery.body, content.batteryPercent, content.status, ink, fill);
 +    }
  }
  } // namespace
