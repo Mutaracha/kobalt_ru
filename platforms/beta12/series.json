@@ -19,6 +19,14 @@
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 (git apply --check exit=0). 65 files (24 created + 41 modified), 384155 bytes. CI compilation pending (requires full stack).",
       "path": "platforms/beta12/patches/020-fb2-engine-core.patch",
       "sha256": "6d923aac65db097d32efa70a9dbe16d10c2dc3570dcec257acf9f158396d77f1"
+    },
+    {
+      "id": "040-fb2-binary-access",
+      "scope": "FB2 binary document access: separated binary layer (fb2_binary_document.cpp/h, reader_fb2_binary.cpp/h), binary index cache, resource cache binary access (BinaryAccess, bindInspectedFingerprint, bindInspectedSourceIdentity), local resources separateBinary preparation, opening_job resource binding, cacheSourceValid()/saveDocumentCache diagnostics, external-binary-v1 cache policy. Merges beta.11 patch 080 (CRC-32 fingerprint): file-level fingerprint changed from SHA-256 (64 hex) to CRC-32 (8 hex) using shared crc32.h wrapper (avoids duplicating Crc32 class across fb2_binary_index.cpp and publication_fb2.cpp); bookmark_store regex accepts both 8 and 64 hex; fingerprintDigest validates 8-hex; empty fingerprint is provisional (!isEmpty guard). Upstream z (zlib) already linked in kobalt-core — no CMakeLists change needed. Aligned with upstream MemberCrc/crc32 infrastructure in resource_cache.cpp.",
+      "status": "prepared",
+      "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 + 020 (git apply --check exit=0 on full stack). 31 files (5 created + 26 modified), 119171 bytes. CI compilation pending (requires full stack).",
+      "path": "platforms/beta12/patches/040-fb2-binary-access.patch",
+      "sha256": "0d1de9ac764242e13cccab35f66f1dd41229716879379dd78458cb4e0a5dd94f"
     }
   ]
 }
