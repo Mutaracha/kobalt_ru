@@ -133,7 +133,7 @@ index 39e1bbe..a0792a4 100644
                  strings::get("about.build_number").arg(QString::fromLatin1(kobaltBuildNumber)),
 diff --git a/src/app/about/fork_about.cpp b/src/app/about/fork_about.cpp
 new file mode 100644
-index 0000000..31397e2
+index 0000000..0696b5f
 --- /dev/null
 +++ b/src/app/about/fork_about.cpp
 @@ -0,0 +1,26 @@
@@ -142,7 +142,7 @@ index 0000000..31397e2
 +#include "support/strings.h"
 +#include "ui/controls/text.h"
 +#include "ui/style/metrics.h"
-+#include "ui/style/styles.h"
++#include "ui/style/look.h"
 +#include "ui/style/theme.h"
 +#include <QBoxLayout>
 +
@@ -158,7 +158,7 @@ index 0000000..31397e2
 +    auto *label = new ui::InterfaceLabel(text, page);
 +    label->setObjectName("rrAboutFork");
 +    label->setAlignment(Qt::AlignCenter);
-+    ui::readerStyle(label, ui::styles::font(ui::metrics::about::commitText));
++    ui::setTreeLook(label, ui::looks::font(ui::metrics::about::commitText));
 +    rows->addWidget(label);
 +    Q_UNUSED(host);
 +}
@@ -3542,7 +3542,7 @@ index 6ea7000..dd9f533 100644
      QJsonObject startedOperation, endedOperation;
 diff --git a/tests/unit/ui/fork_presentation.cpp b/tests/unit/ui/fork_presentation.cpp
 new file mode 100644
-index 0000000..671fbeb
+index 0000000..9c9b2e8
 --- /dev/null
 +++ b/tests/unit/ui/fork_presentation.cpp
 @@ -0,0 +1,447 @@
@@ -3563,7 +3563,7 @@ index 0000000..671fbeb
 +#include "ui/controls/highlight_palette.h"
 +#include "ui/controls/return_title_text.h"
 +#include "ui/style/scale.h"
-+#include "ui/style/styles.h"
++#include "ui/style/look.h"
 +#include "ui/style/private_text.h"
 +#include "build_info.h"
 +#include <QApplication>
@@ -3924,7 +3924,7 @@ index 0000000..671fbeb
 +                        && runs[0].second.family() == ui::brandFont(36, false).family()
 +                        && runs[1].second.family() == QStringLiteral("Instrument Serif")
 +                        && !runs[1].second.italic(), "return title mixed interface/wordmark roles");
-+        require(ui::styles::heading(36).contains("font-style:normal"), "heading inherited italics");
++        require(ui::looks::brand(36).italic == 0, "heading inherited italics");
 +        require(ui::brandFont(36, true).italic(), "original beta10 italic request lost");
 +        if (locale == strings::Locale::Russian) {
 +            require(ui::brandFont(36, true).family() == QStringLiteral("Noto Serif Display Condensed"),
@@ -3937,8 +3937,8 @@ index 0000000..671fbeb
 +        require(ui::brandFont(100).pixelSize() == (locale == strings::Locale::Russian ? 85 : 100)
 +                        && ui::wordmarkFont(100).pixelSize() == 100,
 +                "locale optical scale changed the wordmark or English serif");
-+        require(ui::styles::heading(100).contains(locale == strings::Locale::Russian
-+                        ? "font-size:85px" : "font-size:100px"), "QSS ignored optical scale");
++        require(ui::looks::brand(100).pixels == (locale == strings::Locale::Russian ? 85 : 100),
++                "Look ignored optical scale");
 +        exitTitle.setFont(ui::brandFont(100));
 +        exitTitle.setProperty("wordmark_pixels", 100);
 +        const auto scaledRuns = ui::returnTitleRuns(exitTitle);

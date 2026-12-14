@@ -20770,7 +20770,7 @@ index 0000000..d3686eb
 +}
 diff --git a/tests/unit/ui/ru_control_ui.cpp b/tests/unit/ui/ru_control_ui.cpp
 new file mode 100644
-index 0000000..bc1bf2f
+index 0000000..80fc68f
 --- /dev/null
 +++ b/tests/unit/ui/ru_control_ui.cpp
 @@ -0,0 +1,270 @@
@@ -20784,7 +20784,7 @@ index 0000000..bc1bf2f
 +#include "app/reader/settings/settings_panel.h"
 +#include "ui/controls/options.h"
 +#include "app/reader/views/sleep_screen.h"
-+#include "ui/style/styles.h"
++#include "ui/style/look.h"
 +#include "ui/style/theme.h"
 +#include "reading/locale_font_roles.h"
 +#include "engine/blaze/adapter/engine_document.h"
@@ -20851,7 +20851,7 @@ index 0000000..bc1bf2f
 +            "RU handwriting failed to measure Cyrillic");
 +    QWidget handwritingRoot;
 +    QLabel handwritingLabel(QString::fromUtf8("Пример"), &handwritingRoot);
-+    ui::readerStyle(&handwritingRoot, ui::styles::reader());
++    ui::styleRoot(&handwritingRoot);
 +    handwritingRoot.ensurePolished();
 +    handwritingLabel.ensurePolished();
 +    require(handwritingLabel.font().italic() == (language == strings::Locale::Russian),
@@ -21044,7 +21044,6 @@ index 0000000..bc1bf2f
 +    }
 +    std::puts("PASS: locale ink boxes, bounded sleep fitting, percent contracts, statistics scale and design renders");
 +}
-
 diff --git a/src/reading/fork_text_preset_names.h b/src/reading/fork_text_preset_names.h
 new file mode 100644
 index 0000000..29c74e1
