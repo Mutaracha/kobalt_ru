@@ -11,6 +11,14 @@
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base. CI compilation pending (requires full stack).",
       "path": "platforms/beta12/patches/010-ru-localization.patch",
       "sha256": "d5f10df0d184119d40870269cf013e84d32f0d1a3441fccb239cef63b4a6c08f"
+    },
+    {
+      "id": "020-fb2-engine-core",
+      "scope": "FB2 engine core: native FictionBook parsing, FB2 startup slice for large books, page-note marking (markFb2PageNotes), comic image painting (engine_document_comics.cpp, page_draw_buffer.h), fork styles CSS (reader_fork_styles), FB2 cache policy, locale default font face, render check tracing, image request trace, chapter layout note-body handling. Re-targeted to beta.12: merged beta.12 ResourceCache integration into PageDrawBuffer (setResources, inversionVerdict, keepInversionVerdict, KeptPixelsPause, IllustrationProbe.decoded); adapted captureBookCoordinates/capturePageCoordinates split across reader_session.cpp + book_opening_pipeline.cpp (functions moved by upstream); fold beta.12 hasChapterPlace() with fb2StartupSlice_ guard; adapted -cr-reader-line-height CSS property; mainWordRange() API (replaces wordsInMainText).",
+      "status": "prepared",
+      "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 (git apply --check exit=0). 65 files (24 created + 41 modified), 384155 bytes. CI compilation pending (requires full stack).",
+      "path": "platforms/beta12/patches/020-fb2-engine-core.patch",
+      "sha256": "6d923aac65db097d32efa70a9dbe16d10c2dc3570dcec257acf9f158396d77f1"
     }
   ]
 }
