@@ -292,7 +292,13 @@ diff --git a/src/app/reader/panels/activity_charts.cpp b/src/app/reader/panels/a
 index c710a84..1049a3b 100644
 --- a/src/app/reader/panels/activity_charts.cpp
 +++ b/src/app/reader/panels/activity_charts.cpp
-@@ -184,7 +184,7 @@ void WeekBars::setWeek(const QVector<qint64> &values, int todayIndex)
+@@ -7,4 +7,5 @@
+ #include "ui/style/metrics.h"
+ #include "ui/style/private_text.h"
++#include "ui/style/locale_text.h"
+ #include "ui/style/theme.h"
+ #include <QLocale>
+@@ -184,7 +185,7 @@ void WeekBars::setWeek(const QVector<qint64> &values, int todayIndex)
      QStringList entries;
      for (int i = 0; i < week.size(); ++i)
          if (week[i] >= 0)
@@ -301,7 +307,7 @@ index c710a84..1049a3b 100644
                                    chartDuration(week[i]));
      setAccessibleDescription(entries.join(QStringLiteral(". ")));
      update();
-@@ -216,7 +216,7 @@ void WeekBars::paintEvent(QPaintEvent *)
+@@ -216,7 +217,7 @@ void WeekBars::paintEvent(QPaintEvent *)
          const int left = center - barWidth / 2;
          // Today keeps its day name in a narrow column; the underline
          // still marks it.
@@ -310,7 +316,7 @@ index c710a84..1049a3b 100644
          const QString name = index == today
                          && ui::interfaceTextWidth(strings::get("activity.today").toUpper(), label)
                                  <= columnWidth - ui::px(4)
-@@ -283,7 +283,7 @@ void MonthGrid::setMonth(const QDate &first, const QMap<QDate, qint64> &values,
+@@ -283,7 +284,7 @@ void MonthGrid::setMonth(const QDate &first, const QMap<QDate, qint64> &values,
      month = first;
      days = values;
      today = now;
@@ -319,7 +325,7 @@ index c710a84..1049a3b 100644
      setAccessibleDescription(since.isValid()
                                       ? dailyValues(days, qMax(month, since),
                                                     qMin(now, month.addMonths(1).addDays(-1)))
-@@ -310,7 +310,7 @@ void MonthGrid::paintEvent(QPaintEvent *)
+@@ -310,7 +311,7 @@ void MonthGrid::paintEvent(QPaintEvent *)
      painter.fillRect(0, 0, width(), ui::metrics::control::border, colors.theme.divider);
      for (int column = 0; column < 7; ++column)
          drawCaption(painter, QRect(chrome::inset + inner * column / 7, 0, inner / 7, head),
@@ -328,7 +334,7 @@ index c710a84..1049a3b 100644
      const QDate first = activity::weekStart(month);
      const int rowHeight = (height() - head) / 6;
      const QFont numeral(ui::captionFont());
-@@ -454,7 +454,7 @@ int YearStrip::setYear(const QMap<QDate, qint64> &values, const QDate &now, cons
+@@ -454,7 +455,7 @@ int YearStrip::setYear(const QMap<QDate, qint64> &values, const QDate &now, cons
          for (; it != values.cend() && it.key() <= last; ++it)
              read += level(it.value()) > 0;
          readingDays += read;
@@ -337,7 +343,7 @@ index c710a84..1049a3b 100644
                                plural("activity.day_read", "activity.days_read_count", read));
          start = last.addDays(1);
      }
-@@ -506,7 +506,7 @@ void YearStrip::paintEvent(QPaintEvent *)
+@@ -506,7 +507,7 @@ void YearStrip::paintEvent(QPaintEvent *)
          const int week = int(start.daysTo(QDate(today.year(), month, 1))) / 7;
          drawCaption(
                  painter, QRect(left + week * step, top + 7 * step + ui::px(4), step * 4, labels),
@@ -346,7 +352,7 @@ index c710a84..1049a3b 100644
                  Qt::AlignLeft | Qt::AlignTop, colors.theme.secondaryInk, chrome::captionLabelText);
      }
  }
-@@ -694,7 +694,7 @@ void Badges::paintEvent(QPaintEvent *)
+@@ -694,7 +695,7 @@ void Badges::paintEvent(QPaintEvent *)
          const auto number = QString::number(milestone.target);
          // Longer numbers get smaller; a book is narrower than the others.
          const bool book = milestone.kind == activity::Milestone::Kind::Books;
