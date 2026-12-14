@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Export the complete beta12 fork candidate; prepared is NOT device accepted.
+"""Export the complete beta12 fork candidate; device acceptance NOT validated.
 
-Until the beta.12 patch series is populated with re-targeted beta.11 patches,
-this script refuses to produce a candidate: the series is audit-only.
+All seven re-targeted patches are ready and apply cleanly. This script exports
+the full patched source tree for CI compilation and packaging. The resulting
+candidate is UNVERIFIED on hardware until device acceptance passes.
 """
 import argparse
 import hashlib
@@ -19,10 +20,10 @@ def prepare(root, output):
     from apply import apply_to, load_series
     manifest = root / 'platforms/beta12/series.json'
     series = load_series(manifest, root)
-    # The beta.12 series is audit-only until every beta.11 layer has been
-    # re-targeted. Nothing may stay planned or empty.
+    # The beta.12 series is compile-ready: every re-targeted patch must be
+    # ready or prepared. Nothing may stay planned.
     if not series['patches']:
-        raise ValueError('Beta 12 series is empty (audit-only); re-target beta.11 patches first')
+        raise ValueError('Beta 12 series is empty; re-target beta.11 patches first')
     if any(p['status'] not in ('prepared', 'ready') for p in series['patches']):
         raise ValueError('Complete candidate with every layer prepared/ready required')
     if output.exists():

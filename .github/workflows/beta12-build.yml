@@ -1,0 +1,121 @@
+name: Beta12 build (qt5 device package)
+# Compiles the complete beta.12 patch series for Kobo Qt5 and packages the
+# device installer. Device acceptance is NOT validated by this workflow.
+# The audit gate (beta12.yml) runs independently and stays fast.
+on:
+  push:
+    paths:
+      - 'platforms/beta12/**'
+      - 'platforms/patch-series/**'
+      - 'scripts/**'
+      - 'upstream.lock.json'
+      - '.github/workflows/beta12-build.yml'
+  pull_request:
+    paths:
+      - 'platforms/beta12/**'
+      - 'platforms/patch-series/**'
+      - 'scripts/**'
+      - 'upstream.lock.json'
+      - '.github/workflows/beta12-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: beta12-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compile-candidate:
+    name: Full beta12 fork (qt5)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch pinned beta12 upstream and export full candidate
+        run: |
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc
+          python3 scripts/prepare_source.py --offline --version beta12 --output build/beta12-candidate
+      - name: Restore content-addressed build dependencies
+        id: dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/beta12-dependencies
+          key: beta12-dependencies-qt5-v1
+      - name: Compile and package the Qt5 candidate
+        env:
+          SDK: qt5
+        run: |
+          set -euo pipefail
+          root="$PWD/build/beta12-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
+          docker pull "$image"
+          mkdir -p "$RUNNER_TEMP/beta12-dependencies"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" -e SOURCE_BUILD_NUMBER="$((100000 + GITHUB_RUN_NUMBER))" \
+            -v "$root:/work" -v "$RUNNER_TEMP/beta12-dependencies:/dependency-cache" -w /work "$image" bash -euc '
+              cmake --preset qt5 -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_NUMBER="$SOURCE_BUILD_NUMBER" -DKOBALT_VERBOSE_DIAGNOSTICS=OFF -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+              cmake --build --preset qt5 --parallel 4
+              cmake --build --preset qt5 --target check-package kobalt-qt5-refresh-tests
+              ctest --test-dir /work/build/kobo-qt5 --output-on-failure --no-tests=error -R "^pewter[.]qt5-refresh$"
+            ' 2>&1 | tee "$RUNNER_TEMP/beta12-build.log"
+      - name: Report candidate failure details
+        if: failure()
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import os, re
+          path = Path(os.environ['RUNNER_TEMP']) / 'beta12-build.log'
+          lines = path.read_text(errors='replace').splitlines() if path.exists() else []
+          matches = [i for i, line in enumerate(lines) if re.search(r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)', line)]
+          if not matches:
+              matches = [max(0, len(lines) - 30)]
+          for i in matches[-25:]:
+              message = '\n'.join(lines[max(0, i-1):i+4])
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
+          PYCODE
+      - name: Validate complete beta12 installer and collect device package
+        run: python3 platforms/beta12/collect_candidate.py build/beta12-candidate build/beta12-device-package
+      - name: Upload beta12 Qt5 candidate (device unverified)
+        uses: actions/upload-artifact@v7
+        with:
+          name: Kobalt-ru-beta12-candidate-qt5-UNVERIFIED-${{ github.sha }}
+          path: build/beta12-device-package/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload reader library separately (not a standalone installer)
+        uses: actions/upload-artifact@v7
+        with:
+          name: Kobalt-ru-beta12-reader-library-qt5-${{ github.sha }}
+          path: build/beta12-device-package-reader-library/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Device handoff summary
+        run: |
+          package=build/beta12-device-package/Kobalt-ru-beta12-qt5.zip
+          overlay=build/beta12-device-package-reader-library/Kobalt-ru-beta12-reader-update-qt5.zip
+          python3 - "$package" "$overlay" <<'PYCODE'
+          import hashlib, sys
+          from pathlib import Path
+          for path in sys.argv[1:]:
+              file = Path(path)
+              print(Path(file).name, file.stat().st_size, hashlib.sha256(file.read_bytes()).hexdigest())
+          PYCODE
+          {
+            echo "Source commit: $GITHUB_SHA"
+            echo
+            echo "Full package (install this when the installed resources or bootstrap differ):"
+            echo "  artifact Kobalt-ru-beta12-candidate-qt5-UNVERIFIED-$GITHUB_SHA"
+            echo "  file     $package"
+            echo
+            echo "Reader library only (same resources and bootstrap already installed):"
+            echo "  artifact Kobalt-ru-beta12-reader-library-qt5-$GITHUB_SHA"
+            echo "  file     $overlay"
+            echo
+            echo "The overlay holds package/libraries/kobalt.so, manifest.json and version."
+            echo "This change is engine code and style data, both inside kobalt.so."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Save content-addressed dependencies after compilation attempt
+        if: always() && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/beta12-dependencies
+          key: beta12-dependencies-qt5-v1
