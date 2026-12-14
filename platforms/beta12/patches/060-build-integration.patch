@@ -1,0 +1,414 @@
+diff --git a/assets/CMakeLists.txt b/assets/CMakeLists.txt
+index 6b7f0d7..794da40 100644
+--- a/assets/CMakeLists.txt
++++ b/assets/CMakeLists.txt
+@@ -50,6 +50,10 @@ foreach(group ebook-core ebook-supplemental)
+         if(missing_collection)
+             string(JSON collection GET "${catalog}" collection)
+         endif()
++        if(collection STREQUAL "user-supplied-ebook-fonts")
++            set("ebook_source_fonts/${group}/${font}" "${CMAKE_CURRENT_SOURCE_DIR}/fonts/${group}/${font}")
++            continue()
++        endif()
+         set(member "ebook-fonts-${revision}/fonts/${collection}/${font}")
+         list(APPEND ebook_members "${member}")
+         set("ebook_source_fonts/${group}/${font}" "${ebook_extract}/${member}")
+@@ -115,10 +119,13 @@ set(KOBALT_ASSET_INPUTS "${managed}" PARENT_SCOPE)
+ 
+ include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/strings.cmake")
+ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/en.strings")
++set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/ru.strings")
+ get_filename_component(source_dir "${CMAKE_CURRENT_SOURCE_DIR}/../src" ABSOLUTE)
+ file(GLOB_RECURSE string_sources CONFIGURE_DEPENDS "${source_dir}/*.cpp" "${source_dir}/*.h")
+ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${string_sources})
+ kobalt_generate_strings("${CMAKE_CURRENT_SOURCE_DIR}/en.strings" "${CMAKE_CURRENT_BINARY_DIR}/../kobalt_strings.inc" ${string_sources})
++kobalt_generate_strings("${CMAKE_CURRENT_SOURCE_DIR}/ru.strings" "${CMAKE_CURRENT_BINARY_DIR}/../kobalt_strings_ru.inc")
++kobalt_check_string_parity("${CMAKE_CURRENT_SOURCE_DIR}/en.strings" "${CMAKE_CURRENT_SOURCE_DIR}/ru.strings")
+ 
+ # Data that C++ code embeds goes next to the generated strings, in the
+ # platform's binary folder, which every platform adds to its include path.
+diff --git a/cmake/shared-inputs.cmake b/cmake/shared-inputs.cmake
+index a795ea3..d79d37f 100644
+--- a/cmake/shared-inputs.cmake
++++ b/cmake/shared-inputs.cmake
+@@ -64,6 +64,7 @@ option(KOBALT_ACTIVITY_CALENDAR_COLORS "Use the reader accent for activity shadi
+ 
+ # reader_styles.h holds the engine's default style sheet.
+ file(READ "${CRENGINE_SOURCE}/data/html5.css" READER_HTML_CSS)
++file(READ "${CRENGINE_SOURCE}/data/fb2.css" READER_FB2_CSS)
+ configure_file("${KOBALT_ROOT}/src/engine/blaze/adapter/reader_styles.h.in" reader_styles.h @ONLY)
+ # reader_hyphenation.h lists the names of the hyphenation patterns that the
+ # engine knows. Kobalt ships its own pattern files from assets/hyph.
+diff --git a/cmake/source-info.cmake b/cmake/source-info.cmake
+index e779623..fbe906c 100644
+--- a/cmake/source-info.cmake
++++ b/cmake/source-info.cmake
+@@ -52,16 +52,19 @@ endfunction()
+ 
+ function(kobalt_build_info_header root header)
+     kobalt_source_info("${root}")
++    set(KOBALT_FORK_NAME "" CACHE STRING "Fork identifier; empty hides About fork row")
++    string(TIMESTAMP KOBALT_BUILD_TIME "%Y-%m-%d %H:%M UTC" UTC)
+     kobalt_build_number("${root}" KOBALT_BUILD_NUMBER)
+     configure_file("${root}/src/support/build_info.h.in" "${header}" @ONLY)
+ endfunction()
+ 
+ function(kobalt_desktop_build_info root)
++    set(KOBALT_FORK_NAME "" CACHE STRING "Fork identifier; empty hides About fork row")
+     set(header "${CMAKE_CURRENT_BINARY_DIR}/build_info.h")
+     # The Kobo syntax check can use the header immediately after configuration.
+     kobalt_build_info_header("${root}" "${header}")
+     add_custom_target(kobalt-build-info
+-        COMMAND "${CMAKE_COMMAND}" "-DKOBALT_BUILD_INFO_HEADER=${header}"
++        COMMAND "${CMAKE_COMMAND}" "-DKOBALT_BUILD_INFO_HEADER=${header}" "-DKOBALT_FORK_NAME=${KOBALT_FORK_NAME}"
+             -P "${root}/cmake/source-info.cmake"
+         BYPRODUCTS "${header}"
+         VERBATIM)
+diff --git a/cmake/strings.cmake b/cmake/strings.cmake
+index 2306be0..2e1c033 100644
+--- a/cmake/strings.cmake
++++ b/cmake/strings.cmake
+@@ -1,5 +1,8 @@
+ # Keep the source literals intact so C++ decodes escapes exactly once.
+-function(kobalt_generate_strings input output)
++
++# Parse one Apple-style .strings file. Exposes ${prefix}_keys and
++# ${prefix}_value_<key> in the caller's scope.
++function(kobalt_parse_strings input prefix)
+     file(STRINGS "${input}" lines ENCODING UTF-8)
+     set(keys)
+     set(line_number 0)
+@@ -18,11 +21,52 @@ function(kobalt_generate_strings input output)
+             message(FATAL_ERROR "Duplicate UI string key at ${input}:${line_number}: ${key}")
+         endif()
+         list(APPEND keys "${key}")
+-        set("value_${key}" "${value}")
++        set("${prefix}_value_${key}" "${value}" PARENT_SCOPE)
+     endforeach()
+     if(NOT keys)
+         message(FATAL_ERROR "UI strings are empty: ${input}")
+     endif()
++    set("${prefix}_keys" "${keys}" PARENT_SCOPE)
++endfunction()
++
++# Every locale must expose the same keys with the same ordered %n slots, so a
++# missing translation degrades to the build instead of an English leak.
++function(kobalt_check_string_parity primary secondary)
++    kobalt_parse_strings("${primary}" primary)
++    kobalt_parse_strings("${secondary}" secondary)
++    set(primary_keys "${primary_keys}")
++    set(secondary_keys "${secondary_keys}")
++    list(SORT primary_keys)
++    list(SORT secondary_keys)
++    if(NOT primary_keys STREQUAL secondary_keys)
++        set(missing "${primary_keys}")
++        list(REMOVE_ITEM missing ${secondary_keys})
++        set(extra "${secondary_keys}")
++        list(REMOVE_ITEM extra ${primary_keys})
++        message(FATAL_ERROR
++            "UI string key mismatch between ${primary} and ${secondary}. "
++            "Missing in secondary: ${missing}; extra in secondary: ${extra}")
++    endif()
++    foreach(key IN LISTS primary_keys)
++        set(primary_value "${primary_value_${key}}")
++        set(secondary_value "${secondary_value_${key}}")
++        string(REGEX MATCHALL "%[1-9][0-9]?" primary_slots "${primary_value}")
++        string(REGEX MATCHALL "%[1-9][0-9]?" secondary_slots "${secondary_value}")
++        list(SORT primary_slots)
++        list(SORT secondary_slots)
++        if(NOT primary_slots STREQUAL secondary_slots)
++            message(FATAL_ERROR
++                "UI string argument mismatch for ${key}: ${primary} has [${primary_slots}], "
++                "${secondary} has [${secondary_slots}]")
++        endif()
++    endforeach()
++endfunction()
++
++function(kobalt_generate_strings input output)
++    get_filename_component(input_name "${input}" NAME)
++    kobalt_parse_strings("${input}" parsed)
++    set(keys "${parsed_keys}")
++    # Code references are validated against the English reference file only.
+     foreach(source IN LISTS ARGN)
+         file(READ "${source}" code)
+         string(REGEX MATCHALL [=[strings::(get|key)[ \t\r\n]*\([ \t\r\n]*"[a-z0-9_.]+"]=] references "${code}")
+@@ -34,9 +78,9 @@ function(kobalt_generate_strings input output)
+         endforeach()
+     endforeach()
+     list(SORT keys)
+-    set(content "// Generated from assets/en.strings. Do not edit.\n")
++    set(content "// Generated from assets/${input_name}. Do not edit.\n")
+     foreach(key IN LISTS keys)
+-        string(APPEND content "    {\"${key}\", ${value_${key}}},\n")
++        string(APPEND content "    {\"${key}\", ${parsed_value_${key}}},\n")
+     endforeach()
+     if(EXISTS "${output}")
+         file(READ "${output}" previous)
+diff --git a/cmake/targets/android.cmake b/cmake/targets/android.cmake
+index cbd4dc5..d1e60ae 100644
+--- a/cmake/targets/android.cmake
++++ b/cmake/targets/android.cmake
+@@ -38,6 +38,8 @@ endforeach()
+ include("${KOBALT_ROOT}/cmake/shared-inputs.cmake")
+ set(KOBALT_COMMIT "" CACHE STRING "Source commit, passed by the container launcher")
+ option(KOBALT_COMMIT_MODIFIED "Source has uncommitted changes" OFF)
++set(KOBALT_FORK_NAME "" CACHE STRING "Fork identifier; empty hides About fork row")
++string(TIMESTAMP KOBALT_BUILD_TIME "%Y-%m-%d %H:%M UTC" UTC)
+ configure_file("${source}/support/build_info.h.in" build_info.h @ONLY)
+ kobalt_add_core_modules(Qt6)
+ set_property(SOURCE "${host_dir}/assets.cpp" APPEND PROPERTY
+diff --git a/cmake/targets/kobo.cmake b/cmake/targets/kobo.cmake
+index 0c88aa4..0c9310f 100644
+--- a/cmake/targets/kobo.cmake
++++ b/cmake/targets/kobo.cmake
+@@ -39,6 +39,8 @@ set(source "${KOBALT_ROOT}/src")
+ include("${KOBALT_ROOT}/cmake/shared-inputs.cmake")
+ set(KOBALT_COMMIT "" CACHE STRING "Source commit, passed by the container launcher")
+ option(KOBALT_COMMIT_MODIFIED "Source has uncommitted changes" OFF)
++set(KOBALT_FORK_NAME "" CACHE STRING "Fork identifier; empty hides About fork row")
++string(TIMESTAMP KOBALT_BUILD_TIME "%Y-%m-%d %H:%M UTC" UTC)
+ configure_file("${source}/support/build_info.h.in" build_info.h @ONLY)
+ 
+ # The source lists, compile options and definitions, which the syntax check
+diff --git a/src/hosts/kobo/update/CMakeLists.txt b/src/hosts/kobo/update/CMakeLists.txt
+index d3153cd..5869ba8 100644
+--- a/src/hosts/kobo/update/CMakeLists.txt
++++ b/src/hosts/kobo/update/CMakeLists.txt
+@@ -33,6 +33,9 @@ function(kobalt_update_library target)
+     set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+ endfunction()
+ kobalt_update_library(kobalt-update)
++# kobalt_ru packages must not discover or install the upstream release stream.
++# Apply to the production library regardless of environment/API URL settings.
++target_compile_definitions(kobalt-update PRIVATE KOBALT_FORK_DISABLE_UPSTREAM_UPDATES)
+ add_executable(kobalt-update-transaction transaction_main.cpp)
+ target_compile_features(kobalt-update-transaction PRIVATE cxx_std_17)
+ option(KOBALT_UPDATE_TEST_SERVER "Use the loopback release fixture for device validation" OFF)
+diff --git a/src/hosts/kobo/update/download.cpp b/src/hosts/kobo/update/download.cpp
+index 0a700d4..221a1e7 100644
+--- a/src/hosts/kobo/update/download.cpp
++++ b/src/hosts/kobo/update/download.cpp
+@@ -260,6 +260,11 @@ bool Download::check(const QString &installed, Package &release, QString &error,
+ 
+ bool Download::fetch(QIODevice &destination, QString &error, const Progress &progress)
+ {
++#ifdef KOBALT_FORK_DISABLE_UPSTREAM_UPDATES
++    networkFailure = false;
++    error = QStringLiteral("Upstream updates are disabled in kobalt_ru");
++    return false;
++#endif
+     error.clear();
+     if (verified.tag.isEmpty()) {
+         error = QStringLiteral("No verified update selected");
+diff --git a/src/hosts/kobo/update/transaction.cpp b/src/hosts/kobo/update/transaction.cpp
+index be51200..6126f07 100644
+--- a/src/hosts/kobo/update/transaction.cpp
++++ b/src/hosts/kobo/update/transaction.cpp
+@@ -485,6 +485,12 @@ Result transact(const QString &root, Operation operation, const QString &confirm
+                 const std::function<bool()> &storageAvailable, const Progress &progress,
+                 UpdateChannel channel)
+ {
++#ifdef KOBALT_FORK_DISABLE_UPSTREAM_UPDATES
++    // Refuse both manual and scheduled updates before taking a lock or touching
++    // the profile. Keep prepare/start/recover/accept for normal package startup.
++    if (operation == Operation::Check || operation == Operation::Update)
++        return { State::Failed, QStringLiteral("Upstream updates are disabled in kobalt_ru") };
++#endif
+     const auto base = QFile::encodeName(QDir(root).absolutePath());
+     Transaction tx(base, progress);
+     if (kind(base) != Kind::Directory || kind(tx.releases) != Kind::Directory)
+diff --git a/tests/areas.cmake b/tests/areas.cmake
+index 10968df..bd426aa 100644
+--- a/tests/areas.cmake
++++ b/tests/areas.cmake
+@@ -23,9 +23,9 @@ set(kobalt_test_areas
+     "fonts:^(desktop\\.(publisherFontDefault|fontPagingClearsCaptions|interfaceFontSizeLimit|kfFontVariants|opticalSize)|ui\\.fontSelectionDoesNotToggle|model\\.font-axes|platform\\.(font-sources|system-fonts)|resource\\.resource-provider)$"
+     "progress:^(platform[.]pocketbook-home-progress|desktop\\.(graphMode|activity.*|mainTextHybridRanges|fastBookEnd|fastFirstNavigateJump|fastProgressSurfaces|hybridCountsPages|hybridColumnPairs|hybridSearchPages|hybridNavigateHandoff|hybridReopensCounted|hybridFooterAfterMarginReflow)|lifecycle\\.(activityCoverReplacement|progress.*|hybridTurnPreparationDuringExit|finish.*|developmentOptions|nativeProgressWaitsForSleep)|model\\.(reading-activity|reading-pace|reading-speed|reading-progress|chapter-progress|logical-word-counter)|engine\\.(document-word-count|large-toc|ncx-time-estimates)|platform\\.(native-progress|nickel-reading-pace-cache))$"
+     "storage:^(model\\.(storage-assets|android-assets|profile-storage|legacy-profiles|record-writer|main-thread|save-wait|reading-history)|session\\.reading-book|lifecycle\\.(closeWaitsFor.*|closeWritesPositionBeforeNativeTime|closeWithoutWaitingForHost|slowCloseSave|sleepCancelsPendingExit|preSleepCloseAcknowledgedAfterWake|retryFailedSaveAfterWake|closeRetriesRequiredNativeSaves|closeRetriesBusyDatabase|closeWithUnusableSettings|sleepWritesPositionBeforeNativeTime|background.*|chargingCableReadingTime|standaloneReadingHistory|revokedNativeDrainRetainsLocalSave|quitAfterFailedLocalSaveRetry|appearanceRetryCooldown|automaticUpdateOnOpen|recoveryNoticeAfterFirstPage|activityBatchesAndLowBattery)|desktop\\.(settingsKeepIndependentMargins|sameProcessReadersDoNotRecoverEachOther|standaloneHistorySourceKeys|desktopProfileReset)|platform\\.nickel-(event|reading)-save)$"
+-    "sleep:^(platform[.]pocketbook-sleep-art|lifecycle\\.(sleep.*|readerStandbySetting|readerUsesSelectedSleepScreen|closedReaderDoesNotSaveSleepScreen|usb.*|persistedSleepScreen.*|homeSleepScreen.*|pageTurnsResumeWhenReaderIsShownAfterSleep|shutdownFinalSave.*|teardownRemovesApplicationFilter)|platform\\.(shutdown|sleep-persistence|kobo-power-screen|usb-removal|native-lifecycle)|desktop\\.(deviceEmulation|sleepRandomStatusSelection|standbyWaitsForQueuedWrites)|model\\.engine-activity)$"
++    "sleep:^(platform[.]pocketbook-sleep-art|lifecycle\\.(sleep.*|readerStandbySetting|readerUsesSelectedSleepScreen|closedReaderSavesOnlyCoverBackdrop|usb.*|persistedSleepScreen.*|homeSleepScreen.*|pageTurnsResumeWhenReaderIsShownAfterSleep|shutdownFinalSave.*|teardownRemovesApplicationFilter)|platform\\.(shutdown|sleep-persistence|kobo-power-screen|usb-removal|native-lifecycle)|desktop\\.(deviceEmulation|sleepRandomStatusSelection|standbyWaitsForQueuedWrites)|model\\.engine-activity)$"
+     "diagnostics:^(model\\.(diagnostics|crash-reports)|desktop\\.(engineMonitor|engineMonitorSlowdown|engineMonitorReading|fastConsecutiveChapterJumps|diagnostics|storageDiagnostics|settingChangesLogged)|lifecycle\\.developmentStateReports|platform\\.standby-(input|diagnostics))$"
+-    "kobo:^(platform\\.(startup-recovery|native-startup-wait|screensaver-loader|native-dialog-overlay|nickel-.*)|lifecycle\\.nativeOpeningStatus|model\\.qt-compat|ui\\.updateWindow.*)$"
++    "kobo:^(platform\\.(startup-recovery|native-startup-wait|screensaver-loader|native-dialog-overlay|nickel-.*)|lifecycle\\.nativeOpeningStatus|model\\.qt-compat|ui\\.updateWindow.*|platform\\.fork-update-guard)$"
+     "settings:^(platform[.]pocketbook-associations|desktop\\.(settings.*|backgroundStyleSamplesYieldToReader|lightDarkModeShortcut|themeChanges|themeApplyProgress|defaultIconTheme|androidColorSchemes|zenToolbarIconStyle|prototypeThemeKeys)|lifecycle\\.(settingsTeardownReleasesConfirmation|settingsStandaloneModeAsksBeforeRestart|settingsChoiceSheetReusesRows|settingsFontSheetReusesRows|interfaceFontSections|settingsChoiceFitsAfterResize|appearance.*|textPresetsWithoutOpeningWait|preparedSettings|settingsPageBindings|settingsBindingBuildsAnotherPage|uneditedPanelTransitions|overflowClosesCurrentPanel|turnSkipsHiddenControls)|model\\.(appearance-settings|text-presets|style-sample-cache|preview-store)|component\\.(ui|acknowledgments)|ui\\.(regularIconWeight|connectedModalFooter|modalFitsCompletedContentsOnShow|modalListDividers|modalClosesOnBackdropOnly|choiceSheetListFillsCard|paletteSwitchKeepsSheetColors|connectionsBusyState))$"
+     "layout:^(engine\\..*|corpus\\..*|desktop\\.(columns|globalLayout|advancedText|verticalJustification|stylesheet)|model\\.layout-(cache|compatibility))$"
+     "reading:^(desktop\\.(startup|reading|directOpeningWaitsForPaint|openingProgressStages|standaloneReopensParsedBook|standaloneInterruptedProgress|standaloneOpeningPassageFollowsRequest|standaloneReadingClock|errors|formattingWarning|memoryLimitWarning|features)|lifecycle\\.(preloadedBookOpensWithFreshHost|readerAsPageOfAnotherWindow)|ui\\.openingLogoLayout|session\\.reader-session|model\\.(local-resources|zip-resource|resource-cache|plain-archive))$"
+diff --git a/tests/build/strings-test.cmake b/tests/build/strings-test.cmake
+index 8cc1cbd..9e71775 100644
+--- a/tests/build/strings-test.cmake
++++ b/tests/build/strings-test.cmake
+@@ -21,7 +21,7 @@ file(WRITE "${scratch}/used.cpp" [=[strings::get(
+     "a.key"); strings::key("z.key");]=])
+ kobalt_generate_strings("${scratch}/valid.strings" "${scratch}/generated.inc" "${scratch}/used.cpp")
+ file(READ "${scratch}/generated.inc" actual)
+-set(expected [=[// Generated from assets/en.strings. Do not edit.
++set(expected [=[// Generated from assets/valid.strings. Do not edit.
+     {"a.key", "Élan; 1.5× @key@ ${key}"},
+     {"z.key", "Quotes: \"yes\"; path: C:\\books\nnext\tcolumn\rreturn"},
+ ]=])
+diff --git a/tests/integration/lifecycle/sleep.cpp b/tests/integration/lifecycle/sleep.cpp
+index d7498ad..580d0c8 100644
+--- a/tests/integration/lifecycle/sleep.cpp
++++ b/tests/integration/lifecycle/sleep.cpp
+@@ -3,7 +3,7 @@
+ 
+ using namespace lifecycle;
+ 
+-void ReaderLifecycleTests::closedReaderDoesNotSaveSleepScreen_data()
++void ReaderLifecycleTests::closedReaderSavesOnlyCoverBackdrop_data()
+ {
+     QTest::addColumn<QString>("mode");
+     QTest::addColumn<bool>("dark");
+@@ -12,7 +12,7 @@ void ReaderLifecycleTests::closedReaderDoesNotSaveSleepScreen_data()
+             QTest::newRow(qPrintable(mode + (dark ? "-dark" : "-light"))) << mode << dark;
+ }
+ 
+-void ReaderLifecycleTests::closedReaderDoesNotSaveSleepScreen()
++void ReaderLifecycleTests::closedReaderSavesOnlyCoverBackdrop()
+ {
+     QFETCH(QString, mode);
+     QFETCH(bool, dark);
+diff --git a/tests/integration/lifecycle/suite.h b/tests/integration/lifecycle/suite.h
+index 2186f6c..5ecba2a 100644
+--- a/tests/integration/lifecycle/suite.h
++++ b/tests/integration/lifecycle/suite.h
+@@ -98,8 +98,8 @@ private slots:
+ #endif
+     void closeRestoresOrientationBeforeBackgroundPaint();
+     void rotationOwnership();
+-    void closedReaderDoesNotSaveSleepScreen_data();
+-    void closedReaderDoesNotSaveSleepScreen();
++    void closedReaderSavesOnlyCoverBackdrop_data();
++    void closedReaderSavesOnlyCoverBackdrop();
+     void usbDoesNotSaveSleepScreen();
+     void sleepScreenFollowsDecimalPercentages_data();
+     void sleepScreenFollowsDecimalPercentages();
+diff --git a/tests/integration/lifecycle/tests.cmake b/tests/integration/lifecycle/tests.cmake
+index 1ba3690..45b21d6 100644
+--- a/tests/integration/lifecycle/tests.cmake
++++ b/tests/integration/lifecycle/tests.cmake
+@@ -68,7 +68,7 @@ function(kobalt_add_regression name executable arguments timeout labels)
+         endif()
+     endforeach()
+ endfunction()
+-foreach(check teardownRemovesApplicationFilter settingsTeardownReleasesConfirmation settingsStandaloneModeAsksBeforeRestart settingsChoiceSheetReusesRows settingsFontSheetReusesRows interfaceFontSections settingsChoiceFitsAfterResize appearancePreviewInterruptsEstimate appearanceTeardownStopsPanelCallbacks shutdownFinalSaveTimesOut
++foreach(check teardownRemovesApplicationFilter settingsTeardownReleasesConfirmation settingsStandaloneModeAsksBeforeRestart settingsChoiceSheetReusesRows settingsFontSheetReusesRows interfaceFontSections settingsChoiceFitsAfterResize appearancePreviewInterruptsEstimate appearanceTeardownStopsPanelCallbacks fb2ComicsPreviewRoundTrip publisherCapabilitiesAcrossFormats russianSearchScopeCopy fb2NotePopupRoundTrip shutdownFinalSaveTimesOut
+         backgroundWriteFailureRetriesWithoutCountingPause backgroundCheckpointStopsBeforeOtherCallbacks chargingCableReadingTime standaloneReadingHistory menuOverIllustration navigationDismissalWaitsForPanel uneditedPanelTransitions lightReplacesDefaultMenu appearanceApplyOnNavigation appearanceRelayoutPreservesPassage
+         overflowClosesCurrentPanel appearanceSettingsRetainsDraft appearanceWriteFailureRetainsDraft
+         appearanceSleepRetainsDraft appearanceFailedPreviewDismisses appearanceApplyFailureCanExit
+@@ -79,13 +79,13 @@ foreach(check teardownRemovesApplicationFilter settingsTeardownReleasesConfirmat
+         searchHighlightClearsOnReflow
+         settingsOrientationHandoff exactRotationLock rotationRoundTripKeepsReadingResponsive sleepRequestFreezesOrientationBeforeHandoff closePublishesHeldOrientationBeforeBackgroundPaint
+         closeRestoresOrientationBeforeBackgroundPaint rotationOwnership readerUsesSelectedSleepScreen
+-        closedReaderDoesNotSaveSleepScreen usbDoesNotSaveSleepScreen sleepScreenFollowsDecimalPercentages usbSavesBeforeReleaseWithinDeadline persistedSleepScreenRejectsStaleAndDamagedFrames
++        closedReaderSavesOnlyCoverBackdrop usbDoesNotSaveSleepScreen sleepScreenFollowsDecimalPercentages usbSavesBeforeReleaseWithinDeadline persistedSleepScreenRejectsStaleAndDamagedFrames
+         homeSleepScreenUsesSelectedBook nativeOpeningStatus
+         sleepPocketBookKeepsFirmwareArtwork sleepScreenUpdatesWhilePluggedIn sleepWidgetsKeepTimeAcrossSessionTimeout sleepWidgetsUseLocalDay sleepWidgetsUseSavedDay sleepPowerOffWithoutCoverKeepsDesign sleepRandomStatusUntilWake sleepCustomPowerOffUsesItsOwnLook sleepCustomPowerOffRedrawsItsWallpaper sleepCustomEditorShowsTheCover activityCoverReplacement sleepKobaltFolderStaysOutOfNickelLibrary sleepPrivateBookOverridesEveryDesign sleepPrivateBookRetainsNeutralFrameWhenHandoffFails sleepPrivatePreviewsHideBookPixels sleepPrivateBookCloseSavesAnonymousDesign sleepScreenDimsOnlyItsOwnedPage sleepTilesRepaintOnlyTheirArea sleepDesignsRepaintOnlyTheirStatus sleepPillOmitsUnknownProgress sleepMetadataStaysInsideItsLayout sleepTitlesRenderVietnamese sleepLetterPreservesLiteralPlaceholders sleepBackdropsUsePortrait sleepHandoffKeepsPortraitDirection sleepRefreshUsesDisplayedContent sleepClassifiesReaderOverlay
+         sleepSnapshotMatchesTheDisplayedPage
+         sleepSnapshotReplacesEachClockWithoutChangingTheReadingPage sleepTimeLeftUsesHoursAboveTwoHours sleepTimeLeftApproximate timeRemainingFormatShared
+         sleepScreenDefaultsMigrateOnce sleepPngOverlaysUseEitherFolder sleepNativePreviewFollowsSettings sleepSettingsShowWhereToAddPngs sleepGalleryCancelsInterruptedPresses sleepGreetingEditor sleepOverlayUsesTheDimmedPage sleepCoverFitsWithoutCroppingOrDimming
+-        sleepCoverDecodingIsBoundedAndHonorsSourceCancellation wifiStatus readingTimeStatsVisibility readingTimeStatus cursorArrowsReachReaderEditors remoteKeyActivityRequiresActiveReading
++        sleepCoverDecodingIsBoundedAndHonorsSourceCancellation wifiStatus readingMenuStatusToggle readingTimeStatsVisibility readingTimeStatus cursorArrowsReachReaderEditors remoteKeyActivityRequiresActiveReading
+         textPresetsWithoutOpeningWait preparedSettings settingsPageBindings settingsBindingBuildsAnotherPage closeWithoutWaitingForHost finishChoiceSurvivesSleepAndRequiresActiveReader finishPromptPersistence progressPercentagesAgree kosyncAccountGating kosyncSignInValidation kosyncOpening kosyncAutoApplyForward kosyncNetwork kosyncBackgroundWifi kosyncWifiRelease kosyncMoments minuteClock clockRestsWithoutConsumers clockAsksPaceForTimeLeft liveBatteryIndicators headerFooterSlotOptions turnSkipsHiddenControls idleTimers readerStandbySetting wifiPowerSaver wifiPowerSaverAtSleep kosyncManualToolbar kosyncManualConnection kosyncDialogResume kosyncInvalidPosition kosyncFailure kosyncMissingProgress kosyncMetadata kosyncPasswordSleep kosyncSleepSavesSyncTime kosyncPause kosyncFinal nativeProgressWaitsForSleep appearanceRetryCooldown closeWithUnusableSettings automaticUpdateOnOpen recoveryNoticeAfterFirstPage benchmarkNoticeAfterRun benchmarkChapterNavigation activityBatchesAndLowBattery shutdownFinalSave developmentOptions developmentStateReports annotationExportHandoff annotationExportOwnerDestruction
+         progressChoiceKeepAndGo progressChoiceWaitsForSettings progressChoiceWaitsForBookmarks
+         finishedSyncWithoutPositionKeepsLocalReading
+diff --git a/tests/regressions.cmake b/tests/regressions.cmake
+index 941059c..a0ce5a2 100644
+--- a/tests/regressions.cmake
++++ b/tests/regressions.cmake
+@@ -122,6 +122,21 @@ function(kobalt_regressions group)
+             target_link_libraries(kobalt-${name}-tests PRIVATE kobalt_model)
+         elseif(check STREQUAL "qt_compat")
+             target_link_libraries(kobalt-${name}-tests PRIVATE kobalt_support)
++        elseif(check STREQUAL "fb2_binary_index")
++            # No renderer/UI dependencies: exercise the importer before building them.
++            target_sources(kobalt-${name}-tests PRIVATE "${source}/publication/fb2_binary_index.cpp"
++                "${source}/publication/fb2_binary_document.cpp")
++            target_include_directories(kobalt-${name}-tests PRIVATE "${source}")
++            target_link_libraries(kobalt-${name}-tests PRIVATE Qt6::Core)
++        elseif(check STREQUAL "fork_update_guard")
++            target_sources(kobalt-${name}-tests PRIVATE "${KOBALT_ROOT}/src/hosts/kobo/update/download.cpp"
++                "${KOBALT_ROOT}/src/hosts/kobo/update/transaction.cpp"
++                "${KOBALT_ROOT}/src/hosts/kobo/update/manifest.cpp"
++                "${KOBALT_ROOT}/src/hosts/kobo/update/stage.cpp"
++                "${KOBALT_ROOT}/src/publication/zip_resource.cpp")
++            target_include_directories(kobalt-${name}-tests PRIVATE "${KOBALT_ROOT}" "${source}")
++            target_compile_definitions(kobalt-${name}-tests PRIVATE KOBALT_FORK_DISABLE_UPSTREAM_UPDATES)
++            target_link_libraries(kobalt-${name}-tests PRIVATE Qt6::Core Qt6::Network z)
+         elseif(group STREQUAL "component" OR check STREQUAL "reader_orientation")
+             target_link_libraries(kobalt-${name}-tests PRIVATE kobalt-desktop kobalt-core)
+         else()
+@@ -268,7 +283,8 @@ kobalt_regressions(platform
+     hosts/kobo/nickel_session_volume hosts/kobo/nickel_book_menu hosts/kobo/nickel_font_scale
+     hosts/kobo/native_progress hosts/kobo/native_sync_network hosts/kobo/native_dialog_overlay
+     hosts/kobo/native_lifecycle hosts/kobo/standby_input hosts/kobo/standby_diagnostics
+-    hosts/kobo/usb_removal hosts/kobo/page_transition_native hosts/kobo/page_animation)
++    hosts/kobo/usb_removal hosts/kobo/page_transition_native hosts/kobo/page_animation
++    hosts/kobo/fork_update_guard)
+ kobalt_regressions(engine
+     engine/epub_compatibility engine/large_toc engine/ncx_time_estimates engine/vertical_spacing
+     engine/source_index engine/location_round_trip engine/engine_contract engine/text_sample
+@@ -294,7 +310,8 @@ target_link_libraries(kobalt-kosync-ui-tests PRIVATE Qt6::Test)
+ kobalt_regressions(session
+     reading/reading_book reading/bookmark_session reading/highlight_session reading/reader_session)
+ kobalt_regressions(resource
+-    publication/image_policy publication/resource_provider)
++    publication/image_policy publication/resource_provider
++    publication/fb2_binary_index)
+ kobalt_regressions(corpus
+     engine/multilingual)
+ foreach(check location-round-trip page-estimate chapter-parity fast-surfaces reader-session)
+diff --git a/tests/unit/hosts/kobo/fork_update_guard.cpp b/tests/unit/hosts/kobo/fork_update_guard.cpp
+new file mode 100644
+index 0000000..fadacdf
+--- /dev/null
++++ b/tests/unit/hosts/kobo/fork_update_guard.cpp
+@@ -0,0 +1,48 @@
++#include "hosts/kobo/update/download.h"
++#include "hosts/kobo/update/transaction.h"
++#include <QBuffer>
++#include <QCoreApplication>
++#include <QDir>
++#include <QTemporaryDir>
++
++int main(int argc, char **argv)
++{
++    QCoreApplication app(argc, argv);
++    using namespace kobalt;
++    if (update::hasUpdateApi())
++        return 1;
++    QTemporaryDir profile;
++    if (!profile.isValid())
++        return 2;
++    const QString disabled = QStringLiteral("Upstream updates are disabled in kobalt_ru");
++    for (const auto channel : {UpdateChannel::Stable, UpdateChannel::Beta, UpdateChannel::Nightly}) {
++        for (const auto operation : {update::Operation::Check, update::Operation::Update}) {
++            const auto result = update::transact(profile.path(), operation, {}, {}, {}, channel);
++            if (result.state != update::State::Failed || result.detail != disabled)
++                return 3;
++        }
++        update::Download client(5);
++        update::Package release;
++        QString error;
++        if (client.check(QStringLiteral("v1.0-beta.10"), release, error, channel)
++            || error != disabled || client.transferFailed())
++            return 4;
++    }
++    update::Download downloader(6);
++    QBuffer sink;
++    sink.open(QIODevice::ReadWrite);
++    QString fetchError;
++    if (downloader.fetch(sink, fetchError) || fetchError != disabled || !sink.data().isEmpty())
++        return 7;
++    if (!QDir(profile.path()).entryList(QDir::NoDotAndDotDot | QDir::AllEntries).isEmpty())
++        return 5;
++    // Local startup/recovery must not be routed through the update prohibition.
++    for (const auto operation : {update::Operation::Prepare, update::Operation::Start,
++                                  update::Operation::Recover, update::Operation::Accept,
++                                  update::Operation::FinishMigration}) {
++        const auto result = update::transact(profile.path(), operation);
++        if (result.detail == disabled)
++            return 6;
++    }
++    return 0;
++}
