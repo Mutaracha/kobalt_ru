@@ -29,7 +29,7 @@ index c8cc613..fba881e 100644
  "error.saved_data_unavailable" = "Saved data could not be loaded. The original files have been preserved.";
  "marks.sort_button" = "Sort";
  "marks.sort_newest" = "Newest first";
-@@ -2389,3 +2389,61 @@
+@@ -2389,3 +2389,88 @@
  "sleep.follow_orientation" = "Follow reading orientation";
  "sleep.rotation_enabled" = "Your sleep screen will now also use landscape.";
  "sleep.rotation_disabled" = "Your sleep screen will only use portrait.";
@@ -91,6 +91,33 @@ index c8cc613..fba881e 100644
 +"activity.book_unit_one" = "book";
 +
 +"activity.hour_unit_one" = "hour";
++
++"dictionaries.installing" = "Installing";
++"dictionary_panel.source" = "Source";
++"dictionary_panel.dictionary_sources" = "Dictionary sources: %1";
++"kosync.learn_more" = "Learn more";
++"kosync.learn_more_title" = "Built-in sync and KOSync";
++"kosync.learn_more_description" = "If a book uses built-in sync, the device itself saves its position. This also applies to DRM-free books.\n\nKOSync is a separate service for KOReader and Kobalt. To use it for this book, manually add a separate DRM-free copy to the device and open it.\n\nThe same book file is needed on all devices. Only the reading position is synced \u2014 the books themselves, bookmarks and annotations are not transferred.";
++"kosync.sideload_copy" = "For KOSync, download a DRM-free copy and add it to the device separately.";
++"reader.bionic_description" = "Bolds the beginnings of words. Weight and variable weight are unavailable while the mode is on.";
++"settings.section_engine" = "Engine";
++"settings.rendering_summary" = "Hybrid mode opens the book quickly and prepares the full layout in the background. After that, it works the same as Precise mode.";
++"settings.header_footer_weight" = "Header/footer font weight";
++"settings.paragraph_choices_description" = "\"From book\" keeps the book's matching layout. Hatching marks extra spacing between paragraphs.";
++"settings.zen_mode_description" = "A mode for focused reading. Simplifies the reader menu.";
++"settings.theme_preset" = "Theme preset";
++"settings.theme_selection" = "Theme preset";
++"settings.theme_classic" = "Classic";
++"settings.theme_notebook" = "Notebook";
++"settings.theme_playful" = "Playful";
++"settings.theme_custom" = "Custom";
++"settings.word_spacing_narrow" = "Narrow";
++"settings.word_spacing_narrow_description" = "Use %1 of the normal space width.";
++"settings.word_spacing_normal" = "Normal";
++"settings.word_spacing_normal_description" = "Keep the font's normal space width (%1).";
++"settings.word_spacing_wide" = "Wide";
++"settings.word_spacing_wide_description" = "Use %1 of the normal space width.";
++"sleep.design_stock_brand" = "Sleep screen %1";
 diff --git a/assets/export/annotations.css b/assets/export/annotations.css
 index a097f82..7b4d709 100644
 --- a/assets/export/annotations.css

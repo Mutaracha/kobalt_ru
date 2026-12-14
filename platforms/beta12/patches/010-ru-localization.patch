@@ -17182,7 +17182,7 @@ new file mode 100644
 index 0000000..7fe6768
 --- /dev/null
 +++ b/assets/ru.strings
-@@ -0,0 +1,2175 @@
+@@ -0,0 +1,2177 @@
 +/* Russian overlay based on 8bd576f; terminology review recorded in translation-review.md. */
 +
 +
@@ -19007,6 +19007,7 @@ index 0000000..7fe6768
 +"words.empty" = "Пока нет слов";
 +"words.empty_hint" = "Здесь сохраняются слова, которые вы ищете в словаре.";
 +"words.filter" = "Фильтр";
++"words.show_list" = "Показать подробный список";
 +"words.first_looked_up" = "впервые: %1";
 +"words.go_to_page" = "К странице %1";
 +"words.go_to_screen" = "Перейти к экрану %1";
@@ -19319,6 +19320,7 @@ index 0000000..7fe6768
 +"connections.turning_off" = "Выключение…";
 +"connections.turning_on" = "Включение…";
 +"connections.wifi" = "Wi-Fi";
++"connections.wifi_connected" = "Подключено";
 +"connections.wifi_not_connected" = "Вкл., нет подключения";
 +"kindle.restarting_home" = "Перезапуск Kindle Home. Это может занять несколько минут.";
 +"kindle.returning_to_home" = "ВОЗВРАТ В KINDLE";
@@ -19357,8 +19359,8 @@ index 0000000..7fe6768
 +"swipe_limits.lowest_warmth" = "Минимальная теплота";
 +"swipe_limits.set" = "Задать";
 +"swipe_limits.title" = "Пределы свайпов по краю";
-+"words.show_list" = "Подробный список";
-\ No newline at end of file
++"words.show_list" = "Показать подробный список";
+
 diff --git a/src/app/reader/settings/debug_language_dialog.cpp b/src/app/reader/settings/debug_language_dialog.cpp
 new file mode 100644
 index 0000000..c3242e4
