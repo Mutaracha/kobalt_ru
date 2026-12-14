@@ -35,6 +35,14 @@
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 (git apply --check exit=0 on full stack). 30 files (0 created + 30 modified), 96498 bytes. CI compilation pending (requires full stack).",
       "path": "platforms/beta12/patches/050-fb2-gate-telemetry.patch",
       "sha256": "01d921266ead9e403dfe6f150a80a978d5c7b14129ce26869db23c616b5d9a73"
+    },
+    {
+      "id": "070-fb2-optimizations",
+      "scope": "FB2 optimizations: search-in-progress UI string + scopeStatus logic, B2 full_ preservation across rebind, B5 domVersion derivation fix, styled condition typo fix, full-document-reset diagnostic, B3 fingerprint-gate-detail diagnostic, 066b hash skip (cold fingerprint-cache miss skips inspection hash; binary build produces fingerprint via producedFingerprint/persistIndexCache), opening_job producedFingerprint adoption + writeFingerprintCache, interception-ready diagnostic. DROPPED: pre-full searchText rewrite (reader_text.cpp) — upstream f67494cf already handles search via cursor.useWholeBook + fullDocumentReady check. Kept: cold-hash progress, defect fixes (B2/B3/B5), hash skip (066b). Adapted for CRC-32: cached.size()==8, Crc32 hash in 066b skip else branch, fingerprintDigest for empty-expected build.",
+      "status": "prepared",
+      "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 + 050 (git apply --check exit=0 on full stack). 18 files (0 created + 18 modified), 49720 bytes. CI compilation pending (requires full stack).",
+      "path": "platforms/beta12/patches/070-fb2-optimizations.patch",
+      "sha256": "a51f5888d7154fb247fe8404a0f1a223e3a0a003991413a172042cbdb60d03eb"
     }
   ]
 }
