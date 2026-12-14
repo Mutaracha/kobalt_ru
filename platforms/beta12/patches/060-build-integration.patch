@@ -412,3 +412,59 @@ index 0000000..fadacdf
 +    }
 +    return 0;
 +}
+diff --git a/tests/areas.cmake b/tests/areas.cmake
+index bd426aa..b3a59ee 100644
+--- a/tests/areas.cmake
++++ b/tests/areas.cmake
+@@ -6,6 +6,10 @@
+ # `light`, `fast` and `integration` must not appear in one because the lane
+ # presets filter on them.
+ set(kobalt_test_areas
++    "reading:^model[.](fb2-cache-session|fb2-binary-index)$"
++    "reading:^engine[.](fb2-engine|comics-layout|comics)$"
++    "settings:^component[.](ru-control-ui|comics-ui|debug-language-ui|fork-presentation)$"
++    "settings:^model[.]strings-locale$"
+     "gallery:^(build\\.screenshotBooks|desktop\\.(gallery.*|phoneFrame|primaryViews))$"
+     "evaluation:^(build\\.(loadLock|eval-device-outcomes)|desktop\\.(scenarioCacheRemoval|scenarioResultFile|timingEvents|fastLocateText|deviceChecks)|platform\\.scenario-sleep|lifecycle\\.(benchmarkNoticeAfterRun|benchmarkChapterNavigation))$"
+     "kosync:^(platform[.](kindle|pocketbook)-network|lifecycle\\.(kosync.*|wifi.*)|desktop\\.(fastKosyncChoice|kosyncChoice|syncChoiceView)|model\\.(kosync|sync-coordinator)|component\\.kosync-ui|platform\\.native-sync-network)$"
+diff --git a/tests/regressions.cmake b/tests/regressions.cmake
+index a0ce5a2..eabe810 100644
+--- a/tests/regressions.cmake
++++ b/tests/regressions.cmake
+@@ -266,7 +266,8 @@ kobalt_regressions(model
+     reading/reading_activity)
+ kobalt_regressions(model
+     assets/font_axes
+-    hosts/kobo/touch_rotation)
++    hosts/kobo/touch_rotation
++    support/strings_locale)
+ if(KOBALT_DESKTOP_SENSORS)
+     kobalt_regressions(platform
+     hosts/pocketbook/pocketbook_orientation)
+@@ -286,6 +287,7 @@ kobalt_regressions(platform
+     hosts/kobo/usb_removal hosts/kobo/page_transition_native hosts/kobo/page_animation
+     hosts/kobo/fork_update_guard)
+ kobalt_regressions(engine
++    engine/fb2_engine engine/comics_layout engine/comics engine/format_semantics
+     engine/epub_compatibility engine/large_toc engine/ncx_time_estimates engine/vertical_spacing
+     engine/source_index engine/location_round_trip engine/engine_contract engine/text_sample
+     publication/page_estimate
+@@ -298,7 +300,8 @@ kobalt_regressions(engine
+     engine/local_reader engine/document_word_count engine/document_cache engine/large_book_storage
+     engine/image_decode_cache engine/spine_item_rows engine/alternate_layout)
+ kobalt_regressions(component
+-    ui/ui ui/acknowledgments ui/kosync_ui)
++    ui/ui ui/acknowledgments ui/kosync_ui
++    ui/comics_ui ui/ru_control_ui support/debug_language_ui ui/fork_presentation)
+ target_sources(kobalt-page-animation-tests PRIVATE "${KOBALT_ROOT}/src/hosts/kobo/display/page_animation.cpp")
+ target_include_directories(kobalt-page-animation-tests PRIVATE "${KOBALT_ROOT}" "${source}")
+ foreach(target kobalt-reader-ui-tests kobalt-reader-lifecycle-tests kobalt-ui-tests
+@@ -311,7 +314,7 @@ kobalt_regressions(session
+     reading/reading_book reading/bookmark_session reading/highlight_session reading/reader_session)
+ kobalt_regressions(resource
+     publication/image_policy publication/resource_provider
+-    publication/fb2_binary_index)
++    publication/fb2_binary_index publication/fb2_cache_session)
+ kobalt_regressions(corpus
+     engine/multilingual)
+ foreach(check location-round-trip page-estimate chapter-parity fast-surfaces reader-session)

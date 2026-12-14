@@ -3355,11 +3355,11 @@ index 7cbc419..dcc1c67 100644
          // Reading page dims what Nickel shows and keeps its bookmark over it.
          choose(sleep::Design::Page);
          QVERIFY(owner.prepareHomeScreen(true));
-diff --git a/tests/model/fork_presentation.cpp b/tests/model/fork_presentation.cpp
+diff --git a/tests/unit/ui/fork_presentation.cpp b/tests/unit/ui/fork_presentation.cpp
 new file mode 100644
 index 0000000..8cc1453
 --- /dev/null
-+++ b/tests/model/fork_presentation.cpp
++++ b/tests/unit/ui/fork_presentation.cpp
 @@ -0,0 +1,448 @@
 +#include "check.h"
 +#include "app/reader/panels/stats_cell.h"
@@ -4187,3 +4187,144 @@ index 6ea7000..dd9f533 100644
      if (!kobalt::diagnosticsActive())
          qFatal("Initialized diagnostics reported inactive");
      QJsonObject startedOperation, endedOperation;
+diff --git a/src/app/about/about_page.cpp b/src/app/about/about_page.cpp
+index 7758107..a0792a4 100644
+--- a/src/app/about/about_page.cpp
++++ b/src/app/about/about_page.cpp
+@@ -132,7 +132,7 @@ AboutPage::AboutPage(QWidget *parent, std::function<void()> manageUpdates) : QWi
+     auto *wordmark = new ui::InterfaceLabel(strings::get("app.wordmark"), this);
+     wordmark->setObjectName("aboutWordmark");
+     wordmark->setAlignment(Qt::AlignCenter);
+-    ui::setTreeLook(wordmark, ui::looks::brand(metrics::about::wordmarkText));
++    ui::setTreeLook(wordmark, ui::looks::wordmark(metrics::about::wordmarkText));
+     aboutRows->addWidget(wordmark);
+     // A short rule above and below sets the build apart from the name and the actions.
+     const auto buildRule = [&](const char *name) {
+diff --git a/src/app/reader/controllers/text_presets_controller.cpp b/src/app/reader/controllers/text_presets_controller.cpp
+index 1dddcc9..5e790ae 100644
+--- a/src/app/reader/controllers/text_presets_controller.cpp
++++ b/src/app/reader/controllers/text_presets_controller.cpp
+@@ -2,6 +2,8 @@
+ #include "platform/api/keyboard_state.h"
+ #include "app/reader/controllers/appearance_controller.h"
+ #include "reading/appearance_settings.h"
++#include "reading/fork_text_preset_names.h"
++#include "reading/locale_font_roles.h"
+ #include "reading/reading_book.h"
+ #include "storage/preview_store.h"
+ #include "support/strings.h"
+@@ -273,10 +275,10 @@ TextPresetView TextPresetsController::presetView(const Preset &preset)
+ {
+     TextPresetView view;
+     view.id = preset.id;
+-    view.name = preset.name;
++    view.name = textpresets::displayName(preset);
+     view.detail = presetDetail(preset);
+     const auto face =
+-            preset.fontFace.isEmpty() ? QString::fromLatin1(defaultFontFace) : preset.fontFace;
++            preset.fontFace.isEmpty() ? QString::fromLatin1(localeDefaultFontFace()) : preset.fontFace;
+     for (const auto &font : currentSettings()->fontCatalog())
+         if (font.family.compare(face, Qt::CaseInsensitive) == 0) {
+             view.font = ui::fontPreviewSource(font.family, font.files);
+@@ -613,7 +615,7 @@ TextSampleRequest TextPresetsController::sampleRequest(const Preset &preset)
+ {
+     TextSampleRequest request;
+     request.face =
+-            preset.fontFace.isEmpty() ? QString::fromLatin1(defaultFontFace) : preset.fontFace;
++            preset.fontFace.isEmpty() ? QString::fromLatin1(localeDefaultFontFace()) : preset.fontFace;
+     request.ppi = sampleCanvasPpi;
+     request.pixels = qRound(preset.halfPoints * sampleCanvasPpi / 144.0);
+     request.lineSpacing = preset.lineSpacing;
+diff --git a/src/settings/text_presets.cpp b/src/settings/text_presets.cpp
+index c2e2aba..e41e0f4 100644
+--- a/src/settings/text_presets.cpp
++++ b/src/settings/text_presets.cpp
+@@ -1,5 +1,6 @@
+ #include "text_presets.h"
+ #include "model/appearance.h"
++#include "reading/locale_font_roles.h"
+ #include "preferences.h"
+ #include "support/reading_density.h"
+ #include "support/strings.h"
+@@ -63,7 +64,7 @@ bool fromJson(const QJsonValue &value, Preset &preset)
+     preset = {};
+     preset.id = id;
+     preset.name = name;
+-    preset.fontFace = face;
++    preset.fontFace = localeReadingFamily(face);
+     preset.halfPoints = object.value("half_points").toInt();
+     const auto spacing = object.value("line_spacing");
+     preset.lineSpacing =
+@@ -114,9 +115,9 @@ QVector<Preset> examples()
+     return {
+         // Kobalt matches the book defaults. Modern uses the same text in Jost.
+         // Bookish and Classic use slightly larger, heavier text.
+-        example("kobalt", "text_presets.example_kobalt", defaultFontFace, 22, defaultLineSpacing,
++        example("kobalt", "text_presets.example_kobalt", localeDefaultFontFace(), 22, defaultLineSpacing,
+                 "left", "off"),
+-        example("bookish", "text_presets.example_bookish", "NV Ancizar Serif", 23, 140, "left",
++        example("bookish", "text_presets.example_bookish", localeBookishFontFace(), 23, 140, "left",
+                 "off", 2),
+         example("modern", "text_presets.example_modern", "NV Jost", 22, defaultLineSpacing, "left",
+                 "off"),
+@@ -191,7 +192,7 @@ void clean(QJsonObject &preferences)
+ Preset capture(const QJsonObject &state)
+ {
+     Preset preset;
+-    preset.fontFace = state.value("font_face").toString(QString::fromLatin1(defaultFontFace));
++    preset.fontFace = localeReadingFamily(state.value("font_face").toString(QString::fromLatin1(localeDefaultFontFace())));
+     preset.halfPoints =
+             qBound(minimumHalfPoints,
+                    pixelHalfPoints(state.value("font_pixels").toInt(defaultFontPixels())),
+diff --git a/src/ui/controls/rows.cpp b/src/ui/controls/rows.cpp
+index bf21dfd..828bde9 100644
+--- a/src/ui/controls/rows.cpp
++++ b/src/ui/controls/rows.cpp
+@@ -256,7 +256,7 @@ void ListRow::setLabelFont(PrivateTextLabel *label, int index, const QFont &font
+     const auto look = Look().typeface(Face::Named, font.family())
+                               .size(font.pixelSize())
+                               .strong(false)
+-                              .slanted(false)
++                              .slanted(font.italic())
+                               .transparent()
+                               .unedged();
+     if (labelLooks[index] == look)
+diff --git a/src/ui/style/look.cpp b/src/ui/style/look.cpp
+index 3c0f72b..0449915 100644
+--- a/src/ui/style/look.cpp
++++ b/src/ui/style/look.cpp
+@@ -51,7 +51,8 @@ bool unset(const QMargins &margins)
+ ChildLooks rootLooks()
+ {
+     ChildLooks looks;
+-    looks.all.typeface(Face::Interface).strong(false).filled(Tone::Paper).inked(Tone::Ink);
++    looks.all.typeface(Face::Interface).strong(false).slanted(interfaceFont().italic())
++            .filled(Tone::Paper).inked(Tone::Ink);
+     looks.labels.size(metrics::text::body);
+     looks.buttons.size(metrics::text::body)
+             .unedged()
+diff --git a/src/ui/style/look.h b/src/ui/style/look.h
+index f323b52..c18becd 100644
+--- a/src/ui/style/look.h
++++ b/src/ui/style/look.h
+@@ -340,7 +340,19 @@ inline Look font(int pixels, bool bold = false)
+ 
+ inline Look brand(int pixels, bool italic = false)
+ {
+-    return Look().typeface(Face::Brand).size(pixels).strong(false).slanted(italic);
++    // brandFont() applies the locale optical reduction (e.g. .85 for Russian
++    // decorative serif), so the effective pixel size must come from it, not
++    // the raw design value, or headings render larger than intended.
++    return Look().typeface(Face::Brand).size(brandFont(pixels, false).pixelSize())
++            .strong(false).slanted(italic);
++}
++
++// The wordmark is the literal Latin brand name, always in Instrument Serif
++// regardless of locale, so every UI language shows the same decorative face.
++inline Look wordmark(int pixels)
++{
++    return Look().typeface(Face::Named, wordmarkFont(pixels).family())
++            .size(pixels).strong(false).slanted(false);
+ }
+ 
+ // Caption labels also need captionFont() for their spacing and capitals.
