@@ -19818,8 +19818,8 @@ index 0000000..eec8623
 +++ b/src/support/debug_language.cpp
 @@ -0,0 +1,94 @@
 +#include "debug_language.h"
-+#include "support/main_thread.h"
-+#include "support/qt_compat.h"
++#include "main_thread.h"
++#include "qt_compat.h"
 +#include <QCoreApplication>
 +#include <QDir>
 +#include <QFile>
@@ -21077,9 +21077,9 @@ index 0000000..64f8e04
 --- /dev/null
 +++ b/src/support/locale.cpp
 @@ -0,0 +1,58 @@
-+#include "support/locale.h"
++#include "locale.h"
 +
-+#include "support/qt_compat.h"
++#include "qt_compat.h"
 +
 +#include <QFileInfo>
 +#include <QLocale>
@@ -21142,8 +21142,8 @@ index 0000000..4d759e6
 +++ b/src/support/locale.h
 @@ -0,0 +1,16 @@
 +#pragma once
-+#include "support/strings.h"
-+#include "support/debug_language.h"
++#include "strings.h"
++#include "debug_language.h"
 +
 +
 +namespace kobalt {
