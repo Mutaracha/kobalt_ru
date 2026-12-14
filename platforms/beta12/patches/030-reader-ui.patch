@@ -1330,15 +1330,16 @@ diff --git a/src/app/reader/views/sleep_designs.cpp b/src/app/reader/views/sleep
 index ada5f97..0181eae 100644
 --- a/src/app/reader/views/sleep_designs.cpp
 +++ b/src/app/reader/views/sleep_designs.cpp
-@@ -1,6 +1,7 @@
+@@ -1,6 +1,8 @@
  #include "sleep_screen.h"
  #include "sleep_design_style.h"
++#include "sleep_letter_text.h"
 +#include "reading/locale_font_roles.h"
  #include "render/sleep_paint.h"
  #include "ui/style/fonts.h"
  #include "ui/style/private_text.h"
  #include "ui/style/theme.h"
-@@ -504,8 +505,16 @@ void paintWidgets(QPainter &painter, const Frame &frame, const Content &content,
+@@ -504,8 +506,16 @@ void paintWidgets(QPainter &painter, const Frame &frame, const Content &content,
                QPointF(layout.left.left() + pad, layout.left.center().y() - caption->height / 2.0),
                colors.ink);
      const auto &left = content.shot.details.left;
@@ -1357,7 +1358,7 @@ index ada5f97..0181eae 100644
  }
  
  // ---------------------------------------------------------------- C09
-@@ -924,43 +933,27 @@ QStringList letterParagraphs(const Content &content, const Palette &colors)
+@@ -924,43 +934,27 @@ QStringList letterParagraphs(const Content &content, const Palette &colors)
      const auto title = content.shot.privateBook
              ? escaped(strings::get("sleep.private_book"))
              : QStringLiteral("<i>%1</i>").arg(escaped(details.title));
@@ -1406,7 +1407,7 @@ index ada5f97..0181eae 100644
      }
      paragraphs.append(escaped(strings::get(off ? "sleep.letter_restart" : "sleep.letter_wake")));
      return paragraphs;
-@@ -984,8 +977,9 @@ void paintLetter(QPainter &painter, const Frame &frame, const Content &content,
+@@ -984,8 +978,9 @@ void paintLetter(QPainter &painter, const Frame &frame, const Content &content,
      // The reader's chosen body face; Libron, the default, when none is known.
      const auto &family = content.shot.details.font;
      const QFont font =
@@ -1418,7 +1419,7 @@ index ada5f97..0181eae 100644
      const qreal signatureTop = frame.bottom(12) - lineHeight(signature) * 1.1;
      const qreal gap = 2.4 * frame.v;
      const qreal available = signatureTop - lineHeight(font) - gap - frame.y(20);
-@@ -1051,7 +1045,8 @@ void paintLetter(QPainter &painter, const Frame &frame, const Content &content,
+@@ -1051,7 +1046,8 @@ void paintLetter(QPainter &painter, const Frame &frame, const Content &content,
  QVector<QRect> letterAreas(const Frame &frame, QSize size)
  {
      // The charging line moves the paragraph after it, so the whole body repaints.
