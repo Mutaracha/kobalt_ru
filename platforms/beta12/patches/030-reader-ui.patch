@@ -1805,7 +1805,13 @@ diff --git a/src/app/reader/window/reader_build.cpp b/src/app/reader/window/read
 index 0f9aa76..32a1ece 100644
 --- a/src/app/reader/window/reader_build.cpp
 +++ b/src/app/reader/window/reader_build.cpp
-@@ -106,6 +106,8 @@ class ReturnTitle final : public ui::InterfaceLabel
+@@ -42,3 +42,5 @@
+ #include <QVBoxLayout>
+ #include <utility>
++#include "ui/controls/return_title_text.h"
++#include <QScopedValueRollback>
+ 
+@@ -106,6 +108,8 @@ class ReturnTitle final : public ui::InterfaceLabel
  {
  public:
      using ui::InterfaceLabel::InterfaceLabel;
@@ -1814,7 +1820,7 @@ index 0f9aa76..32a1ece 100644
  
  protected:
      void paintEvent(QPaintEvent *) override
-@@ -1617,6 +1619,19 @@ void Reader::buildAppearance(const kobalt::reader::AppearanceLayout &layout)
+@@ -1617,6 +1621,19 @@ void Reader::buildAppearance(const kobalt::reader::AppearanceLayout &layout)
      spacingSlider = appearance.spacingSlider;
      marginSlider = appearance.marginSlider;
      verticalMarginSlider = appearance.verticalMarginSlider;
@@ -1834,7 +1840,7 @@ index 0f9aa76..32a1ece 100644
      textPresets.attachSection(*appearance.presets);
      appearancePreview = new kobalt::reader::AppearancePreview(this);
      appearancePreview->followPanel(menu, [this] { syncAppearancePreview(); });
-@@ -2582,11 +2597,11 @@ void Reader::showFontPicker()
+@@ -2582,11 +2599,11 @@ void Reader::showFontPicker()
                               strings::get("reader.recommended_fonts") } };
      pickerNativeFamilies = services.display.fontFamilies();
      const auto state = settings->state();
@@ -1848,7 +1854,7 @@ index 0f9aa76..32a1ece 100644
              items[0].fontFiles = font.files;
      for (int row = fonts.size() - 1; row >= 0; --row) {
          const auto &font = fonts[row];
-@@ -2616,13 +2631,13 @@ void Reader::showFontPicker()
+@@ -2616,13 +2633,13 @@ void Reader::showFontPicker()
          if (items[i].value == defaultFace)
              defaultIndex = i;
      if (defaultIndex < 0 && !settings->fontFaces().contains(defaultFace)) {
@@ -1864,7 +1870,7 @@ index 0f9aa76..32a1ece 100644
      items[personalCount].detail = embedded > 0
              ? (embedded == 1 ? strings::get("reader.one_embedded_font")
                               : strings::get("reader.embedded_fonts").arg(embedded))
-@@ -2640,7 +2655,7 @@ void Reader::showFontPicker()
+@@ -2640,7 +2657,7 @@ void Reader::showFontPicker()
      slot.placeholder = true;
      // The Publisher fonts row samples Libron to fit its two-line caption.
      // Without this registration the sample can measure a fallback face.
