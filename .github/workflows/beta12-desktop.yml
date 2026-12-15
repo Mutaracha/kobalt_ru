@@ -71,6 +71,29 @@ jobs:
               cmake --build --preset linux --parallel 4 --target kobalt-reader-lifecycle-tests kobalt-fork-update-guard-tests
               KOBALT_PREVIEW_REPLAY_SOURCE=/work/build/preview-input.fb2 QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error -R "^(lifecycle[.](fb2ComicsPreviewRoundTrip|publisherCapabilitiesAcrossFormats|russianSearchScopeCopy|fb2NotePopupRoundTrip|readingMenuStatusToggle)|platform[.]fork-update-guard)$"
             ' 2>&1 | tee "$RUNNER_TEMP/beta12-desktop.log"
+      - name: Backtrace failing desktop tests under gdb
+        if: failure()
+        run: |
+          set -euo pipefail
+          root="$PWD/build/beta12-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" linux)
+          docker run --rm -e HOME=/tmp -e SDK \
+            -v "$root:/work" -w /work "$image" bash -euc '
+              ulimit -c 0
+              if ! command -v gdb >/dev/null 2>&1; then
+                echo "installing gdb for the failure backtrace"
+                apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gdb \
+                  || { echo "gdb unavailable in the SDK image"; exit 0; }
+              fi
+              export QT_QPA_PLATFORM=offscreen
+              export KOBALT_PREVIEW_REPLAY_SOURCE=/work/build/preview-input.fb2
+              for t in fb2ComicsPreviewRoundTrip publisherCapabilitiesAcrossFormats fb2NotePopupRoundTrip; do
+                echo "=== gdb backtrace: $t ==="
+                gdb -q -batch -ex "set pagination off" -ex "set debuginfod enabled off" \
+                  -ex run -ex "bt -25" \
+                  --args /work/build/desktop-linux/kobalt-reader-lifecycle-tests "$t" || true
+              done
+            ' 2>&1 | tee -a "$RUNNER_TEMP/beta12-desktop.log"
       - name: Report candidate failure details
         if: failure()
         run: |
