@@ -92,12 +92,12 @@ jobs:
                 bt=$(gdb -q -batch -ex "set pagination off" -ex "set debuginfod enabled off" \
                   -ex run -ex "bt -15" \
                   --args /work/build/desktop-linux/kobalt-reader-lifecycle-tests "$t" 2>&1 || true)
-                printf '%s\n' "$bt"
-                frames=$(printf '%s\n' "$bt" | grep -E '^#[0-9]+' | head -15 | tr '\n' ' ' | cut -c1-700)
+                printf "%s\n" "$bt"
+                frames=$(printf "%s\n" "$bt" | grep -E "^#[0-9]+" | head -15 | tr "\\n" " " | cut -c1-700)
                 if [ -n "$frames" ]; then
                   echo "::error::gdb backtrace $t :: $frames"
                 else
-                  echo "::error::gdb backtrace $t :: no stack :: $(printf '%s\n' "$bt" | tail -6 | tr '\n' ' ' | cut -c1-400)"
+                  echo "::error::gdb backtrace $t :: no stack :: $(printf "%s\n" "$bt" | tail -6 | tr "\\n" " " | cut -c1-400)"
                 fi
               done
             ' 2>&1 | tee -a "$RUNNER_TEMP/beta12-desktop.log"
