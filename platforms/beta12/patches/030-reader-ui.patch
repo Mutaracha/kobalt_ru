@@ -1047,14 +1047,16 @@ index 4426e10..da6e25b 100644
      }
  
  private:
-@@ -583,6 +587,7 @@ Navigation::Navigation(QWidget *parent, const ToolbarComposition &controls)
-       annotate(controls.annotate),
-       clock(controls.clock),
-       session(controls.session),
-+      statusToggle(controls.statusToggle),
-       battery(controls.battery),
-       bluetooth(controls.bluetooth),
-       wifi(controls.wifi),
+@@ -589,7 +593,8 @@ Navigation::Navigation(QWidget *parent, const ToolbarComposition &controls)
+       formattingWarning(controls.formattingWarning),
+       memoryLimitWarning(controls.memoryLimitWarning),
+       search(controls.search),
+-      sync(controls.sync)
++      sync(controls.sync),
++      statusToggle(controls.statusToggle)
+ {
+     zenViewBase = new ZenViewBase(parent);
+     zenViewBase->setObjectName("zenViewBase");
 @@ -607,45 +612,12 @@ Navigation::Navigation(QWidget *parent, const ToolbarComposition &controls)
      settingsLook = ui::ownLook(settings);
      bookmarksLook = ui::ownLook(bookmarks);
