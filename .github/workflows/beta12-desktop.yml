@@ -93,7 +93,7 @@ jobs:
                   -ex run -ex "bt 20" \
                   --args /work/build/desktop-linux/kobalt-reader-lifecycle-tests "$t" 2>&1 || true)
                 printf "%s\n" "$bt"
-                frames=$(printf "%s\n" "$bt" | grep -E "^#[0-9]+" | head -15 | tr "\\n" " " | cut -c1-700)
+                frames=$(printf "%s\n" "$bt" | grep -E "^#[0-9]+" | head -15 | tr "\\n" " " | cut -c1-6000)
                 if [ -n "$frames" ]; then
                   echo "::error::gdb backtrace $t :: $frames"
                 else
