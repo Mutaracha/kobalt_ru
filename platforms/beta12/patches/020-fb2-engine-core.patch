@@ -3504,6 +3504,53 @@ index 7a8ded5..c370121 100644
      ensureSearchText();
      auto &cache = *searchText_;
      QElapsedTimer budget;
+@@ -2484,11 +2484,30 @@ SearchBatch EngineDocument::searchText(const QString &query, SearchCursor cursor
+     if (!bounds.valid) {
+         result.done = !current || current();
+         return result;
+     }
++    if (cursor.useWholeBook && (windowFirst_ >= 0 || fb2StartupSlice_)) {
++        const auto ready = prepareFullDocument(current);
++        if (ready == FullDocument::Stopped)
++            return result;
++        if (ready == FullDocument::Ready) {
++            if (full_->setSearchBounds(bounds))
++                return full_->searchLoaded(query, cursor, maximum, scope, details, current);
++            result.done = true;
++            return result;
++        }
++        // The whole book is not ready and cannot build right now. Block
++        // results instead of falling back to the prefix/window layout,
++        // whose page map covers only the loaded slice: the panel keeps
++        // showing the search-in-progress status and retries, and each
++        // retry steps the background build forward until the full document
++        // is ready and real pages are available. When useWholeBook is
++        // unset (direct/test calls), the slice search below still runs.
++        return result;
++    }
+     if (cursor.useWholeBook && fullDocumentReady()) {
+         if (full_->setSearchBounds(bounds))
+             return full_->searchLoaded(query, cursor, maximum, scope, details, current);
+         result.done = true;
+         return result;
+     }
+     cursor.useWholeBook = false;
+@@ -2630,10 +2630,15 @@ QVector<SearchHit> EngineDocument::searchDetails(
+     const auto bounds = searchBounds(scope, origin);
+     if (!bounds.valid)
+         return {};
+     if (fullDocumentReady() && full_->setSearchBounds(bounds))
+         return full_->searchDetailsLoaded(std::move(hits), scope);
++    // In pre-full FB2 startup-slice mode, the slice page map covers only the
++    // loaded prefix, so estimatedBookPage/getBookmarkPage would map hits to
++    // wrong pages. Block details until the full document is ready.
++    if (fb2StartupSlice_ && !fullDocumentReady())
++        return {};
+     if (windowFirst_ < 0 || slicePages_ <= 0)
+         return setSearchBounds(bounds) ? searchDetailsLoaded(std::move(hits), scope)
+                                        : QVector<SearchHit>();
+     QVector<SearchHit> result;
+     for (const auto &hit : hits) {
 diff --git a/src/engine/blaze/adapter/reader_word_counts.cpp b/src/engine/blaze/adapter/reader_word_counts.cpp
 index 6284414..547c15a 100644
 --- a/src/engine/blaze/adapter/reader_word_counts.cpp
