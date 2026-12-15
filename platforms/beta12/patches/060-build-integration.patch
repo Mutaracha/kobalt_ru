@@ -204,6 +204,22 @@ diff --git a/src/hosts/kobo/update/transaction.cpp b/src/hosts/kobo/update/trans
 index be51200..6126f07 100644
 --- a/src/hosts/kobo/update/transaction.cpp
 +++ b/src/hosts/kobo/update/transaction.cpp
+@@ -47,12 +47,12 @@ struct Transaction
+ struct Transaction
+ {
+     Transaction(const QByteArray &root, const Progress &progress)
+-        : releases(root + "/releases"),
++        : progress(progress),
++          releases(root + "/releases"),
+           current(releases + "/current"),
+           incoming(releases + "/incoming"),
+           rollback(releases + "/rollback"),
+           trial(releases + "/.trial"),
+-          data(root + "/userdata"),
+-          progress(progress)
++          data(root + "/userdata")
+     {
+     }
 @@ -485,6 +485,12 @@ Result transact(const QString &root, Operation operation, const QString &confirm
                  const std::function<bool()> &storageAvailable, const Progress &progress,
                  UpdateChannel channel)
@@ -217,6 +233,18 @@ index be51200..6126f07 100644
      const auto base = QFile::encodeName(QDir(root).absolutePath());
      Transaction tx(base, progress);
      if (kind(base) != Kind::Directory || kind(tx.releases) != Kind::Directory)
+diff --git a/src/hosts/kobo/update/transaction.h b/src/hosts/kobo/update/transaction.h
+index cbcf3bcf28ffa7b462bf77cadf6205fad8feb9e2..ac6751a0b6e918350ca41779b380de45f7106b67 100644
+--- a/src/hosts/kobo/update/transaction.h
++++ b/src/hosts/kobo/update/transaction.h
+@@ -13,6 +13,6 @@ struct Result
+ {
+     State state = State::Failed;
+     QString detail;
+-    QString releaseId;
++    QString releaseId = {};
+     bool retryDownload = false;
+ };
 diff --git a/tests/areas.cmake b/tests/areas.cmake
 index 10968df..ea9029f 100644
 --- a/tests/areas.cmake
