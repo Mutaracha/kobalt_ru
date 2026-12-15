@@ -26,7 +26,7 @@
       "status": "ready",
       "validation": "Applies cleanly to beta.12 base + 010 + 020. 81 files. CI compilation pending.",
       "path": "platforms/beta12/patches/030-reader-ui.patch",
-      "sha256": "140467fb001803aefd17d2ddd07d4a65e57b8a2a419c3971511d3e1c67106ee6"
+      "sha256": "a2461bea40a7e94548e67fdbbad4def95b27632dd7e640b54d82bd50772922a1"
     },
     {
       "id": "040-fb2-binary-access",

@@ -1156,7 +1156,7 @@ index 2130229..89207dc 100644
      QPushButton *memoryLimitWarning;
      QPushButton *search, *sync;
 -    ui::Look searchLook, syncLook;
-+    QAbstractButton *statusToggle;
++    QAbstractButton *statusToggle = nullptr;
 +    QPushButton *darkTheme = nullptr, *comics = nullptr;
 +    ui::Look searchLook, syncLook, darkThemeLook, comicsLook;
 +    ui::ButtonPaintMode darkThemePaint = ui::ButtonPaintMode::Native,
