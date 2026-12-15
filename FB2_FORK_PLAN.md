@@ -42,13 +42,15 @@ legacy sha256 path. Все 7 патчей применяются чисто от
 
 ### Дефекты (сначала)
 
+**Статус очереди (2026-12-15):** пункты 1–3 закрыты по CI (1 — D12 `45afa410`, 2 — D13 `87193802`, 3 — D8+D10 `a08266a3`: audit+qt5+desktop зелёные, пять lifecycle-тестов реально выполняются); device-гейт D12/D5 ещё не проводился. **Следующий: 4 — D4.**
+
 | № | Пункт | Куда | Приёмка |
 |---|---|---|---|
 | 1 | **D12** — вернуть beta11-формулу `comicOffset` (hit-test смещён на `viewportWidth/4`) | 020 | CI + device-гейт комикс-tap/selection на развороте (roadmap 2.1) |
 | 2 | **D13** — порт гейтов pre-full поиска из 064 (`useWholeBook`/`prepareFullDocument`/`fb2StartupSlice_`) | 020 | CI + lifecycle-тест startup-slice + device-поиск |
 | 3 | **D8+D10** — desktop-линия CI beta12 (зеркало beta11.yml) + фикс `fork_update_guard` (`KOBALT_UPDATE_API_URL`, qt5-линковка) + пять lifecycle-тестов с телами | 060, workflows | обе линии CI зелёные, тесты реально выполняются |
 | 4 | **D4** — вернуть три guard'а обновления (4 к beta11) | 060 | CI + `fork_update_guard` в новой линии |
-| 5 | **D1+D2+D9** — блок создания `statusToggle`/`menuStatusButton` + вызов `restoreForkToolbarActions`; сначала root-cause краша `6e242c9` (отчёт §6) | 030 | CI + device: статус-переключатель и кнопки |
+| 5 | **D1+D2+D9** — блок создания `statusToggle`/`menuStatusButton` + вызов `restoreForkToolbarActions`; сначала root-cause краша `6e242c9` (отчёт §6). Указатель `statusToggle` уже инициализирован `nullptr` (`a08266a3`, защита от негарантированного чтения до полного D2) | 030 | CI + device: статус-переключатель и кнопки |
 | 6 | **D3** — creation hunks кнопок `darkTheme`/`comics` — только после root-cause `6e242c9`, не до | 030 | CI + device |
 | 7 | **D5+D6+D11** — return title (выбор: вернуть setter+paint beta11 либо мерить plain text), displayName (5 хунков), `annotationActionsSection` | 030 | CI + device (return title) |
 | 8 | **crc32-остаток** — `kobalt-system-sha256:` → `kobalt-system-crc:` + тесты identity шрифтов | 020 | CI + инвалидация шрифтового кэша при смене identity |
@@ -102,12 +104,12 @@ D12 и D5 требуют device-проверки). Attribution 090 не нача
 [рабочем плане](#рабочий-план)** (решение [D16](doc/fork-decisions.md)),
 ограничения roadmap (2.5 «по запросу», фаза 3, не-цели) сохраняются.
 
-**Блокеры:** device-приёмка не начата; desktop CI-линии для beta12 нет (D8) —
-fork-тесты не бегут; локальных cmake/qmake/docker нет, сборка только в CI.
+**Блокеры:** device-приёмка не начата; локальных cmake/qmake/docker нет, сборка только в CI. Desktop-линия beta12 работает и зелёная с `a08266a3` (D8+D10 закрыты).
 
 **Валидация:** offline — scripts 6 OK, patch-series 15 OK + 1552 runtime
 identical, en/ru 2123/2123, `git diff --check`. Незапущено: нативная/Qt5
-сборка локально, lifecycle/desktop/fork-тесты, device-проверки D12/D5/D13.
+сборка локально, device-проверки D12/D5/D13. Lifecycle/desktop/fork-тесты
+бегут в desktop-линии CI (зелёные с `a08266a3`).
 
 ## Закрыто в текущем цикле
 
