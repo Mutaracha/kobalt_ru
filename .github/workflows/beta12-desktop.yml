@@ -90,7 +90,7 @@ jobs:
               for t in fb2ComicsPreviewRoundTrip publisherCapabilitiesAcrossFormats fb2NotePopupRoundTrip; do
                 echo "=== gdb backtrace: $t ==="
                 bt=$(gdb -q -batch -ex "set pagination off" -ex "set debuginfod enabled off" \
-                  -ex run -ex "bt -15" \
+                  -ex run -ex "bt 20" \
                   --args /work/build/desktop-linux/kobalt-reader-lifecycle-tests "$t" 2>&1 || true)
                 printf "%s\n" "$bt"
                 frames=$(printf "%s\n" "$bt" | grep -E "^#[0-9]+" | head -15 | tr "\\n" " " | cut -c1-700)
