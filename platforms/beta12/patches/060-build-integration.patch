@@ -244,6 +244,15 @@ index 10968df..ea9029f 100644
      "settings:^(platform[.]pocketbook-associations|desktop\\.(settings.*|backgroundStyleSamplesYieldToReader|lightDarkModeShortcut|themeChanges|themeApplyProgress|defaultIconTheme|androidColorSchemes|zenToolbarIconStyle|prototypeThemeKeys)|lifecycle\\.(settingsTeardownReleasesConfirmation|settingsStandaloneModeAsksBeforeRestart|settingsChoiceSheetReusesRows|settingsFontSheetReusesRows|interfaceFontSections|settingsChoiceFitsAfterResize|appearance.*|textPresetsWithoutOpeningWait|preparedSettings|settingsPageBindings|settingsBindingBuildsAnotherPage|uneditedPanelTransitions|overflowClosesCurrentPanel|turnSkipsHiddenControls)|model\\.(appearance-settings|text-presets|style-sample-cache|preview-store)|component\\.(ui|acknowledgments)|ui\\.(regularIconWeight|connectedModalFooter|modalFitsCompletedContentsOnShow|modalListDividers|modalClosesOnBackdropOnly|choiceSheetListFillsCard|paletteSwitchKeepsSheetColors|connectionsBusyState))$"
      "layout:^(engine\\..*|corpus\\..*|desktop\\.(columns|globalLayout|advancedText|verticalJustification|stylesheet)|model\\.layout-(cache|compatibility))$"
      "reading:^(desktop\\.(startup|reading|directOpeningWaitsForPaint|openingProgressStages|standaloneReopensParsedBook|standaloneInterruptedProgress|standaloneOpeningPassageFollowsRequest|standaloneReadingClock|errors|formattingWarning|memoryLimitWarning|features)|lifecycle\\.(preloadedBookOpensWithFreshHost|readerAsPageOfAnotherWindow)|ui\\.openingLogoLayout|session\\.reader-session|model\\.(local-resources|zip-resource|resource-cache|plain-archive))$"
+@@ -32,2 +36,7 @@
+-    "build:^build\\..*$")
++    "settings:^lifecycle[.]fb2ComicsPreviewRoundTrip$"
++    "fonts:^lifecycle[.]publisherCapabilitiesAcrossFormats$"
++    "links:^lifecycle[.]russianSearchScopeCopy$"
++    "annotations:^lifecycle[.]fb2NotePopupRoundTrip$"
++    "chrome:^lifecycle[.]readingMenuStatusToggle$"
++    "build:^build\\..*$")
+ get_property(registered_tests DIRECTORY PROPERTY TESTS)
 diff --git a/tests/build/strings-test.cmake b/tests/build/strings-test.cmake
 index 8cc1cbd..9e71775 100644
 --- a/tests/build/strings-test.cmake
@@ -460,7 +469,7 @@ index 218847c8b6a41a46099622b82bc41c04805bb736..f1b74d8736a35ad46497f8c980875fdc
 +#include "support/publisher_capability_fixture.h"
  
  using namespace lifecycle;
-@@ -228,5 +228,72 @@
+@@ -228,5 +228,73 @@
      QVERIFY(report.contains("page"));
      QCOMPARE(report.contains("links"), details);
      QCOMPARE(report.contains("word_counts"), details);
@@ -476,6 +485,7 @@ index 218847c8b6a41a46099622b82bc41c04805bb736..f1b74d8736a35ad46497f8c980875fdc
 +// Same host/profile, normal close/open boundaries; EngineDocument reuse
 +// itself is covered separately by the fb2-engine regression.
 +// Checks publisher fonts/pages and saved positions across EPUB/FB2 in one profile.
++// Checks embedded fonts and saved positions across repeated EPUB and FB2 opens.
 +void ReaderLifecycleTests::publisherCapabilitiesAcrossFormats()
 +{
 +    QFETCH(bool, publisherNumbers);
