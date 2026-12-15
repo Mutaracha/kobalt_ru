@@ -225,7 +225,7 @@ index 10968df..ea9029f 100644
  # `light`, `fast` and `integration` must not appear in one because the lane
  # presets filter on them.
  set(kobalt_test_areas
-+    "reading:^model[.](fb2-cache-session|fb2-binary-index)$"
++    "reading:^(model|resource)[.](fb2-cache-session|fb2-binary-index)$"
 +    "reading:^engine[.](fb2-engine|comics-layout|comics)$"
 +    "settings:^component[.](ru-control-ui|comics-ui|debug-language-ui|fork-presentation|reader-controls)$"
 +    "settings:^model[.]strings-locale$"
