@@ -307,7 +307,7 @@ index 8cc1cbd..9e71775 100644
      {"z.key", "Quotes: \"yes\"; path: C:\\books\nnext\tcolumn\rreturn"},
  ]=])
 diff --git a/tests/integration/lifecycle/annotations.cpp b/tests/integration/lifecycle/annotations.cpp
-index 84640c26040d447033c35af1a9e03fcc8068fc02..71e297568f22c20c010650aec2f3202d680d5eef 100644
+index 84640c26040d447033c35af1a9e03fcc8068fc02..9b3006a970b6aeae77965cc8825fbe00886e0d29 100644
 --- a/tests/integration/lifecycle/annotations.cpp
 +++ b/tests/integration/lifecycle/annotations.cpp
 @@ -1,4 +1,5 @@
@@ -316,7 +316,7 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..71e297568f22c20c010650aec2f3202d
 +#include "ui/controls/paged_text.h"
  
  using namespace lifecycle;
-@@ -468,5 +468,108 @@
+@@ -468,5 +468,109 @@
              actual.append(highlightJson(highlight));
          QCOMPARE(actual, persisted);
          QVERIFY(!panelVisible(host.window(), "annotationPopover"));
@@ -392,8 +392,9 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..71e297568f22c20c010650aec2f3202d
 +    QVERIFY(openButton);
 +    if (!openButton->isVisible()) {
 +        auto *resizeButton = host.window()->findChild<QPushButton *>("linkResize");
-+        if (resizeButton && resizeButton->isVisible())
-+            QVERIFY(click(canvas, resizeButton));
++        QVERIFY(resizeButton);
++        QTRY_VERIFY2(resizeButton->isVisible(), "linkResize never became visible");
++        QVERIFY(click(canvas, resizeButton));
 +    }
 +    QTRY_VERIFY2(
 +        click(canvas, openButton),
