@@ -327,7 +327,7 @@ diff --git a/tests/regressions.cmake b/tests/regressions.cmake
 index 941059c..a6e9693 100644
 --- a/tests/regressions.cmake
 +++ b/tests/regressions.cmake
-@@ -122,6 +122,21 @@ function(kobalt_regressions group)
+@@ -122,6 +122,28 @@ function(kobalt_regressions group)
              target_link_libraries(kobalt-${name}-tests PRIVATE kobalt_model)
          elseif(check STREQUAL "qt_compat")
              target_link_libraries(kobalt-${name}-tests PRIVATE kobalt_support)
@@ -344,8 +344,15 @@ index 941059c..a6e9693 100644
 +                "${KOBALT_ROOT}/src/hosts/kobo/update/stage.cpp"
 +                "${KOBALT_ROOT}/src/publication/zip_resource.cpp")
 +            target_include_directories(kobalt-${name}-tests PRIVATE "${KOBALT_ROOT}" "${source}")
-+            target_compile_definitions(kobalt-${name}-tests PRIVATE KOBALT_FORK_DISABLE_UPSTREAM_UPDATES)
-+            target_link_libraries(kobalt-${name}-tests PRIVATE Qt6::Core Qt6::Network z)
++            # An empty API keeps hasUpdateApi() false: the guard test asserts the
++            # fork refuses upstream updates even when an API slot is configured.
++            target_compile_definitions(kobalt-${name}-tests PRIVATE KOBALT_FORK_DISABLE_UPSTREAM_UPDATES
++                KOBALT_UPDATE_API_URL="")
++            if(NOT DEFINED KOBALT_QT_MAJOR)
++                # The desktop lane finds Qt6; a kobo qt5 value stays honored.
++                set(KOBALT_QT_MAJOR 6)
++            endif()
++            target_link_libraries(kobalt-${name}-tests PRIVATE Qt${KOBALT_QT_MAJOR}::Core Qt${KOBALT_QT_MAJOR}::Network z)
          elseif(group STREQUAL "component" OR check STREQUAL "reader_orientation")
              target_link_libraries(kobalt-${name}-tests PRIVATE kobalt-desktop kobalt-core)
          else()
