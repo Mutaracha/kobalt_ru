@@ -307,7 +307,7 @@ index 8cc1cbd..9e71775 100644
      {"z.key", "Quotes: \"yes\"; path: C:\\books\nnext\tcolumn\rreturn"},
  ]=])
 diff --git a/tests/integration/lifecycle/annotations.cpp b/tests/integration/lifecycle/annotations.cpp
-index 84640c26040d447033c35af1a9e03fcc8068fc02..9ea9a4517d33a1a547b4e554ea86a091c30daa16 100644
+index 84640c26040d447033c35af1a9e03fcc8068fc02..f2ccaad61003ceb1cd43d79fca9fc8d1b41c615a 100644
 --- a/tests/integration/lifecycle/annotations.cpp
 +++ b/tests/integration/lifecycle/annotations.cpp
 @@ -1,4 +1,5 @@
@@ -316,7 +316,7 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..9ea9a4517d33a1a547b4e554ea86a091
 +#include "ui/controls/paged_text.h"
  
  using namespace lifecycle;
-@@ -468,5 +468,90 @@
+@@ -468,5 +468,94 @@
              actual.append(highlightJson(highlight));
          QCOMPARE(actual, persisted);
          QVERIFY(!panelVisible(host.window(), "annotationPopover"));
@@ -388,7 +388,11 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..9ea9a4517d33a1a547b4e554ea86a091
 +    QCOMPARE(host.session()->state().value("position").toString(), origin);
 +    QVERIFY(clickAt(canvas, page->mapTo(canvas.surface(), reference)));
 +    QTRY_VERIFY(popup->isVisible());
-+    QTRY_VERIFY(click(canvas, host.window()->findChild<QPushButton *>("linkOpen")));
++    auto *openButton = host.window()->findChild<QPushButton *>("linkOpen");
++    QVERIFY(openButton);
++    if (!openButton->isVisible())
++        QVERIFY(click(canvas, host.window()->findChild<QPushButton *>("linkResize")));
++    QTRY_VERIFY(click(canvas, openButton));
 +    QTRY_VERIFY(!popup->isVisible() && !host.session()->busy()
 +                && host.session()->state().value("position").toString() != origin);
 +    const auto visibleReturn = [&]() -> QPushButton * {
