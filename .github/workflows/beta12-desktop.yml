@@ -79,18 +79,23 @@ jobs:
           import os, re
           path = Path(os.environ['RUNNER_TEMP']) / 'beta12-desktop.log'
           lines = path.read_text(errors='replace').splitlines() if path.exists() else []
-          matches = [i for i, line in enumerate(lines) if re.search(r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)', line)]
+          matches = [i for i, line in enumerate(lines) if re.search(
+              r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)|Received signal|Segmentation|'
+              r'QFATAL|function time|Loc:\s*\[', line)]
           if not matches:
               matches = [max(0, len(lines) - 30)]
-          for i in matches[-25:]:
-              message = '\n'.join(lines[max(0, i-1):i+4])
+          for i in matches[-40:]:
+              message = '\n'.join(lines[max(0, i-2):i+5])
               message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
               print('::error::' + message)
+          tail = '\n'.join(lines[-120:])
+          tail = tail.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print('::error::LOG TAIL\n' + tail)
           summary = Path(os.environ.get('GITHUB_STEP_SUMMARY', '/dev/null'))
           summary.write_text('## Desktop fork test failure excerpt\n\n```\n')
           for i in matches[-40:]:
-              summary.open('a').write('\n'.join(lines[max(0, i-1):i+4]) + '\n')
-          summary.open('a').write('```\n')
+              summary.open('a').write('\n'.join(lines[max(0, i-2):i+5]) + '\n')
+          summary.open('a').write('\n--- tail ---\n' + '\n'.join(lines[-120:]) + '\n```\n')
           PYCODE
       - name: Upload build log on failure
         if: failure()
