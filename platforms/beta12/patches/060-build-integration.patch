@@ -307,7 +307,7 @@ index 8cc1cbd..9e71775 100644
      {"z.key", "Quotes: \"yes\"; path: C:\\books\nnext\tcolumn\rreturn"},
  ]=])
 diff --git a/tests/integration/lifecycle/annotations.cpp b/tests/integration/lifecycle/annotations.cpp
-index 84640c26040d447033c35af1a9e03fcc8068fc02..14decae9eeff2428702e0cf5ead16a498d15647e 100644
+index 84640c26040d447033c35af1a9e03fcc8068fc02..28051eedae53f29cbee7419fe0eccaefe5f386f8 100644
 --- a/tests/integration/lifecycle/annotations.cpp
 +++ b/tests/integration/lifecycle/annotations.cpp
 @@ -1,4 +1,5 @@
@@ -407,8 +407,8 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..14decae9eeff2428702e0cf5ead16a49
 +                .arg(host.session()->state().value("position").toString())
 +                .arg(visible);
 +    };
-+    bool opened = false;
-+    for (int attempt = 0; attempt < 8 && !opened; ++attempt) {
++    bool linkOpened = false;
++    for (int attempt = 0; attempt < 8 && !linkOpened; ++attempt) {
 +        if (!popup->isVisible()) {
 +            clickAt(canvas, page->mapTo(canvas.surface(), reference));
 +            QTRY_VERIFY_WITH_TIMEOUT(popup->isVisible(), 3000);
@@ -416,11 +416,11 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..14decae9eeff2428702e0cf5ead16a49
 +        if (!openButton->isVisible() && resizeButton->isVisible())
 +            click(canvas, resizeButton);
 +        if (openButton->isVisible())
-+            opened = click(canvas, openButton);
++            linkOpened = click(canvas, openButton);
 +        else
 +            QTest::qWait(150);
 +    }
-+    QVERIFY2(opened, linkDiag().toLocal8Bit().constData());
++    QVERIFY2(linkOpened, linkDiag().toLocal8Bit().constData());
 +    QTRY_VERIFY(!popup->isVisible() && !host.session()->busy()
 +                && host.session()->state().value("position").toString() != origin);
 +    const auto visibleReturn = [&]() -> QPushButton * {
