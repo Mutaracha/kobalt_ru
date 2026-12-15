@@ -110,9 +110,12 @@ jobs:
                 out=$(gdb -q -batch -x /tmp/navtrace.gdb \
                   --args /work/build/desktop-linux/kobalt-reader-lifecycle-tests "$t" 2>&1 || true)
                 printf "%s\n" "$out"
-                frames=$(printf "%s\n" "$out" | grep -E "NAVIGATION DTOR|Navigation::|configureNavigation|Program received signal" | head -30 | tr "\n" "|")
-                badsess=$(printf "%s\n" "$out" | grep "NAVUSE" | grep -vE "session=0x[57][0-9a-f]{9,}" | head -6 | tr "\n" "|")
-                echo "::error::gdb-lifetime $t :: frames=${frames:-none} :: badsess=${badsess:-none}" | cut -c1-4500
+                dtors=$(printf "%s\n" "$out" | grep -A10 "=== NAVIGATION DTOR ===" | tr "\n" "|" | cut -c1-5000)
+                navtail=$(printf "%s\n" "$out" | grep "NAVUSE" | tail -6 | tr "\n" "|" | cut -c1-900)
+                afterrun=$(printf "%s\n" "$out" | sed -n "/=== AFTER RUN ===/,+16p" | tr "\n" "|" | cut -c1-2600)
+                echo "::error::gdb-dtors $t :: ${dtors:-none}" | cut -c1-5200
+                echo "::error::gdb-navtail $t :: ${navtail:-none}" | cut -c1-1000
+                echo "::error::gdb-crashbt $t :: ${afterrun:-none}" | cut -c1-2700
               done
             ' 2>&1 | tee -a "$RUNNER_TEMP/beta12-desktop.log"
       - name: Report candidate failure details
