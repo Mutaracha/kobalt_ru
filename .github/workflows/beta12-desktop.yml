@@ -71,7 +71,7 @@ jobs:
               cmake --build --preset linux --parallel 4 --target kobalt-reader-lifecycle-tests kobalt-fork-update-guard-tests
               KOBALT_PREVIEW_REPLAY_SOURCE=/work/build/preview-input.fb2 QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error -R "^(lifecycle[.](fb2ComicsPreviewRoundTrip|publisherCapabilitiesAcrossFormats|russianSearchScopeCopy|fb2NotePopupRoundTrip|readingMenuStatusToggle)|platform[.]fork-update-guard)$"
             ' 2>&1 | tee "$RUNNER_TEMP/beta12-desktop.log"
-      - name: Valgrind the failing desktop tests for use-after-free
+      - name: Trace Navigation lifetime under gdb
         if: failure()
         run: |
           set -euo pipefail
@@ -79,24 +79,30 @@ jobs:
           image=$(sh "$root/cmake/sdk-image.sh" linux)
           docker run --rm -e HOME=/tmp -e SDK \
             -v "$root:/work" -w /work "$image" bash -euc '
-              if ! command -v valgrind >/dev/null 2>&1; then
-                echo "installing valgrind for the failure diagnosis"
-                apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq valgrind \
-                  || { echo "valgrind unavailable in the SDK image"; exit 0; }
+              if ! command -v gdb >/dev/null 2>&1; then
+                apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gdb \
+                  || { echo "gdb unavailable in the SDK image"; exit 0; }
               fi
               export QT_QPA_PLATFORM=offscreen
               export KOBALT_PREVIEW_REPLAY_SOURCE=/work/build/preview-input.fb2
+              printf "%s\n" \
+                "set pagination off" \
+                "set debuginfod enabled off" \
+                "break kobalt::reader::Navigation::~Navigation" \
+                "commands" \
+                "silent" \
+                "printf \"=== NAVIGATION DTOR ===\\n\"" \
+                "bt 8" \
+                "continue" \
+                "end" \
+                > /tmp/navtrace.gdb
               for t in fb2ComicsPreviewRoundTrip publisherCapabilitiesAcrossFormats fb2NotePopupRoundTrip; do
-                echo "=== valgrind $t ==="
-                vg=$(valgrind --quiet --error-exitcode=0 --leak-check=no \
-                  /work/build/desktop-linux/kobalt-reader-lifecycle-tests "$t" 2>&1 || true)
-                printf "%s\n" "$vg"
-                blocks=$(printf "%s\n" "$vg" | grep -A30 -m2 -E "Invalid (read|write|free)" | tr "\n" "|" | cut -c1-4000 || true)
-                if [ -n "$blocks" ]; then
-                  echo "::error::valgrind $t :: $blocks"
-                else
-                  echo "::error::valgrind $t :: no invalid access recorded :: $(printf "%s\n" "$vg" | tail -8 | tr "\n" " " | cut -c1-500)"
-                fi
+                echo "=== gdb $t ==="
+                out=$(gdb -q -batch -x /tmp/navtrace.gdb \
+                  --args /work/build/desktop-linux/kobalt-reader-lifecycle-tests "$t" 2>&1 || true)
+                printf "%s\n" "$out"
+                summary=$(printf "%s\n" "$out" | grep -E "NAVIGATION DTOR|#[0-9]+ .*Navigation::|#[0-9]+ .*Reader::(configureNavigation|resizeEvent|syncNavigation)|Received signal" | head -40 | tr "\n" "|" | cut -c1-4000)
+                echo "::error::gdb-lifetime $t :: ${summary:-no navigation frames}"
               done
             ' 2>&1 | tee -a "$RUNNER_TEMP/beta12-desktop.log"
       - name: Report candidate failure details
