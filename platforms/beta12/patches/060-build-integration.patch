@@ -920,7 +920,8 @@ index 941059c..a6e9693 100644
      publication/page_estimate
 @@ -282,7 +300,9 @@ kobalt_regressions(engine
      engine/local_reader engine/document_word_count engine/document_cache engine/large_book_storage
-     engine/image_decode_cache engine/spine_item_rows engine/alternate_layout)
+-    engine/image_decode_cache engine/spine_item_rows engine/alternate_layout)
++     engine/image_decode_cache engine/spine_item_rows engine/alternate_layout engine/font_checksum)
  kobalt_regressions(component
 -    ui/ui ui/acknowledgments ui/kosync_ui)
 +    ui/ui ui/acknowledgments ui/kosync_ui

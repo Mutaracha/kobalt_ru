@@ -18,7 +18,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 (git apply --check exit=0). 65 files (24 created + 41 modified), 384155 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/020-fb2-engine-core.patch",
-      "sha256": "c0c474653e2cea794b44c69d84a9239319c887e1e3a450c031f9f313cc4e347b"
+      "sha256": "b91119c029c6c659f81a2e4a582bb5e0c0a320e8def605bb319940a3ae80c1d5"
     },
     {
       "id": "030-reader-ui",
@@ -50,7 +50,7 @@
       "status": "ready",
       "validation": "Applies cleanly to beta.12 base + 010-050. 16 files. CI compilation pending.",
       "path": "platforms/beta12/patches/060-build-integration.patch",
-      "sha256": "05ca7fd485845cd357e3ce5fcb957d0225f9b48cfff1d36e281a8c42a1950e77"
+      "sha256": "455a3bd40f7d99d009f3c81b1909ee33befb5c4d01ba6b169f7cf8e4c94d628a"
     },
     {
       "id": "070-fb2-optimizations",

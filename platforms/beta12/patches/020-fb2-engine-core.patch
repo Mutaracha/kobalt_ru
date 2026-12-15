@@ -283,7 +283,8 @@ diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/ada
 index b8ad09c..bc7f435 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp
 +++ b/src/engine/blaze/adapter/engine_document.cpp
-@@ -1,3 +1,7 @@
+@@ -1,3 +1,8 @@
++#include "font_checksum.h"
 +#include "page_draw_buffer.h"
 +#include "reader_comics.h"
 +#include "reader_fb2.h"
@@ -291,7 +292,7 @@ index b8ad09c..bc7f435 100644
  #include "column_view.h"
  #include "assets/bundled_fonts.h"
  #include <cmath>
-@@ -84,321 +88,6 @@ lString32 cre(const QString &s)
+@@ -84,321 +89,6 @@ lString32 cre(const QString &s)
      return Utf8ToUnicode(s.toUtf8().constData());
  }
  
@@ -613,7 +614,7 @@ index b8ad09c..bc7f435 100644
  QVector<QRect> colorTileRegions(const QVector<uchar> &tiles, int columns, int rows,
                                  const QSize &size)
  {
-@@ -686,6 +375,7 @@ EngineDocument::~EngineDocument()
+@@ -686,6 +376,7 @@ EngineDocument::~EngineDocument()
  {
      searchText_.reset();
      sourceIndex_.reset();
@@ -621,26 +622,24 @@ index b8ad09c..bc7f435 100644
      engine_.reset();
      source_.reset();
      // Document work and destruction run on the engine worker. A preview may
-@@ -753,6 +443,26 @@ bool EngineDocument::initializeFonts()
+@@ -753,6 +444,24 @@ bool EngineDocument::initializeFonts()
              }
          }
      }
 +    // Firmware copies live under a new private directory on every launch.
-+    // Hash their actual decoded bytes, never the random pathname or a basename.
++    // Checksum their actual decoded bytes, never the random pathname or a basename.
 +    // Restrict this to registered systemFiles: other font sources retain their
 +    // existing cache identity and document-font scoping.
 +    for (const auto &font : readingFonts) {
 +        for (const auto &path : font.files) {
 +            if (!fonts_.sources.systemFiles.contains(path))
 +                continue;
-+            QFile file(path);
-+            QCryptographicHash hash(QCryptographicHash::Sha256);
-+            if (!file.open(QIODevice::ReadOnly) || !hash.addData(&file)) {
++            const auto identity = systemFontIdentity(path);
++            if (identity.isEmpty()) {
 +                readingFonts.clear();
 +                ShutdownFontManager();
 +                return false;
 +            }
-+            const auto identity = QByteArray("kobalt-system-sha256:") + hash.result().toHex();
 +            fontMan->SetFontFileIdentity(lString8(path.toUtf8().constData()),
 +                                        lString8(identity.constData()));
 +        }
@@ -648,7 +647,33 @@ index b8ad09c..bc7f435 100644
      // The generic monospace family for code, also under a chosen reading font,
      // and fallback faces for characters that a reading font lacks. The picker
      // offers script fallbacks when they match the document language.
-@@ -909,28 +619,31 @@ void EngineDocument::setDocumentCache(QString directory, QByteArray fingerprint,
+@@ -795,25 +504,4 @@ EngineDocument::layoutFontDigest
+ }
+ 
+-// A layout key only needs to detect changed font contents. For files outside
+-// the verified bundle, include the length and CRC-32 of the entire file.
+-static QByteArray layoutFontChecksum(const QString &path)
+-{
+-    QFile file(path);
+-    if (!file.open(QIODevice::ReadOnly))
+-        return {};
+-    QByteArray buffer(64 * 1024, Qt::Uninitialized);
+-    uLong crc = crc32(0L, Z_NULL, 0);
+-    qint64 size = 0;
+-    for (;;) {
+-        const auto count = file.read(buffer.data(), buffer.size());
+-        if (count < 0)
+-            return {};
+-        if (!count)
+-            return QByteArray::number(size) + ':' + QByteArray::number(quint32(crc), 16);
+-        crc = crc32(crc, reinterpret_cast<const Bytef *>(buffer.constData()), uInt(count));
+-        size += count;
+-    }
+-}
+-
+ // The font manager and its registered files are shared by every live document.
+ QString EngineDocument::layoutFontDigest() const
+@@ -909,28 +597,31 @@ void EngineDocument::setDocumentCache(QString directory, QByteArray fingerprint,
  
  QByteArray EngineDocument::documentCachePolicy() const
  {
@@ -685,7 +710,7 @@ index b8ad09c..bc7f435 100644
          return false;
      auto *document = engine_->getDocument();
      DocumentCacheScope cache(cacheDirectory_);
-@@ -952,13 +665,15 @@ bool EngineDocument::saveDocumentCache()
+@@ -952,13 +643,15 @@ bool EngineDocument::saveDocumentCache()
  
  bool EngineDocument::saveDocumentCacheStep(int milliseconds)
  {
@@ -702,7 +727,7 @@ index b8ad09c..bc7f435 100644
          return true;
      auto *document = engine_->getDocument();
      if (document->koblazeCacheMapped() && !document->isCacheFileStale())
-@@ -992,7 +707,8 @@ bool EngineDocument::saveDocumentCacheStep(int milliseconds)
+@@ -992,7 +685,8 @@ bool EngineDocument::saveDocumentCacheStep(int milliseconds)
  bool EngineDocument::removeDocumentCache(bool allBooks)
  {
      const auto directory = cacheDirectory_;
@@ -712,7 +737,7 @@ index b8ad09c..bc7f435 100644
      if (directory.isEmpty() || (!allBooks && name.isEmpty()))
          return false;
      // A mapped document keeps its cache file open and writes to it. Every
-@@ -1060,6 +776,8 @@ void EngineDocument::activateFontParameters() const
+@@ -1060,6 +754,8 @@ void EngineDocument::activateFontParameters() const
  void EngineDocument::configure(QSize size, const QJsonObject &settings)
  {
      auto saved = settings;
@@ -721,7 +746,7 @@ index b8ad09c..bc7f435 100644
      appearance::migrateLineSpacing(saved);
      // Outline thickness must not affect layout-time italic overhang measurements.
      setExtraFontWeight(0);
-@@ -1139,9 +857,9 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+@@ -1139,9 +835,9 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
          bionic_ = "bold";
      if (bionic_ != "bold")
          bionic_ = "off";
@@ -733,7 +758,7 @@ index b8ad09c..bc7f435 100644
      alignment_ = saved.value("text_alignment").toString("left");
      if (!validAlignment(alignment_))
          alignment_ = "publisher";
-@@ -1150,9 +868,9 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+@@ -1150,9 +846,9 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
          const auto family = saved.value(appearance::fallbackFontKeys[index]).toString();
          fallbackFaces_[index] = faces.contains(family) ? family : QString();
      }
@@ -745,7 +770,7 @@ index b8ad09c..bc7f435 100644
      if (!face_.isEmpty() && !faces.contains(face_))
          face_ = defaultFace_;
      const auto axis = weightAxis();
-@@ -1168,6 +886,10 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+@@ -1168,6 +864,10 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
      twoColumnsLandscape_ = saved.value("two_columns_landscape").toBool(false);
      columns_ = twoColumnsLandscape_ ? (size.width() > size.height() ? 2 : 1)
                                      : qBound(1, saved.value("columns").toInt(1), 2);
@@ -756,7 +781,7 @@ index b8ad09c..bc7f435 100644
      columnSpacing_ = qBound(0, saved.value("column_spacing").toInt(readingPixels(60)),
                              maximumMarginPixels());
      columnSpacingPercent_ = saved.value("column_spacing_percent").toInt(0);
-@@ -1184,6 +906,7 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+@@ -1184,6 +884,7 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
      landmarks_.clear();
      engine_ = std::make_unique<ColumnView>();
      engine_->setHangingPunctuation(hangingPunctuation_);
@@ -764,7 +789,7 @@ index b8ad09c..bc7f435 100644
      engine_->setColumns(columns_);
      engine_->setColumnSpacing(columnSpacing_);
      // CREngine defaults to a 72-pixel cap. Use the same physical limits as the controls.
-@@ -1253,11 +976,11 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+@@ -1253,11 +954,11 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
                                                                         : 0,
                                  verticalSpacingScope_ == "protection");
      engine_->setDefaultFontFace(
@@ -778,7 +803,7 @@ index b8ad09c..bc7f435 100644
      engine_->setPageHeaderInfo(0);
      engine_->setShowCover(false);
      engine_->setBackgroundColor(0xffffff);
-@@ -1466,7 +1189,11 @@ bool EngineDocument::goTo(const QString &position)
+@@ -1466,7 +1167,11 @@ bool EngineDocument::goTo(const QString &position)
              return false;
      }
  #endif
@@ -791,7 +816,7 @@ index b8ad09c..bc7f435 100644
          return false;
      engine_->goToBookmark(pointer);
      anchor_ = position;
-@@ -1531,6 +1258,9 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1531,6 +1236,9 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
              settings.value("beautifier_initials").toBool(beautifierInitials_);
      const bool beautifierSpacing = settings.value("beautifier_spacing").toBool(beautifierSpacing_);
      const bool beautifierIndent = settings.value("beautifier_indent").toBool(beautifierIndent_);
@@ -801,7 +826,7 @@ index b8ad09c..bc7f435 100644
      const int margin = settings.value("margin_pixels").toInt(margin_);
      const int topMargin = settings.value("top_margin_pixels").toInt(topMargin_);
      const int bottomMargin = settings.value("bottom_margin_pixels").toInt(bottomMargin_);
-@@ -1592,9 +1322,12 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1592,9 +1300,12 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
          size = size_;
      const bool landscapeColumns =
              settings.value("two_columns_landscape").toBool(twoColumnsLandscape_);
@@ -816,7 +841,7 @@ index b8ad09c..bc7f435 100644
      const int gapPercent = settings.value("column_spacing_percent").toInt(columnSpacingPercent_);
      const int columnSpacing = gapPercent ? qRound(pixels * gapPercent / 100.0)
                                           : settings.value("column_spacing").toInt(columnSpacing_);
-@@ -1643,7 +1376,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1643,7 +1354,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
      const bool bionicChanged = bionic != bionic_;
      // Outline thickness changes pixels only. Keep the formatted page and its anchors.
      const bool thicknessChanged = weight != weight_;
@@ -825,7 +850,7 @@ index b8ad09c..bc7f435 100644
              || normalizeLightWeights != normalizeLightWeights_
              || normalizeBlankPages != normalizeBlankPages_
              || normalizeBodyFontSize != normalizeBodyFontSize_
-@@ -1666,6 +1399,10 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1666,6 +1377,10 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
                  || chapterStartsSpread != chapterStartsSpread_);
      chapterStartsSpread_ = chapterStartsSpread;
      const bool resized = size != size_ || columns != columns_ || columnSpacing != columnSpacing_;
@@ -836,7 +861,7 @@ index b8ad09c..bc7f435 100644
      twoColumnsLandscape_ = landscapeColumns;
      columnSpacingPercent_ = gapPercent;
      if (!verticalChanged && !styled && !resized && weight == weight_ && dark == darkMode_
-@@ -1759,7 +1496,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1759,7 +1474,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
          setExtraFontWeight(0);
          auto properties = LVCreatePropsContainer();
          properties->setInt(PROP_FONT_BASE_WEIGHT, LVRendGetBaseFontWeight());
@@ -845,7 +870,7 @@ index b8ad09c..bc7f435 100644
          properties->setInt(PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT, justificationTracking_);
          properties->setInt(PROP_FLOATING_PUNCTUATION, hangingPunctuation_);
          properties->setInt(PROP_RENDER_BLOCK_RENDERING_FLAGS,
-@@ -1770,17 +1507,18 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1770,17 +1485,18 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
          engine_->propsApply(properties);
          engine_->requestRender();
          applyPublisherFontFallbacks();
@@ -869,7 +894,7 @@ index b8ad09c..bc7f435 100644
          engine_->getDocument()->getProps()->setInt("kobalt.bionic.mode", bionic_ == "bold" ? 1 : 0);
          engine_->requestRender();
      }
-@@ -1793,6 +1531,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1793,6 +1509,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
          engine_->Resize(size.width(), size.height());
      }
      cache_.clear();
@@ -877,7 +902,7 @@ index b8ad09c..bc7f435 100644
      spareImage_ = {};
      damage_.clear();
      if (thicknessChanged) {
-@@ -1837,6 +1576,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1837,6 +1554,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
              }
          }
      }
@@ -885,7 +910,7 @@ index b8ad09c..bc7f435 100644
      if (slices()) {
          // Slice starts belong to the old pagination. Rebuild them from the
          // chapter start before locating the reading position in the new layout.
-@@ -1876,6 +1616,7 @@ bool EngineDocument::renderLayout()
+@@ -1876,6 +1594,7 @@ bool EngineDocument::renderLayout()
      engine_->Render();
  #endif
      engine_->groupColumns(hideNonlinearFragments_, chapterStartsSpread_);
@@ -893,7 +918,7 @@ index b8ad09c..bc7f435 100644
      cutSlice();
      return true;
  }
-@@ -1933,11 +1674,11 @@ void EngineDocument::applyPublisherFontFallbacks()
+@@ -1933,11 +1652,11 @@ void EngineDocument::applyPublisherFontFallbacks()
      const bool publisher = face_.isEmpty();
      const bool useDefaults = publisher && embeddedFontCount() == 0;
      const auto defaultSans =
@@ -907,7 +932,7 @@ index b8ad09c..bc7f435 100644
                                             : fallbackFaces_[0])
              : QString();
      const auto sans = publisher
-@@ -1953,7 +1694,7 @@ void EngineDocument::applyPublisherFontFallbacks()
+@@ -1953,7 +1672,7 @@ void EngineDocument::applyPublisherFontFallbacks()
                                                              : FONT_LIGHT_WEIGHTS_REGULAR);
      engine_->propsApply(properties);
      const auto fallback =
@@ -916,7 +941,7 @@ index b8ad09c..bc7f435 100644
      engine_->setDefaultFontFace(lString8((publisher ? fallback : face_).toUtf8().constData()));
  }
  
-@@ -2013,8 +1754,8 @@ void EngineDocument::applyStyleSheet()
+@@ -2013,8 +1732,8 @@ void EngineDocument::applyStyleSheet()
      // Space each text block by its own font size. Blaze preserves the book's
      // line height inside floats, which lay out their text independently.
      overrides +=
@@ -927,7 +952,7 @@ index b8ad09c..bc7f435 100644
      {
          const QString prose =
                  "p[data-kobalt-beautify=\"body\"], p[data-kobalt-beautify=\"opening\"], p[data-kobalt-beautify=\"first-letter\"]";
-@@ -2043,19 +1784,26 @@ void EngineDocument::applyStyleSheet()
+@@ -2043,19 +1762,26 @@ void EngineDocument::applyStyleSheet()
                  QString("[data-kobalt-prose=\"1\"], [data-kobalt-prose=\"1\"] span { text-align:%1 !important; text-align-last:auto !important; }")
                          .arg(alignment_);
      if (inpageFootnotes_) {
@@ -958,7 +983,7 @@ index b8ad09c..bc7f435 100644
  [data-kobalt-page-note="box"], ._idFootnotes {
      -cr-hint: late;
      margin: 0 !important;
-@@ -2094,9 +1842,13 @@ blockquote {
+@@ -2094,9 +1820,13 @@ blockquote {
  }
  )css";
      }
@@ -975,7 +1000,7 @@ index b8ad09c..bc7f435 100644
  }
  
  void EngineDocument::resize(QSize size)
-@@ -2194,7 +1946,8 @@ bool EngineDocument::loadNextImage()
+@@ -2194,7 +1924,8 @@ bool EngineDocument::loadNextImage()
  {
      if (!source_ || !source_->resources)
          return false;
@@ -985,7 +1010,7 @@ index b8ad09c..bc7f435 100644
      return refreshImages();
  }
  
-@@ -2208,6 +1961,7 @@ void EngineDocument::releaseImages()
+@@ -2208,6 +1939,7 @@ void EngineDocument::releaseImages()
      if (engine_)
          engine_->getDocument()->clearAlternateLayout();
      alternateViewport_ = {};
@@ -993,7 +1018,7 @@ index b8ad09c..bc7f435 100644
      cache_.clear();
      spareImage_ = {};
      damage_.clear();
-@@ -2271,7 +2025,9 @@ QImage EngineDocument::imageFromAnchor(bool stayInChapter)
+@@ -2271,7 +2003,9 @@ QImage EngineDocument::imageFromAnchor(bool stayInChapter)
      auto *document = engine_->getDocument();
      auto *list = engine_->getPageList();
      const auto anchor = document->createXPointer(cre(anchor_));
@@ -1004,7 +1029,7 @@ index b8ad09c..bc7f435 100644
          return image(current);
      const int pageIndex = engine_->getBookmarkPage(anchor);
      if (pageIndex < 0 || pageIndex >= list->length()
-@@ -2306,6 +2062,11 @@ QImage EngineDocument::imageFromAnchor(bool stayInChapter)
+@@ -2306,6 +2040,11 @@ QImage EngineDocument::imageFromAnchor(bool stayInChapter)
      }
      // Stop after the last whole line, the same way that a page break does.
      int height = qMin(screen, chapterLimits.second - start);
@@ -1016,7 +1041,7 @@ index b8ad09c..bc7f435 100644
      const auto last = document->createXPointer(lvPoint(0, start + height - 1),
                                                 PT_DIR_SCAN_BACKWARD_LOGICAL_FIRST);
      lvRect box;
-@@ -2330,6 +2091,17 @@ QImage EngineDocument::imageFromAnchor(bool stayInChapter)
+@@ -2330,6 +2069,17 @@ QImage EngineDocument::imageFromAnchor(bool stayInChapter)
      if (!kept.isNull())
          cache_.insert(pageIndex, kept);
      damage_ = keptDamage;
@@ -1034,7 +1059,7 @@ index b8ad09c..bc7f435 100644
      return result;
  }
  
-@@ -2368,6 +2140,13 @@ QImage EngineDocument::image(int pageNumber)
+@@ -2368,6 +2118,13 @@ QImage EngineDocument::image(int pageNumber)
          resources->setCurrentDecodedChapter(chapter);
      }
      const quint64 unready = resources ? resources->unreadyImageRequests() : 0;
@@ -1048,7 +1073,7 @@ index b8ad09c..bc7f435 100644
      if (columns_ == 1) {
          engine_->drawColumn(buffer, pageNumber, 0);
      } else {
-@@ -2399,6 +2178,8 @@ QImage EngineDocument::image(int pageNumber)
+@@ -2399,6 +2156,8 @@ QImage EngineDocument::image(int pageNumber)
                  buffer.imageRegions.append(region.translated(x, 0));
          }
      }
@@ -1057,7 +1082,7 @@ index b8ad09c..bc7f435 100644
      // CREngine composites into 0x00RRGGBB. Qt's opaque RGB32 contract requires
      // 0xffRRGGBB, including when a painter uses this image as a source.
      bool hasColor = false;
-@@ -2593,6 +2374,10 @@ quint64 EngineDocument::layoutSignature() const
+@@ -2593,6 +2352,10 @@ quint64 EngineDocument::layoutSignature() const
      mix(quint64(quintptr(engine_->getDocument())));
      mix(engine_->getDocumentRenderingHash(true));
      mix(columns_);
@@ -1068,7 +1093,7 @@ index b8ad09c..bc7f435 100644
      mix(columns_ > 1 && hideNonlinearFragments_);
      mix(columns_ > 1 && chapterStartsSpread_);
      mix(verticalSpacing_ == "center" ? 2 : verticalSpacing_ == "expand" ? 1 : 0);
-@@ -2845,7 +2630,14 @@ QVector<ChapterLink> EngineDocument::tocChapters(ChapterPositions *positions) co
+@@ -2845,7 +2608,14 @@ QVector<ChapterLink> EngineDocument::tocChapters(ChapterPositions *positions) co
              return;
          for (int i = 0; i < item->getChildCount() && result.size() < maximumChapterEntries; ++i) {
              auto *child = item->getChild(i);
@@ -1084,7 +1109,7 @@ index b8ad09c..bc7f435 100644
              const int start =
                      pointer.isNull() || !inWindow(pointer.getNode()) || pointer.toPoint().y < 0
                      ? -1
-@@ -2985,6 +2777,9 @@ QString EngineDocument::chapterTitle(const QString &position) const
+@@ -2985,6 +2755,9 @@ QString EngineDocument::chapterTitle(const QString &position) const
  
  bool EngineDocument::hasChapterPlace(const ChapterLink &link, const ldomXPointerEx &pointer) const
  {
@@ -1094,7 +1119,7 @@ index b8ad09c..bc7f435 100644
      // An entry outside the window has no page, but its position still
      // orders it before or after the window.
      if (link.page < 0)
-@@ -3057,7 +2852,7 @@ PageInfo EngineDocument::pageInfo() const
+@@ -3057,7 +2830,7 @@ PageInfo EngineDocument::pageInfo() const
      if (!engine_ || total <= 0)
          return info;
      const LayoutGeneration generation{ 0, layoutSignature() };
@@ -1103,7 +1128,7 @@ index b8ad09c..bc7f435 100644
          // The window can start or end inside a contents entry. Its page
          // indexes describe neither the entire chapter nor the entire book.
          info.bookPage = info.bookPages = Query<int>::pending(generation);
-@@ -3091,7 +2886,11 @@ ChapterProgress EngineDocument::chapterProgress() const
+@@ -3091,7 +2864,11 @@ ChapterProgress EngineDocument::chapterProgress() const
  
  ChapterProgress EngineDocument::chapterPageCount(const std::function<bool()> &current) const
  {
@@ -1116,7 +1141,7 @@ index b8ad09c..bc7f435 100644
          return {};
      if (fullDocumentReady()) {
          const int page = full_->pagesOf({ anchor_ }, false, nullptr, current).value(0, -1);
-@@ -3103,10 +2902,12 @@ ChapterProgress EngineDocument::chapterPageCount(const std::function<bool()> &cu
+@@ -3103,10 +2880,12 @@ ChapterProgress EngineDocument::chapterPageCount(const std::function<bool()> &cu
              }
          }
      }
@@ -1130,7 +1155,7 @@ index b8ad09c..bc7f435 100644
      // The chapter must start at the beginning of its item. A heading
      // lower on the first screen of the next item can share that screen
      // with this chapter, even when both anchors map to spine-start pages.
-@@ -3169,6 +2970,8 @@ QString EngineDocument::textFontFace() const
+@@ -3169,6 +2948,8 @@ QString EngineDocument::textFontFace() const
  
  int EngineDocument::embeddedFontCount() const
  {
@@ -1139,7 +1164,7 @@ index b8ad09c..bc7f435 100644
      if (source_ && source_->embeddedFonts >= 0) {
          return source_->embeddedFonts;
      }
-@@ -3238,7 +3041,8 @@ QJsonObject EngineDocument::settingsState() const
+@@ -3238,7 +3019,8 @@ QJsonObject EngineDocument::settingsState() const
                { "reduce_chapter_spacing", reduceChapterSpacing_ },
                { "vertical_justification", verticalSpacing_ },
                { "vertical_spacing_scope", verticalSpacingScope_ },
@@ -1149,6 +1174,53 @@ index b8ad09c..bc7f435 100644
                { "two_columns_landscape", twoColumnsLandscape_ },
                { "chapter_starts_spread", chapterStartsSpread_ },
                { "column_spacing_percent", columnSpacingPercent_ },
+diff --git a/src/engine/blaze/adapter/font_checksum.h b/src/engine/blaze/adapter/font_checksum.h
+new file mode 100644
+index 0000000..ebb9ec1
+--- /dev/null
++++ b/src/engine/blaze/adapter/font_checksum.h
+@@ -0,0 +1,41 @@
++#pragma once
++
++#include <QByteArray>
++#include <QFile>
++#include <QString>
++#include <zlib.h>
++
++namespace kobalt {
++
++// A layout key only needs to detect changed font contents. For files outside
++// the verified bundle, include the length and CRC-32 of the entire file.
++inline QByteArray layoutFontChecksum(const QString &path)
++{
++    QFile file(path);
++    if (!file.open(QIODevice::ReadOnly))
++        return {};
++    QByteArray buffer(64 * 1024, Qt::Uninitialized);
++    uLong crc = crc32(0L, Z_NULL, 0);
++    qint64 size = 0;
++    for (;;) {
++        const auto count = file.read(buffer.data(), buffer.size());
++        if (count < 0)
++            return {};
++        if (!count)
++            return QByteArray::number(size) + ':' + QByteArray::number(quint32(crc), 16);
++        crc = crc32(crc, reinterpret_cast<const Bytef *>(buffer.constData()), uInt(count));
++        size += count;
++    }
++}
++
++// The identity a font slot is stored under: the shared layout checksum under a
++// fork-specific prefix, so system font ids never collide with upstream ones.
++inline QByteArray systemFontIdentity(const QString &path)
++{
++    const QByteArray checksum = layoutFontChecksum(path);
++    if (checksum.isEmpty())
++        return QByteArray();
++    return QByteArray("kobalt-system-crc:") + checksum;
++}
++
++} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
 index 7a4557b..dd433d4 100644
 --- a/src/engine/blaze/adapter/engine_document.h
@@ -7710,4 +7782,57 @@ index 0000000..69bccbe
 +            "comics setting missing from Layout controls");
 +    require(!controls.comicsOption->isChecked(), "comics enabled globally by default");
 +    std::puts("PASS: comics setting, chrome draft geometry and graphics refresh lifecycle");
++}
+diff --git a/tests/unit/engine/font_checksum.cpp b/tests/unit/engine/font_checksum.cpp
+new file mode 100644
+index 0000000..14635ea
+--- /dev/null
++++ b/tests/unit/engine/font_checksum.cpp
+@@ -0,0 +1,47 @@
++// Fork: system font identities stay CRC-32 based under a fork-specific prefix,
++// so font slots never collide with upstream sha-256 ids.
++#include "engine/blaze/adapter/font_checksum.h"
++
++#include <QFile>
++#include <QTemporaryDir>
++
++#include "check.h"
++
++int main()
++{
++    QTemporaryDir dir;
++    require(dir.isValid(), "temporary directory");
++    const QString path = dir.filePath("system-font.ttf");
++    const QByteArray content = "fork system font bytes for the identity check";
++    {
++        QFile file(path);
++        require(file.open(QIODevice::WriteOnly), "fixture opens for writing");
++        require(file.write(content) == content.size(), "fixture written");
++    }
++
++    const QByteArray identity = kobalt::systemFontIdentity(path);
++    require(identity.startsWith("kobalt-system-crc:"), "identity keeps the fork prefix");
++
++    const uLong crc = crc32(crc32(0L, Z_NULL, 0),
++                            reinterpret_cast<const Bytef *>(content.constData()),
++                            uInt(content.size()));
++    const QByteArray expected =
++        QByteArray::number(qint64(content.size())) + ':' + QByteArray::number(quint32(crc), 16);
++    require(identity == QByteArray("kobalt-system-crc:") + expected,
++            "identity is <size>:<crc32-hex> of the content");
++
++    const QString twinPath = dir.filePath("renamed-font.ttf");
++    require(QFile::copy(path, twinPath), "twin fixture copied");
++    require(kobalt::systemFontIdentity(twinPath) == identity, "identity ignores the file name");
++
++    {
++        QFile file(path);
++        require(file.open(QIODevice::WriteOnly), "fixture reopens");
++        require(file.write("different bytes") == 15, "content changed");
++    }
++    require(kobalt::systemFontIdentity(path) != identity, "content change changes the identity");
++
++    require(kobalt::systemFontIdentity(dir.filePath("absent.ttf")).isEmpty(),
++            "missing file has no identity");
++    return 0;
 +}
