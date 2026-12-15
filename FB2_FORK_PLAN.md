@@ -32,6 +32,38 @@ legacy sha256 path. Все 7 патчей применяются чисто от
 [`series.json`](platforms/beta11/series.json) и
 [`beta11-series-status.md`](doc/reports/beta11-series-status.md).
 
+## Рабочий план
+
+**Утверждён 2026-12-15** (решение — [D16](doc/fork-decisions.md)):
+предложения [beta12-fb2-comics-roadmap](doc/reports/beta12-fb2-comics-roadmap.md)
+зафиксированы здесь. Порядок: **сначала доработка дефектов**, затем
+производительность и комиксы. Каждый пункт — патч → CI → device-гейт там,
+где поведение видно пользователю; каждый remedy — отдельный коммит патча с CI.
+
+### Дефекты (сначала)
+
+| № | Пункт | Куда | Приёмка |
+|---|---|---|---|
+| 1 | **D12** — вернуть beta11-формулу `comicOffset` (hit-test смещён на `viewportWidth/4`) | 020 | CI + device-гейт комикс-tap/selection на развороте (roadmap 2.1) |
+| 2 | **D13** — порт гейтов pre-full поиска из 064 (`useWholeBook`/`prepareFullDocument`/`fb2StartupSlice_`) | 020 | CI + lifecycle-тест startup-slice + device-поиск |
+| 3 | **D8+D10** — desktop-линия CI beta12 (зеркало beta11.yml) + фикс `fork_update_guard` (`KOBALT_UPDATE_API_URL`, qt5-линковка) + пять lifecycle-тестов с телами | 060, workflows | обе линии CI зелёные, тесты реально выполняются |
+| 4 | **D4** — вернуть три guard'а обновления (4 к beta11) | 060 | CI + `fork_update_guard` в новой линии |
+| 5 | **D1+D2+D9** — блок создания `statusToggle`/`menuStatusButton` + вызов `restoreForkToolbarActions`; сначала root-cause краша `6e242c9` (отчёт §6) | 030 | CI + device: статус-переключатель и кнопки |
+| 6 | **D3** — creation hunks кнопок `darkTheme`/`comics` — только после root-cause `6e242c9`, не до | 030 | CI + device |
+| 7 | **D5+D6+D11** — return title (выбор: вернуть setter+paint beta11 либо мерить plain text), displayName (5 хунков), `annotationActionsSection` | 030 | CI + device (return title) |
+| 8 | **crc32-остаток** — `kobalt-system-sha256:` → `kobalt-system-crc:` + тесты identity шрифтов | 020 | CI + инвалидация шрифтового кэша при смене identity |
+
+### После дефектов — производительность и комиксы
+
+| № | Пункт | Приёмка |
+|---|---|---|
+| 9 | FB2 perf по измерениям (roadmap 1.2/1.4): работа по доминирующей фазе opening-phases/index, буферы и кэши; prefix tuning/saved-middle — не вслепую, только по измерению или запросу | замеры фаз на тех же книгах, RSS/бюджеты, регрессионные тесты кэша |
+| 10 | Комиксы по цепочке: device-гейт D12 (2.1) → кэш композита разворота (2.2) → spread decode (2.3) → тап-геометрия (2.4) — каждый пункт по предварительному измерению | device-гейт; paint/FPS и память не хуже базы |
+
+**Вне плана** (только по отдельному запросу): UX-фичи 2.5, фаза 3
+(словарь/CSS/TOC), corpus/stress-матрица; EPUB — upstream ownership,
+Qt6 — one-off, переводы — по approval workflow.
+
 ## Beta12: ре-target и кодовая верификация
 
 **Статус:** серия beta12 (7 патчей 010→070, `platforms/beta12/series.json`)
@@ -60,18 +92,15 @@ upstream), 066b-skip inspection hash сохранён (`opening_job.cpp:116`,
 `kobalt-system-sha256:` → `kobalt-system-crc:` (`engine_document.cpp:463`
 всё ещё SHA-256) + тесты identity шрифтов.
 
-**Следующее действие:** правки патчей по proposed remedies из отчёта —
-приоритет D12 (020, одна строка) → D13 (020, гейты поиска) → D1/D2/D3/D5/D6
-(030) → D4 (060) → D10/D8 (060/desktop-линия). Каждый remedy — отдельный
-коммит патча с CI; D12 и D5 требуют device-проверки (комикс-tap, return
-title). Отдельно — остаток crc32-задачи (`kobalt-system-crc:`, 020) и D13
-как порт патча 064 (pre-full search block). Attribution 090 не начат.
+**Следующее действие:** [рабочий план](#рабочий-план) — очередь из 10
+пунктов, дефекты первыми (пункт 1 — D12, отдельный коммит патча с CI;
+D12 и D5 требуют device-проверки). Attribution 090 не начат.
 
 Предложение по развитию FB2 и режима комиксов (фазы 0–3: корректность →
-производительность → фичи; статус **proposal, не одобрено**) —
-[beta12-fb2-comics-roadmap](doc/reports/beta12-fb2-comics-roadmap.md).
-Пункты включаются в работу только после выбора пользователя и решения в
-[doc/fork-decisions.md](doc/fork-decisions.md).
+производительность → фичи) — [beta12-fb2-comics-roadmap](doc/reports/beta12-fb2-comics-roadmap.md);
+по выбору пользователя 2026-12-15 пункты фаз 0–2 **зафиксированы в
+[рабочем плане](#рабочий-план)** (решение [D16](doc/fork-decisions.md)),
+ограничения roadmap (2.5 «по запросу», фаза 3, не-цели) сохраняются.
 
 **Блокеры:** device-приёмка не начата; desktop CI-линии для beta12 нет (D8) —
 fork-тесты не бегут; локальных cmake/qmake/docker нет, сборка только в CI.
