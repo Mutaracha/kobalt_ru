@@ -71,7 +71,7 @@ jobs:
               cmake --build --preset linux --parallel 4 --target kobalt-reader-lifecycle-tests kobalt-fork-update-guard-tests
               KOBALT_PREVIEW_REPLAY_SOURCE=/work/build/preview-input.fb2 QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error -R "^(lifecycle[.](fb2ComicsPreviewRoundTrip|publisherCapabilitiesAcrossFormats|russianSearchScopeCopy|fb2NotePopupRoundTrip|readingMenuStatusToggle)|platform[.]fork-update-guard)$"
             ' 2>&1 | tee "$RUNNER_TEMP/beta12-desktop.log"
-      - name: Backtrace failing desktop tests under gdb
+      - name: Valgrind the failing desktop tests for use-after-free
         if: failure()
         run: |
           set -euo pipefail
@@ -79,25 +79,23 @@ jobs:
           image=$(sh "$root/cmake/sdk-image.sh" linux)
           docker run --rm -e HOME=/tmp -e SDK \
             -v "$root:/work" -w /work "$image" bash -euc '
-              ulimit -c 0
-              if ! command -v gdb >/dev/null 2>&1; then
-                echo "installing gdb for the failure backtrace"
-                apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gdb \
-                  || { echo "gdb unavailable in the SDK image"; exit 0; }
+              if ! command -v valgrind >/dev/null 2>&1; then
+                echo "installing valgrind for the failure diagnosis"
+                apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq valgrind \
+                  || { echo "valgrind unavailable in the SDK image"; exit 0; }
               fi
               export QT_QPA_PLATFORM=offscreen
               export KOBALT_PREVIEW_REPLAY_SOURCE=/work/build/preview-input.fb2
               for t in fb2ComicsPreviewRoundTrip publisherCapabilitiesAcrossFormats fb2NotePopupRoundTrip; do
-                echo "=== gdb backtrace: $t ==="
-                bt=$(gdb -q -batch -ex "set pagination off" -ex "set debuginfod enabled off" \
-                  -ex run -ex "bt 20" \
-                  --args /work/build/desktop-linux/kobalt-reader-lifecycle-tests "$t" 2>&1 || true)
-                printf "%s\n" "$bt"
-                frames=$(printf "%s\n" "$bt" | grep -E "^#[0-9]+" | head -15 | tr "\\n" " " | cut -c1-6000)
-                if [ -n "$frames" ]; then
-                  echo "::error::gdb backtrace $t :: $frames"
+                echo "=== valgrind $t ==="
+                vg=$(valgrind --quiet --error-exitcode=0 --leak-check=no \
+                  /work/build/desktop-linux/kobalt-reader-lifecycle-tests "$t" 2>&1 || true)
+                printf "%s\n" "$vg"
+                blocks=$(printf "%s\n" "$vg" | grep -A8 -m3 -E "Invalid (read|write|free)" | tr "\n" "|" | cut -c1-4000 || true)
+                if [ -n "$blocks" ]; then
+                  echo "::error::valgrind $t :: $blocks"
                 else
-                  echo "::error::gdb backtrace $t :: no stack :: $(printf "%s\n" "$bt" | tail -6 | tr "\\n" " " | cut -c1-400)"
+                  echo "::error::valgrind $t :: no invalid access recorded :: $(printf "%s\n" "$vg" | tail -8 | tr "\n" " " | cut -c1-500)"
                 fi
               done
             ' 2>&1 | tee -a "$RUNNER_TEMP/beta12-desktop.log"
