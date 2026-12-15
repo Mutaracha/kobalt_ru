@@ -307,7 +307,7 @@ index 8cc1cbd..9e71775 100644
      {"z.key", "Quotes: \"yes\"; path: C:\\books\nnext\tcolumn\rreturn"},
  ]=])
 diff --git a/tests/integration/lifecycle/annotations.cpp b/tests/integration/lifecycle/annotations.cpp
-index 84640c26040d447033c35af1a9e03fcc8068fc02..1a82d9af756397b0615f3561f09f8399b561eb72 100644
+index 84640c26040d447033c35af1a9e03fcc8068fc02..947d0a4e491fbcaaa076610b1d3169015915ee20 100644
 --- a/tests/integration/lifecycle/annotations.cpp
 +++ b/tests/integration/lifecycle/annotations.cpp
 @@ -1,4 +1,5 @@
@@ -316,7 +316,7 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..1a82d9af756397b0615f3561f09f8399
 +#include "ui/controls/paged_text.h"
  
  using namespace lifecycle;
-@@ -468,5 +468,117 @@
+@@ -468,5 +468,120 @@
              actual.append(highlightJson(highlight));
          QCOMPARE(actual, persisted);
          QVERIFY(!panelVisible(host.window(), "annotationPopover"));
@@ -407,11 +407,14 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..1a82d9af756397b0615f3561f09f8399
 +                .arg(host.session()->state().value("position").toString())
 +                .arg(visible);
 +    };
++    bool resized = false;
 +    QTRY_VERIFY2(
 +        openButton->isVisible()
 +            || [&]() -> bool {
-+                   if (resizeButton->isVisible())
++                   if (!resized && resizeButton->isVisible()) {
++                       resized = true;
 +                       click(canvas, resizeButton);
++                   }
 +                   return false;
 +               }(),
 +        linkDiag().toLocal8Bit().constData());
