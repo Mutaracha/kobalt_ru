@@ -1,0 +1,108 @@
+name: Beta12 desktop fork tests
+# Compiles the complete beta.12 patch series for the Linux desktop SDK and
+# runs the fork's desktop regressions: the five lifecycle tests ported from
+# beta11 (working plan item3, D10) and the fork update guard (D8).
+# Device acceptance is NOT validated by this workflow.
+on:
+  push:
+    paths:
+      - 'platforms/beta12/patches/**'
+      - 'platforms/beta12/series.json'
+      - 'platforms/beta12/*.py'
+      - 'platforms/patch-series/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'upstream.lock.json'
+      - '.github/workflows/beta12-desktop.yml'
+  pull_request:
+    paths:
+      - 'platforms/beta12/patches/**'
+      - 'platforms/beta12/series.json'
+      - 'platforms/beta12/*.py'
+      - 'platforms/patch-series/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'upstream.lock.json'
+      - '.github/workflows/beta12-desktop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: beta12-desktop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  desktop-tests:
+    name: Full beta12 fork (linux desktop tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch pinned beta12 upstream and export full candidate
+        run: |
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc
+          python3 scripts/prepare_source.py --offline --version beta12 --output build/beta12-candidate
+      - name: Restore content-addressed build dependencies
+        id: dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/beta12-dependencies
+          key: beta12-dependencies-linux-v1
+      - name: Prepare FB2 replay source for the comics preview test
+        run: |
+          python3 - <<'PYCODE'
+          import zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('external/examples/fb2-034/FB2-034-test-inputs.zip') as archive:
+              Path('build/beta12-candidate/build').mkdir(parents=True, exist_ok=True)
+              Path('build/beta12-candidate/build/preview-input.fb2').write_bytes(archive.read('034-2-ACCURATE.fb2'))
+          PYCODE
+      - name: Compile and run desktop fork tests
+        env:
+          SDK: linux
+        run: |
+          set -euo pipefail
+          root="$PWD/build/beta12-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
+          docker pull "$image"
+          mkdir -p "$RUNNER_TEMP/beta12-dependencies"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
+            -v "$root:/work" -v "$RUNNER_TEMP/beta12-dependencies:/dependency-cache" -w /work "$image" bash -euc '
+              cmake --preset linux -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+              cmake --build --preset linux --parallel 4 --target kobalt-reader-lifecycle-tests kobalt-fork-update-guard-tests
+              KOBALT_PREVIEW_REPLAY_SOURCE=/work/build/preview-input.fb2 QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error -R "^(lifecycle[.](fb2ComicsPreviewRoundTrip|publisherCapabilitiesAcrossFormats|russianSearchScopeCopy|fb2NotePopupRoundTrip|readingMenuStatusToggle)|platform[.]fork-update-guard)$"
+            ' 2>&1 | tee "$RUNNER_TEMP/beta12-desktop.log"
+      - name: Report candidate failure details
+        if: failure()
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import os, re
+          path = Path(os.environ['RUNNER_TEMP']) / 'beta12-desktop.log'
+          lines = path.read_text(errors='replace').splitlines() if path.exists() else []
+          matches = [i for i, line in enumerate(lines) if re.search(r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)', line)]
+          if not matches:
+              matches = [max(0, len(lines) - 30)]
+          for i in matches[-25:]:
+              message = '\n'.join(lines[max(0, i-1):i+4])
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
+          summary = Path(os.environ.get('GITHUB_STEP_SUMMARY', '/dev/null'))
+          summary.write_text('## Desktop fork test failure excerpt\n\n```\n')
+          for i in matches[-40:]:
+              summary.open('a').write('\n'.join(lines[max(0, i-1):i+4]) + '\n')
+          summary.open('a').write('```\n')
+          PYCODE
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: beta12-desktop-log-${{ github.sha }}
+          path: ${{ runner.temp }}/beta12-desktop.log
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Save content-addressed dependencies after compilation attempt
+        if: always() && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/beta12-dependencies
+          key: beta12-dependencies-linux-v1
