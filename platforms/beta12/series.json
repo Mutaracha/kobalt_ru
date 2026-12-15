@@ -26,7 +26,7 @@
       "status": "ready",
       "validation": "Applies cleanly to beta.12 base + 010 + 020. 81 files. CI compilation pending.",
       "path": "platforms/beta12/patches/030-reader-ui.patch",
-      "sha256": "a2461bea40a7e94548e67fdbbad4def95b27632dd7e640b54d82bd50772922a1"
+      "sha256": "c344c21921e135157b71bf41d3b1e40e5017f9e0f2db522fe211fcf73f330783"
     },
     {
       "id": "040-fb2-binary-access",
@@ -50,7 +50,7 @@
       "status": "ready",
       "validation": "Applies cleanly to beta.12 base + 010-050. 16 files. CI compilation pending.",
       "path": "platforms/beta12/patches/060-build-integration.patch",
-      "sha256": "a802a3d07966ffbe1bbeb987be08619138f8987a640fa35ec631982dcd103143"
+      "sha256": "05ca7fd485845cd357e3ce5fcb957d0225f9b48cfff1d36e281a8c42a1950e77"
     },
     {
       "id": "070-fb2-optimizations",

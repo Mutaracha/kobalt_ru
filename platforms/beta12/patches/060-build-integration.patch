@@ -725,7 +725,7 @@ diff --git a/tests/integration/lifecycle/status.cpp b/tests/integration/lifecycl
 index d69e4e6a6d397e1f03f176a39395c7aa403508ba..4be7c141013b17ef425e88f8d95e5a799ae36d7d 100644
 --- a/tests/integration/lifecycle/status.cpp
 +++ b/tests/integration/lifecycle/status.cpp
-@@ -761,5 +761,80 @@
+@@ -761,5 +761,78 @@
          const auto output = child.readAll();
          QVERIFY2(child.exitStatus() == QProcess::NormalExit && child.exitCode() == 0,
                   output.constData());
@@ -770,9 +770,7 @@ index d69e4e6a6d397e1f03f176a39395c7aa403508ba..4be7c141013b17ef425e88f8d95e5a79
 +        auto *clock = host.window()->findChild<QLabel *>("menuClock");
 +        auto *battery = host.window()->findChild<QWidget *>("menuBattery");
 +        QVERIFY(label && clock && battery);
-+        if (!hit)
-+            QSKIP("D2: menuStatusButton is never created in beta12 yet; "
-+                  "working plan item5 wires the status toggle (D1/D2/D9)");
++        QVERIFY2(hit, "menuStatusButton must exist (D2 wiring)");
 +        QVERIFY(hit->isVisible());
 +        QCOMPARE(hit->isChecked(), bool(opening));
 +        const auto layoutStarts = host.session()->layoutStarts();

@@ -1047,7 +1047,15 @@ index 4426e10..da6e25b 100644
      }
  
  private:
-@@ -607,45 +611,12 @@ Navigation::Navigation(QWidget *parent, const ToolbarComposition &controls)
+@@ -583,6 +587,7 @@ Navigation::Navigation(QWidget *parent, const ToolbarComposition &controls)
+       annotate(controls.annotate),
+       clock(controls.clock),
+       session(controls.session),
++      statusToggle(controls.statusToggle),
+       battery(controls.battery),
+       bluetooth(controls.bluetooth),
+       wifi(controls.wifi),
+@@ -607,45 +612,12 @@ Navigation::Navigation(QWidget *parent, const ToolbarComposition &controls)
      settingsLook = ui::ownLook(settings);
      bookmarksLook = ui::ownLook(bookmarks);
      ui::setTreeLook(session, ui::looks::font(chrome::countText).slanted());
@@ -1099,7 +1107,15 @@ index 4426e10..da6e25b 100644
      if (formattingWarning) {
          formattingWarningLook = ui::ownLook(formattingWarning);
          formattingWarning->setFixedSize(chrome::cellWidth, chrome::actionHeight);
-@@ -845,8 +816,9 @@ void Navigation::update(QSize size, const NavigationState &state)
+@@ -724,6 +696,7 @@ Navigation::~Navigation()
+         if (auto *button = dynamic_cast<ui::Button *>(search)) {
+             button->setPaintMode(searchPaint);
+         }
+     }
++    restoreForkToolbarActions();
+     ui::setLook(session, sessionLook);
+     if (sync) {
+@@ -845,8 +818,9 @@ void Navigation::update(QSize size, const NavigationState &state)
      rules->setGeometry(toolbar->rect());
      rules->show();
      rules->raise();
@@ -1111,7 +1127,7 @@ index 4426e10..da6e25b 100644
      if (zenTop)
          placeZenToolbar(size, actions, state);
      else
-@@ -992,10 +964,18 @@ void Navigation::updateSessionGeometry()
+@@ -992,10 +966,18 @@ void Navigation::updateSessionGeometry()
          right = qMin(right, wifi->x());
      const int gap = ui::metrics::panel::bluetoothGap;
      right = qMax(0, right - gap);
@@ -1138,11 +1154,19 @@ diff --git a/src/app/reader/views/navigation.h b/src/app/reader/views/navigation
 index 2130229..89207dc 100644
 --- a/src/app/reader/views/navigation.h
 +++ b/src/app/reader/views/navigation.h
-@@ -61,2 +61,3 @@
+@@ -54,6 +54,7 @@ struct ToolbarComposition
+     reader::ReturnButton *exitAction = nullptr;
+     QPushButton *settings = nullptr, *bookmarks = nullptr, *annotate = nullptr;
+     QLabel *clock = nullptr, *session = nullptr;
++    QAbstractButton *statusToggle = nullptr;
+     ui::BatteryIndicator *battery = nullptr;
+     ui::BluetoothIndicator *bluetooth = nullptr;
+     ui::WifiIndicator *wifi = nullptr;
+@@ -61,2 +62,3 @@
      QPushButton *search = nullptr, *sync = nullptr;
 +    QPushButton *darkTheme = nullptr, *comics = nullptr;
  };
-@@ -248,6 +249,8 @@ public:
+@@ -248,6 +250,8 @@ public:
      bool contains(QPoint global) const;
  
  private:
@@ -1151,7 +1175,7 @@ index 2130229..89207dc 100644
      void buildZenToolbar();
      void resetZenToolbar();
      void placeZenBar(QSize size, int height, bool zenView);
-@@ -284,7 +287,11 @@ private:
+@@ -284,7 +288,11 @@ private:
      QPushButton *formattingWarning;
      QPushButton *memoryLimitWarning;
      QPushButton *search, *sync;
@@ -1820,7 +1844,27 @@ index 0f9aa76..32a1ece 100644
  
  protected:
      void paintEvent(QPaintEvent *) override
-@@ -1617,6 +1621,19 @@ void Reader::buildAppearance(const kobalt::reader::AppearanceLayout &layout)
+@@ -1296,7 +1300,19 @@ void Reader::buildToolbar()
+     topActions = std::move(prepared.topActions);
+     auto *back = toolbarComposition.exitAction;
+     auto *lightButton = prepared.lightButton;
+     toolbarButtons = { lightButton, prepared.typeButton, prepared.layoutButton,
+                        toolbarComposition.settings, prepared.graphButton };
++    menuStatusButton = new MenuStatusButton(topControls);
++    menuStatusButton->setObjectName("rrMenuStatusToggle");
++    menuStatusButton->setFocusPolicy(Qt::StrongFocus);
++    menuStatusButton->setCheckable(true);
++    toolbarComposition.statusToggle = menuStatusButton;
++    connect(menuStatusButton, &QAbstractButton::clicked, this, [this] {
++        savePreferences(menustatus::toggledPreferences(preferences), [this](bool saved) {
++            updateMenuStatus();
++            if (saved)
++                navigation->updateSessionGeometry();
++        });
++    });
+     updateMenuStatus();
+     connect(back, &QPushButton::clicked, this, [this] { close(); });
+@@ -1617,6 +1633,19 @@ void Reader::buildAppearance(const kobalt::reader::AppearanceLayout &layout)
      spacingSlider = appearance.spacingSlider;
      marginSlider = appearance.marginSlider;
      verticalMarginSlider = appearance.verticalMarginSlider;
@@ -1840,7 +1884,7 @@ index 0f9aa76..32a1ece 100644
      textPresets.attachSection(*appearance.presets);
      appearancePreview = new kobalt::reader::AppearancePreview(this);
      appearancePreview->followPanel(menu, [this] { syncAppearancePreview(); });
-@@ -2582,11 +2599,11 @@ void Reader::showFontPicker()
+@@ -2582,11 +2611,11 @@ void Reader::showFontPicker()
                               strings::get("reader.recommended_fonts") } };
      pickerNativeFamilies = services.display.fontFamilies();
      const auto state = settings->state();
@@ -1854,7 +1898,7 @@ index 0f9aa76..32a1ece 100644
              items[0].fontFiles = font.files;
      for (int row = fonts.size() - 1; row >= 0; --row) {
          const auto &font = fonts[row];
-@@ -2616,13 +2633,13 @@ void Reader::showFontPicker()
+@@ -2616,13 +2645,13 @@ void Reader::showFontPicker()
          if (items[i].value == defaultFace)
              defaultIndex = i;
      if (defaultIndex < 0 && !settings->fontFaces().contains(defaultFace)) {
@@ -1870,7 +1914,7 @@ index 0f9aa76..32a1ece 100644
      items[personalCount].detail = embedded > 0
              ? (embedded == 1 ? strings::get("reader.one_embedded_font")
                               : strings::get("reader.embedded_fonts").arg(embedded))
-@@ -2640,7 +2657,7 @@ void Reader::showFontPicker()
+@@ -2640,7 +2669,7 @@ void Reader::showFontPicker()
      slot.placeholder = true;
      // The Publisher fonts row samples Libron to fit its two-line caption.
      // Without this registration the sample can measure a fallback face.
