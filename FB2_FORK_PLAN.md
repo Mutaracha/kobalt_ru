@@ -57,6 +57,12 @@ Device-приёмка beta12 не начана: `8419a4c` только запу�
 коммит патча с CI; D12 и D5 требуют device-проверки (комикс-tap, return
 title). Attribution 090 не начат.
 
+Предложение по развитию FB2 и режима комиксов (фазы 0–3: корректность →
+производительность → фичи; статус **proposal, не одобрено**) —
+[beta12-fb2-comics-roadmap](doc/reports/beta12-fb2-comics-roadmap.md).
+Пункты включаются в работу только после выбора пользователя и решения в
+[doc/fork-decisions.md](doc/fork-decisions.md).
+
 **Блокеры:** device-приёмка не начата; desktop CI-линии для beta12 нет (D8) —
 fork-тесты не бегут; локальных cmake/qmake/docker нет, сборка только в CI.
 
