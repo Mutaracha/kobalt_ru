@@ -307,7 +307,7 @@ index 8cc1cbd..9e71775 100644
      {"z.key", "Quotes: \"yes\"; path: C:\\books\nnext\tcolumn\rreturn"},
  ]=])
 diff --git a/tests/integration/lifecycle/annotations.cpp b/tests/integration/lifecycle/annotations.cpp
-index 84640c26040d447033c35af1a9e03fcc8068fc02..f2ccaad61003ceb1cd43d79fca9fc8d1b41c615a 100644
+index 84640c26040d447033c35af1a9e03fcc8068fc02..5ce592af921aeaacc8313abe39e4d9c48bd38865 100644
 --- a/tests/integration/lifecycle/annotations.cpp
 +++ b/tests/integration/lifecycle/annotations.cpp
 @@ -1,4 +1,5 @@
@@ -316,7 +316,7 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..f2ccaad61003ceb1cd43d79fca9fc8d1
 +#include "ui/controls/paged_text.h"
  
  using namespace lifecycle;
-@@ -468,5 +468,94 @@
+@@ -468,5 +468,108 @@
              actual.append(highlightJson(highlight));
          QCOMPARE(actual, persisted);
          QVERIFY(!panelVisible(host.window(), "annotationPopover"));
@@ -390,9 +390,23 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..f2ccaad61003ceb1cd43d79fca9fc8d1
 +    QTRY_VERIFY(popup->isVisible());
 +    auto *openButton = host.window()->findChild<QPushButton *>("linkOpen");
 +    QVERIFY(openButton);
-+    if (!openButton->isVisible())
-+        QVERIFY(click(canvas, host.window()->findChild<QPushButton *>("linkResize")));
-+    QTRY_VERIFY(click(canvas, openButton));
++    if (!openButton->isVisible()) {
++        auto *resizeButton = host.window()->findChild<QPushButton *>("linkResize");
++        if (resizeButton && resizeButton->isVisible())
++            QVERIFY(click(canvas, resizeButton));
++    }
++    QTRY_VERIFY2(
++        click(canvas, openButton),
++        qPrintable(QStringLiteral("linkOpen visible=%1 enabled=%2 childAt=%3")
++                       .arg(openButton->isVisible())
++                       .arg(openButton->isEnabled())
++                       .arg([&]() -> QString {
++                           const auto *at = canvas->childAt(
++                               openButton->mapTo(canvas,
++                                                QPoint(openButton->width() / 2,
++                                                       openButton->height() / 2)));
++                           return at ? at->objectName() : QStringLiteral("null");
++                       }())));
 +    QTRY_VERIFY(!popup->isVisible() && !host.session()->busy()
 +                && host.session()->state().value("position").toString() != origin);
 +    const auto visibleReturn = [&]() -> QPushButton * {
