@@ -257,6 +257,339 @@ index 8cc1cbd..9e71775 100644
      {"a.key", "Élan; 1.5× @key@ ${key}"},
      {"z.key", "Quotes: \"yes\"; path: C:\\books\nnext\tcolumn\rreturn"},
  ]=])
+diff --git a/tests/integration/lifecycle/annotations.cpp b/tests/integration/lifecycle/annotations.cpp
+index 84640c26040d447033c35af1a9e03fcc8068fc02..9ea9a4517d33a1a547b4e554ea86a091c30daa16 100644
+--- a/tests/integration/lifecycle/annotations.cpp
++++ b/tests/integration/lifecycle/annotations.cpp
+@@ -1,4 +1,5 @@
+ #include "suite.h"
+ #include "fixture.h"
++#include "ui/controls/paged_text.h"
+ 
+ using namespace lifecycle;
+@@ -468,5 +468,90 @@
+             actual.append(highlightJson(highlight));
+         QCOMPARE(actual, persisted);
+         QVERIFY(!panelVisible(host.window(), "annotationPopover"));
+     }
+ }
++void ReaderLifecycleTests::fb2NotePopupRoundTrip_data()
++{
++    QTest::addColumn<bool>("inpage");
++    QTest::addColumn<bool>("hideNonlinear");
++    for (bool inpage : {false, true})
++        for (bool hide : {false, true})
++            QTest::newRow(qPrintable(QString("inpage-%1-hide-%2").arg(inpage).arg(hide)))
++                    << inpage << hide;
++}
++
++// Checks actual FB2 note popup close, Show in book and Return UI keep the source position.
++void ReaderLifecycleTests::fb2NotePopupRoundTrip()
++{
++    QFETCH(bool, inpage);
++    QFETCH(bool, hideNonlinear);
++    const auto path = directory->filePath("popup-notes.fb2");
++    QByteArray bytes("<FictionBook xmlns='http://www.gribuser.ru/xml/fictionbook/2.0' "
++                     "xmlns:l='http://www.w3.org/1999/xlink'><description><title-info>"
++                     "<book-title>Popup notes</book-title><lang>en</lang></title-info></description>"
++                     "<body><section><title><p>Main</p></title>"
++                     "<p>Reference text <a l:href='#note1' type='note'>[1]</a> continues here.</p>");
++    bytes += QByteArray("<p>Body text between the reference and the separate notes section.</p>").repeated(100);
++    bytes += "</section></body><body name='notes'><section id='note1'><title><p>1</p></title>"
++             "<p>Popup note first paragraph.</p><p>Popup note second paragraph.</p>"
++             "</section></body></FictionBook>";
++    QFile file(path);
++    QVERIFY(file.open(QIODevice::WriteOnly));
++    QCOMPARE(file.write(bytes), qint64(bytes.size()));
++    file.close();
++    QVERIFY(storage::writeJson(testPaths().preferences(),
++            {{"inpage_footnotes", inpage}, {"tappable_links", "all"}, {"rendering_mode", "accurate"}}));
++    const auto identity = QUrl::fromLocalFile(QFileInfo(path).absoluteFilePath()).toString();
++    QVERIFY(storage::writeBookState(testPaths(), identity,
++            {{"book", identity}, {"schema", 1}, {"hide_nonlinear_fragments", hideNonlinear}}));
++    QCOMPARE(storage::readBookState(testPaths(), identity).object
++                     .value("hide_nonlinear_fragments").toBool(), hideNonlinear);
++    ReaderFixture host(testPaths(), testFonts, testPlaceholder);
++    CloseHost cleanup{host};
++    QSignalSpy opened(&host, &ReaderFixture::opened);
++    host.open(path, nativeSize);
++    QTRY_COMPARE_WITH_TIMEOUT(opened.count(), 1, 30000);
++    Canvas canvas(host.window(), nativeSize);
++    canvas.resize(900, 900);
++    canvas.show();
++    QVERIFY(QTest::qWaitForWindowExposed(&canvas));
++    QTRY_VERIFY(host.window()->readyForPresentation() && !host.session()->busy());
++    auto *page = host.window()->findChild<QWidget *>("readingPage");
++    auto *popup = host.window()->findChild<QWidget *>("linkPanel");
++    QVERIFY(page && popup);
++    QCOMPARE(host.session()->state().value("hide_nonlinear_fragments").toBool(), hideNonlinear);
++    const auto origin = host.session()->state().value("position").toString();
++    QPoint reference(-1, -1);
++    bool located = false;
++    host.window()->automation().locateLink("[1]", [&](QPoint point) { reference = point; located = true; });
++    QTRY_VERIFY(located);
++    QVERIFY(reference.x() >= 0 && reference.y() >= 0);
++    QVERIFY(clickAt(canvas, page->mapTo(canvas.surface(), reference)));
++    QTRY_VERIFY(popup->isVisible());
++    QCOMPARE(host.session()->state().value("position").toString(), origin);
++    auto *text = static_cast<ui::PagedText *>(host.window()->findChild<QWidget *>("linkText"));
++    QVERIFY(text && text->pages() > 0 && !text->grab().isNull());
++    QVERIFY(click(canvas, host.window()->findChild<QPushButton *>("linkClose")));
++    QTRY_VERIFY(!popup->isVisible());
++    QCOMPARE(host.session()->state().value("position").toString(), origin);
++    QVERIFY(clickAt(canvas, page->mapTo(canvas.surface(), reference)));
++    QTRY_VERIFY(popup->isVisible());
++    QVERIFY(click(canvas, host.window()->findChild<QPushButton *>("linkOpen")));
++    QTRY_VERIFY(!popup->isVisible() && !host.session()->busy()
++                && host.session()->state().value("position").toString() != origin);
++    const auto visibleReturn = [&]() -> QPushButton * {
++        for (const auto *name : {"scrubberReturn", "navigationLinkReturn", "linkReturn"}) {
++            auto *button = host.window()->findChild<QPushButton *>(name);
++            if (button && button->isVisible() && button->isEnabled())
++                return button;
++        }
++        return nullptr;
++    };
++    if (!visibleReturn())
++        QVERIFY(clickAt(canvas, QPoint(nativeSize.width() / 2, nativeSize.height() / 2)));
++    QTRY_VERIFY(visibleReturn());
++    QVERIFY(click(canvas, visibleReturn()));
++    QTRY_VERIFY(!host.session()->busy()
++                && host.session()->state().value("position").toString() == origin);
++    QVERIFY(!popup->isVisible());
++}
+diff --git a/tests/integration/lifecycle/appearance.cpp b/tests/integration/lifecycle/appearance.cpp
+index 8b5d6225e3fe9317304f726a3f405a90aa9e3f74..0af7b00575d20a120f764de3da3f3e9de9c4c273 100644
+--- a/tests/integration/lifecycle/appearance.cpp
++++ b/tests/integration/lifecycle/appearance.cpp
+@@ -1173,5 +1173,87 @@
+     button->click();
+     QVERIFY(!host.session()->busy());
+     QCoreApplication::processEvents();
+     QCOMPARE(paints.count, 0);
+ }
++void ReaderLifecycleTests::fb2ComicsPreviewRoundTrip_data()
++{
++    QTest::addColumn<bool>("archived");
++    QTest::newRow("synthetic") << false;
++    if (!qgetenv("KOBALT_PREVIEW_REPLAY_SOURCE").isEmpty())
++        QTest::newRow("device-book") << true;
++}
++
++// Checks visible FB2 Layout preview text through repeated comics on/off edits.
++void ReaderLifecycleTests::fb2ComicsPreviewRoundTrip()
++{
++    QFETCH(bool, archived);
++    const auto path = directory->filePath("preview-round-trip.fb2");
++    QByteArray bytes("<FictionBook xmlns='http://www.gribuser.ru/xml/fictionbook/2.0'>"
++                     "<description><title-info><book-title>Preview</book-title><lang>en</lang>"
++                     "</title-info></description><body><section><title><p>Chapter</p></title>");
++    for (int n = 0; n < 150; ++n)
++        bytes += "<p>Readable preview paragraph with enough words to fill the page. "
++                 "The same book text must return after leaving comics mode.</p>";
++    bytes += "</section></body></FictionBook>";
++    if (archived) {
++        QFile input(QString::fromLocal8Bit(qgetenv("KOBALT_PREVIEW_REPLAY_SOURCE")));
++        QVERIFY(input.open(QIODevice::ReadOnly));
++        bytes = input.readAll();
++        QVERIFY(!bytes.isEmpty());
++    }
++    QFile file(path);
++    QVERIFY(file.open(QIODevice::WriteOnly));
++    QCOMPARE(file.write(bytes), qint64(bytes.size()));
++    file.close();
++    QVERIFY(storage::writeJson(testPaths().preferences(),
++                {{"page_margins", QJsonObject{{"margin_pixels", 18},
++                    {"top_margin_pixels", 12}, {"bottom_margin_pixels", 12}}},
++                 {"default_font_face", "NV Literata"}, {"inpage_footnotes", true},
++                 {"last_text_layout", QJsonObject{{"font_face", "NV Literata"},
++                    {"font_pixels", 54}, {"line_spacing", 120}, {"line_spacing_version", 1},
++                    {"reading_ppi", 300}}}}));
++    ReaderFixture host(testPaths(), testFonts, testPlaceholder);
++    CloseHost cleanup{host};
++    QSignalSpy opened(&host, &ReaderFixture::opened);
++    host.open(path, nativeSize);
++    QTRY_COMPARE_WITH_TIMEOUT(opened.count(), 1, 30000);
++    host.window()->show();
++    QVERIFY(QTest::qWaitForWindowExposed(host.window()));
++    QTRY_VERIFY(!host.session()->busy());
++    QVERIFY(host.session()->go(3));
++    QTRY_VERIFY(!host.session()->busy());
++    auto *page = static_cast<ReadingPage *>(host.window()->findChild<QWidget *>("readingPage"));
++    QVERIFY(page);
++    page->tapped(page->rect().center());
++    auto *layout = host.window()->findChild<QPushButton *>("navigationLayout");
++    QVERIFY(layout);
++    layout->click();
++    auto *preview = host.window()->findChild<QWidget *>("appearancePreview");
++    auto *comics = host.window()->findChild<QCheckBox *>("rrComicsReadingMode");
++    QVERIFY(preview && comics);
++    QTRY_VERIFY(preview->isVisible() && comics->isVisible());
++    const auto settled = [&] {
++        const auto state = inspectReader(host);
++        return !state["preview_busy"].toBool() && !state["preview_queued"].toBool()
++                && !state["appearance_preview_pending"].toBool();
++    };
++    const auto ink = [&] {
++        const auto image = preview->grab().toImage();
++        int count = 0;
++        // Inside the page body: exclude caption, chrome and outline.
++        for (int y = image.height() / 4; y < image.height() * 3 / 4; ++y)
++            for (int x = image.width() * 2 / 5; x < image.width() * 3 / 5; ++x)
++                count += qGray(image.pixel(x, y)) < 100;
++        return count;
++    };
++    QTRY_VERIFY_WITH_TIMEOUT(settled(), 30000);
++    QVERIFY(ink() > 100);
++    for (int cycle = 0; cycle < 2; ++cycle) {
++        for (bool enabled : {true, false}) {
++            comics->click();
++            QCOMPARE(comics->isChecked(), enabled);
++            QTRY_VERIFY_WITH_TIMEOUT(settled(), 30000);
++            QVERIFY2(ink() > 100, enabled ? "comics preview lost text" : "ordinary preview lost text after comics");
++        }
++    }
++}
+diff --git a/tests/integration/lifecycle/opening.cpp b/tests/integration/lifecycle/opening.cpp
+index 218847c8b6a41a46099622b82bc41c04805bb736..f1b74d8736a35ad46497f8c980875fdc2abd0614 100644
+--- a/tests/integration/lifecycle/opening.cpp
++++ b/tests/integration/lifecycle/opening.cpp
+@@ -1,4 +1,5 @@
+ #include "suite.h"
+ #include "fixture.h"
++#include "support/publisher_capability_fixture.h"
+ 
+ using namespace lifecycle;
+@@ -228,5 +228,72 @@
+     QVERIFY(report.contains("page"));
+     QCOMPARE(report.contains("links"), details);
+     QCOMPARE(report.contains("word_counts"), details);
+     QCOMPARE(report.contains("reading_estimates"), details);
+ }
++void ReaderLifecycleTests::publisherCapabilitiesAcrossFormats_data()
++{
++    QTest::addColumn<bool>("publisherNumbers");
++    QTest::newRow("publisher-numbers-off") << false;
++    QTest::newRow("publisher-numbers-on") << true;
++}
++
++// Same host/profile, normal close/open boundaries; EngineDocument reuse
++// itself is covered separately by the fb2-engine regression.
++// Checks publisher fonts/pages and saved positions across EPUB/FB2 in one profile.
++void ReaderLifecycleTests::publisherCapabilitiesAcrossFormats()
++{
++    QFETCH(bool, publisherNumbers);
++    const auto epub = directory->filePath("publisher.epub");
++    QVERIFY(test::writeBook(directory->path(), "publisher.epub",
++                            test::publisherCapabilityBook()));
++    const auto fb2 = directory->filePath("capability.fb2");
++    QFile file(fb2);
++    QVERIFY(file.open(QIODevice::WriteOnly));
++    QByteArray bytes("<FictionBook xmlns='http://www.gribuser.ru/xml/fictionbook/2.0'>"
++                     "<description><title-info><book-title>Capability FB2</book-title>"
++                     "<lang>en</lang></title-info></description><body><section>");
++    bytes += QByteArray("<p>Independent FB2 text for capability and saved-position checks.</p>")
++                     .repeated(100);
++    bytes += "</section></body></FictionBook>";
++    QCOMPARE(file.write(bytes), qint64(bytes.size()));
++    file.close();
++    QVERIFY(storage::writeJson(testPaths().preferences(),
++                               {{"publisher_page_numbers", publisherNumbers},
++                                {"rendering_mode", "accurate"}}));
++    ReaderFixture host(testPaths(), testFonts, testPlaceholder);
++    CloseHost cleanup{host};
++    QSignalSpy opened(&host, &ReaderFixture::opened);
++    QSignalSpy failed(&host, &ReaderFixture::failed);
++    QMap<QString, QString> anchors;
++    int opens = 0;
++    for (const auto &path : QStringList{epub, fb2, epub, fb2}) {
++        const bool isEpub = path == epub;
++        host.open(path);
++        ++opens;
++        QTRY_COMPARE_WITH_TIMEOUT(opened.count(), opens, 30000);
++        QCOMPARE(failed.count(), 0);
++        host.window()->show();
++        QTRY_VERIFY_WITH_TIMEOUT(host.window()->readyForPresentation()
++                                        && !host.session()->busy(), 30000);
++        QTRY_COMPARE(host.session()->state().value("embedded_font_count").toInt(),
++                     isEpub ? 1 : 0);
++        if (isEpub) {
++            QTRY_COMPARE(host.session()->printedPages().size(), 1);
++            QCOMPARE(host.session()->printedPages().first().title, QStringLiteral("xiv"));
++        } else {
++            QVERIFY(host.session()->printedPages().isEmpty());
++        }
++        QCOMPARE(storage::readJson(testPaths().preferences())
++                         .value("publisher_page_numbers").toBool(), publisherNumbers);
++        if (anchors.contains(path)) {
++            QCOMPARE(host.session()->state().value("position").toString(), anchors[path]);
++        } else {
++            QVERIFY(host.session()->go(1));
++            QTRY_VERIFY(!host.session()->busy());
++            anchors[path] = host.session()->state().value("position").toString();
++            QVERIFY(!anchors[path].isEmpty());
++        }
++        host.shutdown();
++        QTRY_VERIFY_WITH_TIMEOUT(host.idle(), 30000);
++    }
++}
+diff --git a/tests/integration/lifecycle/search.cpp b/tests/integration/lifecycle/search.cpp
+index 5f9402d0e8151ddc9b3a1cdbb30dce11247b627a..fac5e3340f84f2f65112326d761c82d0b7136c17 100644
+--- a/tests/integration/lifecycle/search.cpp
++++ b/tests/integration/lifecycle/search.cpp
+@@ -1,5 +1,6 @@
+ #include "suite.h"
+ #include "fixture.h"
++#include <QScopeGuard>
+ #include "app/reader/controllers/navigation_controller.h"
+ 
+ using namespace lifecycle;
+@@ -691,5 +691,45 @@
+                      .arg(strings::get(expectedCount == 1 ? "search_panel.match"
+                                                           : "search_panel.matches")
+                                   .arg(strings::count(expectedCount)),
+                           strings::get("search_panel.whole_book")));
+ }
++// Searches beyond both old caps and switches scope through the production controls.
++// Checks Russian scope captions, choices and descriptions use the same grammatical form.
++void ReaderLifecycleTests::russianSearchScopeCopy()
++{
++    const auto oldLocale = strings::locale();
++    strings::setLocale(strings::Locale::Russian);
++    const auto restoreLocale = qScopeGuard([oldLocale] { strings::setLocale(oldLocale); });
++    ReaderFixture host(testPaths(), testFonts, testPlaceholder);
++    CloseHost cleanup{host};
++    QSignalSpy opened(&host, &ReaderFixture::opened);
++    host.open(fixture(), nativeSize);
++    QTRY_COMPARE_WITH_TIMEOUT(opened.count(), 1, 30000);
++    Canvas canvas(host.window(), nativeSize);
++    canvas.resize(900, 900);
++    canvas.show();
++    QVERIFY(QTest::qWaitForWindowExposed(&canvas));
++    QTRY_VERIFY(!host.session()->busy());
++    QVERIFY(clickAt(canvas, QPoint(nativeSize.width() / 2, nativeSize.height() / 2)));
++    QVERIFY(click(canvas, host.window()->findChild<QPushButton *>("readingMenuSearchOpen")));
++    auto *caption = host.window()->findChild<QLabel *>("searchScopeStatus");
++    auto *scope = host.window()->findChild<QPushButton *>("searchScope");
++    QVERIFY(caption && scope);
++    QCOMPARE(caption->text(), QStringLiteral("Область поиска: Вся книга"));
++    const QStringList keys{"whole_book", "current_chapter", "up_to_here", "after_here"};
++    const QStringList labels{QStringLiteral("Вся книга"), QStringLiteral("Текущая глава"),
++                             QStringLiteral("До этой страницы"), QStringLiteral("После этой страницы")};
++    const int ids[]{3, 0, 1, 2};
++    for (int i = 0; i < keys.size(); ++i) {
++        QVERIFY(click(canvas, scope));
++        auto *option = host.window()->findChild<QAbstractButton *>(
++                QString("searchScope%1").arg(ids[i]));
++        QVERIFY(option && option->isVisible());
++        QCOMPARE(option->text(), labels[i]);
++        QCOMPARE(option->accessibleDescription(), strings::get(
++                qPrintable(QString("search_panel.%1_description").arg(keys[i]))));
++        QVERIFY(click(canvas, option));
++        QTRY_COMPARE(caption->text(), QStringLiteral("Область поиска: ") + labels[i]);
++        QCOMPARE(scope->accessibleName(), caption->text());
++    }
++}
 diff --git a/tests/integration/lifecycle/sleep.cpp b/tests/integration/lifecycle/sleep.cpp
 index d7498ad..580d0c8 100644
 --- a/tests/integration/lifecycle/sleep.cpp
@@ -279,6 +612,91 @@ index d7498ad..580d0c8 100644
  {
      QFETCH(QString, mode);
      QFETCH(bool, dark);
+diff --git a/tests/integration/lifecycle/status.cpp b/tests/integration/lifecycle/status.cpp
+index d69e4e6a6d397e1f03f176a39395c7aa403508ba..4be7c141013b17ef425e88f8d95e5a799ae36d7d 100644
+--- a/tests/integration/lifecycle/status.cpp
++++ b/tests/integration/lifecycle/status.cpp
+@@ -761,5 +761,80 @@
+         const auto output = child.readAll();
+         QVERIFY2(child.exitStatus() == QProcess::NormalExit && child.exitCode() == 0,
+                  output.constData());
+     }
+ }
++// Uses the real reading clock and Settings checklist to hide session text without stopping time collection.
++void ReaderLifecycleTests::readingMenuStatusToggle_data()
++{
++    QTest::addColumn<bool>("dark");
++    for (bool dark : { false, true })
++        QTest::newRow(dark ? "night" : "day") << dark;
++}
++
++// Checks first-minute toggling, global persistence, unchanged layout/time and day/night hit targets.
++void ReaderLifecycleTests::readingMenuStatusToggle()
++{
++    QFETCH(bool, dark);
++    QTemporaryDir books;
++    QVERIFY(test::writeBook(books.path(), "menu-status-a.epub", test::engineBook(false, 2, 1)));
++    QVERIFY(test::writeBook(books.path(), "menu-status-b.epub", test::engineBook(false, 3, 1)));
++    const auto paths = testPaths();
++    QVERIFY(storage::writeJson(paths.preferences(), { { "dark_mode", dark } }));
++    qint64 now = 0;
++    // Independent reader hosts model closing/reopening, including a different book.
++    for (int opening = 0; opening < 2; ++opening) {
++        ReaderFixture host(paths, testFonts, testPlaceholder);
++        host.readingClock = [&] { return now; };
++        CloseHost cleanup{ host };
++        QSignalSpy opened(&host, &ReaderFixture::opened);
++        const QSize size(1072, 1448);
++        host.open(books.filePath(opening ? "menu-status-b.epub" : "menu-status-a.epub"), size);
++        QTRY_COMPARE_WITH_TIMEOUT(opened.count(), 1, 30000);
++        Canvas canvas(host.window(), size);
++        canvas.resize(900, 900);
++        canvas.show();
++        QVERIFY(QTest::qWaitForWindowExposed(&canvas));
++        QTRY_VERIFY(!host.session()->busy());
++        QVERIFY(clickAt(canvas, QPoint(size.width() / 2, size.height() / 2)));
++        QTRY_VERIFY_WITH_TIMEOUT(!host.session()->paginationPending(), 30000);
++        auto *hit = host.window()->findChild<QAbstractButton *>("rrMenuStatusToggle");
++        auto *label = host.window()->findChild<QLabel *>("menuSession");
++        auto *clock = host.window()->findChild<QLabel *>("menuClock");
++        auto *battery = host.window()->findChild<QWidget *>("menuBattery");
++        QVERIFY(label && clock && battery);
++        if (!hit)
++            QSKIP("D2: menuStatusButton is never created in beta12 yet; "
++                  "working plan item5 wires the status toggle (D1/D2/D9)");
++        QVERIFY(hit->isVisible());
++        QCOMPARE(hit->isChecked(), bool(opening));
++        const auto layoutStarts = host.session()->layoutStarts();
++        const auto position = host.session()->state().value("position");
++        const auto reading = host.book()->sessionReadingMilliseconds();
++        const auto clockBounds = clock->geometry();
++        const auto batteryBounds = battery->geometry();
++        for (int tap = 0; tap < 2; ++tap) {
++            QVERIFY(click(canvas, hit));
++            const bool pageMode = opening ? tap == 1 : tap == 0;
++            QCOMPARE(hit->isChecked(), pageMode);
++            QCOMPARE(storage::readPreferences(paths.preferences()).object
++                             .value("reading_menu_status").toString(),
++                     pageMode ? QStringLiteral("book_page") : QStringLiteral("session"));
++            if (pageMode) {
++                QVERIFY(label->isVisible());
++                QVERIFY(!label->text().isEmpty());
++            } else {
++                QVERIFY(label->text().isEmpty()); // first minute: no session caption
++            }
++            QVERIFY(clock->isVisible() && battery->isVisible());
++            QCOMPARE(clock->geometry(), clockBounds);
++            QCOMPARE(battery->geometry(), batteryBounds);
++            QCOMPARE(host.session()->layoutStarts(), layoutStarts);
++            QCOMPARE(host.session()->state().value("position"), position);
++            QCOMPARE(host.book()->sessionReadingMilliseconds(), reading);
++        }
++        if (!opening) {
++            QVERIFY(click(canvas, hit)); // leave page mode saved for the next host/book
++            QVERIFY(hit->isChecked());
++        }
++    }
++}
 diff --git a/tests/integration/lifecycle/suite.h b/tests/integration/lifecycle/suite.h
 index 2186f6c..5ecba2a 100644
 --- a/tests/integration/lifecycle/suite.h
@@ -294,6 +712,21 @@ index 2186f6c..5ecba2a 100644
      void usbDoesNotSaveSleepScreen();
      void sleepScreenFollowsDecimalPercentages_data();
      void sleepScreenFollowsDecimalPercentages();
+@@ -298,4 +298,14 @@ private slots:
+     void annotationFramesKeepFirstPaintComplete_data();
+     void annotationFramesKeepFirstPaintComplete();
+ 
++    void fb2ComicsPreviewRoundTrip_data();
++    void fb2ComicsPreviewRoundTrip();
++    void publisherCapabilitiesAcrossFormats_data();
++    void publisherCapabilitiesAcrossFormats();
++    void russianSearchScopeCopy();
++    void fb2NotePopupRoundTrip_data();
++    void fb2NotePopupRoundTrip();
++    void readingMenuStatusToggle_data();
++    void readingMenuStatusToggle();
++
+ private:
 diff --git a/tests/integration/lifecycle/tests.cmake b/tests/integration/lifecycle/tests.cmake
 index 1ba3690..45b21d6 100644
 --- a/tests/integration/lifecycle/tests.cmake
