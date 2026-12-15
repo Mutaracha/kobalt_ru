@@ -91,7 +91,7 @@ jobs:
                 vg=$(valgrind --quiet --error-exitcode=0 --leak-check=no \
                   /work/build/desktop-linux/kobalt-reader-lifecycle-tests "$t" 2>&1 || true)
                 printf "%s\n" "$vg"
-                blocks=$(printf "%s\n" "$vg" | grep -A8 -m3 -E "Invalid (read|write|free)" | tr "\n" "|" | cut -c1-4000 || true)
+                blocks=$(printf "%s\n" "$vg" | grep -A30 -m2 -E "Invalid (read|write|free)" | tr "\n" "|" | cut -c1-4000 || true)
                 if [ -n "$blocks" ]; then
                   echo "::error::valgrind $t :: $blocks"
                 else
