@@ -1,9 +1,11 @@
 name: Beta12 migration (audit gate)
-# Audit-only: the beta.12 patch series is empty (audit-only-not-installable).
-# This workflow validates the beta.12 infrastructure and runs the
-# patch-application probe of the beta.11 series against the beta.12 base.
+# Audit gate (never builds packages): source-lock and scripts tests, the
+# beta.11 patch-application probe against the beta.12 base, and the beta12
+# lock/series/migration.json consistency checks. The beta.12 series itself
+# is 7 ready patches (see platforms/beta12/series.json).
 # Upload-only changes under external/ intentionally do not trigger CI.
-# A pure series.json edit does not trigger; patch-file/script/test changes do.
+# Package builds are owned by beta12-build.yml and run only for
+# patch/code changes, not for documentation or migration.json status edits.
 on:
   push:
     paths:

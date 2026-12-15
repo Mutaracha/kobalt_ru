@@ -3,11 +3,13 @@ name: Beta12 build (qt5 device package)
 # device installer. Device acceptance is NOT validated by this workflow.
 # The audit gate (beta12.yml) runs independently and stays fast.
 on:
+  # Package builds run only for patch/code changes. Documentation,
+  # plan/status files (migration.json) do not build packages; the audit
+  # gate (beta12.yml) still validates migration.json separately.
   push:
     paths:
       - 'platforms/beta12/patches/**'
       - 'platforms/beta12/series.json'
-      - 'platforms/beta12/migration.json'
       - 'platforms/beta12/*.py'
       - 'platforms/patch-series/**'
       - 'scripts/**'
@@ -17,7 +19,6 @@ on:
     paths:
       - 'platforms/beta12/patches/**'
       - 'platforms/beta12/series.json'
-      - 'platforms/beta12/migration.json'
       - 'platforms/beta12/*.py'
       - 'platforms/patch-series/**'
       - 'scripts/**'
