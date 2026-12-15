@@ -32,6 +32,38 @@ legacy sha256 path. Все 7 патчей применяются чисто от
 [`series.json`](platforms/beta11/series.json) и
 [`beta11-series-status.md`](doc/reports/beta11-series-status.md).
 
+## Beta12: ре-target и кодовая верификация
+
+**Статус:** серия beta12 (7 патчей 010→070, `platforms/beta12/series.json`)
+retargeted на upstream `288a2bdb…`, все `ready`, SHA-256 16/16 OK. CI зелёный:
+`8419a4c` (qt5-сборка 49412354817 + audit-gate 49412354796). Кодовая
+верификация против протестированной серии beta11 выполнена (line-parity 33
+файла, 0 residual): отчёт —
+[beta12-fork-verification](doc/reports/beta12-fork-verification.md).
+**13 открытых findings (D1–D13)**, включая два новых по итогам triage:
+D12 — формула `comicOffset` в 020 упрощена при retarget (hit-testing
+комикс-разворотов смещён на `viewportWidth/4`, рендер корректен) и D13 —
+поисковые гейты 070 не перенесены (whole-book поиск во время startup slice
+молча ищет по срезу). Остальные: D1–D3 (statusToggle/menuStatusButton/
+darkTheme+comics не созданы), D4 (guard'ы обновления 4→1), D5 (return title
+size≠paint), D6 (displayName 5 из 6), D7 (словарь standby-reason),
+D8 (нет desktop CI-линии), D9 (restoreForkToolbarActions без вызова),
+D10 (5 lifecycle-тестов зарегистрированы без тела), D11 (annotationActionsSection).
+Device-приёмка beta12 не начана: `8419a4c` только запускается на устройстве.
+
+**Следующее действие:** правки патчей по proposed remedies из отчёта —
+приоритет D12 (020, одна строка) → D13 (020, гейты поиска) → D1/D2/D3/D5/D6
+(030) → D4 (060) → D10/D8 (060/desktop-линия). Каждый remedy — отдельный
+коммит патча с CI; D12 и D5 требуют device-проверки (комикс-tap, return
+title). Attribution 090 не начат.
+
+**Блокеры:** device-приёмка не начата; desktop CI-линии для beta12 нет (D8) —
+fork-тесты не бегут; локальных cmake/qmake/docker нет, сборка только в CI.
+
+**Валидация:** offline — scripts 6 OK, patch-series 15 OK + 1552 runtime
+identical, en/ru 2123/2123, `git diff --check`. Незапущено: нативная/Qt5
+сборка локально, lifecycle/desktop/fork-тесты, device-проверки D12/D5/D13.
+
 ## Закрыто в текущем цикле
 
 | Задача | Статус и основство |
