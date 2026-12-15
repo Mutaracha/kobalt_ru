@@ -51,11 +51,21 @@ D8 (нет desktop CI-линии), D9 (restoreForkToolbarActions без вызо
 D10 (5 lifecycle-тестов зарегистрированы без тела), D11 (annotationActionsSection).
 Device-приёмка beta12 не начана: `8419a4c` только запускается на устройстве.
 
+**Хеш beta12 — выполнено и отражено в серии:** FB2-fingerprint переведён с
+SHA-256 на CRC-32 (8-hex; `crc32.h` добавлен патчем 040, записи
+`KFB2FP01`/`KFB2IDX1`), `layoutFontChecksum` — CRC-32+size (081 absorbed
+upstream), 066b-skip inspection hash сохранён (`opening_job.cpp:116`,
+`publication_fb2.cpp`). Остаток
+[crc32-задачи](doc/reports/beta12-crc32-font-checksum-task.md):
+`kobalt-system-sha256:` → `kobalt-system-crc:` (`engine_document.cpp:463`
+всё ещё SHA-256) + тесты identity шрифтов.
+
 **Следующее действие:** правки патчей по proposed remedies из отчёта —
 приоритет D12 (020, одна строка) → D13 (020, гейты поиска) → D1/D2/D3/D5/D6
 (030) → D4 (060) → D10/D8 (060/desktop-линия). Каждый remedy — отдельный
 коммит патча с CI; D12 и D5 требуют device-проверки (комикс-tap, return
-title). Attribution 090 не начат.
+title). Отдельно — остаток crc32-задачи (`kobalt-system-crc:`, 020) и D13
+как порт патча 064 (pre-full search block). Attribution 090 не начат.
 
 Предложение по развитию FB2 и режима комиксов (фазы 0–3: корректность →
 производительность → фичи; статус **proposal, не одобрено**) —
@@ -85,7 +95,9 @@ identical, en/ru 2123/2123, `git diff --check`. Незапущено: натив
 
 ## Закрыто: большая FB2 с изображениями
 
-**B11-LARGE-FB2 — device-приёмка закрыта.** B1: 066a ПРИНЯТ; B2 FIXED (069);
+**B11-LARGE-FB2 — device-приёмка закрыта.** B1: latency hiding отклонён
+после тестирования как сложный в отладке, расчёт хеша переписан — 066b/072
+PASS; B2 FIXED (069);
 B3 REPRODUCED but не воспроизвёлся в последних прогонах (071 diagnostics готов);
 B4 ПРИНЯТ (067); B5 FIXED preventive (070). 072/066b PASS — cold open −9.1с.
 Device disk-index and parsed-cache reuse confirmed; A1–A6 PASS, turns/TOC/position/cancel/close/smoke/preload приняты.
@@ -233,7 +245,10 @@ Preload ready=true/13616мс на 059e-рантайме (pending 059b-preload з
 Nickel-семейства. Smoke малых книг в логе нет — остаётся открыт.
 [Разбор](doc/archive/beta11/beta11-fb2-device-57c7925.md).
 Следующий шаг: решить слой по CPU-вердикту (SHA-путь vs latency hiding) +
-добрать smoke малых книг; turns/TOC/cancel открыты.
+добрать smoke малых книг; turns/TOC/cancel открыты. [Закрыто: latency
+hiding отклонён после тестирования как сложный в отладке, SHA-путь
+реализован 066b/072 — cold open −9.1с, smoke малых книг PASS (Block E);
+в beta12 хеш переведён на CRC-32 — см. чекпоинт beta12.]
 Согласовано 2026-12-05: RU about.by_author → «Nico Verbruggen», подпись
 «Сделано с ♥ Nico Verbruggen» (EN апстримный без изменений, авторство
 сохранено); implementation — вложением в следующий runtime-слой, не отдельно.
@@ -375,10 +390,14 @@ Separated large-book preload device check остаётся отдельным, o
 turns/TOC/exact position/cancel/close/smoke малых/separated preload — все
 приняты (run118 Block B + этот прогон Block A). Кэш чистый: inx 2 записи без
 clobber, оба fingerprint v3, все тёплые хиты. Поиск в Hybrid подтверждён
-пользователем (патчи 063/064/065). Единственный активный диагностированный
-дефект — B1 CPU-bound hash ~11с (dir_hash=11247мс), решение SHA-path vs latency
-hiding открыто. B2 (retained-reopen) и B3 (intraprocess cache miss) не
-воспроизведены в чистой сессии. [Вердикт](doc/archive/beta11/beta11-run118-blocka-verdict.md).
+пользователем (патчи 063/064/065). B1 CPU-bound hash ~11с (dir_hash=11247мс)
+закрыт после этого прогона: latency hiding отклонён после тестирования как
+сложный в отладке, расчёт хеша переписан — 066b/072 (inspect hash skip,
+fingerprint производит `BinaryIndex::build`), cold open 47.7→38.6с (−9.1с),
+вердикт 072 PASS. B2 (retained-reopen) и B3 (intraprocess cache miss) не
+воспроизведены в чистой сессии.
+[Вердикт run118](doc/archive/beta11/beta11-run118-blocka-verdict.md),
+[вердикт 072](doc/reports/beta11-072-verdict.md).
 Не смешивать их с текущим тестом, принятые сноски/сон не возвращать в pending.
 
 **done / repository policy:** upload-only external/docs не запускают Actions;

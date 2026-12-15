@@ -425,7 +425,11 @@ whole-book search in beta12 never triggers the background full-document
 build, silently searches the loaded slice, and maps pages with the slice
 page map — exactly the wrong-page/incomplete-results failure beta11's comment
 describes; `searchDetails` can return slice-mapped details for the same
-reason.
+reason. The beta11 gate is patch **064** (`fb2-prefull-search-block`,
+together with 063/065), device-confirmed by the user in beta11 (run118) and
+part of the consolidated 070 — the beta12 retarget dropped its `reader_text`
+hunks (beta12 070 has zero `reader_text` hunks), so D13 is a lost port of an
+already-accepted patch, not a new feature request.
 
 **Hypothesis.** Reproduces the beta11-era search defect these gates were
 written for: on a large FB2 opened with a startup slice, whole-book search
