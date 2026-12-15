@@ -307,7 +307,7 @@ index 8cc1cbd..9e71775 100644
      {"z.key", "Quotes: \"yes\"; path: C:\\books\nnext\tcolumn\rreturn"},
  ]=])
 diff --git a/tests/integration/lifecycle/annotations.cpp b/tests/integration/lifecycle/annotations.cpp
-index 84640c26040d447033c35af1a9e03fcc8068fc02..4fb99b3e4fec89d419d43e56690791251cf32bb8 100644
+index 84640c26040d447033c35af1a9e03fcc8068fc02..1a82d9af756397b0615f3561f09f8399b561eb72 100644
 --- a/tests/integration/lifecycle/annotations.cpp
 +++ b/tests/integration/lifecycle/annotations.cpp
 @@ -1,4 +1,5 @@
@@ -316,7 +316,7 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..4fb99b3e4fec89d419d43e5669079125
 +#include "ui/controls/paged_text.h"
  
  using namespace lifecycle;
-@@ -468,5 +468,113 @@
+@@ -468,5 +468,117 @@
              actual.append(highlightJson(highlight));
          QCOMPARE(actual, persisted);
          QVERIFY(!panelVisible(host.window(), "annotationPopover"));
@@ -395,12 +395,16 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..4fb99b3e4fec89d419d43e5669079125
 +        QString visible;
 +        const auto buttons = host.window()->findChildren<QPushButton *>();
 +        for (const auto *button : buttons) {
-+            if (button->isVisible() && button->objectName().startsWith(QLatin1String("link")))
++            if (button->isVisible())
 +                visible += button->objectName() + QLatin1Char(' ');
++            if (visible.size() > 240)
++                break;
 +        }
-+        return QStringLiteral("linkOpen visible=%1 enabled=%2 visible linkButtons=[%3]")
++        return QStringLiteral("panel=%1 openVis=%2 resizeVis=%3 pos=%4 buttons=[%5]")
++                .arg(popup->isVisible() ? 1 : 0)
 +                .arg(openButton->isVisible() ? 1 : 0)
-+                .arg(openButton->isEnabled() ? 1 : 0)
++                .arg(resizeButton->isVisible() ? 1 : 0)
++                .arg(host.session()->state().value("position").toString())
 +                .arg(visible);
 +    };
 +    QTRY_VERIFY2(
