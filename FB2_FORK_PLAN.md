@@ -42,7 +42,7 @@ legacy sha256 path. Все 7 патчей применяются чисто от
 
 ### Дефекты (сначала)
 
-**Статус очереди (2026-12-15):** пункты 1–5 закрыты по CI (1 — D12 `45afa410`, 2 — D13 `87193802`, 3 — D8+D10 `a08266a3`, 4 — D4 `76548a90`, 5 — D1+D2+D9 `ef68a1d0`: audit+qt5+desktop зелёные, lifecycle- и fork_update_guard-тесты реально выполняются); root-cause §6 сверен — краш `6e242c9` = неберегённый `statusToggle` (heap-dependent UB, фикс `a08266a3`), гейт D3/D5 выполнен. device-гейт D12/D5/D2 не проводился. **Следующий: 6 — D3 → 030.**
+**Статус очереди (2026-12-15):** пункты 1–6 закрыты по CI (1 — D12 `45afa410`, 2 — D13 `87193802`, 3 — D8+D10 `a08266a3`, 4 — D4 `76548a90`, 5 — D1+D2+D9 `ef68a1d0`, 6 — D3 `6287fc95`: audit+qt5+desktop зелёные, lifecycle- и fork_update_guard-тесты реально выполняются); root-cause §6 сверен — краш `6e242c9` = неберегённый `statusToggle` (heap-dependent UB, фикс `a08266a3`), гейт D3/D5 выполнен. device-гейт D12/D5/D2+D3 не проводился (пользователь проверяет кнопки на устройстве после этой сборки). **Следующий: 7 — D5+D6+D11 → 030.**
 
 | № | Пункт | Куда | Приёмка |
 |---|---|---|---|
@@ -51,7 +51,7 @@ legacy sha256 path. Все 7 патчей применяются чисто от
 | 3 | **D8+D10** — desktop-линия CI beta12 (зеркало beta11.yml) + фикс `fork_update_guard` (`KOBALT_UPDATE_API_URL`, qt5-линковка) + пять lifecycle-тестов с телами | 060, workflows | обе линии CI зелёные, тесты реально выполняются |
 | 4 | **D4** — вернуть три guard'а обновления (4 к beta11) | 060 | CI + `fork_update_guard` в новой линии |
 | 5 | **D1+D2+D9** — блок создания `statusToggle`/`menuStatusButton` + вызов `restoreForkToolbarActions` (root-cause §6 сверен, см. статус) | 030 | CI ✓ `ef68a1d0` (3 линии); device: статус-переключатель и кнопки — не проводился |
-| 6 | **D3** — creation hunks кнопок `darkTheme`/`comics`; гейт root-cause `6e242c9` выполнен (§6 сверена 15.12: UB `statusToggle`) | 030 | CI + device |
+| 6 | **D3** — creation hunks кнопок `darkTheme`/`comics` (prepareToolbar + connects + ctor-копии); гейт root-cause `6e242c9` выполнен (§6 сверена 15.12) | 030 | CI ✓ `6287fc95` (3 линии); device — не проводился |
 | 7 | **D5+D6+D11** — return title (выбор: вернуть setter+paint beta11 либо мерить plain text), displayName (5 хунков), `annotationActionsSection` | 030 | CI + device (return title) |
 | 8 | **crc32-остаток** — `kobalt-system-sha256:` → `kobalt-system-crc:` + тесты identity шрифтов | 020 | CI + инвалидация шрифтового кэша при смене identity |
 
