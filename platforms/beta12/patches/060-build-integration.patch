@@ -188,6 +188,18 @@ diff --git a/src/hosts/kobo/update/download.cpp b/src/hosts/kobo/update/download
 index 0a700d4..221a1e7 100644
 --- a/src/hosts/kobo/update/download.cpp
 +++ b/src/hosts/kobo/update/download.cpp
+@@ -141,6 +141,11 @@ bool Download::check(const QString &installed, Package &release, QString &error,
+ bool Download::check(const QString &installed, Package &release, QString &error,
+                      UpdateChannel channel, int installedBuild)
+ {
++#ifdef KOBALT_FORK_DISABLE_UPSTREAM_UPDATES
++    networkFailure = false;
++    error = QStringLiteral("Upstream updates are disabled in kobalt_ru");
++    return false;
++#endif
+     release = {};
+     verified = {};
+     selectedAsset = QUrl();
 @@ -260,6 +260,11 @@ bool Download::check(const QString &installed, Package &release, QString &error,
  
  bool Download::fetch(QIODevice &destination, QString &error, const Progress &progress)
@@ -376,7 +388,7 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..9ea9a4517d33a1a547b4e554ea86a091
 +    QCOMPARE(host.session()->state().value("position").toString(), origin);
 +    QVERIFY(clickAt(canvas, page->mapTo(canvas.surface(), reference)));
 +    QTRY_VERIFY(popup->isVisible());
-+    QVERIFY(click(canvas, host.window()->findChild<QPushButton *>("linkOpen")));
++    QTRY_VERIFY(click(canvas, host.window()->findChild<QPushButton *>("linkOpen")));
 +    QTRY_VERIFY(!popup->isVisible() && !host.session()->busy()
 +                && host.session()->state().value("position").toString() != origin);
 +    const auto visibleReturn = [&]() -> QPushButton * {

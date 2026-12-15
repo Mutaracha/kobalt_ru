@@ -50,7 +50,7 @@
       "status": "ready",
       "validation": "Applies cleanly to beta.12 base + 010-050. 16 files. CI compilation pending.",
       "path": "platforms/beta12/patches/060-build-integration.patch",
-      "sha256": "5688ad472793f804de3ab49c740ece5373c414aa40337a0f6a02a262a0ae1963"
+      "sha256": "f7d0524b38e5ef6067e35178b698aa44d23a26fd616f35e07d0c6d949ed16b1d"
     },
     {
       "id": "070-fb2-optimizations",
