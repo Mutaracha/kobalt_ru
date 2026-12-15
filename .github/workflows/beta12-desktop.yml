@@ -92,17 +92,27 @@ jobs:
                 "commands" \
                 "silent" \
                 "printf \"=== NAVIGATION DTOR ===\\n\"" \
-                "bt 8" \
+                "bt 10" \
                 "continue" \
                 "end" \
+                "break kobalt::reader::Navigation::updateSessionGeometry" \
+                "commands" \
+                "silent" \
+                "printf \"NAVUSE nav=%p session=%p\\n\", (void*)this, (void*)session" \
+                "continue" \
+                "end" \
+                "run" \
+                "printf \"=== AFTER RUN ===\\n\"" \
+                "bt 14" \
                 > /tmp/navtrace.gdb
               for t in fb2ComicsPreviewRoundTrip publisherCapabilitiesAcrossFormats fb2NotePopupRoundTrip; do
                 echo "=== gdb $t ==="
                 out=$(gdb -q -batch -x /tmp/navtrace.gdb \
                   --args /work/build/desktop-linux/kobalt-reader-lifecycle-tests "$t" 2>&1 || true)
                 printf "%s\n" "$out"
-                summary=$(printf "%s\n" "$out" | grep -E "NAVIGATION DTOR|#[0-9]+ .*Navigation::|#[0-9]+ .*Reader::(configureNavigation|resizeEvent|syncNavigation)|Received signal" | head -40 | tr "\n" "|" | cut -c1-4000)
-                echo "::error::gdb-lifetime $t :: ${summary:-no navigation frames}"
+                frames=$(printf "%s\n" "$out" | grep -E "NAVIGATION DTOR|Navigation::|configureNavigation|Program received signal" | head -30 | tr "\n" "|")
+                badsess=$(printf "%s\n" "$out" | grep "NAVUSE" | grep -vE "session=0x[57][0-9a-f]{9,}" | head -6 | tr "\n" "|")
+                echo "::error::gdb-lifetime $t :: frames=${frames:-none} :: badsess=${badsess:-none}" | cut -c1-4500
               done
             ' 2>&1 | tee -a "$RUNNER_TEMP/beta12-desktop.log"
       - name: Report candidate failure details
