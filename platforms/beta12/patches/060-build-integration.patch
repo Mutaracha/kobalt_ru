@@ -188,7 +188,34 @@ diff --git a/src/hosts/kobo/update/download.cpp b/src/hosts/kobo/update/download
 index 0a700d4..221a1e7 100644
 --- a/src/hosts/kobo/update/download.cpp
 +++ b/src/hosts/kobo/update/download.cpp
-@@ -141,6 +141,11 @@ bool Download::check(const QString &installed, Package &release, QString &error,
+@@ -13,7 +13,11 @@ bool hasUpdateApi()
+ namespace kobalt::update {
+ bool hasUpdateApi()
+ {
++#ifdef KOBALT_FORK_DISABLE_UPSTREAM_UPDATES
++    return false;
++#else
+     return sizeof(KOBALT_UPDATE_API_URL) > 1;
++#endif
+ }
+ 
+ Download::Download(int major, std::function<bool()> permit)
+@@ -49,6 +53,14 @@ bool Download::get(QUrl url, QIODevice &sink, qint64 limit, QString &error,
+ bool Download::get(QUrl url, QIODevice &sink, qint64 limit, QString &error,
+                    const Progress &progress)
+ {
+     networkFailure = false;
++#ifdef KOBALT_FORK_DISABLE_UPSTREAM_UPDATES
++    Q_UNUSED(url);
++    Q_UNUSED(sink);
++    Q_UNUSED(limit);
++    Q_UNUSED(progress);
++    error = QStringLiteral("Upstream updates are disabled in kobalt_ru");
++    return false;
++#endif
+     // Keep redirect policy identical on Qt 5.2 and Qt 6. Never downgrade TLS.
+     for (int hop = 0; hop <= 5; ++hop) {
+@@ -141,6 +153,11 @@ bool Download::check(const QString &installed, Package &release, QString &error,
  bool Download::check(const QString &installed, Package &release, QString &error,
                       UpdateChannel channel, int installedBuild)
  {
@@ -200,7 +227,7 @@ index 0a700d4..221a1e7 100644
      release = {};
      verified = {};
      selectedAsset = QUrl();
-@@ -260,6 +260,11 @@ bool Download::check(const QString &installed, Package &release, QString &error,
+@@ -260,6 +272,11 @@ bool Download::check(const QString &installed, Package &release, QString &error,
  
  bool Download::fetch(QIODevice &destination, QString &error, const Progress &progress)
  {
