@@ -127,6 +127,22 @@ opening@14.86` и `first-page@16.32`, отмены `resize` НЕТ — перв�
 и `background-round-skip` (engine/current/generation продолжения). 020 sha `8be35787…`,
 050 sha `d092eeaa…`; экспорт FULL STACK ✓, unittest PASS:1552, `git diff --check` ✓.
 
+**Откат по решению пользователя (2026-12-16): все доработки расчёта убраны, прежнее
+поведение «три перелистывания до старта» восстановлено.** Третий прогон (логи
+`events-2.json`, сборка `c895f653`) не дал результата: `background-counting opening` и
+`first-page` срабатывали, `background-resume-skip`/`background-round-skip` НЕ срабатывали
+(вход и продолжение не блокировались), но за 71 с покоя без перелистываний
+`Full document` не стартовал ни разу — точка смерти цепочки осталась вне диагностики,
+четвёртая попытка требовала бы новых инструментов. Откачено: колбэк открытия в
+`book_opening_pipeline.cpp`, `firstSizing` и события счёта в `reader_session.cpp`,
+`restartPagination` (`.h`/`.cpp`) и перезапуск в `recordOpening`, вся диагностика
+`background-*`. 020 → `b91119c0…`, 050 → `a0abd91f…` (содержимое = состояние `1ca491d9`;
+между `1ca491d9` и `c895f653` эти файлы меняли только три раунда расчёта). Оставлено:
+приёмка трёх фиксов полировки и инструментация окна visible→refresh-return
+(`reader-refresh-phase`, `appearance-resize-timings`, патч 030) — она к расчёту не
+относится и нужна для п.9. Экспорт FULL STACK ✓, `backgroundCountTurns = 3` ✓,
+unittest PASS:1552, `git diff --check` ✓.
+
 ### После дефектов — производительность и комиксы
 
 | № | Пункт | Приёмка |
