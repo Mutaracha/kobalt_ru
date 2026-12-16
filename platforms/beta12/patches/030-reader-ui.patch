@@ -260,29 +260,58 @@ index a046ba9..c873ac1 100644
      void captureExit(State state, bool poweredOff);
  
 diff --git a/src/app/reader/controllers/appearance_controller.cpp b/src/app/reader/controllers/appearance_controller.cpp
-index d925082..d4980c9 100644
 --- a/src/app/reader/controllers/appearance_controller.cpp
 +++ b/src/app/reader/controllers/appearance_controller.cpp
-@@ -336,10 +336,14 @@ void AppearanceController::showPage
+@@ -201,6 +201,13 @@
+     // The chapter preview is the visible page while editing. Reflow the
+     // whole book once when applying the final size and appearance.
+     bool resizedPreview = false;
++    // The first frame is on screen and resizeText() waits here until this
++    // returns; the two shares name which side holds that window.
++    const bool timed = diagnosticsActive();
++    QElapsedTimer clock;
++    if (timed)
++        clock.start();
++    double sessionMs = 0;
+     if (panelOpen()) {
+         if (viewport != appearanceViewport) {
+             mutate([viewport](ReaderSession &preview) { preview.resize(viewport); });
+@@ -208,9 +215,16 @@
+         }
+     } else
+         session->resize(viewport);
++    if (timed)
++        sessionMs = clock.nsecsElapsed() / 1e6;
+     applyingText_ = session->busy();
+     if (!resizedPreview)
+         callbacks.refresh();
++    if (timed)
++        kobalt::diagnostic("appearance-resize-timings",
++                           { { "session_ms", sessionMs },
++                             { "refresh_ms", clock.nsecsElapsed() / 1e6 - sessionMs } },
++                           false);
+ }
+ 
+ void AppearanceController::syncLayout()
+@@ -336,10 +350,14 @@
      if (!view.isVisible())
          view.stackUnder(&panel);
      // An edit that waits for its preview session has not reached these settings yet.
--    const bool settled = !dragging && !settings.busy()
--            && settings.margin() == content.horizontalMargin
--            && settings.topMargin() == content.verticalMargin
--            && settings.bottomMargin() == content.verticalMargin
--            && settings.image().size() == callbacks.viewport() && (!edited() || ready());
 +    // A comics draft renders with no margins while the session keeps its
 +    // saved margin settings: only a prose draft must match them exactly.
 +    const bool comicsDraft =
 +            settings.requestedAppearance().fields().value(appearance::comicsModeKey).toBool(false);
-+    const bool settled = !dragging && !settings.busy()
+     const bool settled = !dragging && !settings.busy()
+-            && settings.margin() == content.horizontalMargin
+-            && settings.topMargin() == content.verticalMargin
+-            && settings.bottomMargin() == content.verticalMargin
 +            && (comicsDraft || settings.margin() == content.horizontalMargin)
 +            && (comicsDraft || settings.topMargin() == content.verticalMargin)
 +            && (comicsDraft || settings.bottomMargin() == content.verticalMargin)
-+            && settings.image().size() == callbacks.viewport() && (!edited() || ready());
+             && settings.image().size() == callbacks.viewport() && (!edited() || ready());
      if (!settled)
          previewPageRequested = 0;
+
 diff --git a/src/app/reader/controllers/text_presets_controller.cpp b/src/app/reader/controllers/text_presets_controller.cpp
 index 5e790ae..5e790ae 100644
 --- a/src/app/reader/controllers/text_presets_controller.cpp
@@ -2244,7 +2273,89 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
  #include "platform/api/reader_refresh.h"
  #include "ui/controls/rows.h"
  #include "ui/controls/text.h"
-@@ -272,6 +273,16 @@
+@@ -82,6 +83,22 @@
+             presentRotation();
+         return;
+     }
++    // The window between the first frame and reader-resize-refresh-return
++    // hides inside this call; each phase names its share of the time.
++    QElapsedTimer refreshClock;
++    refreshClock.start();
++    double refreshMark = 0;
++    const auto refreshPhase = [&](const char *phase) {
++        if (!kobalt::diagnosticsActive())
++            return;
++        const double total = refreshClock.nsecsElapsed() / 1e6;
++        kobalt::diagnostic("reader-refresh-phase",
++                           { { "phase", phase },
++                             { "elapsed_ms", total - refreshMark },
++                             { "total_ms", total } },
++                           false);
++        refreshMark = total;
++    };
+     queueTextSizeRebuild();
+     recoverSleepSave();
+     // Each count starts its own clock; see cachedCountHoldMilliseconds().
+@@ -92,6 +109,7 @@
+         else if (auto *panel = searchPanel.built())
+             navigationController.refreshSearchPagination(*panel);
+     }
++    refreshPhase("setup");
+     // Apply a waiting KOSync result once the visible reader has settled.
+     if (isVisible() && !services.lifecycle.suspended())
+         progressSync.resume();
+@@ -140,6 +158,7 @@
+     const bool afterTurn = turnPainted && !turnFrame;
+     if (!turnFrame)
+         turnPainted = false;
++    refreshPhase("host");
+     if (!darkReady)
+         return;
+     // syncFrameState consumes the completed jump and its return history.
+@@ -154,8 +173,10 @@
+     // The KOsync choice was checked above, before an apply could close
+     // Settings. Without this second check it waits for the next refresh.
+     progressSync.showChoice();
++    refreshPhase("frame");
+     const bool pickingFont = syncFontPicker();
+     showChapterText();
++    refreshPhase("text");
+     // Publish only the final viewport. A cancelled intermediate layout must
+     // not replace the placeholder while the window is still being resized.
+     if (resizePending && !resizeTimer.isActive() && !session->busy()
+@@ -174,6 +195,7 @@
+     syncLinkDiscovery();
+     syncAnnotations();
+     restoreBrowserLookup();
++    refreshPhase("image");
+     // The panel needs far longer to draw a page than this function needs
+     // for the rest of its work. On a plain page turn, paint now and let the
+     // controls, the chapter graph and the saved position follow.
+@@ -212,6 +234,7 @@
+         syncAppearanceControls(pickingFont);
+         syncReadingControls();
+     }
++    refreshPhase("controls");
+     // Jumps and layout changes join the activity batch. Layout memory is
+     // saved separately because it is a user setting.
+     saveSoon();
+@@ -235,6 +258,7 @@
+     if (!recordedOpening && pagePainted)
+         recordOpening();
+     publishResize();
++    refreshPhase("content");
+     if (appearanceEdit.finishPending() && appearanceEdit.ready()) {
+         resumeAppearanceApply();
+         return;
+@@ -248,6 +272,7 @@
+     if (seekOpen && !session->busy())
+         pageScrubber->showCurrentPage();
+     finishAnnotationPresentation();
++    refreshPhase("end");
+ }
+ 
+ bool Reader::publishPendingDarkMode()
+@@ -272,6 +297,16 @@
      return true;
  }
  
@@ -2261,7 +2372,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
  void Reader::syncFrameState()
  {
      // Applying Text or Layout can start a new count while the menu stays open.
-@@ -284,9 +295,14 @@
+@@ -284,9 +319,14 @@
          QVector<int> pages;
          for (const auto &chapter : session->chapters())
              pages.append(chapter.page);
@@ -2278,7 +2389,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      }
      syncBookmarks();
      navigationController.finishSearchHit(*page);
-@@ -346,6 +362,13 @@
+@@ -346,6 +386,13 @@
  // footer's place until it clears.
  void Reader::showChapterText()
  {
@@ -2292,7 +2403,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      platform::requestRefresh(page, platform::RefreshIntent::ReadingPage);
      page->notice = !session->error().isEmpty() ? session->error() : session->imageWarning();
      page->stripPageMargin = session->margin();
-@@ -409,6 +432,12 @@
+@@ -409,6 +456,12 @@
          appearancePreview->clear();
          return;
      }
@@ -2305,7 +2416,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      const int side = kobalt::readingPixels(marginSlider->value());
      const int vertical = kobalt::readingPixels(verticalMarginSlider->value());
      kobalt::reader::AppearancePreview::Content content;
-@@ -416,13 +445,11 @@
+@@ -416,13 +469,11 @@
      content.bodyTop = page->topHeight();
      content.bodyHeight = bodySize().height();
      if (!textOpen) {
@@ -2323,7 +2434,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      content.axis = appearancePreviewAxis;
      content.text = textOpen;
      const bool dragging = marginSlider->interacting() || verticalMarginSlider->interacting();
-@@ -534,6 +561,12 @@
+@@ -534,6 +585,12 @@
          textPresets.sync();
          return;
      }
@@ -2336,7 +2447,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      if (!sizeSlider->interacting()) {
          const int halfPoints = kobalt::pixelHalfPoints(settings->fontSize());
          sizeSlider->setValue(halfPoints);
-@@ -722,6 +755,7 @@
+@@ -722,6 +779,7 @@
          if (action)
              action->setVisible(!settingsOpen);
      toolbarComposition.search->setVisible(!settingsOpen && !zen);
@@ -2344,7 +2455,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      const bool bookmarksShown = features::enabled(preferences, features::Bookmarks);
      const bool annotationsShown = features::enabled(preferences, features::Annotations);
      const bool wordsShown = dictionaryWords.wordsEnabled();
-@@ -937,12 +971,15 @@
+@@ -937,12 +995,15 @@
  void Reader::updateMenuSession()
  {
      QString label;
@@ -2362,7 +2473,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
          const auto mode = preferences.value(appearance::menuReadingTimeKey).toString();
          const bool today = mode == "today";
          if (mode != "off") {
-@@ -956,6 +993,12 @@
+@@ -956,6 +1017,12 @@
      if (menuSession->text() != label)
          menuSession->setText(label);
      menuSession->setVisible(!hideNativeStatus() && !zenMode() && (counting || !label.isEmpty()));
@@ -2375,6 +2486,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
  }
  
  // Stats and the reading strips use the same platform or session estimates.
+
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
 index 6342bde..ed23921 100644
 --- a/src/app/reader/window/reader_settings.cpp
