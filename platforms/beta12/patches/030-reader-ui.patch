@@ -4584,3 +4584,80 @@ index 0000000..842af17
 +
 +    std::puts("PASS: quick action ownership, feature independence and state glyphs");
 +}
+diff --git a/src/app/reader/interface.cpp b/src/app/reader/interface.cpp
+index ca25cf6..7fe56bc 100644
+--- a/src/app/reader/interface.cpp
++++ b/src/app/reader/interface.cpp
+@@ -1,6 +1,7 @@
+ #include "app/reader_interface.h"
+ #include "app/reader_window.h"
+ #include "app/reader/views/opening.h"
++#include "model/appearance.h"
+ #include "ui/style/fonts.h"
+ #include "ui/style/metrics.h"
+ #include "reading/header_footer.h"
+@@ -11,6 +12,12 @@
+ QSize readingViewport(QSize screen, const QJsonObject &preferences)
+ {
+     namespace reading = ui::metrics::reading;
++    // Comics hides every strip (ReadingPage::showHeader/showFooter and the
++    // progress edges), so the page body is the whole screen. Reserving the
++    // chrome here would disagree with Reader::bodySize and re-paginate the
++    // whole book twice on every comics opening.
++    if (preferences.value(appearance::comicsModeKey).toBool(false))
++        return screen;
+     const auto chrome =
+             headerfooter::select(preferences, isPhoneScreen(screen, ui::density())).layout;
+     screen.rheight() -=
+diff --git a/src/app/reader/controllers/host_lifecycle_controller.cpp b/src/app/reader/controllers/host_lifecycle_controller.cpp
+index 72af79d..8b1bdfd 100644
+--- a/src/app/reader/controllers/host_lifecycle_controller.cpp
++++ b/src/app/reader/controllers/host_lifecycle_controller.cpp
+@@ -347,6 +347,8 @@
+         state.closingTimes.started.start();
+     state.exitPending = true;
+     session->pauseHybridTurnPreparation(true);
++    // The exit does not wait for the page estimate or the whole-book build.
++    session->cancelBackgroundPagination();
+     QElapsedTimer stopping;
+     stopping.start();
+     book->stopReading(true);
+diff --git a/src/hosts/kobo/common/reader_opening.cpp b/src/hosts/kobo/common/reader_opening.cpp
+index e3fa6c3..2618323 100644
+--- a/src/hosts/kobo/common/reader_opening.cpp
++++ b/src/hosts/kobo/common/reader_opening.cpp
+@@ -516,8 +516,14 @@
+     saved["dark_mode"] = preferences.value("dark_mode").toBool(false);
+     saved["bold_reading"] = preferences.value("bold_reading").toString("off");
+     saved["avoid_wasteful_styling"] = preferences.value("avoid_wasteful_styling").toBool(true);
+-    const auto size =
+-            run.interface->readingViewport(QGuiApplication::primaryScreen()->size(), preferences);
++    // The comics flag is per-book; readingViewport needs it to keep the
++    // layout size equal to Reader::bodySize, which hides the strips.
++    auto viewportPreferences = preferences;
++    if (saved.contains(kobalt::appearance::comicsModeKey))
++        viewportPreferences[kobalt::appearance::comicsModeKey] =
++                saved.value(kobalt::appearance::comicsModeKey);
++    const auto size = run.interface->readingViewport(
++            QGuiApplication::primaryScreen()->size(), viewportPreferences);
+     const auto nativeLocation = unread
+             ? QString()
+             : (useNative ? run.diskBaseline.location : run.nativePublication->location());
+diff --git a/src/hosts/standalone/reader.cpp b/src/hosts/standalone/reader.cpp
+index 081e534..4a32075 100644
+--- a/src/hosts/standalone/reader.cpp
++++ b/src/hosts/standalone/reader.cpp
+@@ -235,7 +235,12 @@
+         const auto safe = safeArea(pixels);
+         body.rheight() -= safe.top + safe.bottom;
+     }
+-    const auto viewport = readerInterface().readingViewport(body, settings);
++    // The comics flag is per-book; readingViewport needs it to keep the
++    // layout size equal to Reader::bodySize, which hides the strips.
++    auto viewportSettings = settings;
++    if (saved.contains(appearance::comicsModeKey))
++        viewportSettings[appearance::comicsModeKey] = saved.value(appearance::comicsModeKey);
++    const auto viewport = readerInterface().readingViewport(body, viewportSettings);
+     // A kept session still has this book loaded; another book needs a new one.
+     // Only a reload keeps one, and a reload keeps the reader's place.
+     const bool reload = kept && keptPath == path;

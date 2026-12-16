@@ -18,7 +18,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 (git apply --check exit=0). 65 files (24 created + 41 modified), 384155 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/020-fb2-engine-core.patch",
-      "sha256": "b91119c029c6c659f81a2e4a582bb5e0c0a320e8def605bb319940a3ae80c1d5"
+      "sha256": "34dc11f170248abcc222e8f74669904c14c20b9065eb75594aac7c3fc62a4918"
     },
     {
       "id": "030-reader-ui",
@@ -26,7 +26,7 @@
       "status": "ready",
       "validation": "Applies cleanly to beta.12 base + 010 + 020. 81 files. CI compilation pending.",
       "path": "platforms/beta12/patches/030-reader-ui.patch",
-      "sha256": "48d6432843aeeb5ff212989fcac574154628afe46f8fbf4d57f7422679630e22"
+      "sha256": "628328864b3cccf666d9dba25b9a488b9aa2733b1f4900048d6394ecb7139097"
     },
     {
       "id": "040-fb2-binary-access",
@@ -34,7 +34,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 + 020 (git apply --check exit=0 on full stack). 31 files (5 created + 26 modified), 119171 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/040-fb2-binary-access.patch",
-      "sha256": "0d1de9ac764242e13cccab35f66f1dd41229716879379dd78458cb4e0a5dd94f"
+      "sha256": "485dc85b96266cc9248f654bae089accef5a350d160d4e82f16b660a7e046056"
     },
     {
       "id": "050-fb2-gate-telemetry",
@@ -42,7 +42,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 (git apply --check exit=0 on full stack). 30 files (0 created + 30 modified), 96498 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/050-fb2-gate-telemetry.patch",
-      "sha256": "a0abd91fd4008d954aabcb4307b886cc3d6f8849f59586fe5e77b4b96971ae4c"
+      "sha256": "805181a70fd62c02d8dd69d4e2e8f5bb214e6cb9ae3dbc2192df6923fe862fc8"
     },
     {
       "id": "060-build-integration",

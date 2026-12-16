@@ -448,10 +448,10 @@ index e4d1f49..4216a2c 100644
          if (error)
              *error = strings::get("error.cannot_start_the_native_publication_service");
 diff --git a/src/hosts/kobo/common/reader_coordinator.cpp b/src/hosts/kobo/common/reader_coordinator.cpp
-index 62172c3..9d570fc 100644
+index d71d5fb..99df902 100644
 --- a/src/hosts/kobo/common/reader_coordinator.cpp
 +++ b/src/hosts/kobo/common/reader_coordinator.cpp
-@@ -891,7 +891,7 @@ void ReaderCoordinator::preloadLastBook()
+@@ -891,7 +891,7 @@
          const auto path = record.value("path").toString();
          // A plain EPUB that is still on the device. Protected books
          // open in Nickel's reader and are never preloaded.
@@ -460,6 +460,21 @@ index 62172c3..9d570fc 100644
              return true;
          const auto stored = storage::readBookState(paths, identity, paths.bookState(identity));
          if (stored.status != storage::ReadStatus::Ok
+@@ -929,8 +929,13 @@
+     saved["avoid_wasteful_styling"] = preferences.value("avoid_wasteful_styling").toBool(true);
+     if (!environment_.interface())
+         return;
++    // The comics flag is per-book; readingViewport needs it to keep the
++    // layout size equal to Reader::bodySize, which hides the strips.
++    auto viewportPreferences = preferences;
++    if (saved.contains(appearance::comicsModeKey))
++        viewportPreferences[appearance::comicsModeKey] = saved.value(appearance::comicsModeKey);
+     const auto size = environment_.interface()->readingViewport(
+-            QGuiApplication::primaryScreen()->size(), preferences);
++            QGuiApplication::primaryScreen()->size(), viewportPreferences);
+     // Kobalt's memory share counts from before the prepared book.
+     markMemoryBase();
+     preload.session =
 diff --git a/src/publication/crc32.h b/src/publication/crc32.h
 new file mode 100644
 index 0000000..952bcdb

@@ -143,6 +143,27 @@ opening@14.86` и `first-page@16.32`, отмены `resize` НЕТ — перв�
 относится и нужна для п.9. Экспорт FULL STACK ✓, `backgroundCountTurns = 3` ✓,
 unittest PASS:1552, `git diff --check` ✓.
 
+**Комиксы: обе задержки — открытия и закрытия — устранены (логи `42d2ec4`, причины
+доказаны по фазам).** Открытие: `readingViewport` вычитает полосы из размера сессии,
+а под комиксами полосы скрыты и `bodySize()` равен экрану — retained-захват видел
+`resized` и делал полную перепагинацию (`model_load` 5231–5290 мс), пост-show
+`resizeText` запускал вторую (~6.9 с рендер), итог 8440–8530 мс против 2977–3025 в
+обычном режиме. Фикс: `readingViewport` возвращает экран при `appearance::comicsModeKey`,
+флаг книги накладывается в трёх местах вызова (`reader_opening.cpp`, `reader_coordinator.cpp`
+— прелоад обязан совпасть с резалтом, `standalone/reader.cpp`); в `layoutKeys` флаг НЕ
+добавлялся — `book_persistence` вырезает layoutKeys из записи и потерял бы его.
+Закрытие: `finishExit` ждал `session->busy()`, то есть открытую сессию с рендером
+ресайза (`exit-save-ready` 3697/3913 мс против 34/28 мс). Фикс: сброс `openingResult_`
+в начале открытия в `book_opening_pipeline.cpp` + `openingComplete()` — выход ждёт только
+незавершённое открытие, не рендер; `requestExit` зовёт `cancelBackgroundPagination()`
+(`++paginationGeneration`), чтобы фоновая полнодокументная сборка не переживала выход.
+Патчи: 030 (interface, host_lifecycle, reader_opening, standalone), 040 (coordinator),
+050 (reader.cpp, reader_session.h), 020 (пайплайн). sha: 020 `34dc11f1…`,
+030 `62832886…`, 040 `485dc85b…`, 050 `805181a7…`; экспорт FULL STACK ✓ (diff с
+эталонным деревом пуст), unittest PASS:1552, `git diff --check` ✓. Следующий шаг —
+причина ×1.3 обычного горячего открытия β12 относительно β11 (2977–3025 против
+2050–2194 мс).
+
 ### После дефектов — производительность и комиксы
 
 | № | Пункт | Приёмка |

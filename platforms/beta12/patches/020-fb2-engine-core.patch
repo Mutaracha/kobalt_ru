@@ -4994,10 +4994,10 @@ index 4161ad1..0852e7e 100644
      std::map<QString, Entry> entries_;
      std::map<QString, QByteArray> fingerprints_;
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index c4a17f6..cc10b84 100644
+index c4a17f6..e9a852a 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
-@@ -66,6 +66,7 @@ void prepareNeighbours(Engine &engine, int direction, const std::function<bool()
+@@ -66,6 +66,7 @@
  
  void capturePageCoordinates(QJsonObject &state, Engine &engine)
  {
@@ -5005,7 +5005,7 @@ index c4a17f6..cc10b84 100644
      state["page"] = engine.page();
      state["pages"] = engine.pages();
      state["next_page"] = engine.turnTarget(engine.page(), 1);
-@@ -92,7 +93,7 @@ ReaderFrame capture(Engine &engine, const PositionCodec &positions, bool neighbo
+@@ -92,7 +93,7 @@
          step.start();
      };
      ReaderFrame result;
@@ -5014,6 +5014,32 @@ index c4a17f6..cc10b84 100644
      result.formattingWarning = pageFormattingWarning(result.image);
      took("image_ms");
      result.markup = captureFrameMarkup(engine, markup, markupGeneration, result.image.cacheKey());
+@@ -175,6 +176,9 @@
+     const auto userStyleSheetPath = std::move(request.userStyleSheetPath);
+     const auto factory = std::move(request.resources);
+     session.running = true;
++    // The result of the previous opening must not read as current while this
++    // one runs: finishExit waits for an opening, not for a later render.
++    session.openingResult_ = {};
+     session.retiring = false;
+     session.loadingImage = false;
+     session.preview_ = false;
+@@ -336,6 +340,15 @@
+     }
+ }
+ 
++void ReaderSession::BookOpeningPipeline::cancelBackgroundPagination()
++{
++    // An exiting reader does not wait for the page estimate or the whole-book
++    // build. Every queued step polls this generation through wanted(), so a
++    // newer one stops the build at its next checkpoint; the next opening
++    // starts a fresh one.
++    ++background_->paginationGeneration;
++}
++
+ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 job)
+ {
+     if (session.running || session.navigator.hasPendingTurn() || session.retiring
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
 index e22e870..a75d592 100644
 --- a/src/reading/opening_job.cpp
