@@ -10,7 +10,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/010-ru-localization.patch",
-      "sha256": "450b5f91dc5bdd4dce19d952f734a81b6890d5fab16cc165ac4e3df1acfa5bd9"
+      "sha256": "707555b2bf252fa52f35102647ad18ca59c19b19ce519483c2d157333803bf7f"
     },
     {
       "id": "020-fb2-engine-core",
