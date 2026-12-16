@@ -32,21 +32,6 @@ index 662386c..1701e68 100644
          if (finished)
              finished(nullptr);
      } else if (finished) {
-diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
---- a/src/app/reader/window/reader.cpp
-+++ b/src/app/reader/window/reader.cpp
-@@ -2894,6 +2894,10 @@
-         || book->deviceTransition())
-         return;
-     recordedOpening = true;
-+    // The first page is on screen: the whole-book count runs from here,
-+    // whatever the presentation's first sizing and re-render did to the
-+    // resume the opening started.
-+    session->restartPagination();
-     if (!progressSync.started())
-         progressSync.synchronize();
-     // A newer synced position waits for the reader's choice. The first page
-
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
 index 989537f..1717cf1 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
@@ -1025,63 +1010,6 @@ index 69b5e37..54f6807 100644
                       { "previews_removed", tiles } },
                     DiagnosticSeverity::Warning);
      });
-diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
---- a/src/reading/reader_session.cpp
-+++ b/src/reading/reader_session.cpp
-@@ -1292,11 +1292,18 @@
- {
-     if (size == desiredSize || size.width() < 320 || size.height() < 240)
-         return;
-+    // The first sizing is the presentation of the opening book, not an
-+    // appearance change. A count the opening started stays on it; only a
-+    // later sizing throws the count away, as requestAppearance() does.
-+    const bool firstSizing = !desiredSize.isValid();
-     desiredSize = size;
-     // Hybrid rendering: another page size goes back to the chapter, as
-     // another appearance does in requestAppearance(). Laying out the whole
-     // book again would hold up the reader; it follows in the background.
--    if (!preview_ && renderingMode::countsInBackground()) {
-+    if (!firstSizing && !preview_ && renderingMode::countsInBackground()) {
-+        if (paginationPending())
-+            diagnostic("background-counting",
-+                       { { "enabled", false }, { "reason", "resize" } }, false);
-         navigator.resetTurnCount();
-         openingPipeline.setBackgroundCounting(false);
-         fullDocumentPending_ = false;
-
-diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
---- a/src/reading/reader_session.cpp
-+++ b/src/reading/reader_session.cpp
-@@ -1312,6 +1312,28 @@
-     request(true, RenderReason::PageLayout);
- }
- 
-+void ReaderSession::restartPagination()
-+{
-+    if (!paginationPending())
-+        return;
-+    // requestPagination() resumes only on the false-to-true transition.
-+    // The count can already be on when the presentation ended the opening's
-+    // own resume with its re-render, so drop it for the call below.
-+    openingPipeline.setBackgroundCounting(false);
-+    requestPagination();
-+    kobalt::diagnostic("background-counting",
-+                       { { "enabled", true }, { "reason", "first-page" } }, false);
-+    // The presentation can still hold the session in a render or its loading
-+    // image; one delayed retry covers that window.
-+    QPointer<ReaderSession> guard(this);
-+    kobalt::qt::later(700, guard.data(), [guard] {
-+        if (!guard || !guard->paginationPending())
-+            return;
-+        guard->openingPipeline.setBackgroundCounting(false);
-+        guard->requestPagination();
-+    });
-+}
-+
- int ReaderSession::firstMainPage() const
- {
-     return navigator.firstMainPage();
-
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
 index a343fd7..fe5e97d 100644
 --- a/src/reading/reader_session.h
@@ -1102,20 +1030,6 @@ index a343fd7..fe5e97d 100644
      void cancelSource();
      void revokeSource();
  
-diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
---- a/src/reading/reader_session.h
-+++ b/src/reading/reader_session.h
-@@ -220,6 +220,9 @@
-     void pauseHybridTurnPreparation(bool paused);
-     void requestPagination();
-     bool paginationPending() const;
-+    // Wakes the whole-book count again: for a count that is already on,
-+    // requestPagination() would only see the true it already holds.
-+    void restartPagination();
-     bool go(int page);
-     bool goTo(const QString &anchor, bool keepLayout = false);
-     // Goes to the entry `index` of chapters(). See Engine::goToChapter().
-
 diff --git a/src/storage/reader_storage.h b/src/storage/reader_storage.h
 index 484a35f..31b8bdc 100644
 --- a/src/storage/reader_storage.h
