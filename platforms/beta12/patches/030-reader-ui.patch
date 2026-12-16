@@ -259,6 +259,30 @@ index a046ba9..c873ac1 100644
      sleep::Snapshot powerSnapshot(State state, bool exporting);
      void captureExit(State state, bool poweredOff);
  
+diff --git a/src/app/reader/controllers/appearance_controller.cpp b/src/app/reader/controllers/appearance_controller.cpp
+index d925082..d4980c9 100644
+--- a/src/app/reader/controllers/appearance_controller.cpp
++++ b/src/app/reader/controllers/appearance_controller.cpp
+@@ -336,10 +336,14 @@ void AppearanceController::showPage
+     if (!view.isVisible())
+         view.stackUnder(&panel);
+     // An edit that waits for its preview session has not reached these settings yet.
+-    const bool settled = !dragging && !settings.busy()
+-            && settings.margin() == content.horizontalMargin
+-            && settings.topMargin() == content.verticalMargin
+-            && settings.bottomMargin() == content.verticalMargin
+-            && settings.image().size() == callbacks.viewport() && (!edited() || ready());
++    // A comics draft renders with no margins while the session keeps its
++    // saved margin settings: only a prose draft must match them exactly.
++    const bool comicsDraft =
++            settings.requestedAppearance().fields().value(appearance::comicsModeKey).toBool(false);
++    const bool settled = !dragging && !settings.busy()
++            && (comicsDraft || settings.margin() == content.horizontalMargin)
++            && (comicsDraft || settings.topMargin() == content.verticalMargin)
++            && (comicsDraft || settings.bottomMargin() == content.verticalMargin)
++            && settings.image().size() == callbacks.viewport() && (!edited() || ready());
+     if (!settled)
+         previewPageRequested = 0;
 diff --git a/src/app/reader/controllers/text_presets_controller.cpp b/src/app/reader/controllers/text_presets_controller.cpp
 index 5e790ae..5e790ae 100644
 --- a/src/app/reader/controllers/text_presets_controller.cpp
@@ -1919,7 +1943,20 @@ index 0f9aa76..32a1ece 100644
      title->setAttribute(Qt::WA_TransparentForMouseEvents);
      title->setAlignment(Qt::AlignCenter);
      title->setContentsMargins(0, 0, metrics::chrome::inset, 0);
-@@ -1105,4 +1109,8 @@ static void prepareToolbar(PreparedControls &controls)
+@@ -779,6 +783,12 @@ void Reader::buildReadingPage
+     auto *layout = new QVBoxLayout(this);
+     layout->setContentsMargins(0, 0, 0, 0);
+     layout->setSpacing(0);
+     page = new kobalt::ReadingPage(this, services.display.cancelAnimation);
++    // The saved book mode must own the first paint: without it the page
++    // builds prose first and showChapterText re-applies comics at each open.
++    page->comicsMode = session->requestedAppearance()
++                               .fields()
++                               .value(kobalt::appearance::comicsModeKey)
++                               .toBool(false);
+     page->setLongPressDuration(pageNavigation::longPressDuration(preferences));
+     page->rightClickAnnotations = services.hardware.rightClickAnnotations;
+@@ -1105,4 +1115,8 @@ static void prepareToolbar(PreparedControls &controls)
      controls.graphButton = iconButton(topControls, top, "readingMenuGraph",
                                        strings::get("reader.chapter_lengths"), ControlIcon::Graph);
 +    toolbarComposition.darkTheme = iconButton(topControls, top, "rrDarkTheme",
@@ -1928,7 +1965,7 @@ index 0f9aa76..32a1ece 100644
 +            strings::get("reader.comics_reading_mode"), ControlIcon::Comics);
      toolbarComposition.search = iconButton(topControls, top, "readingMenuSearchOpen",
                                             strings::get("reader.search_book"), ControlIcon::Search);
-@@ -1296,7 +1304,19 @@ void Reader::buildToolbar()
+@@ -1296,7 +1310,19 @@ void Reader::buildToolbar()
      topActions = std::move(prepared.topActions);
      auto *back = toolbarComposition.exitAction;
      auto *lightButton = prepared.lightButton;
@@ -1948,7 +1985,7 @@ index 0f9aa76..32a1ece 100644
 +    });
      updateMenuStatus();
      connect(back, &QPushButton::clicked, this, [this] { close(); });
-@@ -1320,4 +1340,11 @@ void Reader::buildToolbar()
+@@ -1320,4 +1346,11 @@ void Reader::buildToolbar()
      connect(prepared.layoutButton, &QPushButton::clicked, this, [this] { selectPanel(1); });
      connect(prepared.graphButton, &QPushButton::clicked, this, [this] { toggleGraph(); });
 +    connect(toolbarComposition.darkTheme, &QPushButton::clicked, this, [this] {
@@ -1960,7 +1997,7 @@ index 0f9aa76..32a1ece 100644
 +    styleForkToolbarActions();
      connect(toolbarComposition.search, &QPushButton::clicked, this,
              [this] { activateNavigation(kobalt::NavigationDestination::Search); });
-@@ -1617,6 +1644,19 @@ void Reader::buildAppearance(const kobalt::reader::AppearanceLayout &layout)
+@@ -1617,6 +1650,19 @@ void Reader::buildAppearance(const kobalt::reader::AppearanceLayout &layout)
      spacingSlider = appearance.spacingSlider;
      marginSlider = appearance.marginSlider;
      verticalMarginSlider = appearance.verticalMarginSlider;
@@ -1980,7 +2017,7 @@ index 0f9aa76..32a1ece 100644
      textPresets.attachSection(*appearance.presets);
      appearancePreview = new kobalt::reader::AppearancePreview(this);
      appearancePreview->followPanel(menu, [this] { syncAppearancePreview(); });
-@@ -2582,11 +2622,11 @@ void Reader::showFontPicker()
+@@ -2582,11 +2628,11 @@ void Reader::showFontPicker()
                               strings::get("reader.recommended_fonts") } };
      pickerNativeFamilies = services.display.fontFamilies();
      const auto state = settings->state();
@@ -1994,7 +2031,7 @@ index 0f9aa76..32a1ece 100644
              items[0].fontFiles = font.files;
      for (int row = fonts.size() - 1; row >= 0; --row) {
          const auto &font = fonts[row];
-@@ -2616,13 +2656,13 @@ void Reader::showFontPicker()
+@@ -2616,13 +2662,13 @@ void Reader::showFontPicker()
          if (items[i].value == defaultFace)
              defaultIndex = i;
      if (defaultIndex < 0 && !settings->fontFaces().contains(defaultFace)) {
@@ -2010,7 +2047,7 @@ index 0f9aa76..32a1ece 100644
      items[personalCount].detail = embedded > 0
              ? (embedded == 1 ? strings::get("reader.one_embedded_font")
                               : strings::get("reader.embedded_fonts").arg(embedded))
-@@ -2640,7 +2680,7 @@ void Reader::showFontPicker()
+@@ -2640,7 +2686,7 @@ void Reader::showFontPicker()
      slot.placeholder = true;
      // The Publisher fonts row samples Libron to fit its two-line caption.
      // Without this registration the sample can measure a fallback face.

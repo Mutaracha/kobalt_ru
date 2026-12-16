@@ -10,7 +10,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/010-ru-localization.patch",
-      "sha256": "5f7cde3f0f869d8fcb5785bc7ebecb400377f4e28863a870ea5c81f296fd617f"
+      "sha256": "450b5f91dc5bdd4dce19d952f734a81b6890d5fab16cc165ac4e3df1acfa5bd9"
     },
     {
       "id": "020-fb2-engine-core",
@@ -26,7 +26,7 @@
       "status": "ready",
       "validation": "Applies cleanly to beta.12 base + 010 + 020. 81 files. CI compilation pending.",
       "path": "platforms/beta12/patches/030-reader-ui.patch",
-      "sha256": "19cc81ffe58ad20dcebb8da5690c7fe09b10a870a5b7aa734eaba231e5fc1e7e"
+      "sha256": "9118b5f0469e79afbf8326e08c20b9f392206b4856c19d8be3d4f861e1bc691a"
     },
     {
       "id": "040-fb2-binary-access",

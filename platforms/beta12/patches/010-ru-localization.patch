@@ -19816,7 +19816,7 @@ new file mode 100644
 index 0000000..eec8623
 --- /dev/null
 +++ b/src/support/debug_language.cpp
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,119 @@
 +#include "debug_language.h"
 +#include "main_thread.h"
 +#include "qt_compat.h"
@@ -19831,7 +19831,8 @@ index 0000000..eec8623
 +#include <utility>
 +
 +namespace kobalt {
-+DebugLanguage debugLanguage(const QString &directory) {
++namespace {
++DebugLanguage languageIn(const QString &directory) {
 +    if (directory.isEmpty()) return DebugLanguage::Automatic;
 +    const QDir dir(directory);
 +    if (QFileInfo(dir.filePath(".lang_en")).isFile()) return DebugLanguage::English;
@@ -19839,6 +19840,16 @@ index 0000000..eec8623
 +    // Read older markers only as a fallback. The next UI choice removes them.
 +    if (QFileInfo(dir.filePath("lang_en")).isFile()) return DebugLanguage::English;
 +    if (QFileInfo(dir.filePath("lang_ru")).isFile()) return DebugLanguage::Russian;
++    return DebugLanguage::Automatic;
++}
++}
++DebugLanguage debugLanguage(const QString &directory) {
++    const auto language = languageIn(directory);
++    if (language != DebugLanguage::Automatic) return language;
++    // Older builds wrote the marker into the diagnostics folder: honor it
++    // until the next choice rewrites the marker in the application folder.
++    if (directory == QLatin1String(debugLanguageDirectory))
++        return languageIn(legacyDebugLanguageDirectory);
 +    return DebugLanguage::Automatic;
 +}
 +bool writeDebugLanguage(const QString &directory, DebugLanguage language) {
@@ -19850,10 +19861,23 @@ index 0000000..eec8623
 +        const QFileInfo info(path);
 +        return (!info.exists() && !info.isSymLink()) || QFile::remove(path);
 +    };
++    // A write to the application folder also completes the move out of the
++    // diagnostics folder, so a cleared override cannot return from it.
++    const auto clearLegacy = [] {
++        const QDir legacy(legacyDebugLanguageDirectory);
++        bool ok = true;
++        for (const auto *name : {".lang_en", ".lang_ru", "lang_en", "lang_ru"}) {
++            const auto path = legacy.filePath(QString::fromLatin1(name));
++            const QFileInfo info(path);
++            ok = ((!info.exists() && !info.isSymLink()) || QFile::remove(path)) && ok;
++        }
++        return ok;
++    };
 +    if (language == DebugLanguage::Automatic) {
 +        bool ok = true;
 +        for (const auto *name : {".lang_en", ".lang_ru", "lang_en", "lang_ru"})
 +            ok = remove(name) && ok;
++        if (directory == QLatin1String(debugLanguageDirectory)) ok = clearLegacy() && ok;
 +        return ok;
 +    }
 +    if (!QDir().mkpath(directory)) return false;
@@ -19866,6 +19890,7 @@ index 0000000..eec8623
 +    if (!marker.open(QIODevice::WriteOnly) || !marker.commit()) return false;
 +    bool ok = remove(language == DebugLanguage::English ? ".lang_ru" : ".lang_en");
 +    for (const auto *legacy : {"lang_en", "lang_ru"}) ok = remove(legacy) && ok;
++    if (directory == QLatin1String(debugLanguageDirectory)) ok = clearLegacy() && ok;
 +    return ok;
 +}
 +namespace {
@@ -19916,14 +19941,16 @@ new file mode 100644
 index 0000000..8a845ee
 --- /dev/null
 +++ b/src/support/debug_language.h
-@@ -0,0 +1,17 @@
+@@ -0,0 +1,19 @@
 +#pragma once
 +#include <QString>
 +#include <functional>
 +class QObject;
 +
 +namespace kobalt {
-+inline constexpr auto debugLanguageDirectory = "/mnt/onboard/.adds/kobalt/diagnostics";
++inline constexpr auto debugLanguageDirectory = "/mnt/onboard/.adds/kobalt";
++// Markers from older builds lived in the diagnostics folder.
++inline constexpr auto legacyDebugLanguageDirectory = "/mnt/onboard/.adds/kobalt/diagnostics";
 +enum class DebugLanguage { Automatic, English, Russian };
 +// Hidden .lang_en/.lang_ru markers; English wins if both exist.
 +// Legacy unprefixed markers are read only when no hidden marker exists.
@@ -21148,7 +21175,7 @@ index 0000000..4d759e6
 +
 +namespace kobalt {
 +// Resolve the interface locale once at startup. The order is:
-+// diagnostics .lang_en/.lang_ru markers, KOBALT_LANGUAGE, Kobo config,
++// application-folder .lang_en/.lang_ru markers, KOBALT_LANGUAGE, Kobo config,
 +// then the operating-system locale. Every unknown value falls back to English.
 +strings::Locale resolveLocale(const QString &diagnosticsDirectory = QString::fromLatin1(debugLanguageDirectory));
 +// Read a Kobo-style INI file. A Russian entry in ApplicationPreferences/
