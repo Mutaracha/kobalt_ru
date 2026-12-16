@@ -5029,6 +5029,25 @@ index c4a17f6..cc10b84 100644
                              // Let opening callbacks build the window and queue
                              // its presentation work before idle rendering.
                              guard->openingPipeline.resumeIdleWork(1, job);
+diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
+--- a/src/reading/book_opening_pipeline.cpp
++++ b/src/reading/book_opening_pipeline.cpp
+@@ -303,8 +303,13 @@
+                             // whole-book count starts here, without waiting
+                             // for page turns. A later appearance change still
+                             // cancels it in requestAppearance().
+-                            if (guard->paginationPending())
++                            if (guard->paginationPending()) {
+                                 guard->openingPipeline.setBackgroundCounting(true);
++                                kobalt::diagnostic("background-counting",
++                                                   { { "enabled", true },
++                                                     { "reason", "opening" } },
++                                                   false);
++                            }
+                             // Let opening callbacks build the window and queue
+                             // its presentation work before idle rendering.
+                             guard->openingPipeline.resumeIdleWork(1, job);
+
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
 index e22e870..a75d592 100644
 --- a/src/reading/opening_job.cpp

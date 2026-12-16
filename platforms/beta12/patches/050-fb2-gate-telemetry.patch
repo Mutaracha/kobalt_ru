@@ -32,6 +32,26 @@ index 662386c..1701e68 100644
          if (finished)
              finished(nullptr);
      } else if (finished) {
+diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
+--- a/src/app/reader/window/reader.cpp
++++ b/src/app/reader/window/reader.cpp
+@@ -2894,6 +2894,15 @@
+         || book->deviceTransition())
+         return;
+     recordedOpening = true;
++    // The first page is on screen: the whole-book count starts here even
++    // when the presentation's first sizing cancelled what the opening set.
++    // requestPagination() sets the count and wakes the idle worker; it
++    // does nothing outside Hybrid or once the count already runs.
++    const bool countPending = session->paginationPending();
++    session->requestPagination();
++    if (countPending)
++        kobalt::diagnostic("background-counting",
++                           { { "enabled", true }, { "reason", "first-page" } }, false);
+     if (!progressSync.started())
+         progressSync.synchronize();
+     // A newer synced position waits for the reader's choice. The first page
+
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
 index 989537f..1717cf1 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
@@ -1010,6 +1030,30 @@ index 69b5e37..54f6807 100644
                       { "previews_removed", tiles } },
                     DiagnosticSeverity::Warning);
      });
+diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
+--- a/src/reading/reader_session.cpp
++++ b/src/reading/reader_session.cpp
+@@ -1292,11 +1292,18 @@
+ {
+     if (size == desiredSize || size.width() < 320 || size.height() < 240)
+         return;
++    // The first sizing is the presentation of the opening book, not an
++    // appearance change. A count the opening started stays on it; only a
++    // later sizing throws the count away, as requestAppearance() does.
++    const bool firstSizing = !desiredSize.isValid();
+     desiredSize = size;
+     // Hybrid rendering: another page size goes back to the chapter, as
+     // another appearance does in requestAppearance(). Laying out the whole
+     // book again would hold up the reader; it follows in the background.
+-    if (!preview_ && renderingMode::countsInBackground()) {
++    if (!firstSizing && !preview_ && renderingMode::countsInBackground()) {
++        if (paginationPending())
++            diagnostic("background-counting",
++                       { { "enabled", false }, { "reason", "resize" } }, false);
+         navigator.resetTurnCount();
+         openingPipeline.setBackgroundCounting(false);
+         fullDocumentPending_ = false;
+
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
 index a343fd7..fe5e97d 100644
 --- a/src/reading/reader_session.h

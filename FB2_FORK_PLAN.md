@@ -101,6 +101,19 @@ text/image/controls/content/end → события `reader-refresh-phase` с `el
 `git diff --check` ✓. **Новая проверка:** обычный протокол (блоки 1–3), без нового
 диагностического сценария — приходят и приёмка-проверки пункта 3, и фазовые события.
 
+**Регрессия приёма пункта 3 (коммит `afa8a521`, гибрид, холодное и переоткрытие тестовой
+книги): расчёт по-прежнему ждёт трёх перелистываний.** Корень найден в коде: первое
+кадрирование при показе (`resizeText` → `AppearanceController::resize` → `ReaderSession::resize`)
+— это ПЕРВЫЙ sizing сессии (`desiredSize` ещё не задан), но он попадает в hybrid-ветку
+отмены (`resetTurnCount` + `setBackgroundCounting(false)`) и убивает расчёт, который выставил
+открытый колбэк, — включая счётчик перелистываний, отсюда ровно «три перелистывания».
+Фикс (020/050): (1) `ReaderSession::resize` не отменяет расчёт на первом sizing
+(`firstSizing = !desiredSize.isValid()`); (2) `Reader::recordOpening` («первая страница на
+экране») дозапускает `session->requestPagination()` — идемпотентно, покрывает любой
+вариант отмены; (3) события `background-counting` с `reason` = opening/resize/first-page,
+чтобы следующий прогон показал всю цепочку. 020 sha `5f01969e…`, 050 sha `afd677df…`;
+экспорт FULL STACK ✓, unittest PASS:1552, `git diff --check` ✓.
+
 ### После дефектов — производительность и комиксы
 
 | № | Пункт | Приёмка |
