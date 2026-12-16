@@ -35,19 +35,14 @@ index 662386c..1701e68 100644
 diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
 --- a/src/app/reader/window/reader.cpp
 +++ b/src/app/reader/window/reader.cpp
-@@ -2894,6 +2894,15 @@
+@@ -2894,6 +2894,10 @@
          || book->deviceTransition())
          return;
      recordedOpening = true;
-+    // The first page is on screen: the whole-book count starts here even
-+    // when the presentation's first sizing cancelled what the opening set.
-+    // requestPagination() sets the count and wakes the idle worker; it
-+    // does nothing outside Hybrid or once the count already runs.
-+    const bool countPending = session->paginationPending();
-+    session->requestPagination();
-+    if (countPending)
-+        kobalt::diagnostic("background-counting",
-+                           { { "enabled", true }, { "reason", "first-page" } }, false);
++    // The first page is on screen: the whole-book count runs from here,
++    // whatever the presentation's first sizing and re-render did to the
++    // resume the opening started.
++    session->restartPagination();
      if (!progressSync.started())
          progressSync.synchronize();
      // A newer synced position waits for the reader's choice. The first page
@@ -1054,6 +1049,39 @@ diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
          openingPipeline.setBackgroundCounting(false);
          fullDocumentPending_ = false;
 
+diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
+--- a/src/reading/reader_session.cpp
++++ b/src/reading/reader_session.cpp
+@@ -1312,6 +1312,28 @@
+     request(true, RenderReason::PageLayout);
+ }
+ 
++void ReaderSession::restartPagination()
++{
++    if (!paginationPending())
++        return;
++    // requestPagination() resumes only on the false-to-true transition.
++    // The count can already be on when the presentation ended the opening's
++    // own resume with its re-render, so drop it for the call below.
++    openingPipeline.setBackgroundCounting(false);
++    requestPagination();
++    kobalt::diagnostic("background-counting",
++                       { { "enabled", true }, { "reason", "first-page" } }, false);
++    // The presentation can still hold the session in a render or its loading
++    // image; one delayed retry covers that window.
++    QPointer<ReaderSession> guard(this);
++    kobalt::qt::later(700, guard.data(), [guard] {
++        if (!guard || !guard->paginationPending())
++            return;
++        guard->openingPipeline.setBackgroundCounting(false);
++        guard->requestPagination();
++    });
++}
++
+ int ReaderSession::firstMainPage() const
+ {
+     return navigator.firstMainPage();
+
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
 index a343fd7..fe5e97d 100644
 --- a/src/reading/reader_session.h
@@ -1074,6 +1102,20 @@ index a343fd7..fe5e97d 100644
      void cancelSource();
      void revokeSource();
  
+diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
+--- a/src/reading/reader_session.h
++++ b/src/reading/reader_session.h
+@@ -220,6 +220,9 @@
+     void pauseHybridTurnPreparation(bool paused);
+     void requestPagination();
+     bool paginationPending() const;
++    // Wakes the whole-book count again: for a count that is already on,
++    // requestPagination() would only see the true it already holds.
++    void restartPagination();
+     bool go(int page);
+     bool goTo(const QString &anchor, bool keepLayout = false);
+     // Goes to the entry `index` of chapters(). See Engine::goToChapter().
+
 diff --git a/src/storage/reader_storage.h b/src/storage/reader_storage.h
 index 484a35f..31b8bdc 100644
 --- a/src/storage/reader_storage.h

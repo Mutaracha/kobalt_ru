@@ -5048,6 +5048,59 @@ diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pi
                              // its presentation work before idle rendering.
                              guard->openingPipeline.resumeIdleWork(1, job);
 
+diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
+--- a/src/reading/book_opening_pipeline.cpp
++++ b/src/reading/book_opening_pipeline.cpp
+@@ -350,9 +350,21 @@
+ 
+ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 job)
+ {
++    const char *blocked = nullptr;
+     if (session.running || session.navigator.hasPendingTurn() || session.retiring
+         || !session.scheduler.current(job) || !session.frame.error.isEmpty())
++        blocked = "state";
++    else if (session.loadingImage || session.preview_ || !session.openingResult_.ready())
++        blocked = "opening";
++    if (blocked) {
++        kobalt::diagnostic("background-resume-skip",
++                           { { "reason", blocked },
++                             { "running", session.running },
++                             { "loading_image", session.loadingImage },
++                             { "job_current", session.scheduler.current(job) } },
++                           false);
+         return;
++    }
+     session.loadImages();
+     if (session.loadingImage || session.preview_ || !session.openingResult_.ready())
+         return;
+
+diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
+--- a/src/reading/book_opening_pipeline.cpp
++++ b/src/reading/book_opening_pipeline.cpp
+@@ -422,11 +422,19 @@
+         const auto paginationCurrent = [current, background, generation] {
+             return current() && background->paginationGeneration.load() == generation;
+         };
+-        EngineScheduler::enqueue([background, weakEngine, paginationCurrent, guard, job, lease,
+-                                  queued] {
++        EngineScheduler::enqueue([background, weakEngine, paginationCurrent, current, generation,
++                                  guard, job, lease, queued] {
+             const auto engine = weakEngine.lock();
+-            if (!engine || !paginationCurrent())
++            if (!engine || !paginationCurrent()) {
++                kobalt::diagnostic("background-round-skip",
++                                   { { "engine", bool(engine) },
++                                     { "current", bool(engine) && current() },
++                                     { "generation", double(generation) },
++                                     { "live_generation",
++                                       double(background->paginationGeneration.load()) } },
++                                   false);
+                 return;
++            }
+             EngineJob activity;
+             // After the neighbour pages: the documents that
+             // the last turn replaced.
+
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
 index e22e870..a75d592 100644
 --- a/src/reading/opening_job.cpp

@@ -114,6 +114,19 @@ text/image/controls/content/end → события `reader-refresh-phase` с `el
 чтобы следующий прогон показал всю цепочку. 020 sha `5f01969e…`, 050 sha `afd677df…`;
 экспорт FULL STACK ✓, unittest PASS:1552, `git diff --check` ✓.
 
+**Второй корень (логи `1f902fc`, прогон 88d334e2): счёт включался (`background-counting
+opening@14.86` и `first-page@16.32`, отмены `resize` НЕТ — первый sizing починен), но сборка
+всё равно стартовала только после трёх перелистываний (Full document@19:54:17, через 57 с
+покоя после первой страницы).** Причина: единственная цепочка после открытия
+(`resumeIdleWork` с джобой открытия) умирала в продолжении (`background-round-skip`
+— `current`/generation), а `requestPagination()` при уже включённом счётчике
+(`exchange(true)`) возвращается без `resumeIdleWork` — будить было нечем.
+Фикс: `ReaderSession::restartPagination()` (сброс в false + `requestPagination()` =
+свежая ревизия + wake; отложенный повтор через 700 мс на случай busy/loadingImage),
+`recordOpening` зовёт его; диагностика `background-resume-skip` (причины занятости входа)
+и `background-round-skip` (engine/current/generation продолжения). 020 sha `8be35787…`,
+050 sha `d092eeaa…`; экспорт FULL STACK ✓, unittest PASS:1552, `git diff --check` ✓.
+
 ### После дефектов — производительность и комиксы
 
 | № | Пункт | Приёмка |
