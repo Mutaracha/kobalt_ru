@@ -18,7 +18,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 (git apply --check exit=0). 65 files (24 created + 41 modified), 384155 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/020-fb2-engine-core.patch",
-      "sha256": "b91119c029c6c659f81a2e4a582bb5e0c0a320e8def605bb319940a3ae80c1d5"
+      "sha256": "0d48f0964cf07b8978a5071dff34d1d9eab9aa77434998b07adebc2e63e643b8"
     },
     {
       "id": "030-reader-ui",
