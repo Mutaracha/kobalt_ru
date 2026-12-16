@@ -874,10 +874,9 @@ index 8cffe1a..bb69995 100644
  };
  } // namespace kobalt
 diff --git a/src/app/reader/settings/appearance_panel.cpp b/src/app/reader/settings/appearance_panel.cpp
-index cda6df8..c0e3714 100644
 --- a/src/app/reader/settings/appearance_panel.cpp
 +++ b/src/app/reader/settings/appearance_panel.cpp
-@@ -375,6 +375,11 @@ AppearancePanel::AppearancePanel(const AppearanceLayout &layout,
+@@ -375,6 +375,16 @@
                                    "appearanceLooser", 100, maximumLineSpacing, 1, {}, {}, "%");
      spacingSlider->setMarkers({ 100, 110, 120, 130, 140, 150, 175, 200, 250, 300 },
                                ui::SettingSlider::MarkerMode::Stops);
@@ -885,6 +884,11 @@ index cda6df8..c0e3714 100644
 +            strings::get("reader.comics_reading_mode_description"), pageLayout);
 +    comicsOption->setObjectName("rrComicsReadingMode");
 +    ui::stylePanelCheckbox(comicsOption);
++    // The box flipping is the feedback, as in the Light panel: a gray fill
++    // over the whole row would be a large update before the release.
++    auto comicsPresentation = comicsOption->presentation();
++    comicsPresentation.pressedFill = false;
++    comicsOption->setPresentation(comicsPresentation);
 +    pageRows->addWidget(comicsOption);
      marginSlider = kobalt::ui::sliderRow(pageLayout, pageRows, "appearanceMargins", "marginsValue",
                                           strings::get("reader.margins"), "appearanceNarrower",
@@ -918,7 +922,6 @@ index 55b4896..f1d47a7 100644
          if (landscape && buttons.size() == 2) {
              if (invert->isChecked())
 diff --git a/src/app/reader/settings/debug_page.cpp b/src/app/reader/settings/debug_page.cpp
-index 8594ccf..c950d32 100644
 --- a/src/app/reader/settings/debug_page.cpp
 +++ b/src/app/reader/settings/debug_page.cpp
 @@ -1,4 +1,6 @@
@@ -928,17 +931,18 @@ index 8594ccf..c950d32 100644
  #include "connections.h"
  #include "settings_rows.h"
  #include "platform/api/reader_host_services.h"
-@@ -20,6 +22,9 @@ void DebugPage::build(QWidget *debugPage, bool radioSimulation)
+@@ -20,6 +22,10 @@
      auto *debugRows = new QVBoxLayout(debugPage);
      debugRows->setContentsMargins(0, 0, 0, 0);
      debugRows->setSpacing(0);
 +    languageButton = listAction(
 +            debugPage, debugRows, "rrDebugLanguageButton",
 +            strings::get("debug.language_title"), [] { }, true);
++    languageButton->setDescription(strings::get("debug.language_restart"));
      section(debugPage, debugRows, "settingsDebugCacheHeading",
              strings::get("debug.section_caches"));
      evictBookCacheButton = listAction(
-@@ -71,6 +76,13 @@ void DebugPage::build(QWidget *debugPage, bool radioSimulation)
+@@ -71,6 +77,13 @@
      debugRows->addStretch(1);
  }
  
@@ -1840,10 +1844,9 @@ index 0000000..608f4c0
 +
 +} // namespace kobalt::reader
 diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
-index 1701e68..52a54e1 100644
 --- a/src/app/reader/window/reader.cpp
 +++ b/src/app/reader/window/reader.cpp
-@@ -1425,14 +1425,15 @@ void Reader::closeEvent(QCloseEvent *event)
+@@ -1425,14 +1425,15 @@
          finishExit();
          return;
      }
@@ -1861,7 +1864,7 @@ index 1701e68..52a54e1 100644
          && services.diagnostics.sleepMode()) {
          QElapsedTimer sleepDispatch;
          sleepDispatch.start();
-@@ -2120,14 +2121,14 @@ void Reader::syncNavigation()
+@@ -2113,14 +2114,14 @@
          if (face.isEmpty())
              face = settings->state().value("text_font_face").toString();
          if (face.isEmpty())
@@ -1878,7 +1881,16 @@ index 1701e68..52a54e1 100644
              registerPickerFonts(face);
              navigation->setTextFace(face);
          }
-@@ -2931,6 +2932,11 @@ void Reader::finishExit()
+@@ -2552,7 +2553,7 @@
+     choices->setGeometry(0, top, width(),
+                          (navigation ? navigation->contentBottom(size()) : height()) - top);
+     syncChapterBoundaries();
+-    choices->setChapterPosition(displayedBookPosition());
++    choices->setChapterPosition(wholeBookCounting() ? QString() : displayedBookPosition());
+     const auto groups = preferences.value("chapter_groups").toString();
+     choices->showChoices(session->title(), std::move(items), current, ChoiceScreen::Mode::Chapters,
+                          groups == "off"           ? ChapterGroups::Off
+@@ -2924,6 +2925,11 @@
      diagnostic("exit-save-ready", { { "elapsed_ms", double(closingTimes.started.elapsed()) } });
      if (sleepController->privateScreen())
          sleepController->captureExit(sleepState(), true);
@@ -1890,7 +1902,7 @@ index 1701e68..52a54e1 100644
      exportRunning = true;
      dismissProgressChoice();
  #ifdef KOBALT_SCENARIO_PLAYER
-@@ -3159,6 +3165,7 @@ void Reader::describe(QJsonObject &state)
+@@ -3152,6 +3158,7 @@
      state["reading_chrome_font"] = QFontInfo(page->font()).family();
      state["session_reading_ms"] = double(book->sessionReadingMilliseconds());
      state["menu_session_text"] = menuSession->text();
@@ -2165,7 +2177,6 @@ index 5109253..e7708d6 100644
                                          preview.displayedAppearance().settings.edited(patch));
                              });
 diff --git a/src/app/reader/window/reader_p.h b/src/app/reader/window/reader_p.h
-index 529d591..8b8de75 100644
 --- a/src/app/reader/window/reader_p.h
 +++ b/src/app/reader/window/reader_p.h
 @@ -18,6 +18,7 @@
@@ -2176,7 +2187,7 @@ index 529d591..8b8de75 100644
  #include "support/strings.h"
  // Private to the reader window: its declaration and the widgets only it uses.
  // Include it only from the reader's own translation units.
-@@ -105,6 +106,16 @@ public:
+@@ -105,6 +106,16 @@
      explicit ChapterHeader(QWidget *parent);
  };
  
@@ -2193,7 +2204,7 @@ index 529d591..8b8de75 100644
  class MenuSessionLabel final : public ui::InterfaceLabel
  {
  public:
-@@ -423,6 +434,9 @@ private:
+@@ -423,6 +434,9 @@
      kobalt::reader::Connections &radioConnections();
      void buildSleepController();
      SleepController::State sleepState() const;
@@ -2203,7 +2214,7 @@ index 529d591..8b8de75 100644
      void buildToolbar();
      void buildBottomControls();
      kobalt::reader::AppearanceLayout buildMenu();
-@@ -536,6 +550,7 @@ private:
+@@ -536,6 +550,7 @@
      const bool liveState = QFile::exists(book->paths().directory + "/live-state");
      QLabel *menuClock;
      MenuSessionLabel *menuSession;
@@ -2211,6 +2222,17 @@ index 529d591..8b8de75 100644
      kobalt::ui::BatteryIndicator *menuBattery;
      kobalt::ui::BluetoothIndicator *menuBluetooth;
      kobalt::ui::WifiIndicator *menuWifi;
+@@ -781,6 +796,10 @@
+                                  : strings::get("search_panel.page_number").arg(printed);
+     }
+ 
++    // Hybrid counts the real pages in the background. Until the whole book
++    // is ready the chapter pages and the book position are still estimates.
++    bool wholeBookCounting() const;
++
+     QString secondaryNumberStyle() const
+     {
+         return preferences.value(secondaryNumberKey).toString(secondaryNumberStyles().first());
 diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
 --- a/src/app/reader/window/reader_refresh.cpp
 +++ b/src/app/reader/window/reader_refresh.cpp
@@ -2222,7 +2244,24 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
  #include "platform/api/reader_refresh.h"
  #include "ui/controls/rows.h"
  #include "ui/controls/text.h"
-@@ -284,7 +285,16 @@
+@@ -272,6 +273,16 @@
+     return true;
+ }
+ 
++bool Reader::wholeBookCounting() const
++{
++    const auto &frameState = session->state();
++    return renderingMode::countsInBackground()
++            && frameState.contains("book_fraction")
++            && !frameState.value("whole_book_ready").toBool()
++            && !frameState.value("whole_book_failed").toBool()
++            && !frameState.value("whole_book_memory_limited").toBool();
++}
++
+ void Reader::syncFrameState()
+ {
+     // Applying Text or Layout can start a new count while the menu stays open.
+@@ -284,9 +295,14 @@
          QVector<int> pages;
          for (const auto &chapter : session->chapters())
              pages.append(chapter.page);
@@ -2230,17 +2269,16 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
 +        // Hybrid counts the real pages in the background. Until the whole
 +        // book is ready the chapter pages are estimates that still change,
 +        // so the contents show empty cells instead of wrong numbers.
-+        const auto &frameState = session->state();
-+        const bool pagesPending = renderingMode::countsInBackground()
-+                && frameState.contains("book_fraction")
-+                && !frameState.value("whole_book_ready").toBool()
-+                && !frameState.value("whole_book_failed").toBool()
-+                && !frameState.value("whole_book_memory_limited").toBool();
++        const bool pagesPending = wholeBookCounting();
 +        choices->setChapterPages(pages, pagesPending);
          syncChapterBoundaries();
-         choices->setChapterPosition(displayedBookPosition());
+-        choices->setChapterPosition(displayedBookPosition());
++        // The percent of that count is not a book position yet either.
++        choices->setChapterPosition(pagesPending ? QString() : displayedBookPosition());
      }
-@@ -346,6 +356,13 @@
+     syncBookmarks();
+     navigationController.finishSearchHit(*page);
+@@ -346,6 +362,13 @@
  // footer's place until it clears.
  void Reader::showChapterText()
  {
@@ -2254,7 +2292,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      platform::requestRefresh(page, platform::RefreshIntent::ReadingPage);
      page->notice = !session->error().isEmpty() ? session->error() : session->imageWarning();
      page->stripPageMargin = session->margin();
-@@ -409,6 +426,12 @@
+@@ -409,6 +432,12 @@
          appearancePreview->clear();
          return;
      }
@@ -2267,7 +2305,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      const int side = kobalt::readingPixels(marginSlider->value());
      const int vertical = kobalt::readingPixels(verticalMarginSlider->value());
      kobalt::reader::AppearancePreview::Content content;
-@@ -416,13 +439,11 @@
+@@ -416,13 +445,11 @@
      content.bodyTop = page->topHeight();
      content.bodyHeight = bodySize().height();
      if (!textOpen) {
@@ -2285,7 +2323,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      content.axis = appearancePreviewAxis;
      content.text = textOpen;
      const bool dragging = marginSlider->interacting() || verticalMarginSlider->interacting();
-@@ -534,6 +555,12 @@
+@@ -534,6 +561,12 @@
          textPresets.sync();
          return;
      }
@@ -2298,7 +2336,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      if (!sizeSlider->interacting()) {
          const int halfPoints = kobalt::pixelHalfPoints(settings->fontSize());
          sizeSlider->setValue(halfPoints);
-@@ -722,6 +749,7 @@
+@@ -722,6 +755,7 @@
          if (action)
              action->setVisible(!settingsOpen);
      toolbarComposition.search->setVisible(!settingsOpen && !zen);
@@ -2306,7 +2344,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      const bool bookmarksShown = features::enabled(preferences, features::Bookmarks);
      const bool annotationsShown = features::enabled(preferences, features::Annotations);
      const bool wordsShown = dictionaryWords.wordsEnabled();
-@@ -937,12 +965,15 @@
+@@ -937,12 +971,15 @@
  void Reader::updateMenuSession()
  {
      QString label;
@@ -2324,7 +2362,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
          const auto mode = preferences.value(appearance::menuReadingTimeKey).toString();
          const bool today = mode == "today";
          if (mode != "off") {
-@@ -956,6 +987,12 @@
+@@ -956,6 +993,12 @@
      if (menuSession->text() != label)
          menuSession->setText(label);
      menuSession->setVisible(!hideNativeStatus() && !zenMode() && (counting || !label.isEmpty()));
