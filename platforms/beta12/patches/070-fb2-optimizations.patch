@@ -45,10 +45,10 @@ index 42677b1..35ddef0 100644
      scopeStatus->setAccessibleDescription(status->text());
      scopeStatus->setGeometry(chrome::inset, chrome::actionHeight, textWidth, chrome::statusHeight);
 diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
-index 91754a7d..a532f5a6 100644
+index 91754a7d..ca9f13dd 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp
 +++ b/src/engine/blaze/adapter/engine_document.cpp
-@@ -517,9 +517,14 @@ QString EngineDocument::layoutFontDigest() const
+@@ -517,9 +517,17 @@ QString EngineDocument::layoutFontDigest() const
      files.append(activeFonts.fallbackFiles);
      for (const auto &path : files) {
          auto digest = activeFonts.verifiedFontDigests.value(path);
@@ -59,11 +59,14 @@ index 91754a7d..a532f5a6 100644
 +        // The identity every layout key hashes: a manifest SHA-256 for a
 +        // bundled font, kobalt-system-crc:<size>:<crc> for a system one.
 +        diagnostic("font-identity",
-+                   { { "file", path }, { "digest", digest }, { "bundled", bundled } }, false);
++                   { { "file", path },
++                     { "digest", QString::fromLatin1(digest) },
++                     { "bundled", bundled } },
++                   false);
      }
      registeredFontDigest = QString::fromLatin1(catalog.result().toHex());
      return registeredFontDigest;
-@@ -942,10 +947,16 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+@@ -942,10 +950,16 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
      properties->setString(PROP_FALLBACK_FONT_FACES, lString8(fallbackFontFaces));
      // A saved position is an XPointer, whose form depends on the DOM version.
      // Keep the version that wrote it, so that it still resolves after an engine
@@ -84,7 +87,7 @@ index 91754a7d..a532f5a6 100644
      if (domVersion_ <= 0 || domVersion_ > gDOMVersionCurrent)
          domVersion_ = gDOMVersionCurrent;
      properties->setInt(PROP_REQUESTED_DOM_VERSION, domVersion_);
-@@ -1378,7 +1389,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1378,7 +1392,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
      const bool bionicChanged = bionic != bionic_;
      // Outline thickness changes pixels only. Keep the formatted page and its anchors.
      const bool thicknessChanged = weight != weight_;
