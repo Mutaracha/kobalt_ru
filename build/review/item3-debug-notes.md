@@ -230,3 +230,29 @@ quirk-семьи β11 либо непокрытые пункты. Открыты
   pending-turn (окно = idle-момент пайплайна, на практике пусто);
   флаг при `running=true` не поглощается и переживает до следующего
   ready — безвреден (гейт на slice-кадр).
+
+### Round 14b — B5-прогон в логе + фикс book-close
+
+- Пользователь залил `external/reports/af54f94/diagnostics.zip`
+  (запуск 23:23–23:35, книга `118-1-HYBRID-A5.fb2` = «сноски»
+  554991 зн., 681 стр.). Результаты B5-плана:
+  - **close ×2: 2361 / 2307 мс** (checkpoint 484/506, sync 631/669,
+    native 90/114) — лучше B3 (2942), но выше β11 (1543–2107).
+  - **Шрифты:** font-applied ×2 = NV Literata→Avenir Next→NV Literata
+    (A→B→A ✓); font-identity ×412 (по событию на файл шрифта за
+    раскладку, bundled=true) — наблюдаемость §11/§13 закрыта.
+  - **Кэш:** fb2-startup-plan/fb2-cache-layout-check `cache_hit:true`
+    на 3-м открытии (23:33), document-cache-save ×3, открытие
+    2340 (cold) / 111 (hot) / 2772 (cache) / 111 мс.
+  - **Позиция:** `saved_position:true` ✓; native-save ×2 =
+    `result:"time-only"`, `mapping_error:
+    error.position_has_no_source_chapter` (известный разрыв
+    native-export, не потеря при чтении).
+  - full-document-ready ×1 (from_cache:false, 681 стр., 1264x1613).
+- **book-close в этом логе БЕЗ `book`** — фикс `5fa5dad3` читал
+  `run.session->state()` = `frame.state` (координаты кадра), где ключа
+  «book» нет вовсе → поле никогда не попадало. Исправлено в kw1:
+  `run.identity` (тот же источник, что у reader-shown/preload).
+  Спайс: 040 ← reader_coordinator.cpp (base `/tmp/kw030`, sha →
+  `f91bd75c`), series.json:37. Проверки: детектор 0; scripts 7 OK;
+  patch-series 15 OK + PASS 1552.
