@@ -184,3 +184,49 @@ quirk-семьи β11 либо непокрытые пункты. Открыты
   (close like-for-like на «сноски», шрифты, повторное открытие, позиция).
 - Проверки: детектор 0 байт; scripts OK; unittest 15 + PASS:1552.
   Спайсы: 040 d2fb4360, 050 04f8afda, 070 1177ed66.
+
+## Round 14 — comics rotation: spread drawn on ready (events-4)
+
+- Жалоба: «проблема с переходим в альбомный режим для комиксов не
+  решена» + events-4.json (19124 событий) + 2 скриншота (1264×1680
+  портрет и 1680×1264 альбом — обе картинки = ОДНА страница комикса).
+  Лог со сборки ≥ `c18a4df3` (`crengine-render-split` есть), но
+  `book-close` без поля `book` → сборка между `c18a4df3` и `5fa5dad3`.
+- Книга = `Comics/Sin City vol 5.kepub.epub` (124 портр. / 66 альбом.
+  стр.), сессии с `auto_rotate` on (20:03 и 22:17). Хронология
+  поворота: `reader-resize-end` → `rotation-blank-skipped` (старый
+  кадр остаётся) → **slice-рендер** (`render-end loaded_pages=1,
+  book_fraction=0.056`, 405 мс) → через ~2 с `full-document-ready
+  from_cache:true pages:66` → `publish` + `prepareFullDocumentTurn`,
+  **но без перерисовки**: «The turn does the rest» — кадр обновляется
+  только первым тапом (`page-turn-painted whole_book:true` на 4–6 с
+  позже). Скриншоты = этот стейл-окно (single page в альбоме).
+- Сессия 22:19 (`Техногенные`, comics=false): ходы `whole_book:false`
+  = штатный chapter-mode гибрида для текста, не баг.
+- **Корень (остаток комикс-фикса `7cd743c4`)**: resize-гард comics
+  только НЕ ставил `desiredChapterMode=1`, но и не запускал рисунок,
+  когда целая книга для нового размера доехала в фоне; адаптер в
+  момент рендера ещё держал chapter-slice → single page.
+- **Фикс (engine-only):**
+  1. `reader_session.cpp` resize(): comics → `desiredChapterMode=-1`
+     + `redrawOnFullReady_=true`; `reader_session.h` — флаг.
+  2. `book_opening_pipeline.cpp` Ready-ветка: после
+     `prepareFullDocumentTurn` — если флаг && кадр ещё slice
+     (`frame.state.contains("book_fraction")`) && `!running` →
+     `request(false, RenderReason::PageLayout)` → `swapToFull` →
+     whole-кадр рисуется сразу (через ~0.1 с после ready, а не на
+     первом тапе). `open()` сбрасывает флаг вместе с
+     `fullDocumentPending_`.
+  3. Гард только comics: текстовые повороты не тронуты — тесты
+     «Rotating after adoption must go back to the chapter» задеты
+     быть не могут (флаг не ставится).
+- Спайсы: 050 ← `reader_session.{cpp,h}` (base `/tmp/kw040`, sha
+  → `c687c5b4`), 020 ← `book_opening_pipeline.cpp` (base
+  `/tmp/kw010` = серия[:1], sha → `d4c4e312`); series.json:21,45.
+- Проверки: детектор `/tmp/kw2fresh` vs kw1 = **0 байт**; scripts 7
+  OK; patch-series **15 OK + PASS: 1552**. Локальной сборки C++ нет —
+  компиляция/юниты = CI.
+- Риск-заметки: `request(false)` в узком окне может отменить
+  pending-turn (окно = idle-момент пайплайна, на практике пусто);
+  флаг при `running=true` не поглощается и переживает до следующего
+  ready — безвреден (гейт на slice-кадр).
