@@ -101,3 +101,61 @@ book_opening_pipeline) → сборка до адопции/в другой се
    готовности (D): ожидается hit=true и parse ≪ 601 при достаточно
    поздней 2+ сборке.
 3. Повтор базовых: cold open-end, hot open-end, Full document.
+
+## Round 12 (17.12.2026): разбор B2 (шрифты) и B3 (регрессии) из 29a3422
+
+### B2 — шрифты (8930 событий, 1 сессия, 19:54:38–19:56:34)
+Чек-лист beta11-device-test-checklist.md §11–13, «критерии провала»:
+- §11 регистрация: ошибок `font registration failed` — 0 ✓;
+  `kobalt-system-sha256:` — 0 ✓ (критерий провала не сработал);
+  identity `kobalt-system-crc:` в events НЕТ вообще — позитивный
+  критерий из events ненаблюдаем (нужен отладочный лог/другое событие).
+- §11 список шрифтов: font-picker-open ×2, appearance-preview ×2,
+  font-preview-bitmap ×29 все ok (15–59 мс), preview-end failed=false ✓.
+- §13 repagination: **НЕ выполнено** — font_list=906077355 одинаков во
+  всех 5 layout-checks: пользователь листал превью, но шрифт не
+  ПРИМЕНИЛ → смены шрифта и repagination в прогоне не было.
+- §12 кэш страниц: все 5 открытий `cache_hit=false`,
+  document_cache_hit=false; document-cache-save в конце 1 мс;
+  «повторное открытие из нового кэша» — НЕ протестировано (одна сессия,
+  один close в конце); холодность первого открытия согласуется с
+  инвалидацией старых .cr3 ✓ (но и с удалением кэшей — неотличимо).
+- Замечания на выходе: `native-export-end failed:
+  error.position_has_no_source_chapter`, native-save mapping_failed
+  (time-only), nickel-recent-book rejected; `book-close total 2387 мс`
+  (sync 686 + checkpoint 495). fingerprint-gate-detail — severity
+  activity (не ошибка) ✓.
+
+### B3 — регрессии (24549 событий, 4 книги, 19:57:56–20:01:50)
+- Открытия: малый FB2 **444 мс** (cold) / **158 мс** (hot,
+  chapter-count cache_hit=true) — small-book smoke, закрытый пробел β11 ✓;
+  большой FB2 2253 мс (индекс уже тёплый после B1/B2);
+  EPUB 1034 мс. Повороты 26–71 мс ✓, зависаний нет (max операция =
+  engine-open 4832 мс = адопция whole-book в фоне, не close).
+- Sleep: 15/15 suspend OK (B2: 6/7 — одна попытка errno1 guarded,
+  повтор OK). USB: 0 событий — в прогон не входил. Комиксы: 0 событий —
+  коридор 903c221 в B3 не проверялся.
+- **Позиция FB2: дефект воспроизводится** — закрытия сессий 1–2 (FB2):
+  native-export failed `position_has_no_source_chapter` ×2 (в B2 тоже),
+  native-save time-only, recent-book rejected → следующее открытие
+  `saved_position=false` (позиция потеряна). EPUB (сессии 3–4):
+  native-save **verified** ✓. Классификация: **известный
+  Nickel-export quirk из β11** (beta11-fb2-device-57c7925.md:46 —
+  «Nothing new»), НЕ регрессия β12, но критерий чек-листа «позиция
+  восстанавливается для FB2» формально не закрыт.
+- **book-close: 2400/2410/2420/2942 мс** против β11-базы 1543–2107
+  (run118, 13 шт) и 1552/1760 (d2e1349) → **+300…800 мс, +25–40 %** —
+  наблюдение, нужен like-for-like (та же книга); раскладка сейчас:
+  sync 627–719, checkpoint 476–561, native 102–131, controls-prepare
+  2.1–2.2 с в каждой операции закрытия.
+- 5 warning main-thread-wait = те же 50–100 мс nickel-bridge waits,
+  что и в β11 (никакой новой семьи) ✓. severities: 0 error.
+- Закладки/заметки/поиск/USB/reboot — в events не представлены
+  (не тестировались или не логируются).
+
+### Итог
+Новых регрессий β12 в B2/B3 не найдено; всё найденное = известные
+quirk-семьи β11 либо непокрытые пункты. Открытые вопросы: (1) критерий
+§11 identity не наблюдаем в events; (2) §12/§13 требуют повторного
+открытия и применения шрифта — в следующем прогоне; (3) close +25–40 %
+к β11 — проверить like-for-like.
