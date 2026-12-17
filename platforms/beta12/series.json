@@ -18,7 +18,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 (git apply --check exit=0). 65 files (24 created + 41 modified), 384155 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/020-fb2-engine-core.patch",
-      "sha256": "34dc11f170248abcc222e8f74669904c14c20b9065eb75594aac7c3fc62a4918"
+      "sha256": "d4c4e3128f66a69628c7f62ce28826a825063005bc1a0995b131c44e36383306"
     },
     {
       "id": "030-reader-ui",
@@ -42,7 +42,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 (git apply --check exit=0 on full stack). 30 files (0 created + 30 modified), 96498 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/050-fb2-gate-telemetry.patch",
-      "sha256": "04f8afdadc53fa7828d727f8015dd1ec56a5c32c0c2c70b1b5709a7c3f33ad5f"
+      "sha256": "c687c5b4755f41d798caaf56ee285beb6a0d0930f4184ba84410b06f8c8dc676"
     },
     {
       "id": "060-build-integration",

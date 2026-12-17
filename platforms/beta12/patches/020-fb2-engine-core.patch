@@ -4994,7 +4994,7 @@ index 4161ad1..0852e7e 100644
      std::map<QString, Entry> entries_;
      std::map<QString, QByteArray> fingerprints_;
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index c4a17f6..e9a852a 100644
+index c4a17f67..d289d85d 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
 @@ -66,6 +66,7 @@
@@ -5014,7 +5014,15 @@ index c4a17f6..e9a852a 100644
      result.formattingWarning = pageFormattingWarning(result.image);
      took("image_ms");
      result.markup = captureFrameMarkup(engine, markup, markupGeneration, result.image.cacheKey());
-@@ -175,6 +176,9 @@
+@@ -147,6 +148,7 @@
+     session.navigator.resetTurnCount();
+     background_->count.store(false);
+     session.fullDocumentPending_ = false;
++    session.redrawOnFullReady_ = false;
+     session.syncDigest_.clear();
+     session.syncFilename_ =
+             QFileInfo(request.syncFilename.isNull() ? request.path : request.syncFilename)
+@@ -175,6 +177,9 @@
      const auto userStyleSheetPath = std::move(request.userStyleSheetPath);
      const auto factory = std::move(request.resources);
      session.running = true;
@@ -5024,7 +5032,7 @@ index c4a17f6..e9a852a 100644
      session.retiring = false;
      session.loadingImage = false;
      session.preview_ = false;
-@@ -336,6 +340,15 @@
+@@ -336,6 +341,15 @@
      }
  }
  
@@ -5040,6 +5048,21 @@ index c4a17f6..e9a852a 100644
  void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 job)
  {
      if (session.running || session.navigator.hasPendingTurn() || session.retiring
+@@ -660,6 +674,14 @@
+                 engineActivity().checkpoint();
+                 engine->prepareFullDocumentTurn(prepareWanted);
+             }
++            // A comics page-size change still shows the chapter slice it
++            // had while this build ran. The next turn would adopt the whole
++            // book; draw it now so the spread appears with the rotation
++            // itself instead of after the reader's first turn.
++            if (guard && !guard->running
++                && std::exchange(guard->redrawOnFullReady_, false)
++                && guard->frame.state.contains(QLatin1String("book_fraction")))
++                guard->request(false, RenderReason::PageLayout);
+             if (!paused && current() && !wanted())
+                 resumeAfterWork();
+             return;
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
 index e22e870..a75d592 100644
 --- a/src/reading/opening_job.cpp

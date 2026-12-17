@@ -978,7 +978,7 @@ index 69b7aad..94c7a78 100644
  
  // The stages, in the order runOpening calls them. Each one leaves a failure in
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 69b5e374..a93a13b2 100644
+index 69b5e374..90cb5b40 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
 @@ -14,6 +14,7 @@
@@ -989,7 +989,7 @@ index 69b5e374..a93a13b2 100644
  #include "publication/publication.h"
  #include "storage/sleep_snapshot.h"
  #include "storage/preview_store.h"
-@@ -320,14 +321,15 @@ std::unique_ptr<ReaderSession> ReaderSession::retained()
+@@ -320,14 +321,15 @@
  }
  
  void ReaderSession::evictDocumentCache(bool allBooks, const QString &documentCache,
@@ -1007,7 +1007,7 @@ index 69b5e374..a93a13b2 100644
          EngineJob activity;
          mainthread::blocking("document-cache-evict");
          bool removed = engine->removeDocumentCache(allBooks);
-@@ -337,10 +339,16 @@ void ReaderSession::evictDocumentCache(bool allBooks, const QString &documentCac
+@@ -337,10 +339,16 @@
              removed = folder.isSymLink() ? QFile::remove(documentCache)
                                           : QDir(documentCache).removeRecursively();
          }
@@ -1024,7 +1024,7 @@ index 69b5e374..a93a13b2 100644
                       { "previews_removed", tiles } },
                     DiagnosticSeverity::Warning);
      });
-@@ -598,6 +606,10 @@ void ReaderSession::requestAppearance(const appearance::Requested &settings, QSi
+@@ -598,6 +606,10 @@
      else if (chapterMode == hybridChapterMode
               || (chapterMode < 0 && renderingMode::countsInBackground()))
          chapterMode = next != desired || resized ? 1 : -1;
@@ -1035,7 +1035,7 @@ index 69b5e374..a93a13b2 100644
      if (chapterMode >= 0)
          fullDocumentPending_ = false;
      const bool modeChanged = chapterMode >= 0 && chapterMode != previousMode;
-@@ -613,6 +625,10 @@ void ReaderSession::requestAppearance(const appearance::Requested &settings, QSi
+@@ -613,6 +625,10 @@
          // Only the chapter mode changes: Hybrid shows the whole book that its
          // build laid out.
          switchingMode_ = next == desired && !resized;
@@ -1046,7 +1046,7 @@ index 69b5e374..a93a13b2 100644
          desired = next;
          request(true, reason);
          switchingMode_ = false;
-@@ -1292,7 +1308,12 @@ void ReaderSession::resize(QSize size)
+@@ -1292,7 +1308,19 @@
          navigator.resetTurnCount();
          openingPipeline.setBackgroundCounting(false);
          fullDocumentPending_ = false;
@@ -1057,11 +1057,18 @@ index 69b5e374..a93a13b2 100644
 +        // its partner.
 +        if (!desired.value(appearance::comicsModeKey).toBool(false))
 +            desiredChapterMode = 1;
++        else {
++            desiredChapterMode = -1;
++            // The frame on screen is still the chapter slice. Ask for a
++            // redraw once the whole book for this size is ready, so the
++            // spread appears with the rotation and not at the next turn.
++            redrawOnFullReady_ = true;
++        }
      }
      request(true, RenderReason::PageLayout);
  }
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
-index a343fd7..98d58cb 100644
+index a343fd78..5697e8d9 100644
 --- a/src/reading/reader_session.h
 +++ b/src/reading/reader_session.h
 @@ -154,9 +154,12 @@
@@ -1110,6 +1117,18 @@ index a343fd7..98d58cb 100644
  
      private:
          enum class HybridTurnPreparation { Allowed, Paused, Deferred };
+@@ -853,6 +865,11 @@
+     QJsonObject desired;
+     int desiredChapterMode = -1;
+     bool fullDocumentPending_ = false;
++    // A comics page-size change leaves the chapter-slice frame on screen
++    // while the whole book for the new size builds in the background.
++    // Draw that book when the build is ready instead of leaving the
++    // single slice page until the reader's next turn.
++    bool redrawOnFullReady_ = false;
+     QJsonObject temporaryAppearance;
+     appearance::SavedInput originalAppearance;
+     QSize desiredSize;
 diff --git a/src/storage/reader_storage.h b/src/storage/reader_storage.h
 index 484a35f..31b8bdc 100644
 --- a/src/storage/reader_storage.h
