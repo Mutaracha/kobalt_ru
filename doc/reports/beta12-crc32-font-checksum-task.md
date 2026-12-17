@@ -1,6 +1,19 @@
 # Beta 12: CRC-32 для layoutFontChecksum() и kobalt-system-sha256
 
-**Статус:** следующая задача после завершения патча 080.
+**Статус (17.12.2026): ВЫПОЛНЕНО по коду** — проверено на экспорте серии
+`55782a73`. `layoutFontChecksum()` и `systemFontIdentity()` живут в
+`src/engine/blaze/adapter/font_checksum.h` (патч 020); identity-цикл
+`initializeFonts()` вызывает `systemFontIdentity(path)` →
+`kobalt-system-crc:<size>:<crc>`; `layoutFontDigest()` смешивает манифестный
+SHA-256 (bundled, `verifiedFontDigests`) и CRC-32+size (остальные).
+`kobalt-system-sha256:` в src/ и tests/ отсутствует. Тесты
+`tests/unit/engine/font_checksum.cpp` (префикс, точное значение, имя-независимость,
+чувствительность к содержимому, отсутствующий файл) зарегистрированы в
+`tests/regressions.cmake` (engine/font_checksum). Открытой остаётся только
+device-валидация: identity `kobalt-system-crc:` и инвалидация шрифтового кэша
+при смене identity (`beta11-device-test-checklist.md`, пп. 104/175).
+
+Ниже — исходное описание задачи (контекст для истории).
 
 ## Контекст
 

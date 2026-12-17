@@ -52,10 +52,17 @@ B1 (CPU-bound `dir_hash=11247мс`) закрыт: latency hiding отклонё�
 ([вердикт 072](beta11-072-verdict.md)). В beta12 хеш переведён с SHA-256 на
 CRC-32 (простой и производительный): fingerprint 8-hex (`crc32.h` в 040,
 `KFB2FP01`/`KFB2IDX1`), `layoutFontChecksum` — CRC-32+size (081 absorbed
-upstream). **Остаток (открыт):** `kobalt-system-sha256:` →
-`kobalt-system-crc:` ([задача](beta12-crc32-font-checksum-task.md),
-`engine_document.cpp:463` ещё SHA-256) + тесты identity шрифтов; валидация —
-инвалидация шрифтового кэша при смене identity.
+upstream). **Остаток закрыт по коду (17.12.2026, проверка экспорта
+`55782a73`):** `kobalt-system-sha256:` → `kobalt-system-crc:` —
+`systemFontIdentity()` в `src/engine/blaze/adapter/font_checksum.h` (патч 020),
+вызов в `engine_document.cpp` (`SetFontFileIdentity` + `systemFontIdentity`);
+`layoutFontDigest()` хранит манифестный SHA для bundled и `layoutFontChecksum()`
+(CRC-32+size) для остальных; в src/ и tests/ не осталось ни одного
+`kobalt-system-sha256`. Тесты `tests/unit/engine/font_checksum.cpp`
+зарегистрированы в `tests/regressions.cmake` (engine/font_checksum).
+**Осталась device-валидация** ([чек-лист](beta11-device-test-checklist.md),
+пп. 104/175): identity `kobalt-system-crc:<size>:<crc>` и инвалидация
+шрифтового/страничного кэшей при смене identity — при следующем прогоне.
 
 **1.2 Cold open 38.6 с (203МБ) — улучшение достигнуто, остаётся профильная
 работа.** −9.1с уже записаны (072); phase-таймеры существуют
