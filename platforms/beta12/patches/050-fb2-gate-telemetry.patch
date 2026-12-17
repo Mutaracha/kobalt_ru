@@ -978,7 +978,7 @@ index 69b7aad..94c7a78 100644
  
  // The stages, in the order runOpening calls them. Each one leaves a failure in
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 69b5e37..54f6807 100644
+index 69b5e374..b55de773 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
 @@ -14,6 +14,7 @@
@@ -1024,6 +1024,31 @@ index 69b5e37..54f6807 100644
                       { "previews_removed", tiles } },
                     DiagnosticSeverity::Warning);
      });
+@@ -598,6 +606,10 @@ void ReaderSession::requestAppearance(const appearance::Requested &settings, QSi
+     else if (chapterMode == hybridChapterMode
+              || (chapterMode < 0 && renderingMode::countsInBackground()))
+         chapterMode = next != desired || resized ? 1 : -1;
++    // The whole book stays on screen for comics: its chapter window is one
++    // image page without the spread pairing the reader needs.
++    if (chapterMode > 0 && next.value(appearance::comicsModeKey).toBool(false))
++        chapterMode = -1;
+     if (chapterMode >= 0)
+         fullDocumentPending_ = false;
+     const bool modeChanged = chapterMode >= 0 && chapterMode != previousMode;
+@@ -1292,7 +1304,12 @@ void ReaderSession::resize(QSize size)
+         navigator.resetTurnCount();
+         openingPipeline.setBackgroundCounting(false);
+         fullDocumentPending_ = false;
+-        desiredChapterMode = 1;
++        // Comics keep the whole book across a page-size change: a chapter
++        // slice of an image-only book is a single page without spread
++        // pairing, so rotation showed one page and the next turn skipped
++        // its partner.
++        if (!desired.value(appearance::comicsModeKey).toBool(false))
++            desiredChapterMode = 1;
+     }
+     request(true, RenderReason::PageLayout);
+ }
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
 index a343fd7..98d58cb 100644
 --- a/src/reading/reader_session.h
