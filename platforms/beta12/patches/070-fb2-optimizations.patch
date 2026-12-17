@@ -246,7 +246,7 @@ index 745bd05..11d2279 100644
      qint64 binaryReads_ = 0, binaryDecodes_ = 0, binaryDecodeMs_ = 0, binaryDecodedBytes_ = 0;
      QVector<qint64> identity() const;
 diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
-index e903a14..f423d00 100644
+index e903a14..a30bff2 100644
 --- a/src/publication/fb2_binary_index.cpp
 +++ b/src/publication/fb2_binary_index.cpp
 @@ -38,17 +38,25 @@ public:
@@ -385,14 +385,14 @@ index e903a14..f423d00 100644
          else if (!empty) ++depth;
      }
      buildScanMs_ = phase.restart();
-+    buildScanIoMs_ = input.ioMs;
-+    buildScanCrcMs_ = input.crcMs;
-+    buildScanTokenizeMs_ = tokenizeMs;
-+    buildScanDecodeMs_ = decoder.decodeMs;
-+    buildScanShaMs_ = decoder.shaMs;
-+    buildScanBinaryRawBytes_ = binaryRawBytes;
-+    buildScanDecodedBytes_ = decoder.totalOut;
-+    buildScanStructureBytes_ = structure.size();
++    scanIoMs_ = input.ioMs;
++    scanCrcMs_ = input.crcMs;
++    scanTokenizeMs_ = tokenizeMs;
++    scanDecodeMs_ = decoder.decodeMs;
++    scanShaMs_ = decoder.shaMs;
++    scanBinaryRawBytes_ = binaryRawBytes;
++    scanDecodedBytes_ = decoder.totalOut;
++    scanStructureBytes_ = structure.size();
      if (input.interrupted || (cancelled && cancelled())) return fail(Error::Cancelled);
      if (input.io || input.position != size) return fail(Error::Io);
      if (binary || depth) return fail(Error::Invalid);
