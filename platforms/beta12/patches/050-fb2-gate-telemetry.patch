@@ -978,7 +978,7 @@ index 69b7aad..94c7a78 100644
  
  // The stages, in the order runOpening calls them. Each one leaves a failure in
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 69b5e374..b55de773 100644
+index 69b5e374..a93a13b2 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
 @@ -14,6 +14,7 @@
@@ -1035,7 +1035,18 @@ index 69b5e374..b55de773 100644
      if (chapterMode >= 0)
          fullDocumentPending_ = false;
      const bool modeChanged = chapterMode >= 0 && chapterMode != previousMode;
-@@ -1292,7 +1304,12 @@ void ReaderSession::resize(QSize size)
+@@ -613,6 +625,10 @@ void ReaderSession::requestAppearance(const appearance::Requested &settings, QSi
+         // Only the chapter mode changes: Hybrid shows the whole book that its
+         // build laid out.
+         switchingMode_ = next == desired && !resized;
++        const auto previousFace = desired.value(QStringLiteral("font_face")).toString();
++        const auto nextFace = next.value(QStringLiteral("font_face")).toString();
++        if (nextFace != previousFace)
++            diagnostic("font-applied", { { "from", previousFace }, { "to", nextFace } }, false);
+         desired = next;
+         request(true, reason);
+         switchingMode_ = false;
+@@ -1292,7 +1308,12 @@ void ReaderSession::resize(QSize size)
          navigator.resetTurnCount();
          openingPipeline.setBackgroundCounting(false);
          fullDocumentPending_ = false;
