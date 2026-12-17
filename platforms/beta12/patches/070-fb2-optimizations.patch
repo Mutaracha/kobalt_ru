@@ -183,7 +183,7 @@ index 2b788fc..6cd9a3b 100644
  {
      if (failed_ || !lease_ || lease_->end() == SourceLease::End::Revoked
 diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
-index 745bd05..974ead3 100644
+index 745bd05..11d2279 100644
 --- a/src/publication/fb2_binary_document.h
 +++ b/src/publication/fb2_binary_document.h
 @@ -52,11 +52,11 @@ constexpr int fingerprintSampleBytes = 65536;
@@ -217,7 +217,26 @@ index 745bd05..974ead3 100644
      // open() phase timings, diagnostics only: persistent-cache load, full
      // source verification (warm reuse without an inspected generation),
      // cold index build and cache write. Each is zero on paths that skip
-@@ -131,6 +138,8 @@ private:
+@@ -105,6 +112,18 @@ public:
+     qint64 indexBuildMs() const { return indexBuildMs_; }
+     qint64 indexBuildScanMs() const { return index_.buildScanMs(); }
+     qint64 indexBuildValidateMs() const { return index_.buildValidateMs(); }
++    // Scan sub-phase split of the cold build, diagnostics only: block I/O,
++    // whole-file CRC, tokenization, base64 decode and per-resource SHA-256
++    // wall time plus byte counters. Forwarded from the live index; zero when
++    // no scan ran (cache reuse). Reading them changes no behaviour.
++    qint64 indexScanIoMs() const { return index_.scanIoMs(); }
++    qint64 indexScanCrcMs() const { return index_.scanCrcMs(); }
++    qint64 indexScanTokenizeMs() const { return index_.scanTokenizeMs(); }
++    qint64 indexScanDecodeMs() const { return index_.scanDecodeMs(); }
++    qint64 indexScanShaMs() const { return index_.scanShaMs(); }
++    qint64 indexScanBinaryRawBytes() const { return index_.scanBinaryRawBytes(); }
++    qint64 indexScanDecodedBytes() const { return index_.scanDecodedBytes(); }
++    qint64 indexScanStructureBytes() const { return index_.scanStructureBytes(); }
+     qint64 indexSaveMs() const { return indexSaveMs_; }
+     // Lazy binary decode counters, diagnostics only: read() attempts that
+     // reached the cache lookup, full-resource decodes served from bytes
+@@ -131,6 +150,8 @@ private:
      QVector<qint64> identity_;
      QCache<QString, QByteArray> cache_{16 * 1024 * 1024};
      bool failed_ = false, reusedIndex_ = false, skippedReverification_ = false;
@@ -227,10 +246,153 @@ index 745bd05..974ead3 100644
      qint64 binaryReads_ = 0, binaryDecodes_ = 0, binaryDecodeMs_ = 0, binaryDecodedBytes_ = 0;
      QVector<qint64> identity() const;
 diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
-index e903a14..59b60cb 100644
+index e903a14..f423d00 100644
 --- a/src/publication/fb2_binary_index.cpp
 +++ b/src/publication/fb2_binary_index.cpp
-@@ -247,7 +247,9 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -38,17 +38,25 @@ public:
+     bool io = false;
+     Input(QIODevice &device, const BinaryIndex::Cancelled &cancelled)
+         : device(device), cancelled(cancelled) { prefix(hash, device.size()); }
++    // Sub-phase wall time of the block refill (device read) and the whole-file
++    // CRC accumulation, diagnostics only; accumulated per 64KiB refill.
++    qint64 ioMs = 0, crcMs = 0;
+     bool peek(char &ch)
+     {
+         if (at == block.size()) {
+             if (cancelled && cancelled()) { interrupted = true; return false; }
++            QElapsedTimer phase;
++            phase.start();
+             block = device.read(blockSize);
++            ioMs += phase.elapsed();
+             at = 0;
+             if (block.isEmpty()) {
+                 io = !device.atEnd();
+                 return false;
+             }
++            phase.restart();
+             hash.addData(block);
++            crcMs += phase.elapsed();
+         }
+         ch = block[at];
+         return true;
+@@ -98,6 +106,11 @@ public:
+     char quartet[4]{};
+     bool padded = false, overLimit = false;
+     QCryptographicHash hash{QCryptographicHash::Sha256};
++    // Sub-phase wall time and byte counters of the feed() calls, diagnostics
++    // only: the per-character decode loop and the SHA-256 accumulation are
++    // timed separately across the whole scan. Cumulative — reset() starts a
++    // new resource but must not lose the scan-wide totals.
++    qint64 decodeMs = 0, shaMs = 0, totalIn = 0, totalOut = 0;
+     void reset() { size = 0; count = 0; padded = overLimit = false; hash.reset(); }
+     static int value(char c) {
+         if (c >= 'A' && c <= 'Z') return c - 'A';
+@@ -109,23 +122,27 @@ public:
+     }
+     bool feed(const QByteArray &bytes, int limit, QByteArray *out = nullptr)
+     {
++        totalIn += bytes.size();
++        QElapsedTimer timer;
++        timer.start();
+         QByteArray decoded;
+         // One allocation per bounded input block, not up to three QByteArray
+         // append/detach/size operations for each quartet of a203MiB source.
+         decoded.resize(bytes.size() + 3);
+         char *target = decoded.data();
+         int written = 0;
++        bool ok = true;
+         for (char c : bytes) {
+             if (space(c)) continue;
+-            if (padded || (c != '=' && value(c) < 0)) return false;
++            if (padded || (c != '=' && value(c) < 0)) { ok = false; break; }
+             quartet[count++] = c;
+             if (count != 4) continue;
+             const int a = value(quartet[0]), b = value(quartet[1]);
+             const int d = value(quartet[2]), e = value(quartet[3]);
+-            if (a < 0 || b < 0 || (quartet[2] == '=' && quartet[3] != '=')) return false;
++            if (a < 0 || b < 0 || (quartet[2] == '=' && quartet[3] != '=')) { ok = false; break; }
+             const int n = quartet[2] == '=' ? 1 : quartet[3] == '=' ? 2 : 3;
+-            if ((n > 1 && d < 0) || (n > 2 && e < 0)) return false;
+-            if (size > limit - n) { overLimit = true; return false; }
++            if ((n > 1 && d < 0) || (n > 2 && e < 0)) { ok = false; break; }
++            if (size > limit - n) { overLimit = true; ok = false; break; }
+             target[written++] = char((a << 2) | (b >> 4));
+             if (n > 1) target[written++] = char((b << 4) | (d >> 2));
+             if (n > 2) target[written++] = char((d << 6) | e);
+@@ -134,7 +151,12 @@ public:
+             padded = n < 3;
+         }
+         decoded.resize(written);
++        decodeMs += timer.elapsed();
++        if (!ok) return false;
++        totalOut += written;
++        timer.restart();
+         hash.addData(decoded);
++        shaMs += timer.elapsed();
+         if (out) out->append(decoded);
+         return true;
+     }
+@@ -155,6 +177,9 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+     // Publish atomically only after XML, resource syntax and fingerprint agree.
+     structure_.clear(); entries_.clear(); fingerprint_.clear(); sourceSize_ = 0;
+     buildScanMs_ = 0; buildValidateMs_ = 0;
++    scanIoMs_ = 0; scanCrcMs_ = 0; scanTokenizeMs_ = 0;
++    scanDecodeMs_ = 0; scanShaMs_ = 0;
++    scanBinaryRawBytes_ = 0; scanDecodedBytes_ = 0; scanStructureBytes_ = 0;
+     error_ = Error::None;
+     if (cancelled && cancelled()) return fail(Error::Cancelled);
+     if (limits.source < 0 || limits.structure < 0 || limits.resource < 0 || limits.resources < 0 || limits.ranges < 0)
+@@ -173,12 +198,14 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+     Entry entry;
+     int ranges = 0;
+     bool rangeLimit = false;
++    qint64 tokenizeMs = 0, binaryRawBytes = 0;
+     auto append = [&](const QByteArray &bytes) {
+         if (bytes.size() > limits.structure - structure.size()) return false;
+         structure += bytes;
+         return true;
+     };
+     auto content = [&](qint64 offset, const QByteArray &bytes) {
++        binaryRawBytes += bytes.size();
+         if (!decoder.feed(bytes, limits.resource)) return false;
+         if (!bytes.isEmpty()) {
+             if (ranges >= limits.ranges) { rangeLimit = true; return false; }
+@@ -188,18 +215,23 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+         return true;
+     };
+     QElapsedTimer phase;
++    QElapsedTimer subPhase;
+     phase.start();
+     char ch;
+     while (input.peek(ch)) {
+         const qint64 begin = input.position;
+         if (ch != '<') {
++            subPhase.start();
+             const auto text = input.text();
++            tokenizeMs += subPhase.elapsed();
+             if (binary && !content(begin, text))
+                 return fail(decoder.overLimit || rangeLimit ? Error::Limit : Error::Invalid);
+             if (!binary && !append(text)) return fail(Error::Limit);
+             continue;
+         }
++        subPhase.start();
+         const auto token = input.markup();
++        tokenizeMs += subPhase.elapsed();
+         if (token.isEmpty())
+             return fail(input.interrupted ? Error::Cancelled : Error::Invalid);
+         if (token.startsWith("<!--") || token.startsWith("<?")) {
+@@ -244,10 +276,20 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+         else if (!empty) ++depth;
+     }
+     buildScanMs_ = phase.restart();
++    buildScanIoMs_ = input.ioMs;
++    buildScanCrcMs_ = input.crcMs;
++    buildScanTokenizeMs_ = tokenizeMs;
++    buildScanDecodeMs_ = decoder.decodeMs;
++    buildScanShaMs_ = decoder.shaMs;
++    buildScanBinaryRawBytes_ = binaryRawBytes;
++    buildScanDecodedBytes_ = decoder.totalOut;
++    buildScanStructureBytes_ = structure.size();
      if (input.interrupted || (cancelled && cancelled())) return fail(Error::Cancelled);
      if (input.io || input.position != size) return fail(Error::Io);
      if (binary || depth) return fail(Error::Invalid);
@@ -241,7 +403,7 @@ index e903a14..59b60cb 100644
  
      QXmlStreamReader xml(structure);
      QMap<QString, Entry> entries;
-@@ -280,7 +282,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -280,7 +322,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
      if (xml.hasError() || !root || at != pending.size()) return fail(Error::Invalid);
      buildValidateMs_ = phase.elapsed();
      structure_ = std::move(structure); entries_ = std::move(entries);
@@ -251,7 +413,7 @@ index e903a14..59b60cb 100644
  }
  
 diff --git a/src/publication/fb2_binary_index.h b/src/publication/fb2_binary_index.h
-index 7c22cdd..df645cb 100644
+index 7c22cdd..4751732 100644
 --- a/src/publication/fb2_binary_index.h
 +++ b/src/publication/fb2_binary_index.h
 @@ -52,6 +52,9 @@ public:
@@ -264,8 +426,39 @@ index 7c22cdd..df645cb 100644
      Error error() const { return error_; }
      // Last build() phase timings, diagnostics only: the single-pass
      // scan loop (read/tokenize/base64/hash, interleaved by construction)
+@@ -60,6 +63,20 @@ public:
+     // unfinished phases zero. Reading them changes no behaviour.
+     qint64 buildScanMs() const { return buildScanMs_; }
+     qint64 buildValidateMs() const { return buildValidateMs_; }
++    // Scan sub-phase accumulation, diagnostics only: the single-pass loop
++    // interleaves block I/O, whole-file CRC, tokenization, base64 decode and
++    // per-resource SHA-256, so each activity accrues its own wall time and
++    // byte counters instead of a guessed split. The parts are disjoint and
++    // their sum stays within buildScanMs (plus timer overhead). Zero on paths
++    // that never reached the loop. Reading them changes no behaviour.
++    qint64 scanIoMs() const { return scanIoMs_; }
++    qint64 scanCrcMs() const { return scanCrcMs_; }
++    qint64 scanTokenizeMs() const { return scanTokenizeMs_; }
++    qint64 scanDecodeMs() const { return scanDecodeMs_; }
++    qint64 scanShaMs() const { return scanShaMs_; }
++    qint64 scanBinaryRawBytes() const { return scanBinaryRawBytes_; }
++    qint64 scanDecodedBytes() const { return scanDecodedBytes_; }
++    qint64 scanStructureBytes() const { return scanStructureBytes_; }
+ 
+ private:
+     friend class BinaryDocument;
+@@ -68,6 +85,9 @@ private:
+     QMap<QString, Entry> entries_;
+     qint64 sourceSize_ = 0;
+     qint64 buildScanMs_ = 0, buildValidateMs_ = 0;
++    qint64 scanIoMs_ = 0, scanCrcMs_ = 0, scanTokenizeMs_ = 0;
++    qint64 scanDecodeMs_ = 0, scanShaMs_ = 0;
++    qint64 scanBinaryRawBytes_ = 0, scanDecodedBytes_ = 0, scanStructureBytes_ = 0;
+     Limits limits_;
+     Error error_ = Error::None;
+     bool fail(Error error) { error_ = error; return false; }
 diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
-index a2244b5..a693164 100644
+index a2244b5..7716c3a 100644
 --- a/src/publication/local_resources.cpp
 +++ b/src/publication/local_resources.cpp
 @@ -23,9 +23,19 @@ public:
@@ -288,7 +481,24 @@ index a2244b5..a693164 100644
              QElapsedTimer timer;
              timer.start();
              QString rejection;
-@@ -271,10 +281,16 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
+@@ -39,6 +49,16 @@ public:
+                 {"index_build_ms", double(binary ? binary->indexBuildMs() : 0)},
+                 {"index_build_scan_ms", double(binary ? binary->indexBuildScanMs() : 0)},
+                 {"index_build_validate_ms", double(binary ? binary->indexBuildValidateMs() : 0)},
++                {"index_scan_io_ms", double(binary ? binary->indexScanIoMs() : 0)},
++                {"index_scan_crc_ms", double(binary ? binary->indexScanCrcMs() : 0)},
++                {"index_scan_tokenize_ms", double(binary ? binary->indexScanTokenizeMs() : 0)},
++                {"index_scan_decode_ms", double(binary ? binary->indexScanDecodeMs() : 0)},
++                {"index_scan_sha_ms", double(binary ? binary->indexScanShaMs() : 0)},
++                {"index_scan_binary_raw_bytes",
++                  double(binary ? binary->indexScanBinaryRawBytes() : 0)},
++                {"index_scan_decoded_bytes", double(binary ? binary->indexScanDecodedBytes() : 0)},
++                {"index_scan_structure_bytes",
++                  double(binary ? binary->indexScanStructureBytes() : 0)},
+                 {"index_save_ms", double(binary ? binary->indexSaveMs() : 0)},
+                 {"elapsed_ms", double(timer.elapsed())}, {"rejection", rejection}});
+         }
+@@ -271,10 +291,16 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
                                         std::move(probe), std::move(binary),
                                         [access](const QByteArray &inspected) {
                                             if (!access->separateBinary) return true;
@@ -684,10 +894,30 @@ index b905c26..a7aeb9c 100644
      }
      strictNotePagination(bytes, "synthetic-12-chapters", true);
 diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
-index 1c544d2..2c9dd39 100644
+index 1c544d2..f23c39e 100644
 --- a/tests/unit/publication/fb2_binary_index.cpp
 +++ b/tests/unit/publication/fb2_binary_index.cpp
-@@ -85,7 +85,11 @@ int main(int argc, char **argv)
+@@ -59,6 +59,19 @@ int main(int argc, char **argv)
+     Index index;
+     require(index.build(source, fingerprint(source)), "index simple/CDATA/comment binary");
+     require(index.buildScanMs() >= 0 && index.buildValidateMs() >= 0, "build phases expose timings");
++    // Scan sub-phases are disjoint activities of the single-pass loop: their
++    // wall time must sum within the total scan, and the byte counters must
++    // describe what the scan actually processed.
++    require(index.scanIoMs() >= 0 && index.scanCrcMs() >= 0 && index.scanTokenizeMs() >= 0
++                && index.scanDecodeMs() >= 0 && index.scanShaMs() >= 0
++                && index.scanIoMs() + index.scanCrcMs() + index.scanTokenizeMs()
++                        + index.scanDecodeMs() + index.scanShaMs()
++                        <= index.buildScanMs() + 50,
++            "scan sub-phase timings");
++    require(index.scanStructureBytes() == index.structure().size()
++                && index.scanStructureBytes() > 0 && index.scanBinaryRawBytes() > 0
++                && index.scanDecodedBytes() == index.entries()["pic"].decodedSize,
++            "scan sub-phase counters");
+     require(index.structure() == book({}), "projection must preserve all other bytes");
+     require(index.entries().size() == 1 && index.entries()["pic"].decodedSize == 3,
+             "binary metadata");
+@@ -85,7 +98,11 @@ int main(int argc, char **argv)
      auto expected = fingerprint(source);
      require(!index.build(source, QByteArray(8, '0')) && index.error() == Index::Error::Changed,
              "inspection fingerprint mismatch");
@@ -700,6 +930,18 @@ index 1c544d2..2c9dd39 100644
      require(!index.build(source, expected, [] { return true; })
                  && index.error() == Index::Error::Cancelled, "pre-index cancellation");
      int checks = 0;
+@@ -161,6 +178,11 @@ int main(int argc, char **argv)
+                     && document->indexVerifyMs() == 0 && document->indexBuildMs() >= 0
+                     && document->indexBuildScanMs() + document->indexBuildValidateMs()
+                             <= document->indexBuildMs()
++                    && document->indexScanIoMs() + document->indexScanCrcMs()
++                            + document->indexScanTokenizeMs() + document->indexScanDecodeMs()
++                            + document->indexScanShaMs()
++                            <= document->indexBuildScanMs() + 50
++                    && document->indexScanStructureBytes() > 0
+                     && document->indexSaveMs() == 0, "cold import phases");
+         for (int i = 0; i < 11; ++i) {
+             const auto id = "p" + QString::number(i);
 diff --git a/tests/unit/publication/local_resources.cpp b/tests/unit/publication/local_resources.cpp
 index 0135cc2..510f6b6 100644
 --- a/tests/unit/publication/local_resources.cpp
