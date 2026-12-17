@@ -79,7 +79,7 @@ index d747394..43337cb 100644
              || normalizeBlankPages != normalizeBlankPages_
              || normalizeBodyFontSize != normalizeBodyFontSize_
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index 1717cf19..8bb439f0 100644
+index 1717cf19..e8ccd432 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
 @@ -783,7 +783,17 @@ bool EngineDocument::rebindResources(const std::shared_ptr<ResourceCache> &resou
@@ -100,7 +100,7 @@ index 1717cf19..8bb439f0 100644
      // A separated document owns a descriptor and source-generation resolver.
      // Reopen it through fresh access rather than retaining a revoked endpoint.
      if (source_ && source_->fb2Binary) return false;
-@@ -1257,7 +1267,10 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+@@ -1257,7 +1267,23 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
  #endif
      applySlice();
      document->koblazeResetRenderCheck();
@@ -108,10 +108,23 @@ index 1717cf19..8bb439f0 100644
 +    renderTimer.start();
      engine_->Render();
 +    const double renderMs = double(renderTimer.elapsed());
++    {
++        const auto &split = ldomRenderSplit();
++        diagnostic("crengine-render-split",
++                   { { "render_ms", renderMs },
++                     { "total_ms", double(split.totalMs) },
++                     { "doc_ms", double(split.docMs) },
++                     { "style_init_ms", double(split.styleInitMs) },
++                     { "layout_ms", double(split.layoutMs) },
++                     { "finalize_ms", double(split.finalizeMs) },
++                     { "view_post_ms", double(split.viewPostMs) },
++                     { "pages", double(split.pages) } },
++                   false);
++    }
      const auto &renderCheck = document->koblazeRenderCheck();
      QJsonObject currentInputs, savedInputs;
      for (int i = 0; i < KoblazeStyleInputs::count; ++i) {
-@@ -1282,8 +1295,19 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+@@ -1282,8 +1308,19 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
          diagnostic("fb2-cache-layout-check", {
              { "cache_hit", openedFromCache_ }, { "layout", layoutCheck }
          }, false);
@@ -131,7 +144,7 @@ index 1717cf19..8bb439f0 100644
      openingTimes_["model_paginate_ms"] = double(phase.restart());
      cutSlice();
  #if __has_include(<koblaze.h>)
-@@ -2410,8 +2434,17 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2410,14 +2447,29 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
      if (slicePages_ <= 0 || (!fb2StartupSlice_ && windowFirst_ < 0) || !source_ || source_->parent || !engine_)
          return FullDocument::None;
      const auto key = fullDocumentKey(settingsState());
@@ -150,7 +163,20 @@ index 1717cf19..8bb439f0 100644
      // The key holds the page size: the kept whole book serves only the page
      // size that followed it.
      if (resized_ && key != resizedKey_)
-@@ -2516,10 +2549,16 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+         resized_.reset();
+-    if (full_)
++    if (full_) {
++        // This build parsed the book itself: write its parsed book in idle
++        // steps, so a later build or opening loads it instead of parsing
++        // the file again. A document opened from its cache keeps the file.
++        if (!full_->openedFromCache())
++            full_->saveDocumentCacheStep(20);
+         return FullDocument::Ready;
++    }
+     if (key == fullFailed_ || (cachedOnly && key == fullUncached_ && !resized_))
+         return FullDocument::None;
+     if (current && !current())
+@@ -2516,10 +2568,16 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                  koblazeSetPausePoint(&FullBuild::pausePoint, state);
                  try {
                      const StopCheck check(wanted);
@@ -169,7 +195,7 @@ index 1717cf19..8bb439f0 100644
                      };
                      if (resize) {
                          // The layout asks this check, as the layout of an
-@@ -2634,7 +2673,9 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2634,7 +2692,9 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
          diagnostic("full-document-ready",
                     { { "pages", next->pages() },
                       { "from_cache", next->openedFromCache() },

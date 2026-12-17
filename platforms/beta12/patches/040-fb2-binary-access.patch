@@ -348,7 +348,7 @@ index 75b380c..93773de 100644
      /// save last file position
      void savePosition();
 diff --git a/src/engine/blaze/crengine/include/lvtinydom.h b/src/engine/blaze/crengine/include/lvtinydom.h
-index 47324fa..5b1251b 100644
+index 47324faf..12d4723d 100644
 --- a/src/engine/blaze/crengine/include/lvtinydom.h
 +++ b/src/engine/blaze/crengine/include/lvtinydom.h
 @@ -2941,6 +2941,7 @@ private:
@@ -368,8 +368,27 @@ index 47324fa..5b1251b 100644
      LVStreamRef getObjectImageStream( lString32 refName );
      /// returns object image source
      LVImageSourceRef getObjectImageSource( lString32 refName, ldomNode * node=NULL, bool assume_valid=false );
+@@ -3737,4 +3740,18 @@ int checkRegex(const lString32 & searchPattern);
+ int getAndClearRegexSearchError();
+ #endif
+ 
++/// Wall-clock phases of the last layout, filled by LVDocView::Render and
++/// ldomDocument::render and read by the reader right after a render, to
++/// report where a whole-book layout spends its time.
++struct ldomRenderSplitTimes {
++    lUInt64 totalMs;
++    lUInt64 docMs;
++    lUInt64 styleInitMs;
++    lUInt64 layoutMs;
++    lUInt64 finalizeMs;
++    lUInt64 viewPostMs;
++    lInt32 pages;
++};
++ldomRenderSplitTimes & ldomRenderSplit();
++
+ #endif
 diff --git a/src/engine/blaze/crengine/src/lvdocview.cpp b/src/engine/blaze/crengine/src/lvdocview.cpp
-index 4cb713b..9873bd0 100644
+index 4cb713b0..5d0ab7d8 100644
 --- a/src/engine/blaze/crengine/src/lvdocview.cpp
 +++ b/src/engine/blaze/crengine/src/lvdocview.cpp
 @@ -541,6 +541,7 @@ void LVDocView::gatherStylesheetsMatchingRulesets( lUInt32 nodeDataIndex, lStrin
@@ -380,7 +399,34 @@ index 4cb713b..9873bd0 100644
  	{
  		LVLock lock(getMutex());
  		if (m_doc)
-@@ -4616,7 +4617,9 @@ void LVDocView::createDefaultDocument(lString32 title, lString32 message) {
+@@ -3280,6 +3281,8 @@ void LVDocView::setRenderProps(int dx, int dy) {
+ void LVDocView::Render(int dx, int dy, LVRendPageList * pages) {
+ 	LVLock lock(getMutex());
+ 	{
++		ldomRenderSplit() = ldomRenderSplitTimes{};
++		const lInt64 splitViewStart = CRTimerUtil::getSystemTimeMillis();
+ 		if (!m_doc || m_doc->getRootNode() == NULL)
+ 			return;
+ 
+@@ -3305,6 +3308,7 @@ void LVDocView::Render(int dx, int dy, LVRendPageList * pages) {
+ 					m_showCover, m_showCover ? dy + m_pageMargins.bottom * 4 : 0,
+ 					m_font, m_def_interline_space, m_props,
+ 					m_pageMargins.left, m_pageMargins.right);
++		const lInt64 splitDocDone = CRTimerUtil::getSystemTimeMillis();
+ 
+ #if 0
+                 // For debugging lvpagesplitter.cpp (small books)
+@@ -3353,6 +3357,9 @@ void LVDocView::Render(int dx, int dy, LVRendPageList * pages) {
+ 		}
+ 
+         updateBookMarksRanges();
++		ldomRenderSplit().totalMs = lUInt64(CRTimerUtil::getSystemTimeMillis() - splitViewStart);
++		ldomRenderSplit().viewPostMs = lUInt64(CRTimerUtil::getSystemTimeMillis() - splitDocDone);
++		ldomRenderSplit().pages = m_pages.length();
+ 	}
+ }
+ 
+@@ -4616,7 +4623,9 @@ void LVDocView::createDefaultDocument(lString32 title, lString32 message) {
  // Blaze: `epubContainer` is an archive that is already open. When it is set, the
  // stream is not tested for PDB or EPUB, and the container goes to
  // ImportEpubDocument().
@@ -391,7 +437,7 @@ index 4cb713b..9873bd0 100644
  
  
  	m_swapDone = false;
-@@ -5224,6 +5227,7 @@ void LVDocView::insertBookmarkPercentInfo(int start_page, int end_y, int percent
+@@ -5224,6 +5233,7 @@ void LVDocView::insertBookmarkPercentInfo(int start_page, int end_y, int percent
  bool LVDocView::ParseDocument() {
  
  	createEmptyDocument();
@@ -399,7 +445,7 @@ index 4cb713b..9873bd0 100644
  	setRenderProps(0, 0); // to allow apply styles and rend method while loading
  
  	if (m_stream->GetSize() > DOCUMENT_CACHING_MIN_SIZE) {
-@@ -5245,6 +5249,7 @@ bool LVDocView::ParseDocument() {
+@@ -5245,6 +5255,7 @@ bool LVDocView::ParseDocument() {
  
          if (m_doc->openFromCache(this, m_callback)) {
  			CRLog::info("Document is found in cache, will reuse");
@@ -407,7 +453,7 @@ index 4cb713b..9873bd0 100644
  
  
  			//            lString32 docstyle = m_doc->createXPointer(U"/FictionBook/stylesheet").getText();
-@@ -5262,6 +5267,9 @@ bool LVDocView::ParseDocument() {
+@@ -5262,6 +5273,9 @@ bool LVDocView::ParseDocument() {
  		}
  		CRLog::info("Cannot get document from cache, parsing...");
  	}
@@ -418,10 +464,83 @@ index 4cb713b..9873bd0 100644
  	{
          ldomDocumentWriter writer(m_doc);
 diff --git a/src/engine/blaze/crengine/src/lvtinydom.cpp b/src/engine/blaze/crengine/src/lvtinydom.cpp
-index bb31198..af6534b 100644
+index bb311986..93edf1ce 100644
 --- a/src/engine/blaze/crengine/src/lvtinydom.cpp
 +++ b/src/engine/blaze/crengine/src/lvtinydom.cpp
-@@ -23602,6 +23602,12 @@ LVStreamRef ldomDocument::getObjectImageStream( lString32 refName )
+@@ -6038,10 +6038,19 @@ bool ldomDocument::partialRender( ldomNode * node ) {
+     // a cache save, and will soon reload the document from that new cache.
+ }
+ 
++// Phases of the last document layout; see ldomRenderSplitTimes in the header.
++static ldomRenderSplitTimes g_renderSplitTimes = {};
++ldomRenderSplitTimes & ldomRenderSplit() { return g_renderSplitTimes; }
++
+ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback, int width, int dy,
+                            bool showCover, int y0, font_ref_t def_font, int def_interline_space,
+                            CRPropRef props, int usable_left_overflow, int usable_right_overflow )
+ {
++    ldomRenderSplit().docMs = 0;
++    ldomRenderSplit().styleInitMs = 0;
++    ldomRenderSplit().layoutMs = 0;
++    ldomRenderSplit().finalizeMs = 0;
++    const lInt64 splitStart = CRTimerUtil::getSystemTimeMillis();
+     CRLog::info("Render is called for width %d, pageHeight=%d, fontFace=%s, docFlags=%d", width, dy, def_font->getTypeFace().c_str(), getDocFlags() );
+     CRLog::trace("initializing default style...");
+     //persist();
+@@ -6072,6 +6081,7 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
+     }
+     bool was_just_rendered_from_cache = _just_rendered_from_cache; // cleared by checkRenderContext()
+     if ( !checkRenderContext() ) {
++        const lInt64 splitStyleStart = CRTimerUtil::getSystemTimeMillis();
+         // Blaze: saved page geometry belongs to the styles that are about to change.
+         _koblazeSavedLayout.reset();
+         // Remember these, in case we later do partial rerenderings
+@@ -6183,6 +6193,7 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
+ //        CRLog::debug("Style hash: %x", styleHash);
+ 
+         _rendered = false;
++        ldomRenderSplit().styleInitMs = lUInt64(CRTimerUtil::getSystemTimeMillis() - splitStyleStart);
+     }
+     // Blaze: koblazeRelayout() asks for a layout with the current styles.
+     bool relayout = _koblazeRelayout;
+@@ -6218,9 +6229,12 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
+             context.koblazeSkipLinesUntil( &_koblazeFirstBlock );
+             context.koblazeKeepSliceStartMargin( _koblazeKeepSliceStartMargin );
+         }
++        const lInt64 splitLayoutStart = CRTimerUtil::getSystemTimeMillis();
+         try {
+             renderBlockElement( context, getRootNode(), 0, y0, width, usable_left_overflow, usable_right_overflow );
+             _rendered = true;
++            ldomRenderSplit().layoutMs = lUInt64(CRTimerUtil::getSystemTimeMillis() - splitLayoutStart);
++            const lInt64 splitFinalizeStart = CRTimerUtil::getSystemTimeMillis();
+         #if 0 //def _DEBUG
+             LVStreamRef ostream = LVOpenFileStream( "test_save_after_init_rend_method.xml", LVOM_WRITE );
+             saveToStream( ostream, "utf-16" );
+@@ -6246,6 +6260,7 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
+             updateRenderContext();
+             _pagesData.reset();
+             pages->serialize( _pagesData );
++            ldomRenderSplit().finalizeMs = lUInt64(CRTimerUtil::getSystemTimeMillis() - splitFinalizeStart);
+         }
+         catch ( const KoblazeRenderCancelled & ) {
+             // Forget the render context of the last complete layout, so the
+@@ -6286,6 +6301,7 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
+         //persist();
+         dumpStatistics();
+ 
++        ldomRenderSplit().docMs = lUInt64(CRTimerUtil::getSystemTimeMillis() - splitStart);
+         return true; // full (re-)rendering done
+ 
+     } else {
+@@ -6299,6 +6315,7 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
+         if ( was_just_rendered_from_cache && callback )
+             callback->OnDocumentReady();
+ 
++        ldomRenderSplit().docMs = lUInt64(CRTimerUtil::getSystemTimeMillis() - splitStart);
+         return false; // no (re-)rendering needed
+     }
+ 
+@@ -23602,6 +23619,12 @@ LVStreamRef ldomDocument::getObjectImageStream( lString32 refName )
          }
          return ref;
      }
