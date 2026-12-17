@@ -79,7 +79,7 @@ index d747394..43337cb 100644
              || normalizeBlankPages != normalizeBlankPages_
              || normalizeBodyFontSize != normalizeBodyFontSize_
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index 1717cf1..f6da563 100644
+index 1717cf19..8bb439f0 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
 @@ -783,7 +783,17 @@ bool EngineDocument::rebindResources(const std::shared_ptr<ResourceCache> &resou
@@ -100,7 +100,38 @@ index 1717cf1..f6da563 100644
      // A separated document owns a descriptor and source-generation resolver.
      // Reopen it through fresh access rather than retaining a revoked endpoint.
      if (source_ && source_->fb2Binary) return false;
-@@ -2410,8 +2420,17 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -1257,7 +1267,10 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+ #endif
+     applySlice();
+     document->koblazeResetRenderCheck();
++    QElapsedTimer renderTimer;
++    renderTimer.start();
+     engine_->Render();
++    const double renderMs = double(renderTimer.elapsed());
+     const auto &renderCheck = document->koblazeRenderCheck();
+     QJsonObject currentInputs, savedInputs;
+     for (int i = 0; i < KoblazeStyleInputs::count; ++i) {
+@@ -1282,8 +1295,19 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+         diagnostic("fb2-cache-layout-check", {
+             { "cache_hit", openedFromCache_ }, { "layout", layoutCheck }
+         }, false);
++    QElapsedTimer columnsTimer;
++    columnsTimer.start();
+     engine_->groupColumns(hideNonlinearFragments_, chapterStartsSpread_);
++    const double columnsMs = double(columnsTimer.elapsed());
++    QElapsedTimer comicsTimer;
++    comicsTimer.start();
+     engine_->rebuildComicSpreads();
++    const double comicsMs = double(comicsTimer.elapsed());
++    // Full-document builds run the same open path, so this split also
++    // reports where the whole-book layout spends its time.
++    diagnostic("model-layout-split", { { "render_ms", renderMs }, { "columns_ms", columnsMs },
++                                       { "comics_ms", comicsMs }, { "slice", fb2StartupSlice_ } },
++               false);
+     openingTimes_["model_paginate_ms"] = double(phase.restart());
+     cutSlice();
+ #if __has_include(<koblaze.h>)
+@@ -2410,8 +2434,17 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
      if (slicePages_ <= 0 || (!fb2StartupSlice_ && windowFirst_ < 0) || !source_ || source_->parent || !engine_)
          return FullDocument::None;
      const auto key = fullDocumentKey(settingsState());
@@ -119,7 +150,26 @@ index 1717cf1..f6da563 100644
      // The key holds the page size: the kept whole book serves only the page
      // size that followed it.
      if (resized_ && key != resizedKey_)
-@@ -2634,7 +2653,9 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2516,10 +2549,16 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+                 koblazeSetPausePoint(&FullBuild::pausePoint, state);
+                 try {
+                     const StopCheck check(wanted);
+-                    const OpeningProgress progress = [bookProgress](OpeningStage stage,
+-                                                                    int percent) {
++                    const OpeningProgress progress = [bookProgress, seen = std::make_shared<int>(-1)](
++                                                               OpeningStage stage, int percent) {
+                         bookProgress->setBuildProgress(engineProgressPercent(stage, percent) * 99
+                                                        / 100);
++                        if (*seen != static_cast<int>(stage)) {
++                            *seen = static_cast<int>(stage);
++                            diagnostic("full-build-stage", { { "stage", double(stage) },
++                                                             { "percent", double(percent) } },
++                                       false);
++                        }
+                     };
+                     if (resize) {
+                         // The layout asks this check, as the layout of an
+@@ -2634,7 +2673,9 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
          diagnostic("full-document-ready",
                     { { "pages", next->pages() },
                       { "from_cache", next->openedFromCache() },
