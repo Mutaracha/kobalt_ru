@@ -34,7 +34,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 + 020 (git apply --check exit=0 on full stack). 31 files (5 created + 26 modified), 119171 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/040-fb2-binary-access.patch",
-      "sha256": "d2fb43602ed899d5c16052ec44142885c60031f448a04b634111a04e9174118c"
+      "sha256": "f91bd75ccf36192c5108369ceb52bd6b45ca00aefc48d0dfcc917e6f5e6d490d"
     },
     {
       "id": "050-fb2-gate-telemetry",

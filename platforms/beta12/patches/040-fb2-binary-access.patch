@@ -567,22 +567,19 @@ index e4d1f49..4216a2c 100644
          if (error)
              *error = strings::get("error.cannot_start_the_native_publication_service");
 diff --git a/src/hosts/kobo/common/reader_coordinator.cpp b/src/hosts/kobo/common/reader_coordinator.cpp
-index d71d5fb7..c98a705d 100644
+index d71d5fb7..0c4ee5af 100644
 --- a/src/hosts/kobo/common/reader_coordinator.cpp
 +++ b/src/hosts/kobo/common/reader_coordinator.cpp
-@@ -734,6 +734,11 @@ void ReaderCoordinator::showReader()
+@@ -734,6 +734,8 @@
                      kobalt::storage::closeProfile();
                  auto timing = closing;
                  timing.add("profile", profile);
-+                if (run.session) {
-+                    const auto book = run.session->state().value(QStringLiteral("book"));
-+                    if (book.isString() && !book.toString().isEmpty())
-+                        timing.stages.insert(QStringLiteral("book"), book);
-+                }
++                if (!run.identity.isEmpty())
++                    timing.stages.insert(QStringLiteral("book"), run.identity);
                  kobalt::reportBookClose(timing);
                  status("closed");
                  finishHomeNavigation();
-@@ -891,7 +896,7 @@ void ReaderCoordinator::preloadLastBook()
+@@ -891,7 +893,7 @@
          const auto path = record.value("path").toString();
          // A plain EPUB that is still on the device. Protected books
          // open in Nickel's reader and are never preloaded.
@@ -591,7 +588,7 @@ index d71d5fb7..c98a705d 100644
              return true;
          const auto stored = storage::readBookState(paths, identity, paths.bookState(identity));
          if (stored.status != storage::ReadStatus::Ok
-@@ -929,8 +934,13 @@ void ReaderCoordinator::startPreload(const QString &identity, const QString &pat
+@@ -929,8 +931,13 @@
      saved["avoid_wasteful_styling"] = preferences.value("avoid_wasteful_styling").toBool(true);
      if (!environment_.interface())
          return;
