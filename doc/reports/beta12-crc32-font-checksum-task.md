@@ -9,7 +9,9 @@ SHA-256 (bundled, `verifiedFontDigests`) и CRC-32+size (остальные).
 `kobalt-system-sha256:` в src/ и tests/ отсутствует. Тесты
 `tests/unit/engine/font_checksum.cpp` (префикс, точное значение, имя-независимость,
 чувствительность к содержимому, отсутствующий файл) зарегистрированы в
-`tests/regressions.cmake` (engine/font_checksum). Открытой остаётся только
+`tests/regressions.cmake` (engine/font_checksum). Тест подключён в CI
+beta12-desktop: цель `kobalt-font-checksum-tests` в сборе и `ctest -R
+engine[.]font-checksum`. Открытой остаётся только
 device-валидация: identity `kobalt-system-crc:` и инвалидация шрифтового кэша
 при смене identity (`beta11-device-test-checklist.md`, пп. 104/175).
 
