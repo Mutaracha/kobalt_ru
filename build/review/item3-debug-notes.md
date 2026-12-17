@@ -54,3 +54,50 @@ screen_007-2 = разворот 10|11, screen_006 = 12|13):
 - B2: 8930 событий, есть `font-preview-bitmap` (выбор шрифта) — детальный
   разбор identity/инвалидации (пп. 104/175) — следующим шагом.
 - B3: 24549 событий, engine-work есть — сверка с baseline — следующим шагом.
+
+## Round 11 (17.12.2026): B + D по 1.2b — телеметрия crengine и кэш парса
+
+Решение пользователя: выполнить B (сплит внутри crengine) и D (убрать
+повторный parse), готов замерить снова.
+
+### B — `crengine-render-split` (патч 040)
+Таймеры фаз последнего layout, читаются адаптером сразу после `Render()`:
+- `lvtinydom.h`: struct `ldomRenderSplitTimes` {total, doc, style_init,
+  layout, finalize, view_post, pages} + `ldomRenderSplit()`;
+- `lvtinydom.cpp` (`ldomDocument::render`): style-фаза (dropStyles→
+  initNodeRendMethodRecursive), layout (`renderBlockElement`), finalize
+  (gc+Finalize+serialize), doc-итог; сброс фаз на входе;
+- `lvdocview.cpp` (`LVDocView::Render`): сброс всех полей на входе,
+  total/view_post (включая updateSelections/swapToCache ≤100 мс) + pages;
+- `reader_source.cpp`: событие `crengine-render-split` сразу после
+  `engine_->Render()` рядом с `model-layout-split` (open и full-build —
+  один путь, событие покрывает оба).
+Ожидание по B1: total ≈ 14453; doc ≈ render_ms; вопрос — доля style_init
+(пересборка стилей 212 МБ DOM) vs layout (набор/переносы) vs finalize.
+
+### D — сохранение распарсенной книги (патч 070)
+В `prepareFullDocument` на раннем выходе `if (full_) return Ready` — один
+idle-шаг `full_->saveDocumentCacheStep(20)` (если `!openedFromCache()`).
+Раньше cr3 писался только после адопции (`bookFraction()<0` в
+book_opening_pipeline) → сборка до адопции/в другой сессии парсила файл
+заново (B1: `model_cache_hit=false`, `model_parse_ms=601`). Теперь:
+готовая книга пишет свой parsed-book по 20 мс/idle (машинария
+существующая: swapToCache/updateCache), поздние сборки и следующие
+сессии бьют в кэш → parse 601 → загрузка кэша. Частичный файл
+обрабатуется как miss (dirty-markers), безопасно.
+Ограничение для замера: первая сборка книги в сессии (и поворот ДО
+готовности сборки) парсит как раньше — выигрыш виден на 2+ сборках/сессиях.
+
+### Проверки
+Детектор apply = 0 байт; scripts OK; unittest 15 + PASS:1552.
+Спайс: 040 (lvtinydom.h/cpp, lvdocview.cpp; base patches[:3], sha
+532bd18e…), 070 (reader_source.cpp; base patches[:6], sha 3d23104e…).
+
+### Замер (следующий прогон пользователя)
+1. `crengine-render-split` в логах открытия и полной сборки → таблица
+   фаз (style_init / layout / finalize / view_post) — по ней решение об
+   in-engine оптимизации (вариант B шаг 2).
+2. `model_cache_hit` + `model_parse_ms` у full-build после первой
+   готовности (D): ожидается hit=true и parse ≪ 601 при достаточно
+   поздней 2+ сборке.
+3. Повтор базовых: cold open-end, hot open-end, Full document.
