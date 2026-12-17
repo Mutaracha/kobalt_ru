@@ -1,7 +1,8 @@
 name: Beta12 desktop fork tests
 # Compiles the complete beta.12 patch series for the Linux desktop SDK and
 # runs the fork's desktop regressions: the five lifecycle tests ported from
-# beta11 (working plan item3, D10) and the fork update guard (D8).
+# beta11 (working plan item3, D10), the fork update guard (D8) and the
+# engine/font_checksum CRC-32 identity test (plan item 1.1).
 # Device acceptance is NOT validated by this workflow.
 on:
   push:

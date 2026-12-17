@@ -76,5 +76,13 @@ class WorkflowTriggerTests(unittest.TestCase):
                                     for p in patterns))
 
 
+    def test_beta12_desktop_runs_font_checksum(self):
+        # Plan item 1.1: the CRC-32 font identity regression must stay in the
+        # desktop lane's build and ctest selection.
+        text = (ROOT / '.github/workflows/beta12-desktop.yml').read_text()
+        self.assertIn('kobalt-font-checksum-tests', text)
+        self.assertIn(r'engine[.]font-checksum', text)
+
+
 if __name__ == '__main__':
     unittest.main()
