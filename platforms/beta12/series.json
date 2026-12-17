@@ -58,7 +58,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 + 050 (git apply --check exit=0 on full stack). 18 files (0 created + 18 modified), 49720 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/070-fb2-optimizations.patch",
-      "sha256": "247da3550442a8b63cf32b72b0d27b7ebde3073eb9742151d5844c2c7a9ef728"
+      "sha256": "5aeee3b17f7749065a6b2202adafc7dac0f0825927ac9174d490d14ffffb151d"
     }
   ]
 }

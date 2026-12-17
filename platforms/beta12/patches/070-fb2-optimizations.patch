@@ -183,7 +183,7 @@ index 2b788fc..6cd9a3b 100644
  {
      if (failed_ || !lease_ || lease_->end() == SourceLease::End::Revoked
 diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
-index 745bd05..11d2279 100644
+index 745bd05..7b499ac 100644
 --- a/src/publication/fb2_binary_document.h
 +++ b/src/publication/fb2_binary_document.h
 @@ -52,11 +52,11 @@ constexpr int fingerprintSampleBytes = 65536;
@@ -222,7 +222,7 @@ index 745bd05..11d2279 100644
      qint64 indexBuildScanMs() const { return index_.buildScanMs(); }
      qint64 indexBuildValidateMs() const { return index_.buildValidateMs(); }
 +    // Scan sub-phase split of the cold build, diagnostics only: block I/O,
-+    // whole-file CRC, tokenization, base64 decode and per-resource SHA-256
++    // whole-file CRC, tokenization, base64 decode and per-resource checksum
 +    // wall time plus byte counters. Forwarded from the live index; zero when
 +    // no scan ran (cache reuse). Reading them changes no behaviour.
 +    qint64 indexScanIoMs() const { return index_.scanIoMs(); }
@@ -246,7 +246,7 @@ index 745bd05..11d2279 100644
      qint64 binaryReads_ = 0, binaryDecodes_ = 0, binaryDecodeMs_ = 0, binaryDecodedBytes_ = 0;
      QVector<qint64> identity() const;
 diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
-index e903a14..4de68e7 100644
+index e903a14..9d6b8b9 100644
 --- a/src/publication/fb2_binary_index.cpp
 +++ b/src/publication/fb2_binary_index.cpp
 @@ -38,17 +38,25 @@ public:
@@ -275,19 +275,24 @@ index e903a14..4de68e7 100644
          }
          ch = block[at];
          return true;
-@@ -98,6 +106,11 @@ public:
+@@ -97,7 +105,15 @@ public:
+     int count = 0;
      char quartet[4]{};
      bool padded = false, overLimit = false;
-     QCryptographicHash hash{QCryptographicHash::Sha256};
+-    QCryptographicHash hash{QCryptographicHash::Sha256};
++    // CRC-32 of the decoded payload (8 hex on result()), matching the source
++    // fingerprint's hash — plan 1.2a-B drops the per-entry SHA-256 that cost
++    // ~6.5 s on the 203 MiB book while the source gate is CRC-32 anyway.
++    Crc32 hash;
 +    // Sub-phase wall time and byte counters of the feed() calls, diagnostics
-+    // only: the per-character decode loop and the SHA-256 accumulation are
-+    // timed separately across the whole scan. Cumulative — reset() starts a
++    // only: the decode loop and the checksum accumulation are timed
++    // separately across the whole scan. Cumulative — reset() starts a
 +    // new resource but must not lose the scan-wide totals.
 +    qint64 decodeMs = 0, shaMs = 0, totalIn = 0, totalOut = 0;
      void reset() { size = 0; count = 0; padded = overLimit = false; hash.reset(); }
      static int value(char c) {
          if (c >= 'A' && c <= 'Z') return c - 'A';
-@@ -109,17 +122,19 @@ public:
+@@ -109,17 +125,19 @@ public:
      }
      bool feed(const QByteArray &bytes, int limit, QByteArray *out = nullptr)
      {
@@ -312,7 +317,7 @@ index e903a14..4de68e7 100644
              const int a = value(quartet[0]), b = value(quartet[1]);
              const int d = value(quartet[2]), e = value(quartet[3]);
              if (a < 0 || b < 0 || (quartet[2] == '=' && quartet[3] != '=')) return false;
-@@ -132,9 +147,71 @@ public:
+@@ -132,9 +150,71 @@ public:
              size += n;
              count = 0;
              padded = n < 3;
@@ -384,7 +389,7 @@ index e903a14..4de68e7 100644
          if (out) out->append(decoded);
          return true;
      }
-@@ -155,6 +232,9 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -155,6 +235,9 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
      // Publish atomically only after XML, resource syntax and fingerprint agree.
      structure_.clear(); entries_.clear(); fingerprint_.clear(); sourceSize_ = 0;
      buildScanMs_ = 0; buildValidateMs_ = 0;
@@ -394,7 +399,7 @@ index e903a14..4de68e7 100644
      error_ = Error::None;
      if (cancelled && cancelled()) return fail(Error::Cancelled);
      if (limits.source < 0 || limits.structure < 0 || limits.resource < 0 || limits.resources < 0 || limits.ranges < 0)
-@@ -173,12 +253,14 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -173,12 +256,14 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
      Entry entry;
      int ranges = 0;
      bool rangeLimit = false;
@@ -409,7 +414,7 @@ index e903a14..4de68e7 100644
          if (!decoder.feed(bytes, limits.resource)) return false;
          if (!bytes.isEmpty()) {
              if (ranges >= limits.ranges) { rangeLimit = true; return false; }
-@@ -188,18 +270,23 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -188,18 +273,23 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
          return true;
      };
      QElapsedTimer phase;
@@ -433,7 +438,25 @@ index e903a14..4de68e7 100644
          if (token.isEmpty())
              return fail(input.interrupted ? Error::Cancelled : Error::Invalid);
          if (token.startsWith("<!--") || token.startsWith("<?")) {
-@@ -244,10 +331,20 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -225,7 +315,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+         if (binary) {
+             if (!closing || tagName != binaryName || !decoder.complete()) return fail(Error::Invalid);
+             entry.decodedSize = decoder.size;
+-            entry.sha256 = decoder.hash.result().toHex();
++            entry.checksum = decoder.hash.result().toHex();
+             pending.append(entry);
+             binary = false;
+         } else if (!closing && local == "binary") {
+@@ -235,7 +325,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+             binaryName = tagName;
+             binary = !empty;
+             if (empty) {
+-                entry.sha256 = decoder.hash.result().toHex();
++                entry.checksum = decoder.hash.result().toHex();
+                 pending.append(entry);
+             }
+         }
+@@ -244,10 +334,20 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
          else if (!empty) ++depth;
      }
      buildScanMs_ = phase.restart();
@@ -455,7 +478,7 @@ index e903a14..4de68e7 100644
  
      QXmlStreamReader xml(structure);
      QMap<QString, Entry> entries;
-@@ -280,7 +377,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -280,17 +380,12 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
      if (xml.hasError() || !root || at != pending.size()) return fail(Error::Invalid);
      buildValidateMs_ = phase.elapsed();
      structure_ = std::move(structure); entries_ = std::move(entries);
@@ -464,11 +487,77 @@ index e903a14..4de68e7 100644
      return true;
  }
  
+ namespace {
+ constexpr qint64 cacheLimit = 4 * 1024 * 1024;
+-bool digest(const QByteArray &bytes) {
+-    if (bytes.size() != 64) return false;
+-    for (char c : bytes) if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+-    return true;
+-}
+ bool fingerprintDigest(const QByteArray &bytes) {
+     if (bytes.size() != 8) return false;
+     for (char c : bytes) if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+@@ -307,7 +402,7 @@ bool BinaryIndex::saveCache(const QString &path) const
+     out.setVersion(QDataStream::Qt_5_0);
+     out << QByteArray("KFB2IDX1") << fingerprint_ << sourceSize_ << structure_ << quint32(entries_.size());
+     for (auto it = entries_.cbegin(); it != entries_.cend(); ++it) {
+-        out << it.key().toUtf8() << it->type.toUtf8() << it->decodedSize << it->sha256
++        out << it.key().toUtf8() << it->type.toUtf8() << it->decodedSize << it->checksum
+             << quint32(it->ranges.size());
+         for (const auto &range : it->ranges) out << range.offset << range.length;
+     }
+@@ -368,12 +463,13 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
+         Entry entry;
+         entry.type = type;
+         in >> entry.decodedSize;
+-        entry.sha256 = bytes(64);
++        entry.checksum = bytes(8);
+         quint32 ranges = 0;
+         in >> ranges;
+         if (!good || in.status() != QDataStream::Ok || id.isEmpty() || id.toUtf8() != idBytes
+             || type.toUtf8() != typeBytes || candidate.entries_.contains(id)
+-            || entry.decodedSize < 0 || entry.decodedSize > bounds.resource || !digest(entry.sha256)
++            || entry.decodedSize < 0 || entry.decodedSize > bounds.resource
++            || !fingerprintDigest(entry.checksum)
+             || ranges > quint32(bounds.ranges - all.size())) return false;
+         for (quint32 j = 0; j < ranges; ++j) {
+             Range range;
+@@ -420,7 +516,7 @@ qint64 BinaryIndex::metadataBytes() const
+ {
+     qint64 bytes = structure_.size() + fingerprint_.size();
+     for (auto it = entries_.cbegin(); it != entries_.cend(); ++it)
+-        bytes += 256 + 2LL * (it.key().size() + it->type.size()) + it->sha256.size()
++        bytes += 256 + 2LL * (it.key().size() + it->type.size()) + it->checksum.size()
+             + qint64(it->ranges.capacity()) * sizeof(Range);
+     return bytes;
+ }
+@@ -476,7 +572,7 @@ QByteArray BinaryIndex::readVerified(QIODevice &source, const QString &id, const
+     if (cancelled && cancelled()) return abort(Error::Cancelled);
+     if (source.size() != sourceSize_) return abort(Error::Changed);
+     if (!decoder.complete() || decoder.size != entry.decodedSize) return abort(Error::Invalid);
+-    if (decoder.hash.result().toHex() != entry.sha256) return abort(Error::Changed);
++    if (decoder.hash.result().toHex() != entry.checksum) return abort(Error::Changed);
+     return out;
+ }
+ } // namespace kobalt::fb2
 diff --git a/src/publication/fb2_binary_index.h b/src/publication/fb2_binary_index.h
-index 7c22cdd..4751732 100644
+index 7c22cdd..67cb6e0 100644
 --- a/src/publication/fb2_binary_index.h
 +++ b/src/publication/fb2_binary_index.h
-@@ -52,6 +52,9 @@ public:
+@@ -25,7 +25,11 @@ public:
+     struct Entry {
+         QString type;
+         qint64 decodedSize = 0;
+-        QByteArray sha256;
++        // CRC-32 of the decoded payload as 8 hex chars (little-endian, same
++        // encoding as the source fingerprint). Plan 1.2a-B: the per-entry
++        // integrity check matches the CRC-32 source authorization instead of
++        // a stronger hash the source gate itself does not provide.
++        QByteArray checksum;
+         QVector<Range> ranges;
+     };
+     using Cancelled = std::function<bool()>;
+@@ -52,6 +56,9 @@ public:
      QByteArray readBinary(QIODevice &source, const QString &id, const Cancelled &cancelled = {});
      const QByteArray &structure() const { return structure_; }
      const QMap<QString, Entry> &entries() const { return entries_; }
@@ -478,7 +567,7 @@ index 7c22cdd..4751732 100644
      Error error() const { return error_; }
      // Last build() phase timings, diagnostics only: the single-pass
      // scan loop (read/tokenize/base64/hash, interleaved by construction)
-@@ -60,6 +63,20 @@ public:
+@@ -60,6 +67,20 @@ public:
      // unfinished phases zero. Reading them changes no behaviour.
      qint64 buildScanMs() const { return buildScanMs_; }
      qint64 buildValidateMs() const { return buildValidateMs_; }
@@ -499,7 +588,7 @@ index 7c22cdd..4751732 100644
  
  private:
      friend class BinaryDocument;
-@@ -68,6 +85,9 @@ private:
+@@ -68,6 +89,9 @@ private:
      QMap<QString, Entry> entries_;
      qint64 sourceSize_ = 0;
      qint64 buildScanMs_ = 0, buildValidateMs_ = 0;
@@ -946,10 +1035,10 @@ index b905c26..a7aeb9c 100644
      }
      strictNotePagination(bytes, "synthetic-12-chapters", true);
 diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
-index 1c544d2..f23c39e 100644
+index 1c544d2..809f941 100644
 --- a/tests/unit/publication/fb2_binary_index.cpp
 +++ b/tests/unit/publication/fb2_binary_index.cpp
-@@ -59,6 +59,19 @@ int main(int argc, char **argv)
+@@ -59,9 +59,33 @@ int main(int argc, char **argv)
      Index index;
      require(index.build(source, fingerprint(source)), "index simple/CDATA/comment binary");
      require(index.buildScanMs() >= 0 && index.buildValidateMs() >= 0, "build phases expose timings");
@@ -969,7 +1058,21 @@ index 1c544d2..f23c39e 100644
      require(index.structure() == book({}), "projection must preserve all other bytes");
      require(index.entries().size() == 1 && index.entries()["pic"].decodedSize == 3,
              "binary metadata");
-@@ -85,7 +98,11 @@ int main(int argc, char **argv)
++    // Plan 1.2a-B: per-entry integrity is the CRC-32 of the decoded payload
++    // (8 hex, little-endian — same encoding as the source fingerprint).
++    {
++        uLong crc = crc32(0L, Z_NULL, 0);
++        crc = crc32(crc, reinterpret_cast<const Bytef *>("abc"), 3);
++        const quint32 le = qToLittleEndian(quint32(crc));
++        const auto expected = QByteArray(reinterpret_cast<const char *>(&le), 4).toHex();
++        require(index.entries()["pic"].checksum == expected
++                    && index.entries()["pic"].checksum.size() == 8,
++                "entry checksum is CRC-32 of the decoded payload");
++    }
+     require(index.readBinary(source, "pic") == "abc" && index.error() == Index::Error::None,
+             "resolve binary ID");
+     require(index.readBinary(source, "pic") == "abc", "independent repeated reads");
+@@ -85,7 +109,11 @@ int main(int argc, char **argv)
      auto expected = fingerprint(source);
      require(!index.build(source, QByteArray(8, '0')) && index.error() == Index::Error::Changed,
              "inspection fingerprint mismatch");
@@ -982,7 +1085,7 @@ index 1c544d2..f23c39e 100644
      require(!index.build(source, expected, [] { return true; })
                  && index.error() == Index::Error::Cancelled, "pre-index cancellation");
      int checks = 0;
-@@ -161,6 +178,11 @@ int main(int argc, char **argv)
+@@ -161,6 +189,11 @@ int main(int argc, char **argv)
                      && document->indexVerifyMs() == 0 && document->indexBuildMs() >= 0
                      && document->indexBuildScanMs() + document->indexBuildValidateMs()
                              <= document->indexBuildMs()
