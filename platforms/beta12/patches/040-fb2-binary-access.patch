@@ -96,6 +96,24 @@ index dd433d4..b01854f 100644
      bool resolveTocFragments(int item) const;
      enum class AppearanceAction { Validate, Apply };
      bool updateAppearance(const appearance::Patch &patch, QSize size, OpeningProgress progress,
+--- a/src/engine/blaze/adapter/engine_document.h
++++ b/src/engine/blaze/adapter/engine_document.h
+@@ -931,6 +931,15 @@
+     // The pages whose last draw showed a placeholder for an image that was
+     // not loaded yet.
+     QSet<int> placeholderPages_;
++    // Frames of the other page size, kept while this size is on screen so
++    // that rotating back shows the page without a redraw. Holds one size at
++    // most: the one that was on screen before this one.
++    struct RetainedFrames
++    {
++        QMap<int, QImage> frames;
++        QSet<int> placeholders;
++    };
++    QHash<QSize, RetainedFrames> framesForSize_;
+     // One retired page, owned only by this document. Never retain client images.
+     QImage spareImage_;
+     quint64 imageRevision_ = 0, imageReleases_ = 0;
 diff --git a/src/engine/blaze/adapter/reader_fb2.cpp b/src/engine/blaze/adapter/reader_fb2.cpp
 index 96d3422..24ba8ef 100644
 --- a/src/engine/blaze/adapter/reader_fb2.cpp
@@ -1496,6 +1514,32 @@ index 6c7ca28..e96ce45 100644
  QSize ResourceCache::deferredImageSize(const QString &name)
  {
      if ((cancelled_ && cancelled_()) || !imageProbe_ || !contains(name))
+--- a/src/publication/resource_cache.cpp
++++ b/src/publication/resource_cache.cpp
+@@ -250,6 +250,23 @@
+     return {};
+ }
+ 
++ResourceCache::DecodedPixels ResourceCache::decodedImageAnySize(const QString &name,
++                                                                QSize *drawnSize)
++{
++    if (name.isEmpty() || !decodedBudget_ || keptPixelsPaused_)
++        return {};
++    for (auto it = decoded_.begin(); it != decoded_.end(); ++it) {
++        if (it->name != name)
++            continue;
++        if (drawnSize)
++            *drawnSize = it->size;
++        if (it != decoded_.begin())
++            decoded_.splice(decoded_.begin(), decoded_, it);
++        return decoded_.front().pixels;
++    }
++    return {};
++}
++
+ void ResourceCache::keepDecodedImage(const QString &name, QSize size, DecodedPixels pixels,
+                                      const QString &chapter)
+ {
 diff --git a/src/publication/resource_cache.h b/src/publication/resource_cache.h
 index 0852e7e..9781d0a 100644
 --- a/src/publication/resource_cache.h
@@ -1561,6 +1605,18 @@ index 0852e7e..9781d0a 100644
      QMap<QString, QSize> imageSizes_;
      QSet<QString> readyImages_;
      QStringList pendingImages_;
+--- a/src/publication/resource_cache.h
++++ b/src/publication/resource_cache.h
+@@ -152,6 +152,9 @@
+     const QSet<QString> &preferredDecodedImages() const { return preferredDecoded_; }
+ 
+     DecodedPixels decodedImage(const QString &name, QSize size);
++    // The pixels of this name at any size, for reusing one orientation's
++    // decode in the other. drawnSize receives the size they were stored at.
++    DecodedPixels decodedImageAnySize(const QString &name, QSize *drawnSize = nullptr);
+     void keepDecodedImage(const QString &name, QSize size, DecodedPixels pixels,
+                           const QString &chapter = {});
+ 
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
 index a75d592..b7275ad 100644
 --- a/src/reading/opening_job.cpp

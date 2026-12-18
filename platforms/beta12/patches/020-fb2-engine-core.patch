@@ -5186,6 +5186,31 @@ index 78a1f3d..3f33af9 100644
      const QRect damage(10, 20, 280, 360);
      for (bool legacy : { true, false })
          for (bool dark : { false, true }) {
+--- a/tests/pewter/refresh_qt5.cpp
++++ b/tests/pewter/refresh_qt5.cpp
+@@ -113,7 +113,9 @@
+     using namespace kobalt;
+     using namespace kobalt::platform;
+     nextAnimationIoctl = ioctl;
+-    // Only the first full automatic i.MX update at the new size is the blank frame.
++    // The full automatic i.MX update at the new size is the blank frame of
++    // the rotation. It is passed through, so the old orientation's frame
++    // does not stay on screen while the new one is drawn.
+     {
+         Update blank{ 0, 0, 400, 300, 257, 1, 42 };
+         auto submit = [](Update update, unsigned long request = PageAnimation::sendImx) {
+@@ -131,9 +133,9 @@
+         require(updates.size() == 5, "Rotation suppressed an unrelated update");
+         pendingRotationSize = QSize(400, 300);
+         submit(blank);
+-        require(updates.size() == 5, "Rotation displayed the blank framebuffer");
++        require(updates.size() == 6, "Rotation suppressed the blank framebuffer");
+         submit(blank);
+-        require(updates.size() == 6, "Rotation suppressed a later frame");
++        require(updates.size() == 7, "Rotation suppressed a later frame");
+         updates.clear();
+     }
+     nativeFlush = flush<FlushFlags>;
 diff --git a/tests/support/publisher_capability_fixture.h b/tests/support/publisher_capability_fixture.h
 new file mode 100644
 index 0000000..4ca7339

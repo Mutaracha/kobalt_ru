@@ -96,6 +96,90 @@ index 91754a7d..ca9f13dd 100644
              || normalizeLightWeights != normalizeLightWeights_
              || normalizeBlankPages != normalizeBlankPages_
              || normalizeBodyFontSize != normalizeBodyFontSize_
+--- a/src/engine/blaze/adapter/engine_document.cpp
++++ b/src/engine/blaze/adapter/engine_document.cpp
+@@ -728,6 +728,7 @@
+     full_.reset();
+     retired_.clear();
+     cache_.clear();
++    framesForSize_.clear();
+     searchText_.reset();
+     sourceIndex_.reset();
+     engine_.reset();
+@@ -810,6 +811,7 @@
+     rangeWords_ = {};
+     nativeLocation_ = saved.value("imported_native_location").toString();
+     cache_.clear();
++    framesForSize_.clear();
+     spareImage_ = {};
+     damage_.clear();
+     size_ = size;
+@@ -1538,6 +1540,9 @@
+         engine_->getDocument()->getProps()->setInt("kobalt.bionic.mode", bionic_ == "bold" ? 1 : 0);
+         engine_->requestRender();
+     }
++    const QSize previousSize = size_;
++    const int previousColumns = columns_;
++    const int previousColumnSpacing = columnSpacing_;
+     if (resized) {
+         columns_ = columns;
+         columnSpacing_ = columnSpacing;
+@@ -1546,10 +1551,27 @@
+         size_ = size;
+         engine_->Resize(size.width(), size.height());
+     }
+-    cache_.clear();
+-    comicImageRequests_.clear();
+-    spareImage_ = {};
+-    damage_.clear();
++    if (size != previousSize && !styled && !regroup && columns == previousColumns
++        && columnSpacing == previousColumnSpacing) {
++        // Only the page size changed: the frames of the other size are still
++        // valid. Keep them, and take back the ones this size had the last
++        // time it was on screen, so rotating back shows the page without a
++        // redraw.
++        framesForSize_.insert(previousSize,
++                              { std::move(cache_), std::move(placeholderPages_) });
++        auto retained = framesForSize_.take(size_);
++        cache_ = std::move(retained.frames);
++        placeholderPages_ = std::move(retained.placeholders);
++        comicImageRequests_.clear();
++        spareImage_ = {};
++        damage_.clear();
++    } else {
++        cache_.clear();
++        framesForSize_.clear();
++        comicImageRequests_.clear();
++        spareImage_ = {};
++        damage_.clear();
++    }
+     if (thicknessChanged) {
+         engine_->clearImageCache();
+         // Rebuild drawn paragraphs without repaginating or changing anchors.
+@@ -1624,6 +1646,7 @@
+         // The reading position stays in anchor_ for resumeLayout().
+         layoutInterrupted_ = true;
+         cache_.clear();
++        framesForSize_.clear();
+         damage_.clear();
+         return false;
+     }
+@@ -1979,6 +2002,7 @@
+     alternateViewport_ = {};
+     comicImageRequests_.clear();
+     cache_.clear();
++    framesForSize_.clear();
+     spareImage_ = {};
+     damage_.clear();
+     if (engine_)
+@@ -2012,6 +2036,7 @@
+         imageInversion_.clear();
+         // Every loaded image is a placeholder again.
+         cache_.clear();
++        framesForSize_.clear();
+         damage_.clear();
+     }
+     // A load changes the pages that drew a placeholder. The other pages
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
 index 1717cf19..e8ccd432 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
@@ -224,6 +308,65 @@ index 1717cf19..e8ccd432 100644
                     false);
      if (externalChapters_)
          next->setChapters(contents_, graph_);
+--- a/src/engine/blaze/adapter/reader_source.cpp
++++ b/src/engine/blaze/adapter/reader_source.cpp
+@@ -278,6 +278,28 @@
+     return qMax(qint64(0), (resources.decodedBytes() + spareBytes) / 4);
+ }
+ 
++// The pixels of a draw at one size, scaled for a draw at another. Scaling
++// costs a fraction of decoding the source again, so a rotation reuses what
++// the orientation on screen has already drawn.
++ResourceCache::DecodedPixels scaleDecoded(const ResourceCache::DecodedPixels &source,
++                                          int sourceWidth, int sourceHeight,
++                                          int width, int height)
++{
++    if (!source || source->empty() || sourceWidth <= 0 || sourceHeight <= 0)
++        return {};
++    if (sourceWidth == width && sourceHeight == height)
++        return source;
++    std::unique_ptr<lUInt8, decltype(&free)> scaled(
++            CRe::qSmoothScaleImage(reinterpret_cast<const lUInt8 *>(source->data()),
++                                   sourceWidth, sourceHeight, false, width, height),
++            &free);
++    if (!scaled)
++        return {};
++    auto pixels = std::make_shared<std::vector<quint32>>(size_t(width) * height);
++    memcpy(pixels->data(), scaled.get(), size_t(width) * height * 4);
++    return pixels;
++}
++
+ class DeferredImage : public LVImageSource
+ {
+ public:
+@@ -325,6 +347,27 @@
+                 return LVCreateDummyImageSource(node, size.width(), size.height())
+                         ->Decode(callback);
+             if (cacheable) {
++                // The other orientation of this book has drawn these pixels
++                // at another size. Scaling them costs a fraction of a decode,
++                // so the first frame after a rotation does not wait for the
++                // source to be decoded all over again.
++                QSize sourceSize;
++                if (auto source = resources->decodedImageAnySize(name, &sourceSize)) {
++                    if (auto reused = scaleDecoded(source, sourceSize.width(),
++                                                   sourceSize.height(), width, height)) {
++                        if (diagnosticsActive())
++                            diagnostic("decoded-reuse",
++                                       { { "name", name },
++                                         { "from_w", sourceSize.width() },
++                                         { "from_h", sourceSize.height() },
++                                         { "to_w", width },
++                                         { "to_h", height } },
++                                       false);
++                        resources->keepDecodedImage(name, QSize(width, height), reused,
++                                                    imageSpineItem(node));
++                        return replay(*reused, width, height, callback);
++                    }
++                }
+                 ResourceCache::DecodedPixels pixels;
+                 bool failed = false;
+                 {
 diff --git a/src/hosts/kobo/nickel-qt5/reader_controller.cpp b/src/hosts/kobo/nickel-qt5/reader_controller.cpp
 index 7b00bd0..e676f52 100644
 --- a/src/hosts/kobo/nickel-qt5/reader_controller.cpp

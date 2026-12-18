@@ -256,3 +256,74 @@ quirk-семьи β11 либо непокрытые пункты. Открыты
   Спайс: 040 ← reader_coordinator.cpp (base `/tmp/kw030`, sha →
   `f91bd75c`), series.json:37. Проверки: детектор 0; scripts 7 OK;
   patch-series 15 OK + PASS 1552.
+
+## Round 15 (18.12.2026): comics-landscape v2 — пауза и одиночная страница (events-5)
+
+### Диагностика (фидбек пользователя: spread есть, но «с паузой», после
+### поворота показывается одна портретная)
+
+- events-5 (24983 событий): поворот = двухфазный resize; фаза A
+  (`reader-resize-text` → `session->resize`, 5.5–14.7 мс) → render
+  ~700 мс (`render-end`: move 73, capture 622, **image_ms 606** =
+  `paintComicPage`/crengine-рендер спреда) → фаза B (0.003 мс) →
+  `reader-resize-end` → flush ≈ 0.8–1.2 с. Всё это время E-ink держит
+  старый портретный кадр.
+- Причина «показа одной»: `page_animation.cpp` (upstream-код, в патчах
+  010–070 отсутствовал) гасил пустой firmware-апдейт ротации
+  (`rotation-blank-skipped`) — экран очищался только когда Qt сам
+  дописывал новый кадр.
+- Кэш: на rotation-render decoded-статистика НЕ двигается
+  (misses 3→3, hits 0, bytes 11.7 МБ) — рисование шло мимо
+  exact-кэша `decodedImage(name,size)` (пиксели другой ориентации
+  имеют другой размер). Повторные повороты каждый раз декодировали
+  PNG заново (606/286 мс).
+- `keptPixelsPaused` откачан: включается только при dark-mode
+  (`skipKeptPixels` в page_draw_buffer.h), в прогоне light — не он.
+
+### Фикс v2 (три части)
+
+1. **Blank вместо stale** — `submitPageAnimation` больше не пропускает
+   пустой firmware-апдейт: диагностика `rotation-blank-submitted`,
+   кадр старой ориентации не показывается ни секунды.
+2. **Кадры по размеру** — `EngineDocument::framesForSize_`: смена
+   размера без смены оформления (`!styled && !regroup`, те же
+   columns/spacing) переносит `cache_`+`placeholderPages_` в
+   `framesForSize_[old]` и возвращает кадры нового размера из
+   прошлого визита → повторный поворот отдаёт готовый кадр без
+   перерисовки (trim держит ≤3 кадра на размер). Любое изменение
+   оформления/контента/размеров-кэша чистит и `framesForSize_`.
+3. **Переиспользование пикселей** — `ResourceCache::decodedImageAnySize`
+   + `scaleDecoded` (`CRe::qSmoothScaleImage`) в
+   `DeferredImage::Decode`: после exact-miss берём пиксели той же
+   картинки с любого размера и масштабируем под raster-target
+   (в ~5–10× дешевле полного decode) + событие `decoded-reuse`
+   (from_w/h → to_w/h). Кладётся через `keepDecodedImage` под
+   целевой размер (следующий точный hit).
+
+### Спайсы
+
+- 020 ← `tests/pewter/refresh_qt5.cpp` (новый контракт: blank
+  проходит, 5→6→7; sha → `d4d47b97`).
+- 040 ← `engine_document.h` (RetainedFrames/framesForSize_),
+  `resource_cache.{cpp,h}` (decodedImageAnySize); sha → `9ae3dbd3`.
+- 050 ← **новая секция** `hosts/kobo/display/page_animation.cpp`
+  (upstream-файл, секции раньше не было); sha → `96fd2b51`.
+- 070 ← `engine_document.cpp` (свап кадров + framesForSize_.clear()
+  во всех местах cache_.clear()), `reader_source.cpp` (scaleDecoded +
+  reuse в Decode); sha → `004a758c`.
+
+### Проверки
+
+- apply.py → `/tmp/kw4` == `/tmp/kw1` (0 байт) — серия воспроизводит
+  дерево изменений; все sha256 в series.json сверены.
+- Brace/paren-баланс всех правленных файлов: дельта к базе 0.
+- Тесты на rotation-blank-skipped в других файлах нет; юниты = CI.
+
+### Что смотреть в следующем логе пользователя
+
+- `rotation-blank-submitted` (пустой апдейт проходит) и ОТСУТСТВИЕ
+  кадра одиночной портретной страницы после поворота.
+- `decoded-reuse` на первом повороте (если путь cacheable активен —
+  иначе это следующий шаг: GetRasterTargetSize/smoothscale).
+- `cached_pages` сразу после второго поворота в ту же сторону = кадр
+  из `framesForSize_` (2–3, мгновенный субмит).

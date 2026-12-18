@@ -61,6 +61,33 @@ index 989537f..1717cf1 100644
          if (!source->resources->error().isEmpty()) {
              if (error) *error = source->resources->error();
              if (result) *result = OpeningResult::failed(
+diff --git a/src/hosts/kobo/display/page_animation.cpp b/src/hosts/kobo/display/page_animation.cpp
+--- a/src/hosts/kobo/display/page_animation.cpp
++++ b/src/hosts/kobo/display/page_animation.cpp
+@@ -238,7 +238,9 @@
+ int submitPageAnimation(int fd, unsigned long request, void *argument)
+ {
+     // libkobo sends the empty framebuffer directly during a rotation, before
+-    // Qt can paint it. Skip just that full automatic update on mxcfb v2.
++    // Qt can paint it. That full automatic update is passed through: the
++    // screen clears as soon as the geometry changes, so the old
++    // orientation's single page never stays on while the new one is drawn.
+     if (request == PageAnimation::sendImx && argument && !pendingRotationSize.isEmpty()) {
+         const auto size = pendingRotationSize;
+         pendingRotationSize = {};
+@@ -247,10 +249,8 @@
+         constexpr uint32_t automatic = 257, full = 1;
+         if (!update[0] && !update[1] && update[2] == uint32_t(size.width())
+             && update[3] == uint32_t(size.height()) && update[4] == automatic
+-            && update[5] == full) {
+-            diagnostic("rotation-blank-skipped", {}, false);
+-            return 0;
+-        }
++            && update[5] == full)
++            diagnostic("rotation-blank-submitted", {}, false);
+     }
+     return animation.submit(nextAnimationIoctl, fd, request, argument);
+ }
 diff --git a/src/hosts/kobo/nickel-qt5/native_progress.cpp b/src/hosts/kobo/nickel-qt5/native_progress.cpp
 index a19a115..e284f79 100644
 --- a/src/hosts/kobo/nickel-qt5/native_progress.cpp
