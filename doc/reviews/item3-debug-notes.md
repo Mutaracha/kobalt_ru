@@ -358,3 +358,10 @@ quirk-семьи β11 либо непокрытые пункты. Открыты
 - Спайсы 040/070 снова откат к `9277dfa8` + append (sanity: нет
   QHash/QMap-по-QSize и framesForSize_ в патчах), sha →
   `d9b46f25` / `f801030b`; apply.py → `/tmp/kw6` == kw1.
+
+### CI-раунд 3 — 3/3 green (`1ebc3484`)
+
+- Beta12 build (qt5 device package) ✓ 5m44s; Beta12 desktop fork
+  tests ✓ 5m17s (компиляция + 1552 юнита); migration audit gate ✓.
+- Готово к устройству: смотреть `rotation-blank-submitted`,
+  `decoded-reuse`, мгновенный кадр на повторном повороте.
