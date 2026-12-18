@@ -1491,3 +1491,65 @@ index 0135cc2..510f6b6 100644
              QBuffer source(&live);
              if (!source.open(QIODevice::ReadOnly))
                  return QByteArray{};
+diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
+index 5697e8d..f877e1f 100644
+--- a/src/reading/reader_session.h
++++ b/src/reading/reader_session.h
+@@ -621,6 +621,21 @@
+ 
+     qint64 totalWords() const { return frame.totalWords; }
+ 
++    // True while a comics page-size change waits for the whole book of the
++    // new size before the reader may show a frame. The chapter slice the
++    // resize renders is one image page without the spread, so the reader
++    // keeps its placeholder until the ready build's redraw arrives. A
++    // failed or memory-limited build never delivers that redraw and
++    // releases the wait; the slice frame shows as it did before.
++    bool wholeBookRedrawPending() const
++    {
++        if (!redrawOnFullReady_)
++            return false;
++        const auto &state = frame.state;
++        return !state.value(QLatin1String("whole_book_failed")).toBool()
++                && !state.value(QLatin1String("whole_book_memory_limited")).toBool();
++    }
++
+ private:
+     friend struct ReaderLocationProbe;
+     // Background pagination only offers a document. A foreground render
+diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
+index 90cb5b4..fabf48b 100644
+--- a/src/reading/reader_session.cpp
++++ b/src/reading/reader_session.cpp
+@@ -1320,6 +1320,8 @@
+             // redraw once the whole book for this size is ready, so the
+             // spread appears with the rotation and not at the next turn.
+             redrawOnFullReady_ = true;
++            diagnostic("whole-book-redraw-wait",
++                       { { "width", size.width() }, { "height", size.height() } }, false);
+         }
+     }
+     request(true, RenderReason::PageLayout);
+diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
+index 6eee098..8854d22 100644
+--- a/src/app/reader/window/reader_refresh.cpp
++++ b/src/app/reader/window/reader_refresh.cpp
+@@ -179,8 +179,16 @@
+     refreshPhase("text");
+     // Publish only the final viewport. A cancelled intermediate layout must
+     // not replace the placeholder while the window is still being resized.
+-    if (resizePending && !resizeTimer.isActive() && !session->busy()
+-        && (!appearanceEdit.preview() || !appearanceEdit.preview()->busy()))
++    // A comics page-size change waits for the whole book of the new size:
++    // the chapter slice the resize renders is one image page without the
++    // spread, so the placeholder stays until the ready build's redraw
++    // arrives. The wait releases through the frame state when the build
++    // fails, and the placeholder never replaces a settled viewport: the
++    // redraw request marks the session busy in the same call.
++    if (session->wholeBookRedrawPending())
++        page->setViewportTransition(true);
++    else if (!resizeTimer.isActive() && !session->busy()
++             && (!appearanceEdit.preview() || !appearanceEdit.preview()->busy()))
+         page->setViewportTransition(false);
+     const auto nextImage = session->image();
+     const auto previousPageImage = page->image.cacheKey();
