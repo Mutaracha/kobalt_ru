@@ -327,3 +327,21 @@ quirk-семьи β11 либо непокрытые пункты. Открыты
   иначе это следующий шаг: GetRasterTargetSize/smoothscale).
 - `cached_pages` сразу после второго поворота в ту же сторону = кадр
   из `framesForSize_` (2–3, мгновенный субмит).
+
+### CI-раунд 1 (50274796552/576): 2 ошибки компиляции, фикс
+
+- `engine_document.cpp:1543/1544` — **redeclaration** `previousSize` /
+  `previousColumns`: в `updateAppearance` они уже объявлены на :1456-1457
+  (до обновления членов — ровно нужная семантика) → мои дубликаты
+  удалены, условие использует существующие `previousSize`,
+  `previousColumns`, `previousSpacing`.
+- `qhash.h:110` — **нет `qHash(const QSize&)`** в Qt5-сисрутке →
+  `QHash<QSize, RetainedFrames>` → `QMap<QSize, RetainedFrames>`
+  (QSize имеет `operator<`; take/insert идентичны).
+- Доп. страховки в том же правке: `!slices()` в условии свапа
+  (перенумерация слайсов ломает ключи кадров) и **возврат кадров**
+  в rollback-ветке `swapOnly_` (иначе size_ откатывается, а cache_
+  остаётся от другого размера).
+- Спайсы пересобраны: 040/070 откат к `9277dfa8` + повторный
+  append (дубликатов нет, `QHash<QSize` в патчах нет),
+  sha → `af8640c8` / `2bc4eef0`; apply.py → `/tmp/kw5` == kw1.

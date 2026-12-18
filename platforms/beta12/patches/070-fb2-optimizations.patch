@@ -114,17 +114,7 @@ index 91754a7d..ca9f13dd 100644
      spareImage_ = {};
      damage_.clear();
      size_ = size;
-@@ -1538,6 +1540,9 @@
-         engine_->getDocument()->getProps()->setInt("kobalt.bionic.mode", bionic_ == "bold" ? 1 : 0);
-         engine_->requestRender();
-     }
-+    const QSize previousSize = size_;
-+    const int previousColumns = columns_;
-+    const int previousColumnSpacing = columnSpacing_;
-     if (resized) {
-         columns_ = columns;
-         columnSpacing_ = columnSpacing;
-@@ -1546,10 +1551,27 @@
+@@ -1546,10 +1548,27 @@
          size_ = size;
          engine_->Resize(size.width(), size.height());
      }
@@ -132,8 +122,8 @@ index 91754a7d..ca9f13dd 100644
 -    comicImageRequests_.clear();
 -    spareImage_ = {};
 -    damage_.clear();
-+    if (size != previousSize && !styled && !regroup && columns == previousColumns
-+        && columnSpacing == previousColumnSpacing) {
++    if (size != previousSize && !styled && !regroup && !slices() && columns == previousColumns
++        && columnSpacing == previousSpacing) {
 +        // Only the page size changed: the frames of the other size are still
 +        // valid. Keep them, and take back the ones this size had the last
 +        // time it was on screen, so rotating back shows the page without a
@@ -156,7 +146,21 @@ index 91754a7d..ca9f13dd 100644
      if (thicknessChanged) {
          engine_->clearImageCache();
          // Rebuild drawn paragraphs without repaginating or changing anchors.
-@@ -1624,6 +1646,7 @@
+@@ -1588,6 +1607,13 @@
+                 engine_->setColumnSpacing(columnSpacing_);
+                 size_ = previousSize;
+                 engine_->Resize(size_.width(), size_.height());
++                // The frames taken for the refused size go back to their
++                // place; the old size's frames return to the screen cache.
++                framesForSize_.insert(size,
++                                      { std::move(cache_), std::move(placeholderPages_) });
++                auto refused = framesForSize_.take(previousSize);
++                cache_ = std::move(refused.frames);
++                placeholderPages_ = std::move(refused.placeholders);
+                 return false;
+             }
+         }
+@@ -1624,6 +1650,7 @@
          // The reading position stays in anchor_ for resumeLayout().
          layoutInterrupted_ = true;
          cache_.clear();
@@ -164,7 +168,7 @@ index 91754a7d..ca9f13dd 100644
          damage_.clear();
          return false;
      }
-@@ -1979,6 +2002,7 @@
+@@ -1979,6 +2006,7 @@
      alternateViewport_ = {};
      comicImageRequests_.clear();
      cache_.clear();
@@ -172,7 +176,7 @@ index 91754a7d..ca9f13dd 100644
      spareImage_ = {};
      damage_.clear();
      if (engine_)
-@@ -2012,6 +2036,7 @@
+@@ -2012,6 +2040,7 @@
          imageInversion_.clear();
          // Every loaded image is a placeholder again.
          cache_.clear();

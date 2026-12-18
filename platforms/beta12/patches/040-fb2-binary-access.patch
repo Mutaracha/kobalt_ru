@@ -110,7 +110,7 @@ index dd433d4..b01854f 100644
 +        QMap<int, QImage> frames;
 +        QSet<int> placeholders;
 +    };
-+    QHash<QSize, RetainedFrames> framesForSize_;
++    QMap<QSize, RetainedFrames> framesForSize_;
      // One retired page, owned only by this document. Never retain client images.
      QImage spareImage_;
      quint64 imageRevision_ = 0, imageReleases_ = 0;
