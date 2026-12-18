@@ -365,3 +365,69 @@ quirk-семьи β11 либо непокрытые пункты. Открыты
   tests ✓ 5m17s (компиляция + 1552 юнита); migration audit gate ✓.
 - Готово к устройству: смотреть `rotation-blank-submitted`,
   `decoded-reuse`, мгновенный кадр на повторном повороте.
+
+## Раунд 16 — «проблема не исправлена»: одна вертикальная страница при холодном повороте (v3)
+
+### Отчёт пользователя (`b84bbcb`, логи проверки `1ebc348`)
+
+Сценарий: холодное открытие → режим комиксов → смена формата экрана на
+альбомный. «Отрисовалась одна вертикальная страница, затем экран
+обновился и отобразились две.» v2-критерий (сразу spread, без паузы)
+формально засчитан не был: одиночный кадр показан.
+
+### Таймлайн rotation #3 из `/tmp/diag1ebc/diagnostics/events.json`
+
+- 10:56:30.495 — resize-text vp=1680x1264 + `request(true, PageLayout)` = render id=5;
+- 30.882 — frame-ready id=5 (**385 мс**) = chapter-slice, ОДНА страница;
+- 31.115–31.131 — resize refresh (`resizePending` гаснет в publishResize) —
+  и **флушки кадра id=5 нет**, но `showPageImage` уже принял его;
+- 31.175 rotation-blank → 31.752 full-doc-reset → 32.303 full-document-ready
+  1680x1264, 66 стр, `from_cache=TRUE`;
+- 32.386–32.419 refresh (флаг снимется 32.397) → 32.400–33.036 render id=6
+  (637 мс, spread 2 img) → 33.315 flush — «показались две».
+
+**Корневая причина:** ветка завершения транзишна в `Reader::refresh()`
+(`resizePending && !resizeTimer && !busy…`) истинна в 31.115 →
+`setViewportTransition(false)` → `showPageImage` публикует кадр id=5
+(одиночная страница), а spread приходит только через 1.2 с. В
+prepared-пути поворота `setViewportTransition(true)` на resizeEvent не
+ставится — окно для публикации slice-кадра открыто.
+
+### Фикс v3 (070, новые секции; сплайсы 030/050 не тронуты)
+
+- `reader_session.h` — геттер `wholeBookRedrawPending()`:
+  `redrawOnFullReady_ && !whole_book_failed && !whole_book_memory_limited`.
+  Фолбэк: упавшая/лимитная сборка не приходит → гейт отпускается →
+  показывается slice-кадр, как до фикса (fail-open).
+- `reader_refresh.cpp` — блок завершения транзишна:
+  `if (session->wholeBookRedrawPending()) setViewportTransition(true);
+  else if (!resizeTimer && !busy && preview-ok) setViewportTransition(false);`
+  (`resizePending &&` убран — publishResize гасит его раньше, чем Ready
+  снимает флаг, иначе транзишн залип навсегда). Пока гейт поднят:
+  placeholder (серые линии, тач глохнет), `showPageImage` не берёт id=5.
+- `reader_session.cpp` — событие `whole-book-redraw-wait` (width/height)
+  в comics-ветке resize — маркер окна ожидания в следующем логе.
+- Окно закрывается синхронно: Ready-ветка (`book_opening_pipeline`)
+  снимает флаг и зовёт `request` → `dispatch` ставит `running=true` в том
+  же стеке — промежутка «флаг снят, busy ещё нет» не существует;
+  `prepareFullDocument` пере-сообщает Ready на каждом проходе, поэтому
+  пропущенный из-за running обмен догоняется.
+
+### Проверки
+
+- apply.py (свежий полный стек) → `/tmp/kwv3` == `/tmp/kw1`
+  (src/tests/assets идентичны) — серия воспроизводит дерево правок;
+  sha 070 → `5da28700`, в series.json.
+- Пер-патчая уникальность секций: reader_session.{h,cpp} = 050+070,
+  reader_refresh = 030+070 — по одной секции на файл в каждом патче.
+- Юнитов на транзишн/гейт нет (grep пуст) — регрессия = интеграционные
+  viewport/reading_page в CI.
+
+### Что смотреть в следующем логе пользователя
+
+- `whole-book-redraw-wait` в момент поворота;
+- ОТСУТСТВИЕ flush кадра одиночной страницы между resize и
+  `frame-ready` spread (id=6) — на время ожидания placeholder;
+- `full-document-ready ... from_cache` + `frame-ready` спреда —
+  интервал = длительность placeholder (≈1–2 с с кэшем; десятки секунд
+  на чистой книге — приемлемо: пусто, но не ложный кадр).
