@@ -98,19 +98,21 @@ index dd433d4..b01854f 100644
      bool updateAppearance(const appearance::Patch &patch, QSize size, OpeningProgress progress,
 --- a/src/engine/blaze/adapter/engine_document.h
 +++ b/src/engine/blaze/adapter/engine_document.h
-@@ -931,6 +931,15 @@
+@@ -931,6 +931,17 @@
      // The pages whose last draw showed a placeholder for an image that was
      // not loaded yet.
      QSet<int> placeholderPages_;
 +    // Frames of the other page size, kept while this size is on screen so
 +    // that rotating back shows the page without a redraw. Holds one size at
-+    // most: the one that was on screen before this one.
++    // most: the one that was on screen before this one. A null size means
++    // nothing is retained.
 +    struct RetainedFrames
 +    {
 +        QMap<int, QImage> frames;
 +        QSet<int> placeholders;
 +    };
-+    QMap<QSize, RetainedFrames> framesForSize_;
++    QSize retainedSize_;
++    RetainedFrames retained_;
      // One retired page, owned only by this document. Never retain client images.
      QImage spareImage_;
      quint64 imageRevision_ = 0, imageReleases_ = 0;

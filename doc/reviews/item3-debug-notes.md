@@ -345,3 +345,16 @@ quirk-семьи β11 либо непокрытые пункты. Открыты
 - Спайсы пересобраны: 040/070 откат к `9277dfa8` + повторный
   append (дубликатов нет, `QHash<QSize` в патчах нет),
   sha → `af8640c8` / `2bc4eef0`; apply.py → `/tmp/kw5` == kw1.
+
+### CI-раунд 2 (50276890020/069): нет и qHash(QSize), и operator<
+
+- Qt5-сисрутка не даёт ни `qHash(const QSize&)`, ни `operator<(QSize)`
+  → контейнер по ключу-размеру не работает вовсе. Вместо
+  `QMap<QSize, RetainedFrames>` — **одиночный слот**:
+  `QSize retainedSize_` + `RetainedFrames retained_` (по условию
+  задачи хранится ровно один «другой» размер). Свап: вынуть чужие
+  кадры (если `retainedSize_ == size_`), положить свои; очистки =
+  `retainedSize_ = {}; retained_ = {};` (6 мест).
+- Спайсы 040/070 снова откат к `9277dfa8` + append (sanity: нет
+  QHash/QMap-по-QSize и framesForSize_ в патчах), sha →
+  `d9b46f25` / `f801030b`; apply.py → `/tmp/kw6` == kw1.

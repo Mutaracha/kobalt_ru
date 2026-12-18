@@ -98,23 +98,25 @@ index 91754a7d..ca9f13dd 100644
              || normalizeBodyFontSize != normalizeBodyFontSize_
 --- a/src/engine/blaze/adapter/engine_document.cpp
 +++ b/src/engine/blaze/adapter/engine_document.cpp
-@@ -728,6 +728,7 @@
+@@ -728,6 +728,8 @@
      full_.reset();
      retired_.clear();
      cache_.clear();
-+    framesForSize_.clear();
++    retainedSize_ = {};
++    retained_ = {};
      searchText_.reset();
      sourceIndex_.reset();
      engine_.reset();
-@@ -810,6 +811,7 @@
+@@ -810,6 +812,8 @@
      rangeWords_ = {};
      nativeLocation_ = saved.value("imported_native_location").toString();
      cache_.clear();
-+    framesForSize_.clear();
++    retainedSize_ = {};
++    retained_ = {};
      spareImage_ = {};
      damage_.clear();
      size_ = size;
-@@ -1546,10 +1548,27 @@
+@@ -1546,10 +1550,33 @@
          size_ = size;
          engine_->Resize(size.width(), size.height());
      }
@@ -128,17 +130,23 @@ index 91754a7d..ca9f13dd 100644
 +        // valid. Keep them, and take back the ones this size had the last
 +        // time it was on screen, so rotating back shows the page without a
 +        // redraw.
-+        framesForSize_.insert(previousSize,
-+                              { std::move(cache_), std::move(placeholderPages_) });
-+        auto retained = framesForSize_.take(size_);
-+        cache_ = std::move(retained.frames);
-+        placeholderPages_ = std::move(retained.placeholders);
++        RetainedFrames outgoing{ std::move(cache_), std::move(placeholderPages_) };
++        if (retainedSize_ == size_) {
++            cache_ = std::move(retained_.frames);
++            placeholderPages_ = std::move(retained_.placeholders);
++        } else {
++            cache_.clear();
++            placeholderPages_.clear();
++        }
++        retained_ = std::move(outgoing);
++        retainedSize_ = previousSize;
 +        comicImageRequests_.clear();
 +        spareImage_ = {};
 +        damage_.clear();
 +    } else {
 +        cache_.clear();
-+        framesForSize_.clear();
++        retainedSize_ = {};
++        retained_ = {};
 +        comicImageRequests_.clear();
 +        spareImage_ = {};
 +        damage_.clear();
@@ -146,41 +154,49 @@ index 91754a7d..ca9f13dd 100644
      if (thicknessChanged) {
          engine_->clearImageCache();
          // Rebuild drawn paragraphs without repaginating or changing anchors.
-@@ -1588,6 +1607,13 @@
+@@ -1588,6 +1615,18 @@
                  engine_->setColumnSpacing(columnSpacing_);
                  size_ = previousSize;
                  engine_->Resize(size_.width(), size_.height());
 +                // The frames taken for the refused size go back to their
 +                // place; the old size's frames return to the screen cache.
-+                framesForSize_.insert(size,
-+                                      { std::move(cache_), std::move(placeholderPages_) });
-+                auto refused = framesForSize_.take(previousSize);
-+                cache_ = std::move(refused.frames);
-+                placeholderPages_ = std::move(refused.placeholders);
++                RetainedFrames outgoing{ std::move(cache_), std::move(placeholderPages_) };
++                if (retainedSize_ == previousSize) {
++                    cache_ = std::move(retained_.frames);
++                    placeholderPages_ = std::move(retained_.placeholders);
++                } else {
++                    cache_.clear();
++                    placeholderPages_.clear();
++                }
++                retained_ = std::move(outgoing);
++                retainedSize_ = size;
                  return false;
              }
          }
-@@ -1624,6 +1650,7 @@
+@@ -1624,6 +1663,8 @@
          // The reading position stays in anchor_ for resumeLayout().
          layoutInterrupted_ = true;
          cache_.clear();
-+        framesForSize_.clear();
++        retainedSize_ = {};
++        retained_ = {};
          damage_.clear();
          return false;
      }
-@@ -1979,6 +2006,7 @@
+@@ -1979,6 +2020,8 @@
      alternateViewport_ = {};
      comicImageRequests_.clear();
      cache_.clear();
-+    framesForSize_.clear();
++    retainedSize_ = {};
++    retained_ = {};
      spareImage_ = {};
      damage_.clear();
      if (engine_)
-@@ -2012,6 +2040,7 @@
+@@ -2012,6 +2055,8 @@
          imageInversion_.clear();
          // Every loaded image is a placeholder again.
          cache_.clear();
-+        framesForSize_.clear();
++        retainedSize_ = {};
++        retained_ = {};
          damage_.clear();
      }
      // A load changes the pages that drew a placeholder. The other pages
