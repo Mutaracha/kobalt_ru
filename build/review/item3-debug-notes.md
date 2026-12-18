@@ -180,7 +180,7 @@ quirk-семьи β11 либо непокрытые пункты. Открыты
   `font_face` в ReaderSession::requestAppearance (050); (3)
   `font-identity {file,digest,bundled}` в layoutFontDigest (070) —
   закрывает наблюдаемость §11 (kobalt-system-crc) и §13 (смена шрифта).
-- План新的 прогона: `doc/reports/beta12-b5-verification-run.md`
+- План нового прогона: `doc/reviews/beta12-b5-verification-run.md`
   (close like-for-like на «сноски», шрифты, повторное открытие, позиция).
 - Проверки: детектор 0 байт; scripts OK; unittest 15 + PASS:1552.
   Спайсы: 040 d2fb4360, 050 04f8afda, 070 1177ed66.
