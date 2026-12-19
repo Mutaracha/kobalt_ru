@@ -1,0 +1,13 @@
+# Crash addresses from crash-20261219-184342-215.log and
+# firmware-20261219-154350-stack_00.log (SIGSEGV in a QThread, commit
+# 5bca2da, device Qt5 build). CI symbolizes them against the build-tree
+# module/kobalt.so of the same source; offsets stay valid while src/ and
+# cmake/ match the recorded commit.
+commit: 5bca2da0bc51fd67dd6220cdb5ca9d7c2dd7f958
+0x4fc76c
+0x60740f
+0x40ee66
+0x40fba2
+0x602d71
+0x5ff34d
+0x5ff535

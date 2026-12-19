@@ -63,6 +63,53 @@ jobs:
               cmake --build --preset qt5 --target check-package kobalt-qt5-refresh-tests
               ctest --test-dir /work/build/kobo-qt5 --output-on-failure --no-tests=error -R "^pewter[.]qt5-refresh$"
             ' 2>&1 | tee "$RUNNER_TEMP/beta12-build.log"
+      - name: Symbolize reported crash addresses
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(external/reports/*/crash-addresses.txt)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No external/reports/*/crash-addresses.txt; skipping symbolization."
+            exit 0
+          fi
+          root="$PWD/build/beta12-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" qt5)
+          mkdir -p "$root/build"
+          for f in "${files[@]}"; do
+            {
+              echo "## Crash addresses: $f"
+              grep -E '^commit:' "$f" || true
+              echo '```'
+              grep -E '^0x[0-9a-fA-F]+$' "$f"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+              -v "$root:/work" -v "$PWD/$f:/addresses.txt:ro" \
+              -w /work "$image" bash -euc '
+                so=$(find /work/build/kobo-qt5 -name kobalt.so -type f | head -1)
+                if [ -z "$so" ]; then echo "::error::kobalt.so not found in build tree"; exit 1; fi
+                echo "symbol file: $so" >&2
+                al=""
+                for c in /tc/qt5/bin/*addr2line* /usr/bin/*addr2line*; do
+                  if [ -x "$c" ]; then al="$c"; break; fi
+                done
+                if [ -z "$al" ]; then echo "::error::addr2line not found"; exit 1; fi
+                echo "addr2line: $al" >&2
+                while read -r addr; do
+                  printf "%s  " "$addr"
+                  "$al" -e "$so" -f -C -p "$addr"
+                done < <(grep -E "^0x[0-9a-fA-F]+$" /addresses.txt)
+              ' | tee "$root/build/crash-symbols.txt"
+            {
+              echo '```'
+              cat "$root/build/crash-symbols.txt"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            while IFS= read -r line; do
+              echo "::notice::crash-symbolize $line"
+            done < "$root/build/crash-symbols.txt"
+          done
       - name: Report candidate failure details
         if: failure()
         run: |
