@@ -2424,21 +2424,22 @@ index 0789f9f..f8d35db 100644
                          <= index.buildScanMs() + 50,
              "scan sub-phase timings");
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index c2a8898..7c64a39 100644
+index c2a8898..6697536 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
-@@ -13,6 +13,10 @@
+@@ -13,6 +13,11 @@
  #ifdef Q_OS_UNIX
  #include <sys/stat.h>
  #endif
 +#ifdef __linux__
 +#include <sys/resource.h>
 +#include <sys/syscall.h>
++#include <unistd.h>
 +#endif
  
  namespace kobalt::fb2 {
  namespace {
-@@ -358,24 +362,49 @@ void BinaryDocument::waitForVerify()
+@@ -358,24 +363,49 @@ void BinaryDocument::waitForVerify()
      if (verifyThread_.joinable()) verifyThread_.join();
  }
  
