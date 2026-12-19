@@ -540,3 +540,44 @@ if (guard && !guard->running
 
 Комиксы-альбом v1–v4 закрыты: одиночного кадра нет, заглушка ≤1.3 с,
 зависаний нет, меню/тапы работают. Дальше по плану: D12 gate → comics 2.2/2.3.
+
+---
+
+## Раунд 19: диагностика b05a179 на устройстве (логи 33739a0)
+
+Замеры пользователя на big-book (open-start → open-end):
+
+| Проверка | Было (стек без п.1) | Стало (b05a179) | Из чего |
+|---|---|---|---|
+| холод | 21 421 мс | **26 705 мс** | structure 8 877 + verify-блок 13 073 + model 4 648 + стадии |
+| после удаления кэша | ~21–23 с | **39 721 мс** | structure 8 712 + блок 13 015 + синхронный полный layout 14 904 (saved_position → slice=false) |
+| горячий | 348 мс | **348 мс** | index_cache 103, verification_skipped, fingerprint v1 reused ✓ |
+
+**Первопричина 1 — блок opening-job на verify (13.07 с = verify_ms ровно).**
+`persistIndexCache()` из opening_job (provisional-ветка, digest уже сохранён в
+fingerprint-cache) вызывал `waitForVerify()` синхронно → открытие ждало полный
+декод-пасс. Fix (`5bca2da`): hand-off — `persistIndexCache` под мьютексом
+(`verifyMutex_`/`verifyDone_`) кладёт путь в `verifyPersistPath_` и возвращается
+сразу; финальная секция `verifyMain` сохраняет по первому из путей
+(cacheFile или hand-off) и только потом взводит `verifyDone_` (прямое сохранение
+для завершённой верификации). Взаимоисключение: provisional ⇒ producedFingerprint_
+пуст ⇒ top-checks ранний return.
+
+**Первопричина 2 — structure-фаза 8.88 с на 203 МБ.**
+Посимвольный цикл `space(c) || Decoder::value(c)` (квадратичная проверка
+`space` на `c=='='` после fail) ≈ 8.73 с из них неатрибутировано; tokenize 67,
+crc 35, io 4, decode 0. Fix: один инлайн-классификатор `base64Class` по сырым
+указателям (`constData()` + постфиксный инкремент), таймер в локальном
+`QElapsedTimer` (в лямбде нельзя ссылаться на `subPhase` — ошибка компиляции
+CI `f0e006a`, исправлено в `5bca2da`), поле события `index_scan_content_ms`
+(legacy `index_scan_sha_ms` = CRC-аккумулятор pass-B).
+
+**Математика регрессии:** −7.8 (structure, сплит) +13.1 (блок verify) = +5.3.
+Ожидание после фиксов (CI 3/3 на `5bca2da`): cold ≈ 6–7 с, «после удаления кэша»
+≈ 25–26 с (синхронный полный layout 14.9 остался — saved_position/slice=false),
+warm 348 мс без изменений. verify_ms ~13.07 vs decode 10.365 старого —
+перепроверить по новым логам (index_scan_content_ms покажет остаток скана).
+
+Статус: фиксы закоммичены (`b05a179` → правки в `f0e006a`/`5bca2da`, серия 070
+sha `4bc50b10…`), ждём установки пакета с CI 50520668964/965 и повторных
+3 проверок пользователя.
