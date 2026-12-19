@@ -1578,3 +1578,586 @@ index d289d85..7509e7e 100644
          static constexpr int cacheStepMilliseconds = 20;
          while (wanted()) {
              engineActivity().checkpoint();
+diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
+index 6cd9a3b..b4af638 100644
+--- a/src/publication/fb2_binary_document.cpp
++++ b/src/publication/fb2_binary_document.cpp
+@@ -1,4 +1,5 @@
+ #include "fb2_binary_document.h"
++#include "support/diagnostics.h"
+ #include <QCryptographicHash>
+ #include <QDateTime>
+ #include <QDir>
+@@ -333,23 +334,80 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+                                            : QStringLiteral("index-build-"))
+                       + QString::number(int(result->index_.error())));
+     if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-index"));
+-    // Corrupt/missing cache rebuilds from the source; inability to write it is
+-    // not a reading failure. A fingerprint mismatch during verification is.
+-    if (!result->reusedIndex_ && !cacheFile.isEmpty()) {
+-        phase.restart();
+-        result->index_.saveCache(cacheFile);
+-        pruneBinaryIndexSlots(cacheFile, binaryIndexSlots);
+-        result->indexCacheSaved_ = true;
+-        result->indexSaveMs_ = phase.elapsed();
+-    }
+-    if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-cache-write"));
++    // Structure-first open (big-book open): payload verification runs on a
++    // background thread and persists the cache only once every checksum is
++    // filled, so a fast reopen never loads an unverified index. Inability
++    // to write the cache is not a reading failure; a fingerprint mismatch
++    // during warm verification still fails closed in matchesSource().
++    // `cancelled` is copied for the thread and must outlive this document.
++    result->beginVerify(cacheFile, cancelled);
+     return result;
+ }
+ 
++BinaryDocument::~BinaryDocument()
++{
++    // Graceful: verification either finishes (persisting the index when a
++    // cache path was known) or observes the revoked/cancelled lease and
++    // stops at the next chunk boundary. Normal close revokes the lease
++    // before destruction, so the join stays short.
++    if (verifyThread_.joinable()) verifyThread_.join();
++}
++
++void BinaryDocument::waitForVerify()
++{
++    if (verifyThread_.joinable()) verifyThread_.join();
++}
++
++void BinaryDocument::beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled)
++{
++    if (reusedIndex_ || verifyThread_.joinable()) return;
++    verifyCacheFile_ = cacheFile;
++    verifyCancelled_ = cancelled;
++    verifyThread_ = std::thread([this] { verifyMain(); });
++}
++
++void BinaryDocument::verifyMain()
++{
++    const auto stopped = [this] {
++        return !lease_ || lease_->revoked() || (verifyCancelled_ && verifyCancelled_());
++    };
++    QElapsedTimer timer;
++    timer.start();
++    // Own file handle: the engine thread keeps file_ for its reads, the
++    // verification must not share a cursor with it.
++    bool ok = false;
++    QFile source(path_);
++    if (source.open(QIODevice::ReadOnly) && source.size() == index_.sourceSize())
++        ok = index_.verifyAll(source, stopped);
++    const qint64 verifyMs = timer.elapsed();
++    bool saved = false;
++    qint64 saveMs = 0;
++    if (ok && !stopped() && !verifyCacheFile_.isEmpty()) {
++        timer.restart();
++        saved = index_.saveCache(verifyCacheFile_);
++        if (saved) {
++            pruneBinaryIndexSlots(verifyCacheFile_, binaryIndexSlots);
++            indexCacheSaved_ = true;
++        }
++        saveMs = timer.elapsed();
++    }
++    if (saved) indexSaveMs_ = saveMs;
++    diagnostic("fb2-binary-index-verify", {
++            {"success", ok}, {"cancelled", stopped()},
++            {"verify_ms", double(verifyMs)}, {"saved", saved},
++            {"save_ms", double(saveMs)},
++            {"verify_error", double(int(index_.verifyError()))}});
++}
++
+ bool BinaryDocument::persistIndexCache(const QString &path)
+ {
+     if (path.isEmpty() || indexCacheSaved_ || producedFingerprint_.isEmpty())
+         return false;
++    // The provisional-fingerprint path may land before the background
++    // verification ends; persisting unfilled checksums would produce a
++    // cache that loadCache rejects.
++    waitForVerify();
++    if (indexCacheSaved_) return false;
+     if (!index_.saveCache(path)) return false;
+     pruneBinaryIndexSlots(path, binaryIndexSlots);
+     indexCacheSaved_ = true;
+diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
+index 7b499ac..ac4e936 100644
+--- a/src/publication/fb2_binary_document.h
++++ b/src/publication/fb2_binary_document.h
+@@ -5,7 +5,9 @@
+ #include <QFile>
+ #include <QString>
+ #include <QStringList>
++#include <atomic>
+ #include <memory>
++#include <thread>
+ 
+ namespace kobalt::fb2 {
+ // File generation bound by a full content hash: device, inode, size, mtime and
+@@ -86,8 +88,18 @@ void writeFingerprintCache(const QString &path, const QVector<qint64> &identity,
+ class BinaryDocument
+ {
+ public:
++    // Structure-first open (big-book open): builds the XML/range structure
++    // without decoding payloads, then verifies every entry checksum on a
++    // background thread and persists the index cache only once that
++    // verification completed. A revoked/cancelled lease stops the thread
++    // promptly; destruction joins it.
+     static std::shared_ptr<BinaryDocument> open(const QString &path, qint64 size,
+             const QByteArray &fingerprint, std::shared_ptr<SourceLease> lease, const BinaryIndex::Cancelled &cancelled = {}, const QString &cacheFile = {}, QString *rejection = nullptr, const QVector<qint64> &inspectedIdentity = {});
++    ~BinaryDocument();
++    // Blocks until the background verification finished (it then holds every
++    // checksum and, when a cache path was known, has attempted the save).
++    // Diagnostics/tests only; normal reading never waits.
++    void waitForVerify();
+     bool valid();
+     bool reusedIndex() const { return reusedIndex_; }
+     // True when warm metadata reuse skipped its full source re-hash because the
+@@ -124,7 +136,10 @@ public:
+     qint64 indexScanBinaryRawBytes() const { return index_.scanBinaryRawBytes(); }
+     qint64 indexScanDecodedBytes() const { return index_.scanDecodedBytes(); }
+     qint64 indexScanStructureBytes() const { return index_.scanStructureBytes(); }
+-    qint64 indexSaveMs() const { return indexSaveMs_; }
++    // Cache write duration of the background verification; zero until it
++    // completes (or when it had nothing to save). Atomic: written from the
++    // verification thread, read by diagnostics on the engine thread.
++    qint64 indexSaveMs() const { return indexSaveMs_.load(); }
+     // Lazy binary decode counters, diagnostics only: read() attempts that
+     // reached the cache lookup, full-resource decodes served from bytes
+     // (cache misses), their total time and decoded bytes. Counters only
+@@ -143,6 +158,10 @@ public:
+     qint64 read(const QString &id, qint64 offset, void *out, qint64 count);
+     int cachedBytes() const { return cache_.totalCost(); }
+ private:
++    // Spawns the verification thread after a fresh structure build; no-op on
++    // warm reuse (the loaded index already carries every checksum).
++    void beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled);
++    void verifyMain();
+     BinaryIndex index_;
+     QFile file_;
+     QString path_;
+@@ -150,10 +169,14 @@ private:
+     QVector<qint64> identity_;
+     QCache<QString, QByteArray> cache_{16 * 1024 * 1024};
+     bool failed_ = false, reusedIndex_ = false, skippedReverification_ = false;
+-    bool indexCacheSaved_ = false;
++    std::atomic<bool> indexCacheSaved_{false};
+     QByteArray producedFingerprint_;
+-    qint64 indexCacheMs_ = 0, indexVerifyMs_ = 0, indexBuildMs_ = 0, indexSaveMs_ = 0;
++    qint64 indexCacheMs_ = 0, indexVerifyMs_ = 0, indexBuildMs_ = 0;
++    std::atomic<qint64> indexSaveMs_{0};
+     qint64 binaryReads_ = 0, binaryDecodes_ = 0, binaryDecodeMs_ = 0, binaryDecodedBytes_ = 0;
++    std::thread verifyThread_;
++    QString verifyCacheFile_;
++    BinaryIndex::Cancelled verifyCancelled_;
+     QVector<qint64> identity() const;
+ };
+ } // namespace kobalt::fb2
+diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
+index 9d6b8b9..061abb2 100644
+--- a/src/publication/fb2_binary_index.cpp
++++ b/src/publication/fb2_binary_index.cpp
+@@ -250,13 +250,16 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+     Input input(source, cancelled);
+     QByteArray structure, binaryName;
+     QVector<Entry> pending;
+-    Decoder decoder;
+     int depth = 0;
+     bool binary = false;
+     Entry entry;
+     int ranges = 0;
+     bool rangeLimit = false;
+     qint64 tokenizeMs = 0, binaryRawBytes = 0;
++    // Per-resource base64 arithmetic for the structure phase: non-space
++    // length, trailing '=' run and the derived exact decoded size. Payload
++    // decoding itself waits for verifyAll()/readVerified().
++    qint64 binNonSpace = 0, binTailEq = 0;
+     auto append = [&](const QByteArray &bytes) {
+         if (bytes.size() > limits.structure - structure.size()) return false;
+         structure += bytes;
+@@ -264,7 +267,21 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+     };
+     auto content = [&](qint64 offset, const QByteArray &bytes) {
+         binaryRawBytes += bytes.size();
+-        if (!decoder.feed(bytes, limits.resource)) return false;
++        // Structure phase: validate the base64 alphabet and count non-space
++        // characters without decoding; ranges and the exact decoded size are
++        // all the first frame needs. '=' may only trail the payload.
++        bool invalid = false;
++        for (char c : bytes) {
++            if (space(c)) continue;
++            ++binNonSpace;
++            if (c == '=') {
++                ++binTailEq;
++            } else {
++                if (binTailEq || Decoder::value(c) < 0) invalid = true;
++                binTailEq = 0;
++            }
++        }
++        if (invalid) return false;
+         if (!bytes.isEmpty()) {
+             if (ranges >= limits.ranges) { rangeLimit = true; return false; }
+             ++ranges;
+@@ -283,7 +300,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+             const auto text = input.text();
+             tokenizeMs += subPhase.elapsed();
+             if (binary && !content(begin, text))
+-                return fail(decoder.overLimit || rangeLimit ? Error::Limit : Error::Invalid);
++                return fail(rangeLimit ? Error::Limit : Error::Invalid);
+             if (!binary && !append(text)) return fail(Error::Limit);
+             continue;
+         }
+@@ -303,7 +320,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+         }
+         if (token.startsWith("<![CDATA[")) {
+             if (binary && !content(begin + 9, token.mid(9, token.size() - 12)))
+-                return fail(decoder.overLimit || rangeLimit ? Error::Limit : Error::Invalid);
++                return fail(rangeLimit ? Error::Limit : Error::Invalid);
+             if (!binary && !append(token)) return fail(Error::Limit);
+             continue;
+         }
+@@ -313,19 +330,25 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+         const auto tagName = name(token, closing);
+         const auto local = tagName.mid(tagName.lastIndexOf(':') + 1);
+         if (binary) {
+-            if (!closing || tagName != binaryName || !decoder.complete()) return fail(Error::Invalid);
+-            entry.decodedSize = decoder.size;
+-            entry.checksum = decoder.hash.result().toHex();
++            if (!closing || tagName != binaryName) return fail(Error::Invalid);
++            // Exact decoded size without decoding: whitespace never counts,
++            // '=' only trails, whole quartets only, and an all-padding body
++            // is not a payload. The resource budget is exact here as well.
++            const qint64 dataChars = binNonSpace - binTailEq;
++            if (binNonSpace % 4 || dataChars % 4 == 1 || (binNonSpace && !dataChars))
++                return fail(Error::Invalid);
++            entry.decodedSize = dataChars * 3 / 4;
++            if (entry.decodedSize > limits.resource) return fail(Error::Limit);
+             pending.append(entry);
+             binary = false;
+         } else if (!closing && local == "binary") {
+             if (depth != 1 || pending.size() >= limits.resources) return fail(Error::Unsupported);
+             entry = {};
+-            decoder.reset();
++            binNonSpace = 0;
++            binTailEq = 0;
+             binaryName = tagName;
+             binary = !empty;
+             if (empty) {
+-                entry.checksum = decoder.hash.result().toHex();
+                 pending.append(entry);
+             }
+         }
+@@ -337,10 +360,8 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+     scanIoMs_ = input.ioMs;
+     scanCrcMs_ = input.crcMs;
+     scanTokenizeMs_ = tokenizeMs;
+-    scanDecodeMs_ = decoder.decodeMs;
+-    scanShaMs_ = decoder.shaMs;
+     scanBinaryRawBytes_ = binaryRawBytes;
+-    scanDecodedBytes_ = decoder.totalOut;
++    for (const auto &item : pending) scanDecodedBytes_ += item.decodedSize;
+     scanStructureBytes_ = structure.size();
+     if (input.interrupted || (cancelled && cancelled())) return fail(Error::Cancelled);
+     if (input.io || input.position != size) return fail(Error::Io);
+@@ -395,6 +416,11 @@ bool fingerprintDigest(const QByteArray &bytes) {
+ 
+ bool BinaryIndex::saveCache(const QString &path) const
+ {
++    std::lock_guard<std::mutex> guard(*entriesMutex_);
++    // Never persist an index whose verification has not finished: loadCache
++    // requires 8-hex checksums on every entry and would reject the file.
++    for (auto it = entries_.cbegin(); it != entries_.cend(); ++it)
++        if (it->checksum.isEmpty()) return false;
+     if (path.isEmpty() || !fingerprintDigest(fingerprint_) || metadataBytes() > 2 * 1024 * 1024)
+         return false;
+     QByteArray payload;
+@@ -418,7 +444,7 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
+ {
+     // Read lengths ourselves, before allocation: QDataStream's QByteArray >>
+     // may otherwise trust an arbitrarily large serialized length in a bad file.
+-    *this = {};
++    reset();
+     QFile file(path);
+     if (path.isEmpty() || !fingerprintDigest(fingerprint) || !file.open(QIODevice::ReadOnly)
+         || file.size() < 32 || file.size() > cacheLimit) return false;
+@@ -552,12 +578,19 @@ QByteArray BinaryIndex::readVerified(QIODevice &source, const QString &id, const
+     error_ = Error::None;
+     auto abort = [&](Error error) { fail(error); return QByteArray(); };
+     if (cancelled && cancelled()) return abort(Error::Cancelled);
+-    if (fingerprint_.isEmpty() || !entries_.contains(id)) return abort(Error::Invalid);
++    Entry entry;
++    {
++        // Ranges/decodedSize are immutable after build(); only the checksum
++        // slot is shared with the background verifyAll().
++        std::lock_guard<std::mutex> guard(*entriesMutex_);
++        const auto it = entries_.find(id);
++        if (fingerprint_.isEmpty() || it == entries_.end()) return abort(Error::Invalid);
++        entry = it.value();
++    }
+     if (source.isSequential() || source.size() != sourceSize_) return abort(Error::Changed);
+     Decoder decoder;
+     QByteArray out;
+-    const auto &entry = entries_[id];
+-    out.reserve(int(entry.decodedSize));
++    if (entry.decodedSize > 0) out.reserve(int(entry.decodedSize));
+     for (const auto &range : entry.ranges) {
+         if (!source.seek(range.offset)) return abort(Error::Io);
+         qint64 remaining = range.length;
+@@ -572,7 +605,83 @@ QByteArray BinaryIndex::readVerified(QIODevice &source, const QString &id, const
+     if (cancelled && cancelled()) return abort(Error::Cancelled);
+     if (source.size() != sourceSize_) return abort(Error::Changed);
+     if (!decoder.complete() || decoder.size != entry.decodedSize) return abort(Error::Invalid);
+-    if (decoder.hash.result().toHex() != entry.checksum) return abort(Error::Changed);
++    // Deferred checksum: the first reader fills what the structure build
++    // left empty; later readers keep comparing against the stored value.
++    const auto crc = decoder.hash.result().toHex();
++    {
++        std::lock_guard<std::mutex> guard(*entriesMutex_);
++        const auto it = entries_.find(id);
++        if (it == entries_.end()) return abort(Error::Invalid);
++        if (it->checksum.isEmpty()) it->checksum = crc;
++        else if (it->checksum != crc) return abort(Error::Changed);
++    }
+     return out;
+ }
++
++bool BinaryIndex::verifyAll(QIODevice &source, const Cancelled &cancelled)
++{
++    // Own error channel: the engine thread keeps error_ for build()/reads,
++    // this runs on the background verification thread.
++    verifyError_ = Error::None;
++    auto abort = [&](Error error) { verifyError_ = error; return false; };
++    if (cancelled && cancelled()) return abort(Error::Cancelled);
++    if (source.isSequential() || source.size() != sourceSize_) return abort(Error::Changed);
++    QVector<QString> todo;
++    {
++        std::lock_guard<std::mutex> guard(*entriesMutex_);
++        for (auto it = entries_.cbegin(); it != entries_.cend(); ++it)
++            if (it->checksum.isEmpty()) todo.append(it.key());
++    }
++    for (const auto &id : todo) {
++        if (cancelled && cancelled()) return abort(Error::Cancelled);
++        Entry entry;
++        {
++            std::lock_guard<std::mutex> guard(*entriesMutex_);
++            entry = entries_.value(id);
++        }
++        Decoder decoder;
++        for (const auto &range : entry.ranges) {
++            if (!source.seek(range.offset)) return abort(Error::Io);
++            qint64 remaining = range.length;
++            while (remaining) {
++                if (cancelled && cancelled()) return abort(Error::Cancelled);
++                const auto bytes = source.read(qMin(qint64(blockSize), remaining));
++                if (bytes.isEmpty()) return abort(Error::Io);
++                remaining -= bytes.size();
++                if (!decoder.feed(bytes, limits_.resource)) return abort(Error::Invalid);
++            }
++        }
++        if (!decoder.complete() || decoder.size != entry.decodedSize)
++            return abort(Error::Invalid);
++        const auto crc = decoder.hash.result().toHex();
++        std::lock_guard<std::mutex> guard(*entriesMutex_);
++        const auto it = entries_.find(id);
++        if (it == entries_.end()) return abort(Error::Invalid);
++        if (it->checksum.isEmpty()) it->checksum = crc;
++        else if (it->checksum != crc) return abort(Error::Changed);
++    }
++    return true;
++}
++
++void BinaryIndex::reset()
++{
++    structure_.clear();
++    fingerprint_.clear();
++    entries_.clear();
++    sourceSize_ = 0;
++    buildScanMs_ = 0;
++    buildValidateMs_ = 0;
++    scanIoMs_ = 0;
++    scanCrcMs_ = 0;
++    scanTokenizeMs_ = 0;
++    scanDecodeMs_ = 0;
++    scanShaMs_ = 0;
++    scanBinaryRawBytes_ = 0;
++    scanDecodedBytes_ = 0;
++    scanStructureBytes_ = 0;
++    limits_ = Limits{};
++    error_ = Error::None;
++    verifyError_ = Error::None;
++    // entriesMutex_ intentionally kept: it outlives any reset.
++}
+ } // namespace kobalt::fb2
+diff --git a/src/publication/fb2_binary_index.h b/src/publication/fb2_binary_index.h
+index 67cb6e0..466e102 100644
+--- a/src/publication/fb2_binary_index.h
++++ b/src/publication/fb2_binary_index.h
+@@ -5,6 +5,8 @@
+ #include <QString>
+ #include <QVector>
+ #include <functional>
++#include <memory>
++#include <mutex>
+ 
+ namespace kobalt::fb2 {
+ // Worker-only building block, not yet selected by the reader. The caller owns
+@@ -29,19 +31,35 @@ public:
+         // encoding as the source fingerprint). Plan 1.2a-B: the per-entry
+         // integrity check matches the CRC-32 source authorization instead of
+         // a stronger hash the source gate itself does not provide.
++        // Structure-first build (big-book open): empty until verifyAll() or
++        // the first readVerified() fills it; saveCache() refuses to persist
++        // a cache whose entries are still unverified.
+         QByteArray checksum;
+         QVector<Range> ranges;
+     };
+     using Cancelled = std::function<bool()>;
+ 
+-    // expectedFingerprint is Publication's SHA256(little-endian length + bytes),
+-    // in hex. A missing/wrong inspection generation is never silently accepted.
++    // expectedFingerprint is Publication's source fingerprint (CRC-32 of the
++    // little-endian length prefix plus the bytes, 8 hex) or empty to expose
++    // the produced value. A missing/wrong inspection generation is never
++    // silently accepted.
++    // Structure phase (big-book open): validates the XML skeleton and the
++    // base64 alphabet, records payload ranges and the exact decoded size
++    // without decoding any payload, so the first frame never waits for a
++    // whole-book decode. Per-entry checksums are deferred to verifyAll()
++    // or the first readVerified().
+     bool build(QIODevice &source, const QByteArray &expectedFingerprint,
+                const Cancelled &cancelled, Limits limits);
+     bool build(QIODevice &source, const QByteArray &expectedFingerprint,
+                const Cancelled &cancelled = {}) {
+         return build(source, expectedFingerprint, cancelled, Limits{});
+     }
++    // Fills every deferred entry checksum by decoding its ranges from the
++    // caller's device (the structure build never decodes). Fails closed on
++    // the first invalid payload; a failed verification persists nothing.
++    // Safe to run while another thread reads other entries through
++    // readVerified(); the checksum slot is the only mutated field.
++    bool verifyAll(QIODevice &source, const Cancelled &cancelled = {});
+     // Full-byte verification for reuse of immutable parsed metadata. Never
+     // authorize a new source generation from only pathname/stat or a caller key.
+     bool matchesSource(QIODevice &source, const Cancelled &cancelled = {});
+@@ -57,22 +75,28 @@ public:
+     const QByteArray &structure() const { return structure_; }
+     const QMap<QString, Entry> &entries() const { return entries_; }
+     // The fingerprint build() verified against, or — when called with an empty
+-    // expected (066b) — the SHA256 it produced as a side effect of its scan.
++    // expected (066b) — the CRC-32 it produced as a side effect of its scan.
+     const QByteArray &fingerprint() const { return fingerprint_; }
++    qint64 sourceSize() const { return sourceSize_; }
+     Error error() const { return error_; }
+-    // Last build() phase timings, diagnostics only: the single-pass
+-    // scan loop (read/tokenize/base64/hash, interleaved by construction)
++    // Last verifyAll() outcome, diagnostics only: read it after the
++    // verifying thread has been joined (BinaryDocument::waitForVerify()).
++    Error verifyError() const { return verifyError_; }
++    // Last build() phase timings, diagnostics only: the structure-phase
++    // scan loop (read/tokenize/alphabet check, interleaved by construction)
+     // and the structure validation pass. Zero before the first build and
+     // on any path that did not complete the phase; failures leave the
+     // unfinished phases zero. Reading them changes no behaviour.
+     qint64 buildScanMs() const { return buildScanMs_; }
+     qint64 buildValidateMs() const { return buildValidateMs_; }
+-    // Scan sub-phase accumulation, diagnostics only: the single-pass loop
+-    // interleaves block I/O, whole-file CRC, tokenization, base64 decode and
+-    // per-resource SHA-256, so each activity accrues its own wall time and
+-    // byte counters instead of a guessed split. The parts are disjoint and
+-    // their sum stays within buildScanMs (plus timer overhead). Zero on paths
+-    // that never reached the loop. Reading them changes no behaviour.
++    // Scan sub-phase accumulation, diagnostics only: the structure-phase loop
++    // interleaves block I/O, whole-file CRC and tokenization, so each
++    // activity accrues its own wall time and byte counters instead of a
++    // guessed split. Payload decoding and per-entry checksumming moved to
++    // verifyAll(), so scanDecodeMs/scanShaMs stay zero for a structure
++    // build; scanDecodedBytes is the arithmetically derived total.
++    // Zero on paths that never reached the loop. Reading them changes no
++    // behaviour.
+     qint64 scanIoMs() const { return scanIoMs_; }
+     qint64 scanCrcMs() const { return scanCrcMs_; }
+     qint64 scanTokenizeMs() const { return scanTokenizeMs_; }
+@@ -85,6 +109,8 @@ public:
+ private:
+     friend class BinaryDocument;
+     QByteArray readVerified(QIODevice &source, const QString &id, const Cancelled &cancelled);
++    // Reload state for a fresh cache candidate; keeps entriesMutex_ stable.
++    void reset();
+     QByteArray structure_, fingerprint_;
+     QMap<QString, Entry> entries_;
+     qint64 sourceSize_ = 0;
+@@ -94,6 +120,10 @@ private:
+     qint64 scanBinaryRawBytes_ = 0, scanDecodedBytes_ = 0, scanStructureBytes_ = 0;
+     Limits limits_;
+     Error error_ = Error::None;
++    Error verifyError_ = Error::None;
++    // Serializes the checksum slot between the background verifyAll() and
++    // readVerified(); ranges and decoded sizes are immutable after build().
++    std::shared_ptr<std::mutex> entriesMutex_ = std::make_shared<std::mutex>();
+     bool fail(Error error) { error_ = error; return false; }
+ };
+ } // namespace kobalt::fb2
+diff --git a/tests/unit/engine/fb2_engine.cpp b/tests/unit/engine/fb2_engine.cpp
+index a7aeb9c..c9003f1 100644
+--- a/tests/unit/engine/fb2_engine.cpp
++++ b/tests/unit/engine/fb2_engine.cpp
+@@ -1377,6 +1377,8 @@ void authorizedGenerationSkipsReverification()
+                                           lease, {}, cacheFile);
+     require(cold && !cold->reusedIndex() && !cold->skippedReverification(),
+             "cold build skipped verification");
++    // The cache lands with the background verification; wait before reopening.
++    cold->waitForVerify();
+     // Warm reuse without a generation still fully re-verifies.
+     auto plain = fb2::BinaryDocument::open(path, bytes.size(), publication.fingerprint(),
+                                            std::make_shared<SourceLease>(), {}, cacheFile);
+diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
+index 809f941..0789f9f 100644
+--- a/tests/unit/publication/fb2_binary_index.cpp
++++ b/tests/unit/publication/fb2_binary_index.cpp
+@@ -75,6 +75,12 @@ int main(int argc, char **argv)
+     require(index.structure() == book({}), "projection must preserve all other bytes");
+     require(index.entries().size() == 1 && index.entries()["pic"].decodedSize == 3,
+             "binary metadata");
++    // Structure-first build: the scan must not decode or checksum payloads;
++    // verification fills the deferred checksums the first frame never waits
++    // for.
++    require(index.scanDecodeMs() == 0 && index.scanShaMs() == 0,
++            "structure phase does not decode or checksum payloads");
++    require(index.verifyAll(source, {}), "deferred verification fills checksums");
+     // Plan 1.2a-B: per-entry integrity is the CRC-32 of the decoded payload
+     // (8 hex, little-endian — same encoding as the source fingerprint).
+     {
+@@ -230,6 +236,8 @@ int main(int argc, char **argv)
+         auto oldLease = std::make_shared<SourceLease>();
+         auto old = fb2::BinaryDocument::open(local.fileName(), local.size(), key, oldLease, {}, cacheFile);
+         require(old && !old->reusedIndex(), "memo cold build");
++        // The cache only exists after the background verification persisted it.
++        old->waitForVerify();
+         // A new executable instance has no shared static state or open access.
+         require(QProcess::execute(app.applicationFilePath(), {"--persistent-probe", local.fileName(),
+                     cacheFile, QString::fromLatin1(key), "warm"}) == 0, "fresh process warm index");
+@@ -285,6 +293,9 @@ int main(int argc, char **argv)
+         require(replacement && !replacement->reusedIndex()
+                     && replacement->read("pic", 0, &byte, 1) == 1 && byte == 'e',
+                 "memo did not rebuild changed generation");
++        // The changed-generation cache must land before the original key
++        // reopens against the same slot below.
++        replacement->waitForVerify();
+         require(local.seek(0) && local.write(original) == original.size() && local.flush(),
+                 "restore memo fixture");
+         auto evicted = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
+@@ -297,6 +308,7 @@ int main(int argc, char **argv)
+         auto rebuilt = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
+             std::make_shared<SourceLease>(), {}, cacheFile);
+         require(rebuilt && !rebuilt->reusedIndex(), "corrupt cache did not rebuild");
++        rebuilt->waitForVerify();
+         require(QProcess::execute(app.applicationFilePath(), {"--persistent-probe", local.fileName(),
+                     cacheFile, QString::fromLatin1(key), "warm"}) == 0, "rebuilt cache not reusable");
+         auto noWrite = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
+@@ -363,6 +375,7 @@ int main(int argc, char **argv)
+         auto cold = fb2::BinaryDocument::open(file.fileName(), file.size(), key,
+                                                std::make_shared<SourceLease>(), {}, cacheFile);
+         const auto coldMs = timer.elapsed();
++        cold->waitForVerify();
+         timer.restart();
+         auto warm = fb2::BinaryDocument::open(file.fileName(), file.size(), key,
+                                                std::make_shared<SourceLease>(), {}, cacheFile);
