@@ -581,3 +581,64 @@ warm 348 мс без изменений. verify_ms ~13.07 vs decode 10.365 ст�
 Статус: фиксы закоммичены (`b05a179` → правки в `f0e006a`/`5bca2da`, серия 070
 sha `4bc50b10…`), ждём установки пакета с CI 50520668964/965 и повторных
 3 проверок пользователя.
+
+---
+
+## Раунд 20: падение 6ae3294 (крушение verify-потока) — символизация и фиксы
+
+**Источник:** `external/reports/5bca2da/crash-reporting.zip` (коммит `6ae3294`):
+SIGSEGV в QThread, fault addr `0x13c8`, pc `kobalt.so+0x4fc76c`, build `5bca2da`,
+время 18:43:42 — на 11-й секунде фоновой verify-сессии книги
+`Cat_Cat - Техногенные катастрофы I15.fb2` (холодный open, slice=50 стр.).
+
+**Символизация** — новый CI-шаг в `beta12-build.yml` (`d23f160`): при наличии
+`external/reports/*/crash-addresses.txt` коммит прогоняет addr2line по
+build-tree `kobalt.so` той же сборки (таблица адресов — из crash-report:
+pc/lr/stек-кандидаты). Результат (run 50529932920):
+
+| адрес | символ |
+|---|---|
+| pc `0x4fc76c` | `std::atomic<SourceLease::End>::load` ← `lease_->revoked()` |
+| lr `0x60740f` | `BinaryIndex::verifyAll` :672 (вызов `stopped()` в chunk-цикле) |
+| стек | `verifyMain()::{lambda#1}` — наша лямбда `stopped` |
+
+**Диагноз:** verify-поток прочитал из слота `BinaryDocument::lease_` мусор
+`{T*=0x13c0, …}` (T* — не ноль → `!lease_` не срабатывает → обращение к
+`end_` по адресу `0x13c8` → SEGV). Слот был испорчен ПОСЛЕ старта verify
+(в `open()` до `beginVerify` он валиден — sync-путь им пользовался сотни раз).
+Точного «писателя» статическим анализом не поймано: путь verify защищён
+(QByteArray/QVector, entries под мьютексом, Decoder/LUT, loadCache с
+проверками длин, diagnostics со snprintf-гардами); под подозрение попадает
+внешняя порча кучи, которую впервые столкнула с reading'ом ИМЕННО фоновая
+verify п.1 (до п.1 verify шёл синхронно в open — параллелизма не было).
+
+**Фиксы (`09b910b` + `4a69e10`, 070 sha `197e0a9b…`):**
+1. **verify-поток владеет своей копией lease/cancelled** — `beginVerify`
+   копирует `lease_` и `verifyCancelled_` в тело потока; `stopped()` больше
+   не читает члены объекта (кроме canary) — конкретная точка краша
+   недостижима для порчи слота.
+2. **Canary** `verifyCanary_ = 0x4B314F42` ставится в `beginVerify` и
+   проверяется ПЕРВЫМ в `stopped()` на каждой chunk-границе: порча объекта →
+   событие `fb2-binary-document-integrity` + мягкое завершение verify вместо
+   SEGV (диагностика для следующего прогона).
+3. **`setpriority(PRIO_PROCESS, gettid, 10)`** для verify-потока (Linux) —
+   в логе verify шёл 25.3 с параллельно с чтением и воровал CPU у рендера.
+4. **Классификатор structure-фазы → LUT `contentKind[256]`** (вместо
+   ветвящегося `base64Class`): content_ms 3.2–4.2 с → ожидается ~0.7–1 с
+   (212 МБ; таблица проверена скриптом: 256/256 значений).
+
+**Усиление тестов (пользователь: «усиль тесты»)** — 3 блока в
+`tests/unit/publication/fb2_binary_index.cpp`:
+- **churn**: 8-МБ binary, verify крутится, пока 200 итераций делают read()
+  (параллельный readVerified), heap-churn и 10× открытие/ревок/destroy
+  второго документа; после `waitForVerify`: `valid()`, `canCheckpoint()`,
+  полное сравнение байтов — воспроизводит обстановку краша.
+- **handoff**: provisional-open (пустой fingerprint) → `persistIndexCache`
+  во время живого verify → файл обязан появиться после `waitForVerify` и
+  переоткрыться как warm (регрессия фикса-блока).
+- **close**: revoke → dtor (join) → холодный переоткрытие в чистый cache.
+
+**Статус:** CI 3/3 на `4a69e10` (audit, desktop tests — новые тесты зелёные,
+qt5 device). Пакет для устройства — run `50554524511`. Ожидание: если порча
+кучи повторится — вместо SEGV придёт событие `fb2-binary-document-integrity`;
+content_ms в `fb2-binary-index` покажет эффект LUT.
