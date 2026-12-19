@@ -431,3 +431,80 @@ prepared-пути поворота `setViewportTransition(true)` на resizeEven
 - `full-document-ready ... from_cache` + `frame-ready` спреда —
   интервал = длительность placeholder (≈1–2 с с кэшем; десятки секунд
   на чистой книге — приемлемо: пусто, но не ложный кадр).
+
+## Раунд 17 — v3 подтвердился, но гейт залипал: критическая ошибка на возврате (v4)
+
+### Отчёт пользователя (`e19227b`, логи сборки `22e866e`)
+
+Сценарий тот же. «После поворота экрана увидел страницу-заглушку, затем
+отобразились 2 вертикальные страницы, одна страница не отображалась» —
+**v3-критерий выполнен** (одиночного кадра нет). «Зато появилась
+критическая ошибка после возврата в портретный режим — устройство
+залипло на картинке-заглушке, не вызывалось даже меню чтения.»
+
+### Разбор `/tmp/diag22e` (events.jsonl + .previous)
+
+Четыре цикла `whole-book-redraw-wait` (повороты 23:25:42 L, 23:26:03 P,
+23:26:41 L, 23:26:53 P) + финальный (23:27:23 L):
+
+- **Цикл 1 (L) прошёл штатно**: id=5 slice (bf=0.008) →
+  `Page estimates` + `Full document` → reset → ready(from_cache) →
+  id=6 spread → flush. Заглушка → 2 страницы ✓ (описание пользователя).
+- **Циклы 2–4 и финальный — НЕ стартовал пересбор**: после
+  `neighbours-end` — тишина (нет `Page estimates`/`Full document`,
+  нет ready, нет spread-render). Гейт не снимался → placeholder +
+  **глушение тача (`ReadingPage::event` при `changingViewport`) →
+  меню/тапы мертвы** = «залипло». Финальный цикл: авто-суспенд 27.8–29.1,
+  будь-что не поднялось → пользователь power-cycle (boot 23:30:22).
+
+### Корневая причина (код)
+
+`BookOpeningPipeline::refinePageEstimate` — **первая ветка**
+`if (engine->bookFraction() < 0)` («whole book is shown» → только
+sh-шаги записи кэша → return): после resize-рендера, когда движок
+**нашёл и adopt'нул кэшированную whole-book для нового размера**
+(id=10/13/14/15: `bf=-1`, `loaded_pages` = число страниц соответствующей
+книги), ветка возвращает ДО `prepareFullDocument` → Ready-ветка
+(снятие `redrawOnFullReady_`) недостижима → флаг вечен → гейт вечен.
+В цикле 1 тот же код работал, потому что resize-рендер дал SLICE
+(кэш landscape-книги ещё не существовал → `bf≥0` → ветка не взята →
+build → Ready → снятие ✓).
+
+### Фикс v4 (070, новая секция `book_opening_pipeline.cpp`)
+
+В самой первой ветке, до cache-save:
+
+```cpp
+if (guard && !guard->running
+    && guard->frame.image.size() == guard->desiredSize
+    && std::exchange(guard->redrawOnFullReady_, false)) {
+    diagnostic("whole-book-redraw-adopted", {width, height}, false);
+    guard->request(false, RenderReason::PageLayout);
+}
+```
+
+- `bf<0` (движок показывает whole book) + **размер кадра == desiredSize**
+  (кадр свежий, от нового resize; старокадровый кадр старого размера
+  не проходит → гейт держится до нового рендера) → снятие флага +
+  `request(false)` → busy синхронно → refresh держит транзишн до
+  frame-ready → публикация spread.
+- Без флага (обычное чтение) — `exchange` возвращает false, no-op ✓.
+- Слайс-кадр (`bf≥0`) — ветка не берётся → существующий путь
+  build→Ready (цикл 1) ✓. Падение/лимит — fail-open геттера v3 ✓.
+- Покрытие исчерпывающее: после resize-рендера кадр всегда нового
+  размера; либо slice (build→Ready), либо whole+размер==desired (v4).
+
+### Проверки
+
+- apply.py свежий полный стек → `/tmp/kwv4` == `/tmp/kw1`
+  (src/tests идентичны); sha 070 → `c8dbcdb5` (22 файла).
+- Секция в 070 добавлена концом (030/050/020 не тронуты).
+
+### Что смотреть в следующем логе
+
+- `whole-book-redraw-adopted` сразу после `neighbours-end` в каждом
+  цикле с кэшем (циклы 2–4 и финальный) — и spread-flush без
+  многosekундной заглушки;
+- `whole-book-redraw-wait` → (slice-путь) `full-document-ready` →
+  spread — для холодной книги (цикл 1);
+- отсутствие зависших гейтов: после wake тапы/меню работают.
