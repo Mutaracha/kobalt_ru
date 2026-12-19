@@ -56,9 +56,9 @@
       "id": "070-fb2-optimizations",
       "scope": "FB2 optimizations: search-in-progress UI string + scopeStatus logic, B2 full_ preservation across rebind, B5 domVersion derivation fix, styled condition typo fix, full-document-reset diagnostic, B3 fingerprint-gate-detail diagnostic, 066b hash skip (cold fingerprint-cache miss skips inspection hash; binary build produces fingerprint via producedFingerprint/persistIndexCache), opening_job producedFingerprint adoption + writeFingerprintCache, interception-ready diagnostic. DROPPED: pre-full searchText rewrite (reader_text.cpp) — upstream f67494cf already handles search via cursor.useWholeBook + fullDocumentReady check. Kept: cold-hash progress, defect fixes (B2/B3/B5), hash skip (066b). Adapted for CRC-32: cached.size()==8, Crc32 hash in 066b skip else branch, fingerprintDigest for empty-expected build.",
       "status": "ready",
-      "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 + 050 (git apply --check exit=0 on full stack). 21 files (0 created + 21 modified), 85597 bytes. Adds the whole-book redraw wait: ReaderSession::wholeBookRedrawPending() gates Reader::refresh's viewport transition so a comics rotation keeps the placeholder until the spread frame of the new size, and ReaderSession::resize logs whole-book-redraw-wait. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
+      "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 + 050 (git apply --check exit=0 on full stack). 22 files (0 created + 22 modified), 87019 bytes. Whole-book redraw wait: ReaderSession::wholeBookRedrawPending() gates Reader::refresh's viewport transition so a comics rotation keeps the placeholder until the spread frame of the new size; ReaderSession::resize logs whole-book-redraw-wait; BookOpeningPipeline releases the wait when the resize render adopted the cached whole book for the new size (whole-book-redraw-adopted). Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/070-fb2-optimizations.patch",
-      "sha256": "5da2870063f3195a10ac6b4d05c1e92010ffe8a0b35768670567887141ca41f9"
+      "sha256": "c8dbcdb58d4c004cc5b083adc31f0d8978b8c47a4275f8f9a337c9bd89feb032"
     }
   ]
 }

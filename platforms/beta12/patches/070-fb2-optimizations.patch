@@ -1553,3 +1553,28 @@ index 6eee098..8854d22 100644
          page->setViewportTransition(false);
      const auto nextImage = session->image();
      const auto previousPageImage = page->image.cacheKey();
+diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
+index d289d85..7509e7e 100644
+--- a/src/reading/book_opening_pipeline.cpp
++++ b/src/reading/book_opening_pipeline.cpp
+@@ -560,6 +560,20 @@
+         // The whole book is shown. Its parsed-book cache is written in short
+         // steps while nothing else needs the engine, so that closing the book
+         // has little left to write and a crash keeps the parse.
++        // A comics page-size change may find its whole book already here: the
++        // resize render adopted the cached book for this size, so the frame
++        // the reader holds is the spread it waits for — draw it now instead
++        // of waiting for a ready that never comes. A frame from the old size
++        // keeps the wait until the new render lands.
++        if (guard && !guard->running
++            && guard->frame.image.size() == guard->desiredSize
++            && std::exchange(guard->redrawOnFullReady_, false)) {
++            diagnostic("whole-book-redraw-adopted",
++                       { { "width", guard->desiredSize.width() },
++                         { "height", guard->desiredSize.height() } },
++                       false);
++            guard->request(false, RenderReason::PageLayout);
++        }
+         static constexpr int cacheStepMilliseconds = 20;
+         while (wanted()) {
+             engineActivity().checkpoint();
