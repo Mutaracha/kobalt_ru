@@ -2161,3 +2161,263 @@ index 809f941..0789f9f 100644
          timer.restart();
          auto warm = fb2::BinaryDocument::open(file.fileName(), file.size(), key,
                                                 std::make_shared<SourceLease>(), {}, cacheFile);
+diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
+index b4af638..c2a8898 100644
+--- a/src/publication/fb2_binary_document.cpp
++++ b/src/publication/fb2_binary_document.cpp
+@@ -363,6 +363,11 @@ void BinaryDocument::beginVerify(const QString &cacheFile, const BinaryIndex::Ca
+     if (reusedIndex_ || verifyThread_.joinable()) return;
+     verifyCacheFile_ = cacheFile;
+     verifyCancelled_ = cancelled;
++    {
++        std::lock_guard<std::mutex> guard(verifyMutex_);
++        verifyDone_ = false;
++        verifyPersistPath_.clear();
++    }
+     verifyThread_ = std::thread([this] { verifyMain(); });
+ }
+ 
+@@ -382,14 +387,25 @@ void BinaryDocument::verifyMain()
+     const qint64 verifyMs = timer.elapsed();
+     bool saved = false;
+     qint64 saveMs = 0;
+-    if (ok && !stopped() && !verifyCacheFile_.isEmpty()) {
+-        timer.restart();
+-        saved = index_.saveCache(verifyCacheFile_);
+-        if (saved) {
+-            pruneBinaryIndexSlots(verifyCacheFile_, binaryIndexSlots);
+-            indexCacheSaved_ = true;
++    {
++        // Final handoff section: serve whichever cache path arrived first —
++        // the open() cacheFile or persistIndexCache()'s provisional slot —
++        // and only then flip verifyDone_. After that flip persistIndexCache
++        // saves directly and never blocks the opening job on a decode.
++        std::lock_guard<std::mutex> guard(verifyMutex_);
++        const QString target = !verifyCacheFile_.isEmpty() ? verifyCacheFile_
++                                                           : verifyPersistPath_;
++        verifyPersistPath_.clear();
++        if (ok && !stopped() && !target.isEmpty()) {
++            timer.restart();
++            saved = index_.saveCache(target);
++            if (saved) {
++                pruneBinaryIndexSlots(target, binaryIndexSlots);
++                indexCacheSaved_ = true;
++            }
++            saveMs = timer.elapsed();
+         }
+-        saveMs = timer.elapsed();
++        verifyDone_ = true;
+     }
+     if (saved) indexSaveMs_ = saveMs;
+     diagnostic("fb2-binary-index-verify", {
+@@ -403,11 +419,18 @@ bool BinaryDocument::persistIndexCache(const QString &path)
+ {
+     if (path.isEmpty() || indexCacheSaved_ || producedFingerprint_.isEmpty())
+         return false;
+-    // The provisional-fingerprint path may land before the background
+-    // verification ends; persisting unfilled checksums would produce a
+-    // cache that loadCache rejects.
+-    waitForVerify();
+-    if (indexCacheSaved_) return false;
++    {
++        // Hand the provisional slot to the running verification instead of
++        // blocking the opening job on a whole-book decode: the thread saves
++        // once every checksum is filled. A finished (or never started)
++        // verification saves directly below.
++        std::lock_guard<std::mutex> guard(verifyMutex_);
++        if (!verifyDone_) {
++            verifyPersistPath_ = path;
++            return true;
++        }
++        if (indexCacheSaved_) return false;
++    }
+     if (!index_.saveCache(path)) return false;
+     pruneBinaryIndexSlots(path, binaryIndexSlots);
+     indexCacheSaved_ = true;
+diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
+index ac4e936..c3614d0 100644
+--- a/src/publication/fb2_binary_document.h
++++ b/src/publication/fb2_binary_document.h
+@@ -7,6 +7,7 @@
+ #include <QStringList>
+ #include <atomic>
+ #include <memory>
++#include <mutex>
+ #include <thread>
+ 
+ namespace kobalt::fb2 {
+@@ -113,6 +114,9 @@ public:
+     QByteArray producedFingerprint() const { return producedFingerprint_; }
+     // Save the built index to a cache path that was unknown at open() time
+     // (because the fingerprint was provisional). No-op if already saved.
++    // While the background verification still runs, the path is handed to
++    // its thread (returns true immediately) — the opening job never waits
++    // on a whole-book decode here.
+     bool persistIndexCache(const QString &path);
+     // open() phase timings, diagnostics only: persistent-cache load, full
+     // source verification (warm reuse without an inspected generation),
+@@ -131,6 +135,7 @@ public:
+     qint64 indexScanIoMs() const { return index_.scanIoMs(); }
+     qint64 indexScanCrcMs() const { return index_.scanCrcMs(); }
+     qint64 indexScanTokenizeMs() const { return index_.scanTokenizeMs(); }
++    qint64 indexScanContentMs() const { return index_.scanContentMs(); }
+     qint64 indexScanDecodeMs() const { return index_.scanDecodeMs(); }
+     qint64 indexScanShaMs() const { return index_.scanShaMs(); }
+     qint64 indexScanBinaryRawBytes() const { return index_.scanBinaryRawBytes(); }
+@@ -177,6 +182,12 @@ private:
+     std::thread verifyThread_;
+     QString verifyCacheFile_;
+     BinaryIndex::Cancelled verifyCancelled_;
++    // Handoff for the provisional-fingerprint cache slot: persistIndexCache
++    // never waits on the decode, it drops the path here (under the mutex)
++    // and the verification thread saves it in its final section.
++    std::mutex verifyMutex_;
++    bool verifyDone_ = true;
++    QString verifyPersistPath_;
+     QVector<qint64> identity() const;
+ };
+ } // namespace kobalt::fb2
+diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
+index 061abb2..a3fa842 100644
+--- a/src/publication/fb2_binary_index.cpp
++++ b/src/publication/fb2_binary_index.cpp
+@@ -20,6 +20,21 @@ namespace {
+ constexpr int blockSize = 64 * 1024;
+ const QString fb2Namespace = QStringLiteral("http://www.gribuser.ru/xml/fictionbook/2.0");
+ bool space(char ch) { return ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t'; }
++// Structure-scan classifier for one raw source byte: -3 whitespace, -2 '=',
++// 0..63 base64 sextet, -1 invalid. A single inline test replaces the
++// space()+value() call pair the structure phase paid ~8.7 s for across a
++// 203 MiB book (raw pointers keep QByteArray iterator overhead out too).
++inline qint8 base64Class(unsigned char c)
++{
++    if (c == ' ' || c == '\n' || c == '\r' || c == '\t') return -3;
++    if (c == '=') return -2;
++    if (c >= 'A' && c <= 'Z') return qint8(c - 'A');
++    if (c >= 'a' && c <= 'z') return qint8(c - 'a' + 26);
++    if (c >= '0' && c <= '9') return qint8(c - '0' + 52);
++    if (c == '+') return 62;
++    if (c == '/') return 63;
++    return -1;
++}
+ void prefix(Crc32 &hash, qint64 length)
+ {
+     const quint64 bytes = qToLittleEndian(quint64(length));
+@@ -235,7 +250,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+     // Publish atomically only after XML, resource syntax and fingerprint agree.
+     structure_.clear(); entries_.clear(); fingerprint_.clear(); sourceSize_ = 0;
+     buildScanMs_ = 0; buildValidateMs_ = 0;
+-    scanIoMs_ = 0; scanCrcMs_ = 0; scanTokenizeMs_ = 0;
++    scanIoMs_ = 0; scanCrcMs_ = 0; scanTokenizeMs_ = 0; scanContentMs_ = 0;
+     scanDecodeMs_ = 0; scanShaMs_ = 0;
+     scanBinaryRawBytes_ = 0; scanDecodedBytes_ = 0; scanStructureBytes_ = 0;
+     error_ = Error::None;
+@@ -255,7 +270,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+     Entry entry;
+     int ranges = 0;
+     bool rangeLimit = false;
+-    qint64 tokenizeMs = 0, binaryRawBytes = 0;
++    qint64 tokenizeMs = 0, binaryRawBytes = 0, contentMs = 0;
+     // Per-resource base64 arithmetic for the structure phase: non-space
+     // length, trailing '=' run and the derived exact decoded size. Payload
+     // decoding itself waits for verifyAll()/readVerified().
+@@ -267,20 +282,27 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+     };
+     auto content = [&](qint64 offset, const QByteArray &bytes) {
+         binaryRawBytes += bytes.size();
+-        // Structure phase: validate the base64 alphabet and count non-space
+-        // characters without decoding; ranges and the exact decoded size are
+-        // all the first frame needs. '=' may only trail the payload.
++        // Structure phase: classify the base64 alphabet with one table-free
++        // inline test per raw byte (raw pointers, no iterator/call overhead)
++        // and count non-space characters without decoding; ranges and the
++        // exact decoded size are all the first frame needs. '=' may only
++        // trail the payload.
++        subPhase.restart();
+         bool invalid = false;
+-        for (char c : bytes) {
+-            if (space(c)) continue;
++        const char *at = bytes.constData();
++        const char *const stop = at + bytes.size();
++        for (; at != stop; ++at) {
++            const qint8 kind = base64Class(static_cast<unsigned char>(*at));
++            if (kind == -3) continue;
+             ++binNonSpace;
+-            if (c == '=') {
++            if (kind == -2) {
+                 ++binTailEq;
+             } else {
+-                if (binTailEq || Decoder::value(c) < 0) invalid = true;
++                if (binTailEq || kind < 0) invalid = true;
+                 binTailEq = 0;
+             }
+         }
++        contentMs += subPhase.elapsed();
+         if (invalid) return false;
+         if (!bytes.isEmpty()) {
+             if (ranges >= limits.ranges) { rangeLimit = true; return false; }
+@@ -360,6 +382,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+     scanIoMs_ = input.ioMs;
+     scanCrcMs_ = input.crcMs;
+     scanTokenizeMs_ = tokenizeMs;
++    scanContentMs_ = contentMs;
+     scanBinaryRawBytes_ = binaryRawBytes;
+     for (const auto &item : pending) scanDecodedBytes_ += item.decodedSize;
+     scanStructureBytes_ = structure.size();
+@@ -674,6 +697,7 @@ void BinaryIndex::reset()
+     scanIoMs_ = 0;
+     scanCrcMs_ = 0;
+     scanTokenizeMs_ = 0;
++    scanContentMs_ = 0;
+     scanDecodeMs_ = 0;
+     scanShaMs_ = 0;
+     scanBinaryRawBytes_ = 0;
+diff --git a/src/publication/fb2_binary_index.h b/src/publication/fb2_binary_index.h
+index 466e102..5f91a22 100644
+--- a/src/publication/fb2_binary_index.h
++++ b/src/publication/fb2_binary_index.h
+@@ -100,6 +100,9 @@ public:
+     qint64 scanIoMs() const { return scanIoMs_; }
+     qint64 scanCrcMs() const { return scanCrcMs_; }
+     qint64 scanTokenizeMs() const { return scanTokenizeMs_; }
++    // Structure-phase payload classification (alphabet/count/range tracking),
++    // diagnostics only: the per-byte loop over every binary run.
++    qint64 scanContentMs() const { return scanContentMs_; }
+     qint64 scanDecodeMs() const { return scanDecodeMs_; }
+     qint64 scanShaMs() const { return scanShaMs_; }
+     qint64 scanBinaryRawBytes() const { return scanBinaryRawBytes_; }
+@@ -116,6 +119,7 @@ private:
+     qint64 sourceSize_ = 0;
+     qint64 buildScanMs_ = 0, buildValidateMs_ = 0;
+     qint64 scanIoMs_ = 0, scanCrcMs_ = 0, scanTokenizeMs_ = 0;
++    qint64 scanContentMs_ = 0;
+     qint64 scanDecodeMs_ = 0, scanShaMs_ = 0;
+     qint64 scanBinaryRawBytes_ = 0, scanDecodedBytes_ = 0, scanStructureBytes_ = 0;
+     Limits limits_;
+diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
+index 7716c3a..cece438 100644
+--- a/src/publication/local_resources.cpp
++++ b/src/publication/local_resources.cpp
+@@ -52,6 +52,7 @@ public:
+                 {"index_scan_io_ms", double(binary ? binary->indexScanIoMs() : 0)},
+                 {"index_scan_crc_ms", double(binary ? binary->indexScanCrcMs() : 0)},
+                 {"index_scan_tokenize_ms", double(binary ? binary->indexScanTokenizeMs() : 0)},
++                {"index_scan_content_ms", double(binary ? binary->indexScanContentMs() : 0)},
+                 {"index_scan_decode_ms", double(binary ? binary->indexScanDecodeMs() : 0)},
+                 {"index_scan_sha_ms", double(binary ? binary->indexScanShaMs() : 0)},
+                 {"index_scan_binary_raw_bytes",
+diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
+index 0789f9f..f8d35db 100644
+--- a/tests/unit/publication/fb2_binary_index.cpp
++++ b/tests/unit/publication/fb2_binary_index.cpp
+@@ -63,8 +63,10 @@ int main(int argc, char **argv)
+     // wall time must sum within the total scan, and the byte counters must
+     // describe what the scan actually processed.
+     require(index.scanIoMs() >= 0 && index.scanCrcMs() >= 0 && index.scanTokenizeMs() >= 0
++                && index.scanContentMs() >= 0
+                 && index.scanDecodeMs() >= 0 && index.scanShaMs() >= 0
+                 && index.scanIoMs() + index.scanCrcMs() + index.scanTokenizeMs()
++                        + index.scanContentMs()
+                         + index.scanDecodeMs() + index.scanShaMs()
+                         <= index.buildScanMs() + 50,
+             "scan sub-phase timings");
