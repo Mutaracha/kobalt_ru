@@ -2423,3 +2423,269 @@ index 0789f9f..f8d35db 100644
                          + index.scanDecodeMs() + index.scanShaMs()
                          <= index.buildScanMs() + 50,
              "scan sub-phase timings");
+diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
+index c2a8898..7c64a39 100644
+--- a/src/publication/fb2_binary_document.cpp
++++ b/src/publication/fb2_binary_document.cpp
+@@ -13,6 +13,10 @@
+ #ifdef Q_OS_UNIX
+ #include <sys/stat.h>
+ #endif
++#ifdef __linux__
++#include <sys/resource.h>
++#include <sys/syscall.h>
++#endif
+ 
+ namespace kobalt::fb2 {
+ namespace {
+@@ -358,24 +362,49 @@ void BinaryDocument::waitForVerify()
+     if (verifyThread_.joinable()) verifyThread_.join();
+ }
+ 
++namespace {
++// Set before the verification thread starts and probed at every chunk
++// boundary: if a concurrent write smashes this object (device crash 6ae3294
++// read a garbage lease_ slot from the verify thread), the probe turns the
++// run into a stopped verification with a diagnostic instead of a wild read.
++constexpr quint32 verifyCanaryMagic = 0x4B314F42u;
++} // namespace
++
+ void BinaryDocument::beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled)
+ {
+     if (reusedIndex_ || verifyThread_.joinable()) return;
+     verifyCacheFile_ = cacheFile;
+     verifyCancelled_ = cancelled;
++    verifyCanary_ = verifyCanaryMagic;
+     {
+         std::lock_guard<std::mutex> guard(verifyMutex_);
+         verifyDone_ = false;
+         verifyPersistPath_.clear();
+     }
+-    verifyThread_ = std::thread([this] { verifyMain(); });
++    // The thread keeps its own lease and cancellation copies: no stopped()
++    // decision may depend on members a concurrent writer could smash.
++    auto lease = lease_;
++    verifyThread_ = std::thread(
++            [this, lease = std::move(lease)] { verifyMain(std::move(lease)); });
+ }
+ 
+-void BinaryDocument::verifyMain()
++void BinaryDocument::verifyMain(std::shared_ptr<SourceLease> lease)
+ {
+-    const auto stopped = [this] {
+-        return !lease_ || lease_->revoked() || (verifyCancelled_ && verifyCancelled_());
++    const auto cancelledCopy = verifyCancelled_;
++    const auto stopped = [this, &lease, &cancelledCopy] {
++        if (verifyCanary_ != verifyCanaryMagic) {
++            diagnostic("fb2-binary-document-integrity",
++                       { { "canary", double(verifyCanary_) },
++                         { "expected", double(verifyCanaryMagic) } });
++            return true;
++        }
++        return !lease || lease->revoked() || (cancelledCopy && cancelledCopy());
+     };
++#ifdef __linux__
++    // Background verification must not steal cycles from page rendering: the
++    // device log shows a 25 s verify overlapping active reading.
++    setpriority(PRIO_PROCESS, static_cast<id_t>(syscall(SYS_gettid)), 10);
++#endif
+     QElapsedTimer timer;
+     timer.start();
+     // Own file handle: the engine thread keeps file_ for its reads, the
+diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
+index c3614d0..0e81af0 100644
+--- a/src/publication/fb2_binary_document.h
++++ b/src/publication/fb2_binary_document.h
+@@ -166,7 +166,7 @@ private:
+     // Spawns the verification thread after a fresh structure build; no-op on
+     // warm reuse (the loaded index already carries every checksum).
+     void beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled);
+-    void verifyMain();
++    void verifyMain(std::shared_ptr<SourceLease> lease);
+     BinaryIndex index_;
+     QFile file_;
+     QString path_;
+@@ -182,6 +182,10 @@ private:
+     std::thread verifyThread_;
+     QString verifyCacheFile_;
+     BinaryIndex::Cancelled verifyCancelled_;
++    // Integrity probe for the verification thread: beginVerify() stamps it,
++    // stopped() checks it before touching any other member (see
++    // fb2-binary-document-integrity).
++    quint32 verifyCanary_ = 0;
+     // Handoff for the provisional-fingerprint cache slot: persistIndexCache
+     // never waits on the decode, it drops the path here (under the mutex)
+     // and the verification thread saves it in its final section.
+diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
+index 63a5596..b76b64a 100644
+--- a/src/publication/fb2_binary_index.cpp
++++ b/src/publication/fb2_binary_index.cpp
+@@ -20,21 +20,6 @@ namespace {
+ constexpr int blockSize = 64 * 1024;
+ const QString fb2Namespace = QStringLiteral("http://www.gribuser.ru/xml/fictionbook/2.0");
+ bool space(char ch) { return ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t'; }
+-// Structure-scan classifier for one raw source byte: -3 whitespace, -2 '=',
+-// 0..63 base64 sextet, -1 invalid. A single inline test replaces the
+-// space()+value() call pair the structure phase paid ~8.7 s for across a
+-// 203 MiB book (raw pointers keep QByteArray iterator overhead out too).
+-inline qint8 base64Class(unsigned char c)
+-{
+-    if (c == ' ' || c == '\n' || c == '\r' || c == '\t') return -3;
+-    if (c == '=') return -2;
+-    if (c >= 'A' && c <= 'Z') return qint8(c - 'A');
+-    if (c >= 'a' && c <= 'z') return qint8(c - 'a' + 26);
+-    if (c >= '0' && c <= '9') return qint8(c - '0' + 52);
+-    if (c == '+') return 62;
+-    if (c == '/') return 63;
+-    return -1;
+-}
+ void prefix(Crc32 &hash, qint64 length)
+ {
+     const quint64 bytes = qToLittleEndian(quint64(length));
+@@ -282,19 +267,36 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+     };
+     auto content = [&](qint64 offset, const QByteArray &bytes) {
+         binaryRawBytes += bytes.size();
+-        // Structure phase: classify the base64 alphabet with one table-free
+-        // inline test per raw byte (raw pointers, no iterator/call overhead)
+-        // and count non-space characters without decoding; ranges and the
+-        // exact decoded size are all the first frame needs. '=' may only
+-        // trail the payload.
+-        // Local timer: the shared subPhase is declared after this lambda.
++        // Structure phase: classify the base64 alphabet with one table lookup
++        // per raw byte (no branch chain) and count non-space characters
++        // without decoding; ranges and the exact decoded size are all the
++        // first frame needs. '=' may only trail the payload.
++        // -3 whitespace, -2 '=', 0..63 sextet, -1 invalid.
++        static const qint8 contentKind[256] = {
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -3, -3, -1, -1, -3, -1, -1,  // 0x00-0x0f
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0x10-0x1f
++        -3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 62, -1, -1, -1, 63,  // 0x20-0x2f
++        52, 53, 54, 55, 56, 57, 58, 59, 60, 61, -1, -1, -1, -2, -1, -1,  // 0x30-0x3f
++        -1,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14,  // 0x40-0x4f
++        15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, -1, -1, -1, -1, -1,  // 0x50-0x5f
++        -1, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,  // 0x60-0x6f
++        41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, -1, -1, -1, -1, -1,  // 0x70-0x7f
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0x80-0x8f
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0x90-0x9f
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xa0-0xaf
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xb0-0xbf
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xc0-0xcf
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xd0-0xdf
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xe0-0xef
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xf0-0xff
++        };
+         QElapsedTimer contentTimer;
+         contentTimer.start();
+         bool invalid = false;
+         const char *at = bytes.constData();
+         const char *const stop = at + bytes.size();
+         for (; at != stop; ++at) {
+-            const qint8 kind = base64Class(static_cast<unsigned char>(*at));
++            const qint8 kind = contentKind[static_cast<unsigned char>(*at)];
+             if (kind == -3) continue;
+             ++binNonSpace;
+             if (kind == -2) {
+diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
+index f8d35db..2d11ba2 100644
+--- a/tests/unit/publication/fb2_binary_index.cpp
++++ b/tests/unit/publication/fb2_binary_index.cpp
+@@ -351,6 +351,98 @@ int main(int argc, char **argv)
+         }
+     }
+ 
++    {
++        // Device crash 6ae3294: the background verify thread died mid-run
++        // while the reader kept working around it. Hammer reads, unrelated
++        // allocations and a second document's build/destroy against a live
++        // verification; the document, its lease and every verified byte must
++        // survive the churn.
++        QTemporaryDir root;
++        require(root.isValid(), "churn root");
++        QTemporaryFile local;
++        const auto payload = QByteArray(8 * 1024 * 1024, 'q').toBase64();
++        const auto bytes = book(payload);
++        require(local.open() && local.write(bytes) == bytes.size() && local.flush(),
++                "churn fixture");
++        const auto key = fingerprint(local);
++        auto lease = std::make_shared<SourceLease>();
++        auto doc = fb2::BinaryDocument::open(local.fileName(), local.size(), key, lease, {},
++                                             root.filePath("churn.idx"));
++        require(doc && !doc->reusedIndex(), "churn cold open");
++        for (int i = 0; i < 200; ++i) {
++            char byte = 0;
++            doc->read("pic", i % payload.size(), &byte, 1);
++            {
++                QVector<QByteArray> churn;
++                for (int k = 0; k < 64; ++k) churn.append(QByteArray(4096, char(k)));
++            }
++            if (i % 20 == 0) {
++                auto otherLease = std::make_shared<SourceLease>();
++                auto other = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
++                                                       otherLease, {});
++                require(other && !other->reusedIndex(), "churn second document");
++                otherLease->revoke();
++            }
++        }
++        doc->waitForVerify();
++        require(doc->valid() && doc->canCheckpoint(), "document intact after churn");
++        QByteArray out(payload.size(), 0);
++        require(doc->read("pic", 0, out.data(), out.size()) == out.size() && out == payload,
++                "verified bytes intact after churn");
++    }
++
++    {
++        // The provisional cache slot must hand off to a live verification
++        // instead of blocking, and the verification thread must persist the
++        // handed-off path so the next open reuses it.
++        QTemporaryDir root;
++        require(root.isValid(), "handoff root");
++        QTemporaryFile local;
++        const auto payload = QByteArray(2 * 1024 * 1024, 'h').toBase64();
++        const auto bytes = book(payload);
++        require(local.open() && local.write(bytes) == bytes.size() && local.flush(),
++                "handoff fixture");
++        const auto cacheFile = root.filePath("handoff.idx");
++        // Empty fingerprint = provisional open: the build produces the key
++        // and persistIndexCache becomes the only save trigger.
++        auto doc = fb2::BinaryDocument::open(local.fileName(), local.size(), {},
++                                             std::make_shared<SourceLease>(), {});
++        require(doc && !doc->reusedIndex() && !doc->producedFingerprint().isEmpty(),
++                "handoff provisional open");
++        require(doc->persistIndexCache(cacheFile), "handoff rejected during verify");
++        doc->waitForVerify();
++        require(QFile::exists(cacheFile), "handed-off cache never saved");
++        auto warm = fb2::BinaryDocument::open(local.fileName(), local.size(),
++                                              doc->producedFingerprint(),
++                                              std::make_shared<SourceLease>(), {}, cacheFile);
++        require(warm && warm->reusedIndex(), "handoff cache not reusable");
++        warm->waitForVerify();
++    }
++
++    {
++        // Closing must join a revoked verification promptly and leave the
++        // cache slot clean for a fresh cold open.
++        QTemporaryDir root;
++        require(root.isValid(), "close root");
++        QTemporaryFile local;
++        const auto payload = QByteArray(4 * 1024 * 1024, 'd').toBase64();
++        const auto bytes = book(payload);
++        require(local.open() && local.write(bytes) == bytes.size() && local.flush(),
++                "close fixture");
++        const auto key = fingerprint(local);
++        auto lease = std::make_shared<SourceLease>();
++        {
++            auto doc = fb2::BinaryDocument::open(local.fileName(), local.size(), key, lease, {});
++            require(doc && !doc->reusedIndex(), "close cold open");
++            lease->revoke();
++        }
++        auto fresh = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
++                                               std::make_shared<SourceLease>(), {},
++                                               root.filePath("close.idx"));
++        require(fresh && !fresh->reusedIndex(), "reopen after joined close");
++        fresh->waitForVerify();
++    }
++
+     // Explicit opt-in only: the original is not required for normal CI.
+     const auto original = qgetenv("KOBALT_LARGE_FB2");
+     if (!original.isEmpty()) {
