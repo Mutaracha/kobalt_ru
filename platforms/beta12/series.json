@@ -58,7 +58,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 + 050 (git apply --check exit=0 on full stack). 22 files (0 created + 22 modified), 87019 bytes. Whole-book redraw wait: ReaderSession::wholeBookRedrawPending() gates Reader::refresh's viewport transition so a comics rotation keeps the placeholder until the spread frame of the new size; ReaderSession::resize logs whole-book-redraw-wait; BookOpeningPipeline releases the wait when the resize render adopted the cached whole book for the new size (whole-book-redraw-adopted). Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/070-fb2-optimizations.patch",
-      "sha256": "0982269a79ad7ae144c2e4fb6645d70a63d41ee31bc434c855b3d357bce64d26"
+      "sha256": "4bc50b1087b08b9660ca5b40a543cb32f3b6e23b6c7aebc8611540ada8626738"
     }
   ]
 }

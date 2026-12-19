@@ -2278,7 +2278,7 @@ index ac4e936..c3614d0 100644
  };
  } // namespace kobalt::fb2
 diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
-index 061abb2..a3fa842 100644
+index 061abb2..63a5596 100644
 --- a/src/publication/fb2_binary_index.cpp
 +++ b/src/publication/fb2_binary_index.cpp
 @@ -20,6 +20,21 @@ namespace {
@@ -2321,7 +2321,7 @@ index 061abb2..a3fa842 100644
      // Per-resource base64 arithmetic for the structure phase: non-space
      // length, trailing '=' run and the derived exact decoded size. Payload
      // decoding itself waits for verifyAll()/readVerified().
-@@ -267,20 +282,27 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -267,20 +282,29 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
      };
      auto content = [&](qint64 offset, const QByteArray &bytes) {
          binaryRawBytes += bytes.size();
@@ -2333,7 +2333,9 @@ index 061abb2..a3fa842 100644
 +        // and count non-space characters without decoding; ranges and the
 +        // exact decoded size are all the first frame needs. '=' may only
 +        // trail the payload.
-+        subPhase.restart();
++        // Local timer: the shared subPhase is declared after this lambda.
++        QElapsedTimer contentTimer;
++        contentTimer.start();
          bool invalid = false;
 -        for (char c : bytes) {
 -            if (space(c)) continue;
@@ -2352,11 +2354,11 @@ index 061abb2..a3fa842 100644
                  binTailEq = 0;
              }
          }
-+        contentMs += subPhase.elapsed();
++        contentMs += contentTimer.elapsed();
          if (invalid) return false;
          if (!bytes.isEmpty()) {
              if (ranges >= limits.ranges) { rangeLimit = true; return false; }
-@@ -360,6 +382,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -360,6 +384,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
      scanIoMs_ = input.ioMs;
      scanCrcMs_ = input.crcMs;
      scanTokenizeMs_ = tokenizeMs;
@@ -2364,7 +2366,7 @@ index 061abb2..a3fa842 100644
      scanBinaryRawBytes_ = binaryRawBytes;
      for (const auto &item : pending) scanDecodedBytes_ += item.decodedSize;
      scanStructureBytes_ = structure.size();
-@@ -674,6 +697,7 @@ void BinaryIndex::reset()
+@@ -674,6 +699,7 @@ void BinaryIndex::reset()
      scanIoMs_ = 0;
      scanCrcMs_ = 0;
      scanTokenizeMs_ = 0;
