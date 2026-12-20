@@ -113,3 +113,8 @@ commit/hash серии и намеренно отличаются. Двоичн�
 Сборка: `package.py prepare` экспортирует весь стек, затем Qt5 CI компилирует и
 `package.py collect` проверяет установленную provenance/ELF32 ARM/архив. Prefix-only
 пакеты и выборочное отключение функциональных патчей не используются.
+
+Отчёты и вердикты этой серии с 2026-12-20 сгруппированы по бетам:
+активные — только beta12 в `doc/reports/` и `doc/reviews/`,
+исторические beta10/beta11 — в `doc/archive/beta10/` и `doc/archive/beta11/`
+(манифест переносов — `doc/archive/material-moves.json`).
