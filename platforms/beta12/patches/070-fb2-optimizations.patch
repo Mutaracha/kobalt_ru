@@ -2690,3 +2690,67 @@ index f8d35db..2d11ba2 100644
      // Explicit opt-in only: the original is not required for normal CI.
      const auto original = qgetenv("KOBALT_LARGE_FB2");
      if (!original.isEmpty()) {
+diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
+index f54f5a5..9f0ae99 100644
+--- a/src/reading/opening_job.cpp
++++ b/src/reading/opening_job.cpp
+@@ -119,8 +119,14 @@ void bindResources(OpeningJob &job, OpeningState &state)
+     // value. The cache is persisted under the produced-fingerprint path.
+     if (state.resources && !job.documentCachePath.isEmpty()) {
+         const auto probeSlot = fb2::binaryIndexSlot(job.documentCachePath, state.digest);
+-        const auto binary = state.resources->binaryDocument([&job] { return job.cancelled(); },
+-                                                            probeSlot);
++        // The cancelled probe is copied into BinaryDocument::open and can be
++        // invoked by the background verification thread long after this frame
++        // is gone: capturing `job` by reference left that copy dangling (the
++        // faulting reads were the dead OpeningJob's `lease_`). Capture the
++        // lease by value instead — identical to job.cancelled(), and the
++        // shared_ptr keeps the SourceLease alive for the verifier.
++        const auto binary = state.resources->binaryDocument(
++                [lease = job.lease] { return !lease || lease->revoked(); }, probeSlot);
+         if (binary && state.digest.isEmpty()) {
+             state.digest = binary->producedFingerprint();
+             if (!state.digest.isEmpty()) {
+diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
+index 2d11ba2..dab0a64 100644
+--- a/tests/unit/publication/fb2_binary_index.cpp
++++ b/tests/unit/publication/fb2_binary_index.cpp
+@@ -503,5 +503,38 @@ int main(int argc, char **argv)
+                     static_cast<long long>(index.metadataBytes()));
+         std::puts("PASS: original203MiB projection501999 bytes,188 binary resources, sampled lazy reads");
+     }
++    {
++        // A value-captured probe — the pattern bindResources now passes into
++        // open()/beginVerify — must stay callable after its origin scope is
++        // gone; the verifier invokes such copies at chunk boundaries long
++        // after the opening frame has returned (device crashes 6ae3294,
++        // 4a69e10 were a [&job] capture outliving its OpeningJob).
++        QTemporaryDir root;
++        QTemporaryFile local;
++        const auto payload = QByteArray(4096, 'p').toBase64();
++        const auto bytes = book(payload);
++        require(local.open() && local.write(bytes) == bytes.size() && local.flush(),
++                "probe fixture");
++        const auto key = fingerprint(local);
++        auto flag = std::make_shared<bool>(false);
++        std::function<bool()> probe;
++        std::unique_ptr<fb2::BinaryDocument> doc;
++        {
++            auto lease = std::make_shared<SourceLease>();
++            probe = [flag] { return *flag; };
++            doc = fb2::BinaryDocument::open(local.fileName(), local.size(), key, lease, {},
++                                            root.filePath("probe.idx"));
++            require(doc, "probe open");
++        }
++        *flag = true;  // origin scope is gone; the value-captured state still works
++        QBuffer probeInput;
++        probeInput.open(QBuffer::ReadOnly);
++        const auto result = doc->readVerified(probeInput, "probe", probe);
++        require(result.state == fb2::BinaryDocument::ReadResult::error
++                        && result.error.code == fb2::BinaryDocument::Error::cancelled,
++                "value-captured probe still cancels after its origin scope ended");
++        std::puts("PASS: value-captured cancel probe outlives its origin scope");
++    }
++
+     std::puts("PASS: binary index, exact structure, CDATA/comment, bounds, cancellation, freshness, large input");
+ }
