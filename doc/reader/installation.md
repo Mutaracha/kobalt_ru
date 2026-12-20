@@ -69,7 +69,7 @@ Support files are in `.adds/kobalt/`. Annotation exports are in `Kobalt/Annotati
 | `.cache/` | Parsed books and their pages, so a book that was opened before opens without parsing. At most 128 MiB; the oldest books are removed first. Kobalt deletes any other file in this folder |
 | `crash-reporting/` | One report for each of the last 20 crashes of Nickel, see below |
 | `diagnostics/events.jsonl`, `diagnostics/events.jsonl.previous` | Event log, two files of at most 128 KiB each. With verbose diagnostics, the current file and five older files of at most 16 MiB each, and `session-context.json`. See [Page-turn diagnostics](../validation/diagnostics.md#page-turn-diagnostics) |
-| `scenarios/scenarios.json`, `scenarios.jsonl` | Evaluation packages only: the performance scenarios that Kobalt runs after the first book opens, and their results. See [Release evaluation](../release-evaluation.md#device-scenarios) |
+| `scenarios/scenarios.json`, `scenarios.jsonl` | Evaluation packages only: the performance scenarios that Kobalt runs after the first book opens, and their results. See Release evaluation |
 | `diagnostics/state.json`, `diagnostics/session.json` | Only when a `diagnostics-enabled` file exists or the build has verbose diagnostics: reader state from the last close, sleep or shutdown, and session status. Create `live-state` to write `state.json` on every save instead |
 | `startup-session`, `startup-removed.txt`, `active-session.json` | Recovery markers, see above |
 | `uninstall`, `uninstall-now` | Removal control, see above |

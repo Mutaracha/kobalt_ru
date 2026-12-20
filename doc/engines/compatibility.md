@@ -1,6 +1,6 @@
 # Compatibility
 
-This file compares CREngine and Crosspoint with what Kobalt needs. The revisions are in [Rendering engines](../engines.md#engines-and-revisions). Nothing was built or run for this audit: every statement comes from reading source. Paths that start with `S/` are in the patched CREngine source. Paths that start with `C/` are in the Crosspoint clone. Other paths are in Kobalt.
+This file compares CREngine and Crosspoint with what Kobalt needs. The revisions are in Rendering engines. Nothing was built or run for this audit: every statement comes from reading source. Paths that start with `S/` are in the patched CREngine source. Paths that start with `C/` are in the Crosspoint clone. Other paths are in Kobalt.
 
 The CREngine source that was read is the patched tree in the dependency cache. It was not confirmed that this is the tree that the current pins select, because the worktree had no configured build.
 

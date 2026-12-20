@@ -2,7 +2,7 @@
 
 Label `storage`. Build `mac-tests`, then run `ctest --preset mac -L storage` from `platforms/desktop/`. `ctest --preset mac -N -L storage` lists its tests.
 
-These checks cover the profile database, record writers, saves at close and sleep, native save ordering, settings and book-state persistence, migrations, reading history and the [main-thread guard](../validation.md#main-thread-guard). Read [Storage compatibility](../storage.md) before you change saved data. The `model` and `session` checks use the same production storage code as the app, with child processes that end without cleanup, held writers and forced commit failures. The `lifecycle` checks drive the production reader with controlled storage and native services.
+These checks cover the profile database, record writers, saves at close and sleep, native save ordering, settings and book-state persistence, migrations, reading history and the main-thread guard. Read Storage compatibility before you change saved data. The `model` and `session` checks use the same production storage code as the app, with child processes that end without cleanup, held writers and forced commit failures. The `lifecycle` checks drive the production reader with controlled storage and native services.
 
 | Test | Checks |
 | --- | --- |

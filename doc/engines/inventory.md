@@ -1,6 +1,6 @@
 # Dependency inventory
 
-This file lists where Kobalt depends on the rendering engine today. Each row separates the requirement of the user from the CREngine mechanism that serves it now. Line numbers refer to `develop` at `0f7c9813`. See [Rendering engines](../engines.md) for the context.
+This file lists where Kobalt depends on the rendering engine today. Each row separates the requirement of the user from the CREngine mechanism that serves it now. Line numbers refer to `develop` at `0f7c9813`. See Rendering engines for the context.
 
 ## The seam today
 
@@ -65,7 +65,7 @@ One format is used everywhere: the string from `ldomXPointer::toString()`, at mo
 | --- | --- | --- |
 | Reading position | `position` in the book record, with `dom_version` | `reading_book.cpp:845-871`, `engine_document.cpp:799-815,1872,1911` |
 | Finished position | `finished_position`, compared as a string | `reading_book.cpp:641-659,858` |
-| Bookmarks | `Bookmark{position, chapter, excerpt, created}` | `src/storage/bookmark_store.h:10-15`, `doc/storage.md` |
+| Bookmarks | `Bookmark{position, chapter, excerpt, created}` | `src/storage/bookmark_store.h:10-15` |
 | Highlights | `start`, `end`, `chosen_start`, `chosen_end`, plus text, chapter, color, style, note | `src/storage/highlight_store.h:9-25`, `highlight_store.cpp:47-52`, `profile_database.cpp:233-237` |
 | Saved dictionary words | The start of the range | `reader.cpp:1910`, `src/storage/saved_words.h:20` |
 | Reading history | Start and end positions | `src/storage/reading_history.cpp:65-107` |
@@ -80,7 +80,7 @@ Bookmarks need the page of every bookmark: there is one bookmark per page, bookm
 
 | Requirement | Mechanism | Evidence |
 | --- | --- | --- |
-| KOSync upload | `progress` is the raw XPointer string. `percentage` is `page / (pages - 1)`. | `src/sync/kosync.cpp:172-205,886-918`, `doc/sync-data.md` |
+| KOSync upload | `progress` is the raw XPointer string. `percentage` is `page / (pages - 1)`. | `src/sync/kosync.cpp:172-205,886-918` |
 | KOSync download | `goTo(position)` on the remote XPointer. The choice dialog needs the page of that position. It uses the remote percentage when the page is unknown. | `reader_session.cpp:816-903`, `reader_kosync.cpp:587-652` |
 | Nickel progress | `ReadingActivity{position, percent, page, pages, chapters, chapter}`. Observations are dropped when the total is zero. | `src/reading/reading_bridge.h:11-58`, `reading_bridge.cpp:81` |
 | Native save, duplicate check | Skips a save when the anchor, the page and the total did not change. | `reader.cpp:761-778` |

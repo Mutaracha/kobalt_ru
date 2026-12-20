@@ -1,6 +1,6 @@
 # Shared contract
 
-This file records the original proposed contract between Kobalt and a rendering engine. Names and gaps below describe that proposal, not the current implementation. The implemented interface is [Engine](../../src/engine/engine.h); [Rendering engines](../engines.md#status) records current status. The contract is derived from the [dependency inventory](inventory.md) and the [compatibility matrix](compatibility.md).
+This file records the original proposed contract between Kobalt and a rendering engine. Names and gaps below describe that proposal, not the current implementation. The implemented interface is [Engine](../../src/engine/engine.h); Rendering engines records current status. The contract is derived from the [dependency inventory](inventory.md) and the [compatibility matrix](compatibility.md).
 
 ## Ownership
 
@@ -181,7 +181,7 @@ Cheap queries never parse, lay out or draw. If a cheap query needs a layout that
 
 ## Scheduling
 
-- All engine work runs off the main thread. The main thread never waits for it. This keeps [the page turn rule](../validation.md#main-thread-guard).
+- All engine work runs off the main thread. The main thread never waits for it. This keeps the page turn rule.
 - Each engine has one worker. CREngine and Crosspoint keep process-wide state, so one engine never runs two layouts at once.
 - Each result carries the session generation and the layout generation. `ReaderSession` drops a result when either is old: after a settings change, a newer navigation, a close or an engine switch.
 - Before a new layout, the session reads the current location. After the layout, it goes to that location.
@@ -191,7 +191,7 @@ Cheap queries never parse, lay out or draw. If a cheap query needs a layout that
 
 ### Cache identity
 
-A layout cache key contains the content revision, the engine name and version, the fonts, the viewport and the layout settings. The publication model and the contents have their own cache, which stays valid when layout caches are dropped. Each engine has its own cache files. The rules of [Storage compatibility](../storage.md) for cache versions stay as they are.
+A layout cache key contains the content revision, the engine name and version, the fonts, the viewport and the layout settings. The publication model and the contents have their own cache, which stays valid when layout caches are dropped. Each engine has its own cache files. The rules of Storage compatibility for cache versions stay as they are.
 
 ## Rendering surface
 

@@ -10,7 +10,7 @@ The restored `reader`, `publisher-markup`, `local-reader` and `document-word-cou
 
 ## Check a folder of EPUBs
 
-From `platforms/desktop/`, configure the [Mac preset](../building.md#mac) if needed, then run:
+From `platforms/desktop/`, configure the Mac preset if needed, then run:
 
 ```sh
 cmake --build --preset mac --target kobalt-local-reader-tests

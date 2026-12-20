@@ -1,6 +1,6 @@
 # Migration and tests
 
-This file gives the order of work for the [shared contract](contract.md), the migration of saved data, the test strategy and the feasibility of koblaze, the chapter-oriented CREngine fork. It is a plan. [Rendering engines](../engines.md#status) lists what is implemented.
+This file gives the order of work for the [shared contract](contract.md), the migration of saved data, the test strategy and the feasibility of koblaze, the chapter-oriented CREngine fork. It is a plan. Rendering engines lists what is implemented.
 
 ## Order of work
 
@@ -9,7 +9,7 @@ Each step leaves a build that works and passes the native suite. CREngine keeps 
 ### Stage 0: prove the location format
 
 1. Write the round-trip test for CREngine XPointers and shared locations on the book corpus (`ctest --preset mac -L corpus`). This uses test code only.
-2. Record a performance baseline with [Release evaluation](../release-evaluation.md) before any refactor.
+2. Record a performance baseline with Release evaluation before any refactor.
 
 The location format is fixed only after step 1 passes or its failures are understood.
 
@@ -48,7 +48,7 @@ See [koblaze feasibility](#koblaze-feasibility). It starts after stage A, becaus
 
 ## Saved data
 
-The rules of [Storage compatibility](../storage.md) apply. The migration adds data and removes nothing.
+The rules of Storage compatibility apply. The migration adds data and removes nothing.
 
 - Each saved anchor keeps its XPointer field with the same name and meaning. A shared location is added as a new optional field next to it. Older records load with the field absent.
 - A new optional field keeps the current format version, if an older build keeps unknown fields when it saves. This was not checked for each store. If a store drops unknown fields, that store needs a format version bump and a migration.
@@ -286,11 +286,11 @@ On the Mac, measuring a whole book took 3 to 299 ms. One part of 8 KB took at mo
 
 The measurement is kept for the open book only. Saving it would cost a storage write of up to about a megabyte for a large book, and measuring again after opening is short.
 
-A small record, the book-state field `page_estimate` ([Storage compatibility](../storage.md)), keeps the page numbers stable when the book opens again. It holds the corrected weights, the page numbers at the saved position and the real pages of the spine items that were read as a whole. It is saved with the reading position, so it adds no write. When the book opens again at the same position with the same settings, the corrected weights become the starting weights, and the page on the screen keeps the saved number once the measuring is done. A save in that time keeps the saved number; after a turn the number comes from the map. While the reader shows the whole book, the record holds the real pages of every spine item from that layout, for the settings of chapter mode. A book that Hybrid laid out as a whole opens again in the chapter with the page numbers of the whole book, also in a later slice of a long chapter. With other settings, only the weights carry over. `engine.page-estimate` checks this, and also damaged, out-of-range and oversized records. `session.reading-book` checks the save and the new opening through the book state on both storage backends, and that a checkpoint over its byte limit drops the read spine items first, then the record, before image views.
+A small record, the book-state field `page_estimate` (Storage compatibility), keeps the page numbers stable when the book opens again. It holds the corrected weights, the page numbers at the saved position and the real pages of the spine items that were read as a whole. It is saved with the reading position, so it adds no write. When the book opens again at the same position with the same settings, the corrected weights become the starting weights, and the page on the screen keeps the saved number once the measuring is done. A save in that time keeps the saved number; after a turn the number comes from the map. While the reader shows the whole book, the record holds the real pages of every spine item from that layout, for the settings of chapter mode. A book that Hybrid laid out as a whole opens again in the chapter with the page numbers of the whole book, also in a later slice of a long chapter. With other settings, only the weights carry over. `engine.page-estimate` checks this, and also damaged, out-of-range and oversized records. `session.reading-book` checks the save and the new opening through the book state on both storage backends, and that a checkpoint over its byte limit drops the read spine items first, then the record, before image views.
 
 ### Stages
 
-These stages record the original migration plan. Kobalt now builds the imported fork directly from `src/engine/blaze` on every platform. The FreeType symbol rename is an engine CMake option. The external checkout, post-patch edit and temporary symlink are retired. See [source provenance](koblaze.md) and [current status](../engines.md#status).
+These stages record the original migration plan. Kobalt now builds the imported fork directly from `src/engine/blaze` on every platform. The FreeType symbol rename is an engine CMake option. The external checkout, post-patch edit and temporary symlink are retired. See [source provenance](koblaze.md) and current status.
 
 1. Build Kobalt from the fork in place of the pin and the patches, with the same output. Move the FreeType rename into a CMake option of the fork.
 2. Measure on a Kobo: the split of a cold open and of a font size change into parse, style, layout and page split, and the time between two progress points.

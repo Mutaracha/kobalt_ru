@@ -2,7 +2,7 @@
 
 Нативный FB2, русский интерфейс/CLDR/переносы, comics и согласованное оформление
 поверх upstream beta11. [Актуальный план](../FB2_FORK_PLAN.md),
-[статус серии](archive/beta11/beta11-series-status.md). Общая инструкция: [Reader](reader.md).
+[статус серии](archive/beta11/beta11-series-status.md). Общая инструкция: Reader.
 
 ## Установка
 

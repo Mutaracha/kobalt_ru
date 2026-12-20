@@ -17,7 +17,7 @@ These checks cover sleep screens and snapshots, sleep and wake, session timeouts
 
 `platform.shutdown` loads `tests/support/screensaver_fixture.cpp` as a shared library with Nickel Screensaver's old call-through behavior and NickelHook descriptor. The fixture does not contain Screensaver's image composition or real Nickel firmware.
 
-`platform.sleep-persistence` does not measure Kobo storage. The opt-in device benchmark is described in [Sleep persistence benchmark](../release-evaluation.md#sleep-persistence-benchmark).
+`platform.sleep-persistence` does not measure Kobo storage. The opt-in device benchmark is described in Sleep persistence benchmark.
 
 These checks do not exercise physical power loss, firmware behavior, PIN behavior on hardware, sleep-screen refresh quality, actual hook load order, hardware suspend or physical coexistence with Nickel Screensaver. Physical sleep and wake on Kobo and Android need device validation.
 
