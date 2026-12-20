@@ -14,9 +14,13 @@ and verified environment caveats, not feature decisions, a changelog or a task l
   has an ID, scope, decision, approval/source and validation or supersession note.
   Edit the canonical entry when a decision changes; name the superseded rule.
   Proposals are not approvals. Do not turn a test result into a product decision.
-- `doc/validation/` and `doc/validation/beta10-device.md`: reproducible checks and current
-  device acceptance/evidence. Record runtime source, CI run/artifact, scope,
-  outcome and **unrun checks**. A docs-only commit is not a new tested binary.
+- `AGENTS-beta12.md`: the current beta12 fork build/test workflow (series,
+  CI lanes and artifacts, source export, handoff). Read it before building or
+  handing off a package; keep it updated when the active series changes.
+- `doc/validation/`: reproducible checks; current beta12 device
+  acceptance/evidence lives in `doc/reports/beta12-*` and `doc/reviews/`.
+  Record runtime source, CI run/artifact, scope, outcome and **unrun checks**.
+  A docs-only commit is not a new tested binary.
 - `doc/reports/`: focused technical investigations/author-facing reports. Separate
   observation, confirmed mechanism, hypothesis and proposed remedy.
 - `doc/`: maintained technical/user guides; update the affected area guide for
@@ -82,47 +86,21 @@ requested deliverables and original uploads in their documented locations.
 Large generated artifacts/builds do not belong in Git. Do not repeat unchanged
 commands after timeout; use managed process tools for CI watches/servers.
 
-## Fork test-build workflow
+## Fork build and test workflow
 
-Kobo **Qt5 / Libra 2** is the priority. Keep shared code portable; desktop and
-Android are not release blockers for this fork. Qt5 uses old Qt 5.2 APIs: avoid
-newer overloads such as the two-argument `QScopedValueRollback` constructor.
-
-- Read the affected validation guide under `doc/validation/`.
-- Local SDK build: `KOBALT_FORK_NAME=kobalt_ru bash platforms/kobo/build.sh qt5`.
-- The current ordered-series build uses `.github/workflows/patch-series.yml`;
-  its artifact is `Kobalt-ru-beta10-series-qt5`. The legacy device workflow is not
-  proof that the complete ordered series was applied. Native regressions and package validation must both pass
-  before offering a checked build. Do not claim a full/all-variant run from the
-  focused workflow selection. Run relevant added tests in that selection.
-- `gh run list/view/watch` and checks annotations identify results; download/log
-  redirects may be inaccessible from Arena. Do not call a failed fetch a pass.
-  A manual workflow dispatch or cleanup can return 403; use the push-triggered
-  run and report the permission limit instead of requesting credentials.
-- Qt6 is one-off/manual only. Historical artifacts are archived, not current builds.
-  Do not enable it on every push.
-- Run available offline checks: `git diff --check`, the shared EN/RU string and
-  placeholder checks (`platforms/strings.cmake`, `platforms/strings-test.cmake`),
-  and `bash platforms/ci/test.sh` when its dependencies exist. Report missing tools.
-- Beta11 CI produces two device artifacts: the full installer and the small
-  reader-library overlay. When the installed Bootstrap is compatible and does
-  not need updating, give the small artifact link
-  (`Kobalt-ru-beta11-reader-library-qt5`) as the primary download, not the full
-  installer. Check whether changed assets or other non-library payload files
-  also require the full package; the small overlay omits those files. Use the
-  full installer for a required Bootstrap/payload update or an initial install.
-  If installed compatibility is unknown, explain the prerequisite rather than
-  assuming the overlay is sufficient. State which package is linked and why.
-- For device handoff give build number, runtime source, artifact and test scope;
-  physical validation remains separate. Follow the full-profile backup/schema
-  contract before installing or rolling back a migrated profile. Do not restore an old binary
-  over a migrated profile and call it a safe rollback.
+The version-specific fork workflow — the current beta12 series, CI lanes and
+artifacts, local build, offline checks and device handoff — lives in
+[AGENTS-beta12.md](AGENTS-beta12.md). Read it together with
+[doc/patch-only-build.md](doc/patch-only-build.md) before building or offering
+a package.
 
 ## Shared-code and compatibility rules
 
-Use `doc/fork-delta.md` and `platforms/patch-series/series.json` for current
-beta10 ownership. Always export pristine pinned upstream and apply the complete
-ordered series. Do not treat the retained dirty root source tree as that export.
+Use `doc/fork-delta.md` and the active series (`platforms/beta12/series.json`)
+for current shared-code ownership; profiles and export mechanics are in
+[AGENTS-beta12.md](AGENTS-beta12.md). Always export pristine pinned upstream and
+apply the complete active series. Do not treat the retained dirty root source
+tree as that export.
 Keep format behavior in focused adapters; preserve upstream policy ownership.
 Retired features in `doc/retired-decisions.md` are closed, not a backlog. Historical
 beta9/earlier records and mixed chronological plans live in `doc/archive/`;
@@ -223,9 +201,11 @@ Keep source authorization and mutation checks separate from cache-key matching.
 
 ## Patch-only source layout
 
-The active source is external, pinned by `upstream.lock.json` and the beta11
-series. Read `doc/patch-only-build.md`; use `scripts/prepare_source.py` to export
-ignored build/source-beta11 (or source-beta10). Do not restore root src/assets/dependencies or build from
-historical root-tree instructions. Keep edits in the canonical ordered patches and
-refresh their checksums. User attachments go in external/; never implicitly copy
-or execute them in a build. Versioned upstream profiles select their own pinned series.
+The active source is external, pinned by `upstream.lock.json` and the beta12
+series. Mechanics: [doc/patch-only-build.md](doc/patch-only-build.md); series
+profile and export command: [AGENTS-beta12.md](AGENTS-beta12.md). Do not
+restore root `src/`, `assets/` or `dependencies/` or build from historical
+root-tree instructions. Keep edits in the canonical ordered patches and
+refresh their checksums. User attachments go in `external/`; never implicitly
+copy or execute them in a build. Versioned upstream profiles select their own
+pinned series.

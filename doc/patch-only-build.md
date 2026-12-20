@@ -3,35 +3,39 @@
 Репозиторий хранит патчи и инструменты форка, а не рабочую копию исходников
 базовой beta. Источник закреплён профилями в `upstream.lock.json` (schema2): каждый содержит repository, точный
 commit, series и prepare. Commit должен совпадать с upstream выбранной series.
-По умолчанию используется beta11, beta10 — отдельный полный комплект патчей.
+Актуальный профиль — **beta12** (`platforms/beta12/series.json`, upstream
+`288a2bdb…`). Профили beta11 и beta10 остаются полными воспроизводимыми
+историческими комплектами; скрипт по умолчанию берёт beta11 из lock, поэтому
+для текущей серии всегда указывайте `--version beta12`.
 
 ## Получение исходников
 
 Из корня checkout (Python 3.9+ и Git):
 
 ```sh
-python3 scripts/prepare_source.py --version beta11
-python3 scripts/prepare_source.py --version beta10
+python3 scripts/prepare_source.py --version beta12   # текущая серия
 # без сети, если commit уже получен:
-python3 scripts/prepare_source.py --offline --output build/source-offline
+python3 scripts/prepare_source.py --offline --version beta12 --output build/source-offline
 ```
 
-Выход по умолчанию — игнорируемый `build/source-beta11/` (либо `build/source-beta10/`). Существующий каталог не
+Выход по умолчанию — игнорируемый `build/source-beta12/` (имя следует за
+профилем: `build/source-beta<версия>`). Существующий каталог не
 перезаписывается. Скрипт получает конкретный commit, экспортирует его без смены
 ветки и применяет выбранную серию проверенных по SHA-256 патчей. `external/` не копируется.
 Полные upstream LICENSE, build scripts, dependencies и tests находятся в экспорте.
 Далее используйте инструкции и presets внутри полученного дерева; например,
-`cd build/source-beta11/platforms/desktop` для desktop. Qt5 собирается штатным beta11 CI
-в SDK-контейнере, а не из корневого `platforms/kobo`.
+`cd build/source-beta12/platforms/desktop` для desktop. Qt5 собирается штатным
+beta12 CI (`beta12-build.yml`) в SDK-контейнере, а не из корневого `platforms/kobo`.
 
 ## Где вносить изменения
 
 Редактирование `build/source` само по себе не сохраняет изменения форка.
 Нужно перенести diff относительно закреплённой базы в соответствующий patch,
 обновить SHA-256 в series и заново экспортировать дерево. Каноническая серия
-beta11 остаётся в `platforms/beta11/patches/`; перемещение её каталогов не требуется.
+beta12 — в `platforms/beta12/patches/`; beta11 остаётся в `platforms/beta11/patches/`
+как предыдущая серия, перемещение каталогов не требуется.
 `platforms/control-beta10` и `platforms/patch-series` сохранены как исторические
-воспроизводимые контрольные серии, а не активный источник beta11.
+воспроизводимые контрольные серии, а не активный источник.
 
 При обновлении upstream меняйте lock и series вместе, разрешайте конфликты
 явно и повторяйте Linux/Qt5, compatibility и updater-safety gates. Не заменяйте
@@ -40,8 +44,9 @@ beta10 и accepted fork; удаление рабочего дерева не у�
 
 ## CI и поставка
 
-Активная сборка: `.github/workflows/beta11.yml`. Прежний root-tree release workflow
-удалён: он не должен случайно собрать устаревшее дерево. Старые инструкции из
+Активная сборка: `.github/workflows/beta12-build.yml` (серия beta12);
+audit-gate — `beta12.yml`, desktop-тесты — `beta12-desktop.yml`. Прежний
+root-tree release workflow удалён: он не должен случайно собрать устаревшее дерево. Старые инструкции из
 исторических документов и корневого README не являются командами этой схемы.
 Provenance остаётся только во внешнем архиве сборки, не в установщике. Состав и
 пути полного и малого пакетов не меняются.

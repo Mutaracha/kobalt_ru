@@ -1,0 +1,85 @@
+# Fork build/test workflow — beta12 (kobalt_ru)
+
+Version-specific instructions for the **current beta12 series**. Durable agent
+rules (branch discipline, uploads, main-thread, UI review, cleanup) stay in
+[AGENTS.md](AGENTS.md). Update this file when the active series changes; do not
+duplicate durable rules here.
+
+## Current series and source export
+
+- Active series: `platforms/beta12/series.json` (patches `010`→`070`), upstream
+  pin `288a2bdb…` registered in `upstream.lock.json` as profile `beta12`
+  (prepare script `platforms/beta12/prepare_candidate.py`).
+- Export the pinned tree from the repository root (Python 3.9+ and Git):
+  `python3 scripts/prepare_source.py --version beta12` → ignored
+  `build/source-beta12/`. The lock's default profile is still `beta11`, so
+  always pass `--version beta12` explicitly for current work. Profiles `beta10`
+  (ordered `platforms/patch-series`) and `beta11` remain reproducible historical
+  series; never reassign a profile to a different beta.
+- Mechanics and patch-ownership rules: [doc/patch-only-build.md](doc/patch-only-build.md).
+  Keep edits in the canonical beta12 patches under `platforms/beta12/patches/`
+  and refresh their SHA-256 in `series.json`; the exported tree is never the
+  source of truth. Do not restore root `src/`, `assets/` or `dependencies/` or
+  build from historical root-tree instructions.
+
+## CI lanes and artifacts
+
+| Workflow | Role | Artifact |
+|---|---|---|
+| `beta12-build.yml` | current product build (Qt5 device package) | `Kobalt-ru-beta12-candidate-qt5-UNVERIFIED-<sha>` (full installer) and `Kobalt-ru-beta12-reader-library-qt5-<sha>` (small overlay) |
+| `beta12.yml` | migration/audit gate (fast, no package) | — |
+| `beta12-desktop.yml` | desktop compile and fork tests | — |
+| `beta11.yml` | legacy audit lane for the beta11 series | `Kobalt-ru-beta11-*` (legacy) |
+| `patch-series.yml` | ordered-series regression lane (beta10 profile) | `Kobalt-ru-beta10-series-qt5` |
+
+- The beta11/patch-series artifacts are **not** proof that the current beta12
+  series was applied; only the beta12 build is. Do not claim a full/all-variant
+  run from a focused workflow selection, and run relevant added tests in the
+  selection you used.
+- Two-artifact handoff rule: when the installed Bootstrap is compatible and
+  does not need updating, give the small reader-library overlay
+  (`Kobalt-ru-beta12-reader-library-qt5-<sha>`) as the primary download, not
+  the full installer, and state which package you linked and why. Use the full
+  installer for a required Bootstrap/payload update or an initial install, and
+  check whether changed assets or other non-library payload files also require
+  it. If installed compatibility is unknown, explain the prerequisite rather
+  than assuming the overlay is sufficient.
+- Device handoff: give build number, runtime source, artifact and test scope;
+  physical validation remains separate. Follow the full-profile backup/schema
+  contract before installing or rolling back a migrated profile. Do not restore
+  an old binary over a migrated profile and call it a safe rollback.
+
+## Local build, checks and tooling
+
+- Kobo **Qt5 / Libra 2** is the priority for this fork; keep shared code
+  portable. Desktop and Android are not release blockers. Qt5 uses old Qt 5.2
+  APIs: avoid newer overloads such as the two-argument `QScopedValueRollback`
+  constructor.
+- Read the affected validation guide under `doc/validation/`.
+- Local SDK build: `KOBALT_FORK_NAME=kobalt_ru bash platforms/kobo/build.sh qt5`.
+  CI builds the package in the SDK container, not from the root `platforms/kobo`.
+- `gh run list/view/watch` and check annotations identify results;
+  download/log redirects may be inaccessible from Arena. Do not call a failed
+  fetch a pass. A manual workflow dispatch or cleanup can return 403; use the
+  push-triggered run and report the permission limit instead of requesting
+  credentials.
+- Qt6 is one-off/manual only. Historical artifacts are archived, not current
+  builds. Do not enable it on every push.
+- Offline checks: `git diff --check`, the shared EN/RU string and placeholder
+  checks (`platforms/strings.cmake`, `platforms/strings-test.cmake`), and
+  `bash platforms/ci/test.sh` when its dependencies exist. Report missing tools.
+- Native regressions and package validation must both pass before offering a
+  checked build.
+
+## Ownership and acceptance docs
+
+- Shared-code ownership: [doc/fork-delta.md](doc/fork-delta.md) plus the active
+  series `platforms/beta12/series.json`. Always export pristine pinned upstream
+  and apply the complete active series; the retained dirty root source tree is
+  not that export.
+- Current device acceptance/evidence: `doc/reports/beta12-fork-verification.md`,
+  `doc/reports/beta12-device-test-plan.md` and `doc/reviews/`.
+  `doc/validation/` holds reproducible checks. A docs-only commit is not a new
+  tested binary.
+- Open-time comparison diagnostics (EPUB / large FB2 / regular FB2):
+  [doc/reviews/open-time-diagnostics.md](doc/reviews/open-time-diagnostics.md).
