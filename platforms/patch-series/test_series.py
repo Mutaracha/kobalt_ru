@@ -92,7 +92,7 @@ class SeriesTests(unittest.TestCase):
                 'annotations.summary_one': '"annotations.summary_one" = "%1 аннотация";',
                 'chapter_contents.summary_one': '"chapter_contents.summary_one" = "Содержание · %1 глава";',
             }
-            accepted = json.loads((ROOT / 'doc/reports/translation-beta10/accepted.json').read_text())['strings']
+            accepted = json.loads((ROOT / 'doc/archive/beta10/translation-beta10/accepted.json').read_text())['strings']
             plural_updates.update({key: json.dumps(key, ensure_ascii=False) + ' = '
                                    + json.dumps(value, ensure_ascii=False) + ';'
                                    for key, value in accepted.items()})

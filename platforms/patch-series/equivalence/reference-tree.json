@@ -7774,7 +7774,7 @@
         "sha256": "87eb94e64e52aa6bb44908cda57d0af08f7b5d8354130293509d834660c56314",
         "size": 162466
       },
-      "review": "doc/reports/translation-beta10/accepted.md"
+      "review": "doc/archive/beta10/translation-beta10/accepted.md"
     },
     {
       "path": "assets/ru.strings",
@@ -7784,7 +7784,7 @@
         "size": 162741,
         "sha256": "184a4cb4a6e890908772f1344a6edc192704f150c5ace4ef6ee70669f525cb48"
       },
-      "review": "doc/reports/translation-beta10/full-catalog-accepted.md"
+      "review": "doc/archive/beta10/translation-beta10/full-catalog-accepted.md"
     },
     {
       "paths": [
@@ -7810,7 +7810,7 @@
           "size": 9729
         }
       },
-      "review": "doc/reports/patch-series/058-toolbar-code-refactor.md"
+      "review": "doc/archive/beta11/patch-series/058-toolbar-code-refactor.md"
     },
     {
       "paths": [
@@ -7830,7 +7830,7 @@
         }
       },
       "basis": "R02: consolidate locale font role names, preserve all aliases and visibility; independent native expectations added.",
-      "review": "doc/reports/patch-series/059-font-role-refactor.md"
+      "review": "doc/archive/beta11/patch-series/059-font-role-refactor.md"
     },
     {
       "paths": [
@@ -7852,7 +7852,7 @@
         }
       },
       "basis": "R03: move unchanged Letter interpolation to testable helper, add native regression cases; no intended wording/layout change.",
-      "review": "doc/reports/patch-series/060-letter-text-refactor.md"
+      "review": "doc/archive/beta11/patch-series/060-letter-text-refactor.md"
     },
     {
       "paths": [
@@ -7878,7 +7878,7 @@
         }
       },
       "basis": "R04: move bilingual persisted-name matching behind strings API; preserve preset display behavior and saved data.",
-      "review": "doc/reports/patch-series/061-preset-name-refactor.md"
+      "review": "doc/archive/beta11/patch-series/061-preset-name-refactor.md"
     },
     {
       "paths": [
@@ -7910,7 +7910,7 @@
         }
       },
       "basis": "R05: move unchanged effective menu-status serialization/toggle into existing model helper; preserve save callback and fallbacks.",
-      "review": "doc/reports/patch-series/062-menu-status-refactor.md"
+      "review": "doc/archive/beta11/patch-series/062-menu-status-refactor.md"
     },
     {
       "paths": [
@@ -7930,7 +7930,7 @@
         }
       },
       "basis": "R06: isolate unchanged per-file Russian glyph probe with explicit unknown/missing/supported states; preserve family aggregation/cache keys.",
-      "review": "doc/reports/patch-series/063-font-coverage-refactor.md"
+      "review": "doc/archive/beta11/patch-series/063-font-coverage-refactor.md"
     },
     {
       "paths": [
@@ -7950,7 +7950,7 @@
         }
       },
       "basis": "R07: table-driven independent dependent-option resets; preserve view fallback and shared marks sort rules. Exhaustive native comparison added.",
-      "review": "doc/reports/patch-series/064-feature-normalization-refactor.md"
+      "review": "doc/archive/beta11/patch-series/064-feature-normalization-refactor.md"
     },
     {
       "paths": [
@@ -7982,7 +7982,7 @@
         }
       },
       "basis": "R08 UI/settings block: reuse exact action-style/restore operations; preserve mandatory-control and warning-specific restoration order. Real Navigation lifecycle cases added.",
-      "review": "doc/reports/patch-series/065-ui-settings-refactor.md"
+      "review": "doc/archive/beta11/patch-series/065-ui-settings-refactor.md"
     },
     {
       "paths": [
@@ -8002,7 +8002,7 @@
         }
       },
       "basis": "R09: separate unchanged statistics text formatting from widget geometry; frozen pre-refactor algorithm and real StatsCell integration regression.",
-      "review": "doc/reports/patch-series/066-reading-data-presentation-refactor.md"
+      "review": "doc/archive/beta11/patch-series/066-reading-data-presentation-refactor.md"
     },
     {
       "paths": [
@@ -8028,7 +8028,7 @@
         }
       },
       "basis": "Targeted post-R09 FB2 fixes/regressions: zero-fraction restart preserves startup prefix; investigate comics preview round-trip.",
-      "review": "doc/reports/patch-series/068-preview-and-hybrid-device-findings.md"
+      "review": "doc/archive/beta11/patch-series/068-preview-and-hybrid-device-findings.md"
     },
     {
       "paths": [
@@ -8048,7 +8048,7 @@
         }
       },
       "basis": "Targeted post-R09 FB2 fixes/regressions: zero-fraction restart preserves startup prefix; investigate comics preview round-trip.",
-      "review": "doc/reports/patch-series/068-preview-and-hybrid-device-findings.md"
+      "review": "doc/archive/beta11/patch-series/068-preview-and-hybrid-device-findings.md"
     },
     {
       "paths": [
@@ -8062,7 +8062,7 @@
         }
       },
       "basis": "Targeted post-R09 FB2 fixes/regressions: zero-fraction restart preserves startup prefix; investigate comics preview round-trip.",
-      "review": "doc/reports/patch-series/068-preview-and-hybrid-device-findings.md"
+      "review": "doc/archive/beta11/patch-series/068-preview-and-hybrid-device-findings.md"
     },
     {
       "paths": [
@@ -8076,7 +8076,7 @@
         }
       },
       "basis": "Targeted post-R09 FB2 fixes/regressions: zero-fraction restart preserves startup prefix; investigate comics preview round-trip.",
-      "review": "doc/reports/patch-series/068-preview-and-hybrid-device-findings.md"
+      "review": "doc/archive/beta11/patch-series/068-preview-and-hybrid-device-findings.md"
     },
     {
       "paths": [
@@ -8090,7 +8090,7 @@
         }
       },
       "basis": "Targeted post-R09 FB2 fixes/regressions: zero-fraction restart preserves startup prefix; investigate comics preview round-trip.",
-      "review": "doc/reports/patch-series/068-preview-and-hybrid-device-findings.md"
+      "review": "doc/archive/beta11/patch-series/068-preview-and-hybrid-device-findings.md"
     },
     {
       "paths": [
@@ -8110,7 +8110,7 @@
         }
       },
       "basis": "Targeted post-R09 FB2 fixes/regressions: zero-fraction restart preserves startup prefix; investigate comics preview round-trip.",
-      "review": "doc/reports/patch-series/068-preview-and-hybrid-device-findings.md"
+      "review": "doc/archive/beta11/patch-series/068-preview-and-hybrid-device-findings.md"
     },
     {
       "paths": [
@@ -8124,7 +8124,7 @@
         }
       },
       "basis": "Targeted post-R09 FB2 fixes/regressions: zero-fraction restart preserves startup prefix; investigate comics preview round-trip.",
-      "review": "doc/reports/patch-series/068-preview-and-hybrid-device-findings.md"
+      "review": "doc/archive/beta11/patch-series/068-preview-and-hybrid-device-findings.md"
     },
     {
       "paths": [
@@ -8144,7 +8144,7 @@
         }
       },
       "basis": "Home sleep/power-off: when native cover is missing, use only a token-matched, public, clean persisted cover backdrop; retain current metadata and privacy guards.",
-      "review": "doc/reports/patch-series/070-home-sleep-cover-fallback.md"
+      "review": "doc/archive/beta11/patch-series/070-home-sleep-cover-fallback.md"
     },
     {
       "paths": [
@@ -8176,7 +8176,7 @@
         }
       },
       "basis": "Home sleep/power-off: when native cover is missing, use only a token-matched, public, clean persisted cover backdrop; retain current metadata and privacy guards.",
-      "review": "doc/reports/patch-series/070-home-sleep-cover-fallback.md"
+      "review": "doc/archive/beta11/patch-series/070-home-sleep-cover-fallback.md"
     },
     {
       "paths": [
@@ -8190,7 +8190,7 @@
         }
       },
       "basis": "Rename close regression to describe clean-cover exception.",
-      "review": "doc/reports/patch-series/070-home-sleep-cover-fallback.md"
+      "review": "doc/archive/beta11/patch-series/070-home-sleep-cover-fallback.md"
     },
     {
       "paths": [
@@ -8204,7 +8204,7 @@
         }
       },
       "basis": "User requested narrower Settings rail: keep horizontal label padding but reduce it from 80% to 50% of railInset, consistently in styling and measured width.",
-      "review": "doc/reports/patch-series/071-settings-rail-padding.md"
+      "review": "doc/archive/beta11/patch-series/071-settings-rail-padding.md"
     },
     {
       "paths": [
@@ -8218,7 +8218,7 @@
         }
       },
       "basis": "User requested horizontal reflection of battery icon in headers and menus. Mirror shared painter glyph inside unchanged occupied bounds; preserve labels and painter state.",
-      "review": "doc/reports/patch-series/073-battery-icon-mirror.md"
+      "review": "doc/archive/beta11/patch-series/073-battery-icon-mirror.md"
     }
   ]
 }

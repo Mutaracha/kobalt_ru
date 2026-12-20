@@ -45,7 +45,7 @@ jobs:
             build/control-beta10/build/kobo-qt5/*.zip
             platforms/control-beta10/ru.patch
             platforms/control-beta10/manifest.json
-            doc/reports/control-beta10/translation-gaps.json
+            doc/archive/beta10/control-beta10/translation-gaps.json
   ru-presentation:
     runs-on: ubuntu-24.04
     timeout-minutes: 45

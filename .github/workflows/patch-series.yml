@@ -40,8 +40,8 @@ jobs:
       - name: Reproduce inventory
         run: |
           python3 platforms/patch-series/inventory.py --output build/patch-inventory
-          diff -u doc/reports/patch-series/inventory.tsv build/patch-inventory/inventory.tsv
-          diff -u doc/reports/patch-series/summary.json build/patch-inventory/summary.json
+          diff -u doc/archive/beta11/patch-series/inventory.tsv build/patch-inventory/inventory.tsv
+          diff -u doc/archive/beta11/patch-series/summary.json build/patch-inventory/summary.json
   compile-prepared-prefix:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
