@@ -642,3 +642,51 @@ verify п.1 (до п.1 verify шёл синхронно в open — паралл
 qt5 device). Пакет для устройства — run `50554524511`. Ожидание: если порча
 кучи повторится — вместо SEGV придёт событие `fb2-binary-document-integrity`;
 content_ms в `fb2-binary-index` покажет эффект LUT.
+
+## Раунд 21 — краш `4a69e10`: dangling `&job` в cancelled-пробе (2026-12-20)
+
+**Отчёт:** `external/reports/4a69e10/crash-reporting.zip`, build `4a69e10`,
+19:53:09 UTC (23:53:09 MSK), книга I17, после третьего перелистывания,
+~16 мс после `engine-work-start "Neighbour pages and chapters"`.
+
+**Факты:**
+- SIGSEGV, fault `0x13c8`, r3=`0x13c0`, r4=0 — та же механика, что у
+  `6ae3294`: `atomic<SourceLease::End>::load` по `lease+8`.
+- Символизация CI (ран 50557127433): pc = `atomic<End>::load`,
+  lr = `BinaryIndex::verifyAll` :674, в стеке — `verifyMain(shared_ptr)::…`
+  (lease-фикс в билде ✓), **`bindResources … {lambda#1}` opening_job.cpp:122**,
+  `~__shared_count` (destuction shared_ptr).
+- **Корень:** `opening_job.cpp:122` передаёт в
+  `binaryDocument([&job] { return job.cancelled(); })` — захват **по ссылке**.
+  `open()` копирует пробу в `verifyCancelled_`, verify-поток вызывает её на
+  chunk-границах **после возврата opening-фрейма** → dangling `OpeningJob` →
+  чтение мёртвого `lease_` → мусорный `SourceLease* = 0x13c0` → SEGV.
+  `13c0` = 5056 — детерминированное переполнение переиспользованного блока
+  (одно и то же значение в книгах I15/I17 — не book-data).
+- **Почему НЕ было canary/verify-end:** процесс жив, verify-end для этой
+  сессии не дописан — краш внутри stopped()-цепи, не в порче кучи;
+  canary-гипотеза не подтвердилась (события `fb2-binary-document-integrity`
+  нет).
+- **Почему раньше не падало:** до p.1 verify был синхронным внутри open —
+  фрейм opening жил всю проверку. p.1 вынес verify в поток, который
+  переживает opening — первый вызов пробы на chunk-границе после смерти
+  фрейма = краш. Тайминг (8–13 с) = момент, когда verify дошёл до границы
+  после завершения opening.
+
+**Фикс `15e1ccf` (патч 070, sha `d3ef6aba…`):**
+- `opening_job.cpp:122` → `[lease = job.lease] { return !lease || lease->revoked(); }`
+  — семантика `job.cancelled()` идентична, захват по значению (shared_ptr
+  копия), ничего не виснет на стеке; shared_ptr придерживает SourceLease
+  для verify.
+- Синхронные `[&job]`-пробы (`:332` prepareDocumentCache, `:461`
+  FolderDictionaries) — безопасны, фрейм жив во время вызова.
+- Тест T4 (check.h-блок): value-captured проба с `shared_ptr<bool>` —
+  после выхода origin-скоупа `readVerified` детерминированно возвращает
+  `Error::cancelled`.
+
+**Проверки:** полный стек `apply.py` → `/tmp/kw_export` **эквивалентен**
+протестированному `/tmp/kw` (diff -rq = 0). Ожидание CI на `15e1ccf`.
+
+**Регресс по LUT:** `index_scan_content_ms` 3335/4537 (было 3292/4189) —
+ожидание «~0.7–1 с» не подтвердилось;瓶颈 ~15 нс/байт (DRAM/стриминг),
+не ветвление. Micro-opt без профилирования на устройстве не продолжаем.
