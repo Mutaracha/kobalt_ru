@@ -1,0 +1,17 @@
+# Crash addresses from crash-20261219-235309-215.log and
+# firmware-20261219-235318-stack_01.log (SIGSEGV fault 0x13c8 in a QThread
+# during neighbour-page engine work after the third page turn, commit
+# 4a69e10, device Qt5 build). CI symbolizes them against the build-tree
+# module/kobalt.so of an identical source; the step skips this file once
+# src/ or cmake/ diverges from the recorded commit.
+commit: 4a69e107140c8c66358f8414242cf69c51ac6aeb
+0x4fc7a4
+0x6078df
+0x4fc699
+0x4fc799
+0x5ff3d1
+0x60011d
+0x6031d1
+0x603399
+0x40eea6
+0x40fbe2

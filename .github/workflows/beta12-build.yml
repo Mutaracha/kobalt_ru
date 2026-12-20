@@ -77,6 +77,16 @@ jobs:
           image=$(sh "$root/cmake/sdk-image.sh" qt5)
           mkdir -p "$root/build"
           for f in "${files[@]}"; do
+            expected=$(awk '/^commit:/ {print $2; exit}' "$f")
+            if [ -n "$expected" ] && [ "$expected" != "$GITHUB_SHA" ]; then
+              # Offsets are only valid while src/ and cmake/ match the crash
+              # build; otherwise the symbolization would be silently wrong.
+              if ! git fetch --no-tags --depth 1 origin "$expected" >/dev/null 2>&1 \
+                  || ! git diff --quiet "$expected" HEAD -- src cmake; then
+                echo "Skipping $f: source changed since $expected" | tee -a "$GITHUB_STEP_SUMMARY"
+                continue
+              fi
+            fi
             {
               echo "## Crash addresses: $f"
               grep -E '^commit:' "$f" || true
