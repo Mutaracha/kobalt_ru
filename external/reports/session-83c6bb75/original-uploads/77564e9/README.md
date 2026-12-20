@@ -6,7 +6,7 @@
   not a claim that every contained session uses that format or that the final
   state.json captures the freeze instant.
 - Curated analysis, limitations and fix validation:
-  [device issues report](../../doc/reports/77564e9-device-issues.md).
+  [device issues report](../../../../../doc/archive/pre-beta10/doc/reports/77564e9-device-issues.md).
 
 User reported the combined Settings/buttons checklist passed before the separate
 freeze report. Hybrid verification confirms EPUB partial opening and whole-book

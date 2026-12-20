@@ -2,7 +2,7 @@
 
 База: upstream `1796a32559dbb2912bd565990d1c7a0ca7ac4e52`.
 Источник: контрольный overlay из `8bd576f144069de7eac7a21fbbc79ce602486c93`,
-не runtime основного форка. Последующее выравнивание: [отчёт](../../doc/reports/control-beta10/translation-review.md).
+не runtime основного форка. Последующее выравнивание: [отчёт](../../doc/archive/beta10/control-beta10/translation-review.md).
 
 ## Состав и ограничения
 
@@ -54,7 +54,7 @@ Refresh использует отдельный временный git index и 
 ```sh
 python3 platforms/control-beta10/audit_strings.py \
   --english /path/to/new-upstream/assets/en.strings \
-  --report doc/reports/control-beta10/next-translation-audit.md
+  --report doc/archive/beta10/control-beta10/next-translation-audit.md
 ```
 
 Создаются Markdown + JSON. Коды возврата: 0 — нет дрейфа, 1 — требуется review,

@@ -1,7 +1,7 @@
 # Beta11: отдельный переход, без замены beta10
 
 **Текущий статус: серия готова — 7 патчей (010→070), CI PASS, device-приёмка PASS.**
-[Статус серии](../../doc/reports/beta11-series-status.md).
+[Статус серии](../../doc/archive/beta11/beta11-series-status.md).
 Workflow `Beta11 migration` содержит audit, updater safety и full Linux/Qt5 gates.
 Beta10 сохранена.
 

@@ -7,7 +7,7 @@
 ## FB2: целевой шаг выполнен
 
 Пользователь прислал `test & diagnostic/1da4445c/diagnostics.zip` (74e25306).
-[Результаты038](../reports/patch-series/038-1da4445c-layout-evidence.md): первые manual
+[Результаты038](../archive/beta11/patch-series/038-1da4445c-layout-evidence.md): первые manual
 A1/A2 reasons2 (style-hash), повтор A1 disk-hit reasons0 и paginate10ms; после нового
 startup preload A1 снова reasons2. Это подтверждает работу новой диагностики и
 возможность disk-layout reuse, но не закрывает причину межзапускного изменения hash.
@@ -28,13 +28,13 @@ Exit-wordmark, cache-cleanup wording и persistence OFF после reboot под
 Сохранение/чтение кэша подтверждено, но повторная вёрстка — отдельная незакрытая проблема.
 Не очищать данные и не ослаблять layout/source compatibility guards ради времени.
 
-Источники: [4d9985e2](../reports/patch-series/036-4d9985e2-device-review.md),
+Источники: [4d9985e2](../archive/beta11/patch-series/036-4d9985e2-device-review.md),
 [каталог](../../test%20%26%20diagnostic/README.md).
 
 ## Host продолжение, без нового device-update
 
 037 добавил отдельные cold/warm процессы и сохранение hash evidence в CI.
-[Host результаты039](../reports/patch-series/039-host-cross-process-cache-probe.md):
+[Host результаты039](../archive/beta11/patch-series/039-host-cross-process-cache-probe.md):
 short/long warm reasons0, changed-width reasons16, source isolation PASS; device fault
 не воспроизведён. f6c68d26 test-only, installing generated package не является новым
 диагностическим шагом. На устройстве пока оставаться на1da4445c. Следующее действие
@@ -51,7 +51,7 @@ About и closing wordmark. Кэш не очищать; timing matrix сейча�
 ## Актуальный FB2 diagnostic gate:833c8e28
 
 [Пакет CI45599360375](https://github.com/Mutaracha/kobalt_ru/actions/runs/45599360375/artifacts/15014992792),
-[новые поля/границы042](../reports/patch-series/042-layout-input-observation.md).
+[новые поля/границы042](../archive/beta11/patch-series/042-layout-input-observation.md).
 
 - Logs ON, Accurate, прежние файлы/fonts/layout/cache. Ничего не очищать.
 - Вручную A1 → дождаться чтения → закрыть книгу в Home; затем так же A2.
@@ -68,7 +68,7 @@ PASS, device acceptance pending. Noto Regular+Italic/Instrument brand unchanged 
 ## Последний gate после upload214bf213: visual-only7566324a
 
 [Пакет](https://github.com/Mutaracha/kobalt_ru/actions/runs/45607993683/artifacts/15018104913),
-[043](../reports/patch-series/043-214bf213-font-inventory-and-optical-scale.md).
+[043](../archive/beta11/patch-series/043-214bf213-font-inventory-and-optical-scale.md).
 Проверить balance «Закрыть Kobalt»: RU Noto85%, Instrument wordmark unchanged.
 Проверить другие Noto widgets/tabs и hint «Подготовка к чтению». Italic semantics
 сохранены, classic Sans/book typography не менялись. Кэш не очищать; новый timing run
@@ -82,7 +82,7 @@ question again or repeat the cache timing matrix. Save/read/disk-layout reuse af
 reboot accepted as observed; earlier font_list difference is residual, not a fixed bug.
 Hybrid044 tests pass (CI45613247416), host-only test additions; no device update needed.
 Remaining targeted notes/images/resource-backed revoke/session-count gates in
-[044](../reports/patch-series/044-hybrid-correctness-gates.md). Keep7566324a for visual gate.
+[044](../archive/beta11/patch-series/044-hybrid-correctness-gates.md). Keep7566324a for visual gate.
 
 ## Current visual package3aeb9efb (supersedes7566324a)
 
@@ -91,12 +91,12 @@ all selected CI gates PASS. RU Playful: Shantell Sans Italic instead of upright 
 verify ordinary labels/settings/list clipping and real cursive appearance. Switch Classic/EN
 for isolation. Noto85%/Instrument Kobalt visual balance still pending. No cache clearing or
 timing matrix; font inventory change may legitimately invalidate an old layout once.
-Bounded Hybrid automated gates complete: [046](../reports/patch-series/046-hybrid-session-gates.md).
+Bounded Hybrid automated gates complete: [046](../archive/beta11/patch-series/046-hybrid-session-gates.md).
 
 ## Current packagefd9a70ac: RU reading roles058
 
 [Qt5](https://github.com/Mutaracha/kobalt_ru/actions/runs/45636420364/artifacts/15034715785),
-CI all jobs PASS. [048](../reports/patch-series/048-ru-reading-font-roles.md).
+CI all jobs PASS. [048](../archive/beta11/patch-series/048-ru-reading-font-roles.md).
 Check RU default Literata, Bookish Lora, Noto Serif selection/Publisher generic text;
 excluded/replaced names absent in RU pickers, English unaffected. Check sleep-letter
 and HTML export typeface. Shantell/Noto decorative visual gates remain pending.

@@ -1,9 +1,10 @@
 # Архив beta11 — исторические отчёты
 
-Не действующие инструкции. Сохранены для ссылок и追溯. Финальное состояние серии
-описано в `doc/reports/beta11-series-status.md`; device-приёмка — в вердиктах,
-оставленных в `doc/reports/` (`beta11-066a-verdict`, `beta11-069-verdict`,
-`beta11-072-verdict`).
+Не действующие инструкции. Сохранены для ссылок и истории. Финальное состояние серии
+описано в `beta11-series-status.md` (здесь); device-приёмка — в вердиктах здесь же
+(`beta11-066a-verdict`, `beta11-069-verdict`, `beta11-072-verdict`).
+2026-12-20 сюда же перенесены patch-series-журнал, beta11-чеклисты и beta11-ревью
+из `doc/reports/` и `doc/reviews/` — группа beta11 целиком в архиве.
 
 Не переносить pending/accepted/next из этих отчётов в текущий план: задачи закрыты,
 fixes включены в патчи 010–072.
@@ -60,7 +61,7 @@ fixes включены в патчи 010–072.
 
 ## Связанные
 
-- Актуальный статус серии: [`doc/reports/beta11-series-status.md`](../../reports/beta11-series-status.md)
-- Device-приёмка 072: [`doc/reports/beta11-072-verdict.md`](../../reports/beta11-072-verdict.md)
+- Актуальный статус серии: [`beta11-series-status.md`](beta11-series-status.md)
+- Device-приёмка 072: [`beta11-072-verdict.md`](beta11-072-verdict.md)
 - Архивные логи устройства: [`external/reports/archive/`](../../../external/reports/archive/)
 - Предыдущий архив: [`doc/archive/README.md`](../README.md)

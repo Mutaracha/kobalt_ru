@@ -649,6 +649,708 @@
       "new": "doc/archive/pre-beta10/doc/reports/beta9-delta-current/summary.json",
       "sha256_before": "1d00f99b6ae313c40672718ecec8a052f498e164f93999c357723b47d568f891",
       "reason": "beta9 migration ledger"
+    },
+    {
+      "old": "doc/reports/beta10-fork-map/README.md",
+      "new": "doc/archive/beta10/beta10-fork-map/README.md",
+      "sha256_before": "516094fc9157c0b1fa3f23cc185fc68ba626c9462563947ea2f63256f091a965",
+      "reason": "beta10 report group"
+    },
+    {
+      "old": "doc/reports/beta10-fork-map/all-files.tsv",
+      "new": "doc/archive/beta10/beta10-fork-map/all-files.tsv",
+      "sha256_before": "7989d3acf1301cc688791277d46ffdd5d445c1a527c6b12bacbfaec2d99be588",
+      "reason": "beta10 report group"
+    },
+    {
+      "old": "doc/reports/beta10-fork-map/modified-files.md",
+      "new": "doc/archive/beta10/beta10-fork-map/modified-files.md",
+      "sha256_before": "56a69d209a6688418c4ad45774592cbc4bfcdca16438ea7ee53cefcaa210221b",
+      "reason": "beta10 report group"
+    },
+    {
+      "old": "doc/reports/beta10-fork-map/reference-files.tsv",
+      "new": "doc/archive/beta10/beta10-fork-map/reference-files.tsv",
+      "sha256_before": "e4c3b6d69e632a271500ede503c74e5c690dafa2ad0c6ca20d90f516232e2d4d",
+      "reason": "beta10 report group"
+    },
+    {
+      "old": "doc/reports/beta10-fork-map/reproduce.py",
+      "new": "doc/archive/beta10/beta10-fork-map/reproduce.py",
+      "sha256_before": "04297f7b688b98d7ec2a955b86e6fc604e07ae5e5c2f02aaff03face7620c5fc",
+      "reason": "beta10 report group"
+    },
+    {
+      "old": "doc/reports/beta10-fork-map/sleep-refresh-cache-opening.md",
+      "new": "doc/archive/beta10/beta10-fork-map/sleep-refresh-cache-opening.md",
+      "sha256_before": "2de426b1f67d3a35a175c5b8c6d01513464b499d986fe7a55eeb3a4f1903d3af",
+      "reason": "beta10 report group"
+    },
+    {
+      "old": "doc/reports/beta10-fork-map/styles-and-presentation.md",
+      "new": "doc/archive/beta10/beta10-fork-map/styles-and-presentation.md",
+      "sha256_before": "5fac035958114aae6493274b6ac0a3da0ab0ac2d6c1308e36ad493ce7805c028",
+      "reason": "beta10 report group"
+    },
+    {
+      "old": "doc/reports/beta10-fork-map/summary.json",
+      "new": "doc/archive/beta10/beta10-fork-map/summary.json",
+      "sha256_before": "2c3b630690acc4dc075e6a0bc4151289713628b7bfe4bc5b139456cdd7cd40e9",
+      "reason": "beta10 report group"
+    },
+    {
+      "old": "doc/reports/beta10-fork-map/take-upstream.txt",
+      "new": "doc/archive/beta10/beta10-fork-map/take-upstream.txt",
+      "sha256_before": "e2a43600f6ef12d7bc36e0f8a5d4b4db5daa63364644610f669aba860cc5c610",
+      "reason": "beta10 report group"
+    },
+    {
+      "old": "doc/reports/beta11-066a-device-test.md",
+      "new": "doc/archive/beta11/beta11-066a-device-test.md",
+      "sha256_before": "82aff79e15bd1057175c70522b6a57e285e2fb06f4f74c12d895b123831f6e5e",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/beta11-066a-verdict.md",
+      "new": "doc/archive/beta11/beta11-066a-verdict.md",
+      "sha256_before": "068c249669fadca0554b71e0b7fbc734411ece79cd786ecfbbbedea85ab72e7c",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/beta11-066b-design.md",
+      "new": "doc/archive/beta11/beta11-066b-design.md",
+      "sha256_before": "7dcf6e1d7065fe6bb6c919ff04d97e5e4225479ade9b18d6836eebd51ba50397",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/beta11-068-device-test.md",
+      "new": "doc/archive/beta11/beta11-068-device-test.md",
+      "sha256_before": "d482fcd00944a63b1be8d25eb7a597029e7c0641a419f448adc5c049bc1bfeda",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/beta11-069-device-test.md",
+      "new": "doc/archive/beta11/beta11-069-device-test.md",
+      "sha256_before": "284cf7c99a6b74897057d22b6590566d980ddec8259844760ac586ca3feb63e0",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/beta11-069-verdict.md",
+      "new": "doc/archive/beta11/beta11-069-verdict.md",
+      "sha256_before": "4b1598195762e3916acfbc0bc80797d4a2fa9e14bbff77ecfef7ec0c29ca38e2",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/beta11-072-device-test.md",
+      "new": "doc/archive/beta11/beta11-072-device-test.md",
+      "sha256_before": "5195e089d257528bf51ae72d166ad837659054edf132ae29094e1fbf595c394f",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/beta11-072-verdict.md",
+      "new": "doc/archive/beta11/beta11-072-verdict.md",
+      "sha256_before": "21e8dfbef455ade7a4d7f6fe765add8ab3e621fe28b9f701217aba40014c8090",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/beta11-device-test-checklist.md",
+      "new": "doc/archive/beta11/beta11-device-test-checklist.md",
+      "sha256_before": "332e07015a565adaa77dc606d1abc03bc0b80981193a2d3316220a15cdf0a560",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/beta11-series-status.md",
+      "new": "doc/archive/beta11/beta11-series-status.md",
+      "sha256_before": "78cba40e0faaa1b9869ea956f81dcfaa11a5527010715241a4740faa8a46bcc5",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/control-beta10/README.md",
+      "new": "doc/archive/beta10/control-beta10/README.md",
+      "sha256_before": "728e751927a2474e6e816a4fe00d22a3a49b1fc38d8c7b99a906939d57b2d072",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/control-beta10/device-followup.md",
+      "new": "doc/archive/beta10/control-beta10/device-followup.md",
+      "sha256_before": "872ee5792644853172abc020d70eb1cb057d4878d75a9bcc854f33edbc78fd7c",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/control-beta10/screenshot-review.md",
+      "new": "doc/archive/beta10/control-beta10/screenshot-review.md",
+      "sha256_before": "13f8feafd7d57cf98910f667da9bfef4c81cd97cdafbc57aecc932f2a4748ebe",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/control-beta10/translation-gaps.json",
+      "new": "doc/archive/beta10/control-beta10/translation-gaps.json",
+      "sha256_before": "8bb0e43f7c2cb2e34865cd28000e6df28fce69ec5a7e820c32778be41663e5e2",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/control-beta10/translation-proposals.json",
+      "new": "doc/archive/beta10/control-beta10/translation-proposals.json",
+      "sha256_before": "13185fbfcd40bb32bde56296a16e3cc7df5af6c6c574371414d41648ff515457",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/control-beta10/translation-proposals.md",
+      "new": "doc/archive/beta10/control-beta10/translation-proposals.md",
+      "sha256_before": "b8cd1a8fc513fa9b7dfabb138daf75335b4273ab04f2dacee285d46b303df1a8",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/control-beta10/translation-review.md",
+      "new": "doc/archive/beta10/control-beta10/translation-review.md",
+      "sha256_before": "1ec5dd4ebecd7b5d6693b6045f307c64a0d473909c1e06fb0a2646eebf59b511",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/materials-consolidation.md",
+      "new": "doc/archive/beta10/materials-consolidation.md",
+      "sha256_before": "7f9c158079f30368fb8f41ffbd5f2004fb1cb5d4182f2459d23781ec9cbadbab",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/patch-series/020-fb2-plan.md",
+      "new": "doc/archive/beta11/patch-series/020-fb2-plan.md",
+      "sha256_before": "ba3becd6d762b7b4b2fbbc1ec9816f4a95a946e812cca48c72a198044e04d17d",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/034-7f47164-summary.json",
+      "new": "doc/archive/beta11/patch-series/034-7f47164-summary.json",
+      "sha256_before": "eae70b1f613b0e69394aff3d4da9d2bf06e74f7d7fcbf58e06fb0a0ef1f1d316",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/034-cache-footer-fix.md",
+      "new": "doc/archive/beta11/patch-series/034-cache-footer-fix.md",
+      "sha256_before": "62cc3a401a691de2e459476c959b52233e7d524a7a91b1c3617e258866d6664e",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/034-device-review.md",
+      "new": "doc/archive/beta11/patch-series/034-device-review.md",
+      "sha256_before": "8a3bd9bc07f03e55b4adc2d88133de6b6bd5725ef338d58879003a7569c8c37d",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/034-device-test-protocol.md",
+      "new": "doc/archive/beta11/patch-series/034-device-test-protocol.md",
+      "sha256_before": "14772c2f9e6b86783fc88ccf0422f0e9fb3e6ebbbffdb5421ba5de097f4e530f",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/034-hybrid-summary-and-7f47164.md",
+      "new": "doc/archive/beta11/patch-series/034-hybrid-summary-and-7f47164.md",
+      "sha256_before": "60c9c16435371e4a85779bea457c91c569cd13c0fb1547b1ad7eb8f37e741b69",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/034-reboot-cache-review.md",
+      "new": "doc/archive/beta11/patch-series/034-reboot-cache-review.md",
+      "sha256_before": "7348083a4ba1d185ca0c680bbff4a1dd4c071a5079b44b7ae498e97bd386aefb",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/034-stopwatch.json",
+      "new": "doc/archive/beta11/patch-series/034-stopwatch.json",
+      "sha256_before": "845a1ec4fd330855d838450b696c0eaa10fa40c5291d5d77838460b14508924f",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/035-eafb6161-device-review.md",
+      "new": "doc/archive/beta11/patch-series/035-eafb6161-device-review.md",
+      "sha256_before": "66f0d27903000cb42c9f61b5bda64c782ca093e511543d7e1fe49a5c77ae0637",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/035-eafb6161-summary.json",
+      "new": "doc/archive/beta11/patch-series/035-eafb6161-summary.json",
+      "sha256_before": "fe60fa50a6db79410e4d4ba1ddc79b120d47aedcc6270e443aceabee7896d1bd",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/036-4d9985e2-device-review.md",
+      "new": "doc/archive/beta11/patch-series/036-4d9985e2-device-review.md",
+      "sha256_before": "cc8a6b7c981e923294d17b1b064a8e87f388d911877fbd49f8d98ec698705fb9",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/037-fb2-layout-observation.md",
+      "new": "doc/archive/beta11/patch-series/037-fb2-layout-observation.md",
+      "sha256_before": "1648169a3377a89736673d128cab532d03503383397be8e3bb8dbf6afce9f20c",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/038-1da4445c-layout-evidence.md",
+      "new": "doc/archive/beta11/patch-series/038-1da4445c-layout-evidence.md",
+      "sha256_before": "32b7b1af12d395217cce1ed2361088ffd0e427adc6a2e9eb3dae62b1c2a4ca7f",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/039-host-cache-probe-evidence.json",
+      "new": "doc/archive/beta11/patch-series/039-host-cache-probe-evidence.json",
+      "sha256_before": "b3f4924d46703926f4b2c09bee40c78452a60c63c8f26b581c5a7c5a2dfcbc5b",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/039-host-cross-process-cache-probe.md",
+      "new": "doc/archive/beta11/patch-series/039-host-cross-process-cache-probe.md",
+      "sha256_before": "c05db5c16db8e361e8ba0cc9abc249ccd5d8081bb8a942bf2e35feb6be031995",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/041-kobo-font-replay-evidence.json",
+      "new": "doc/archive/beta11/patch-series/041-kobo-font-replay-evidence.json",
+      "sha256_before": "e911b10e4fe231bd23a15d0f9092188e296a5f6e1e44aa4652b4ed9508c8f7cd",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/041-noto-subset-and-kobo-fonts.md",
+      "new": "doc/archive/beta11/patch-series/041-noto-subset-and-kobo-fonts.md",
+      "sha256_before": "f34778bc990bf9ef1aa5678b8766aa71306e1bd72b96019ae0f9fdceed8af7c0",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/042-layout-input-evidence.json",
+      "new": "doc/archive/beta11/patch-series/042-layout-input-evidence.json",
+      "sha256_before": "e381755eb3849c7d60d46ceff50eeec2eed452c829c1d6c2e61700954ecd8f70",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/042-layout-input-observation.md",
+      "new": "doc/archive/beta11/patch-series/042-layout-input-observation.md",
+      "sha256_before": "66b87c92b68bf7f56980ffc91b70aa2ff4d47c28a6b9ee499a31dd8164d34b39",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/043-214bf213-evidence.json",
+      "new": "doc/archive/beta11/patch-series/043-214bf213-evidence.json",
+      "sha256_before": "3b2bc3f5b3add6ba925c51fada8cf572be2898eaa350bcbabbb505ae4ee8d64a",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/043-214bf213-font-inventory-and-optical-scale.md",
+      "new": "doc/archive/beta11/patch-series/043-214bf213-font-inventory-and-optical-scale.md",
+      "sha256_before": "69de4a548eb981b9fd86ab0d3a20a00c6fa61ecf099b9b0c536318c84245c0dc",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/044-hybrid-correctness-gates.md",
+      "new": "doc/archive/beta11/patch-series/044-hybrid-correctness-gates.md",
+      "sha256_before": "6e8ade228816348fd0196736d476867ad87afc5b386ce3add9776ea08b39b3d5",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/045-hybrid-notes-images.md",
+      "new": "doc/archive/beta11/patch-series/045-hybrid-notes-images.md",
+      "sha256_before": "69641c22db5de37d780a151dfe0f17badcbe34225a705121a69b8372da62627a",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/046-hybrid-session-gates.md",
+      "new": "doc/archive/beta11/patch-series/046-hybrid-session-gates.md",
+      "sha256_before": "8e8aa9ac395cf507f0799a614831d216246102fcf04c7daa3bc1c5b27a306e99",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/047-font-coverage.json",
+      "new": "doc/archive/beta11/patch-series/047-font-coverage.json",
+      "sha256_before": "b453f3fb9f8a8bd349c59d097d581c040810c653f6b7e14e8cf7c6b1e1103020",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/047-font-sample-moves.json",
+      "new": "doc/archive/beta11/patch-series/047-font-sample-moves.json",
+      "sha256_before": "0277e16440163c7124b161a370cd5a92544cddf591969976c6d6e15611c9a212",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/047-shantell-and-font-audit.md",
+      "new": "doc/archive/beta11/patch-series/047-shantell-and-font-audit.md",
+      "sha256_before": "57ef33b59ed16f5eb6f19017f7c22caac880578e5ee14a01a201f22497ec83d5",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/048-font-coverage.json",
+      "new": "doc/archive/beta11/patch-series/048-font-coverage.json",
+      "sha256_before": "5c8294ce8dbaf0353a9b90ab363cdd1e4d8a6cb03400da3c124df835ebd370a6",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/048-ru-reading-font-roles.md",
+      "new": "doc/archive/beta11/patch-series/048-ru-reading-font-roles.md",
+      "sha256_before": "90ff866adc2c60238c230d25831ca14b1aa1f98f1fd5bac379ddc0199ffef992",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/049-bundled-roles-and-cyrillic-pickers.md",
+      "new": "doc/archive/beta11/patch-series/049-bundled-roles-and-cyrillic-pickers.md",
+      "sha256_before": "0921660c44320f3f7c4f8e63ff4734fe542b580f4c17c087f28eea0480d40e4b",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/049-font-coverage.json",
+      "new": "doc/archive/beta11/patch-series/049-font-coverage.json",
+      "sha256_before": "04c652a3b0401132d97551b388b2cdbba165100ead0b5dd6939f0fc4dcfd78eb",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/050-f4a708c-diagnostics.md",
+      "new": "doc/archive/beta11/patch-series/050-f4a708c-diagnostics.md",
+      "sha256_before": "ddc09c154013353166d4933c2c232d35ad83a622cccc65e80a1eaac90aed0c3a",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/050-f4a708c-evidence.json",
+      "new": "doc/archive/beta11/patch-series/050-f4a708c-evidence.json",
+      "sha256_before": "8f0d421a7ddcf497c46334fb75982cbce2c5644cc9d6849bbb334d2c3107b46a",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/051-system-font-path-investigation.md",
+      "new": "doc/archive/beta11/patch-series/051-system-font-path-investigation.md",
+      "sha256_before": "20f15b3850b70aa938dce1a357d94bf318fde6566e444db0dc312add775ab686",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/052-system-font-identity-device-package.md",
+      "new": "doc/archive/beta11/patch-series/052-system-font-identity-device-package.md",
+      "sha256_before": "e347ece7ed99ac039717c38bd19adb13d31ec2e3973a8e3a326fabba82738b75",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/053-reading-menu-status.md",
+      "new": "doc/archive/beta11/patch-series/053-reading-menu-status.md",
+      "sha256_before": "970c8d6c930616f13ed5754fe14b6539b4415af7e370c4e6b58e669f0b337223",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/054-letter-signature-and-device-feedback.md",
+      "new": "doc/archive/beta11/patch-series/054-letter-signature-and-device-feedback.md",
+      "sha256_before": "c0ae8fcbbba12c23edba611ee88f7a94a005235a6a6d222f9c5670a00c6c435c",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/055-settings-polish.md",
+      "new": "doc/archive/beta11/patch-series/055-settings-polish.md",
+      "sha256_before": "ec4db4dbe288bd9601d3673a8aa9534b7d3b902b65dcd12f96de92dd62c7a7ad",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/056-patch-consolidation.md",
+      "new": "doc/archive/beta11/patch-series/056-patch-consolidation.md",
+      "sha256_before": "a7573d94b19d9024d50c486d6a17d08ef4c015191e3806b0c7ebbd65ecfcaeaf",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/057-upstream-system-font-cache-report.md",
+      "new": "doc/archive/beta11/patch-series/057-upstream-system-font-cache-report.md",
+      "sha256_before": "e3e6c1488baf7aba620e78f8abeb74d26c89ecbea24f51f77ec22ff5ee4012d4",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/058-toolbar-code-refactor.md",
+      "new": "doc/archive/beta11/patch-series/058-toolbar-code-refactor.md",
+      "sha256_before": "e9631a49a4718d749264b8323d72d28810e38af2ae312b097176cf3761d17af0",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/059-font-role-refactor.md",
+      "new": "doc/archive/beta11/patch-series/059-font-role-refactor.md",
+      "sha256_before": "ad5eb63cab49355695f1d313cbcd0e740a1d17f418fa0103eef06840a31fcbcd",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/060-letter-text-refactor.md",
+      "new": "doc/archive/beta11/patch-series/060-letter-text-refactor.md",
+      "sha256_before": "347a43492bc1c015b9cb40603d06956430354a531bbbd96c473a911290ba81ed",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/061-preset-name-refactor.md",
+      "new": "doc/archive/beta11/patch-series/061-preset-name-refactor.md",
+      "sha256_before": "25c2ab76758482537b7afae72321d970c50247802be5c3197e3b2062bd2e98a8",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/062-menu-status-refactor.md",
+      "new": "doc/archive/beta11/patch-series/062-menu-status-refactor.md",
+      "sha256_before": "7a081723916a7c90befb87ac5802da05e2d59395d4e055a6f5c75c2d492eefa4",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/063-font-coverage-refactor.md",
+      "new": "doc/archive/beta11/patch-series/063-font-coverage-refactor.md",
+      "sha256_before": "f45ba210ebee5c78a69006e823255b9f530397bbfbd5dce9cda92203e76c7209",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/064-feature-normalization-refactor.md",
+      "new": "doc/archive/beta11/patch-series/064-feature-normalization-refactor.md",
+      "sha256_before": "522795676d76635748b0c8609a4eeb0431bfd89be76f8dee19dd61b57cb0f20c",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/065-ui-settings-refactor.md",
+      "new": "doc/archive/beta11/patch-series/065-ui-settings-refactor.md",
+      "sha256_before": "17201ee3f4ea4163b2d565917e25b2689c03e46b8744a835b644c26db33c1e5c",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/066-reading-data-presentation-refactor.md",
+      "new": "doc/archive/beta11/patch-series/066-reading-data-presentation-refactor.md",
+      "sha256_before": "c8a1c32638573e7a8c49b65000528aa58196e87fea40330699c2776c03169a9d",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/067-lifecycle-review-and-refactor-closeout.md",
+      "new": "doc/archive/beta11/patch-series/067-lifecycle-review-and-refactor-closeout.md",
+      "sha256_before": "ea525923be1767164555c02748a1c36125679ec4ef553079d3534a5a8b049ea3",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/068-preview-and-hybrid-device-findings.md",
+      "new": "doc/archive/beta11/patch-series/068-preview-and-hybrid-device-findings.md",
+      "sha256_before": "7af455abb20c99204e6d6e89766ce8a6c7772fe913092b0316359a42501d9007",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/069-fb2-preview-and-zero-fraction-fixes.md",
+      "new": "doc/archive/beta11/patch-series/069-fb2-preview-and-zero-fraction-fixes.md",
+      "sha256_before": "6027a2892d7f579dc059ba424d967ba4e2df51e0c7f5c1320e4dc0a58379d3f9",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/070-home-sleep-cover-fallback.md",
+      "new": "doc/archive/beta11/patch-series/070-home-sleep-cover-fallback.md",
+      "sha256_before": "56e6a84b7f3c72c89b7afc8bb416ee6c3d8f36b34beb88adff48405d4d557c86",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/071-settings-rail-padding.md",
+      "new": "doc/archive/beta11/patch-series/071-settings-rail-padding.md",
+      "sha256_before": "2d3feab366d8f55f9da28ed8929f4e5ca5fa4f48dd7d0c114afaa41f00f7dd0f",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/072-cleanup-and-navigation-audit.md",
+      "new": "doc/archive/beta11/patch-series/072-cleanup-and-navigation-audit.md",
+      "sha256_before": "0b54f93133fdf3e71b892f9374fc8cbb1085aa154bc946bf16e59cf5654cee2b",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/073-battery-icon-mirror.md",
+      "new": "doc/archive/beta11/patch-series/073-battery-icon-mirror.md",
+      "sha256_before": "43a660aefb732a0a1feab2069623e39155723081c85dd4b486bacb7448d92e97",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/074-beta11-full-port.md",
+      "new": "doc/archive/beta11/patch-series/074-beta11-full-port.md",
+      "sha256_before": "88b24049eeb7986ef565065e7c3c361240da2037a397dad4024f53e9310c16a2",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/075-fb2-notes-by-reference.md",
+      "new": "doc/archive/beta11/patch-series/075-fb2-notes-by-reference.md",
+      "sha256_before": "8a54ad3cb80f3cdbb297ed4db1d0a52bffb54392d41867a33ed1eb57f882019b",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/README.md",
+      "new": "doc/archive/beta11/patch-series/README.md",
+      "sha256_before": "bac7e84247b6cf5f282cfaa7dd5fe6d877f3247ce586b86f1442fe2308293322",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/beta11-upgrade-checklist.md",
+      "new": "doc/archive/beta11/patch-series/beta11-upgrade-checklist.md",
+      "sha256_before": "d77ca1d063dda854a521ea7892de4e767aff8ae0c032b688e0ed68d09e5d359a",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/build-integration.md",
+      "new": "doc/archive/beta11/patch-series/build-integration.md",
+      "sha256_before": "8d9a53207af6dc596e5b6cb6df654c22b493be5812df607203cb32b001b183e9",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/comics-engine-integration.md",
+      "new": "doc/archive/beta11/patch-series/comics-engine-integration.md",
+      "sha256_before": "5d949c034ac1e8efa8c8dcf6ccb2ff9b4973dc34fc7e03fe1643311d9eb47ed5",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/comics-layout.md",
+      "new": "doc/archive/beta11/patch-series/comics-layout.md",
+      "sha256_before": "1312524c49b15920ec0c3861c46f8307ea82d5366cf1f4f046c05ee2ac6e38c8",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/fb2-engine.md",
+      "new": "doc/archive/beta11/patch-series/fb2-engine.md",
+      "sha256_before": "217f86c111c2e5b8d03eb271af356d3924bf0596068b703aaf67510c56cdec12",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/fb2-hybrid-cost-benefit.md",
+      "new": "doc/archive/beta11/patch-series/fb2-hybrid-cost-benefit.md",
+      "sha256_before": "7e8ecece3cdf24b459ea3496c4733d910ed0a9335b447d6f1806b7e01e36ac37",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/fb2-hybrid-feasibility.md",
+      "new": "doc/archive/beta11/patch-series/fb2-hybrid-feasibility.md",
+      "sha256_before": "217a754cec1d09859b8d7ea7de2bb8fd24ae84835e29d30ff63f25b76cc0c857",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/fb2-hybrid-inputs.json",
+      "new": "doc/archive/beta11/patch-series/fb2-hybrid-inputs.json",
+      "sha256_before": "b44d2b7adfb0c3b73e6f31a8026e80228e068de162853c74ab065b8f946360c0",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/fb2-opening-device-comparison.md",
+      "new": "doc/archive/beta11/patch-series/fb2-opening-device-comparison.md",
+      "sha256_before": "0f3ad03ecb311a17d4ec74e94ebc99c1242cd9e99fedcb3aabb0d49080413ebf",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/fb2-platform-inputs.md",
+      "new": "doc/archive/beta11/patch-series/fb2-platform-inputs.md",
+      "sha256_before": "618076b5231a6e85977f7eff99f1caf43ae5f368db7e3293adb7505d97ef9791",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/fb2-publication-resources.md",
+      "new": "doc/archive/beta11/patch-series/fb2-publication-resources.md",
+      "sha256_before": "25c3fe0f90380e15f180d5737924604df70cad0d5e413a3b57b943312b4e3ef5",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/fb2-startup-experiment.md",
+      "new": "doc/archive/beta11/patch-series/fb2-startup-experiment.md",
+      "sha256_before": "70d415b11ffecb1016ef98f6cfcd8b6c31394c4c76455653ca5f1ce31d28a79f",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/inventory.tsv",
+      "new": "doc/archive/beta11/patch-series/inventory.tsv",
+      "sha256_before": "2641cb262307ccbf029a42374c49d0c64cf5a36b1a51e845f1aa9da79c77b8a1",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/make-fb2-startup-inputs.py",
+      "new": "doc/archive/beta11/patch-series/make-fb2-startup-inputs.py",
+      "sha256_before": "57a013892a1456212f77fb1b92366b234be799ba7e997877c6daa69f9100e4f7",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/presentation-preparation.md",
+      "new": "doc/archive/beta11/patch-series/presentation-preparation.md",
+      "sha256_before": "f5d0e35d5eab01c4e5b1c2cf63c3d247d872a8fbfe1257672cb9ffa4292bee59",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/presentation-residual.tsv",
+      "new": "doc/archive/beta11/patch-series/presentation-residual.tsv",
+      "sha256_before": "9d7d4b98f8ab74bc88f0e4670d73ddfe3633cad710f7d197b566d359525a8bfb",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/reader-controls-audit.md",
+      "new": "doc/archive/beta11/patch-series/reader-controls-audit.md",
+      "sha256_before": "185884ea96ec1def981c1608bb2c894944925e92803689e55eedcb7123dd9839",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/summary.json",
+      "new": "doc/archive/beta11/patch-series/summary.json",
+      "sha256_before": "44235ae0b8003a92dec7702dd7c5d113b3614e0c8dfe4c64a5e122a2110ee9d5",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/patch-series/ui-font-device-review.md",
+      "new": "doc/archive/beta11/patch-series/ui-font-device-review.md",
+      "sha256_before": "a637012ca677cf1de2a3a7ddbd0675fb6e7b4f045eeee3d28e08048242bb4bab",
+      "reason": "beta11 patch-series report"
+    },
+    {
+      "old": "doc/reports/translation-beta10/accepted.json",
+      "new": "doc/archive/beta10/translation-beta10/accepted.json",
+      "sha256_before": "99f3406106afeec50b9f966becd3caa7a2e6b2b6446339501dd35c971792506b",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/translation-beta10/accepted.md",
+      "new": "doc/archive/beta10/translation-beta10/accepted.md",
+      "sha256_before": "994f988d8df776af0288f7d4e48e05477e6bd3933f5b17d73b8cac0283dd8838",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/translation-beta10/delta.json",
+      "new": "doc/archive/beta10/translation-beta10/delta.json",
+      "sha256_before": "2ccc283e57068401fbdba819695fe3c961ea69a52ec4f18dbf8ac55454b305a4",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/translation-beta10/full-catalog-accepted.md",
+      "new": "doc/archive/beta10/translation-beta10/full-catalog-accepted.md",
+      "sha256_before": "52d2902cae9391b8385df47a3b752ffce79b81ef7fcc7363f049ae8471d65784",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/translation-beta10/full-catalog-audit.json",
+      "new": "doc/archive/beta10/translation-beta10/full-catalog-audit.json",
+      "sha256_before": "da92b1dd7ed455eed09af3f9dd0a99bc762be1d3f45098fe08ed49acf8aeaaf3",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/translation-beta10/full-catalog-audit.md",
+      "new": "doc/archive/beta10/translation-beta10/full-catalog-audit.md",
+      "sha256_before": "553b9f4061230f818b0fd4917e044b588729f1d806687d1433a67cd536a4ef36",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/translation-beta10/proposed-ru.strings",
+      "new": "doc/archive/beta10/translation-beta10/proposed-ru.strings",
+      "sha256_before": "add0e8426fc21d2f4354c640cdf4ec76cde0f20bcd6600e79becabf714dbf5c7",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reports/translation-beta10/review.md",
+      "new": "doc/archive/beta10/translation-beta10/review.md",
+      "sha256_before": "0f1e1359f2cf9ffb9f5703033a4dce86856c14fa693ff8a5bf25bd26ef8f8f38",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reviews/beta11-conflict-review.md",
+      "new": "doc/archive/beta11/beta11-conflict-review.md",
+      "sha256_before": "109056cc6128f2b513b81f223bae935de02a6aaf7e06555abaef561f9e8bd622",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reviews/beta11-fb2-epub-audit.md",
+      "new": "doc/archive/beta11/beta11-fb2-epub-audit.md",
+      "sha256_before": "05179dd8183e525f9a8c31884abe741da41da96b3476c69adf2b813a1c790dfa",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reviews/beta11-fb2-hybrid-audit.md",
+      "new": "doc/archive/beta11/beta11-fb2-hybrid-audit.md",
+      "sha256_before": "140dd2c4a780870d6ef00ff5095f268ae7f5f983bceb1895c3070896cf7537b5",
+      "reason": "beta11 report group"
+    },
+    {
+      "old": "doc/reviews/beta11-translation-review.md",
+      "new": "doc/archive/beta11/beta11-translation-review.md",
+      "sha256_before": "d5209046751d3591e36703de3b1bf4aefa64555b84864d246dd255262c1725b3",
+      "reason": "beta11 report group"
     }
   ],
   "snapshots": [

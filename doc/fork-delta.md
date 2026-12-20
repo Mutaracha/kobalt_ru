@@ -17,6 +17,6 @@
 
 Все применяются вместе; registration/test changes принадлежат вводящему патчу.
 Последний binary/source/CI и незавершённые проверки — [план](../FB2_FORK_PLAN.md).
-[Beta10 migration map](reports/beta10-fork-map/README.md) — исторический вход для
+[Beta10 migration map](archive/beta10/beta10-fork-map/README.md) — исторический вход для
 разбора происхождения, не конкурирующая очередь. Прежняя beta9 карта и накопительный
 дневник — [архив](archive/README.md). Исключённые функции — отдельный закрытый реестр.

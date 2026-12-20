@@ -34,4 +34,4 @@ CI-вход FB2-034 перенесён в `examples/fb2-034/`; историче�
 | `kobrowse-sleep/` | — | Расследование standby |
 
 Все прочие device-прогоны (29 папок по commit-хэшу) перенесены в `reports/archive/`.
-Статус серии: [`doc/reports/beta11-series-status.md`](../doc/reports/beta11-series-status.md).
+Статус серии: [`doc/reports/beta11-series-status.md`](../doc/archive/beta11/beta11-series-status.md).

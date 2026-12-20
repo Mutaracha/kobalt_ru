@@ -690,3 +690,23 @@ content_ms в `fb2-binary-index` покажет эффект LUT.
 **Регресс по LUT:** `index_scan_content_ms` 3335/4537 (было 3292/4189) —
 ожидание «~0.7–1 с» не подтвердилось;瓶颈 ~15 нс/байт (DRAM/стриминг),
 не ветвление. Micro-opt без профилирования на устройстве не продолжаем.
+
+## Раунд 22 — прогон 15e1ccf: фикс dangling-пробы подтверждён (2026-12-20)
+
+**Логи:** `external/reports/15e1ccf/diagnostics.zip` (коммит `e3633bd`),
+книга I18 (212 МиБ raw), 4 сессии, краш-отчётов нет.
+
+- Verify: build 9466 мс (content 3323) → **verify 39 201 мс, `verify_error: 0`,
+  `saved: true`** — на прошлых сборках процесс умирал на 8–13-й секунде.
+- Тёплое переоткрытие: `index_cache_ms 80`, `metadata_reused: true`,
+  `verification_skipped: true` — сохранённый индекс отрабатывает.
+- Закрытие книги во время второго verify: `cancelled: true`,
+  `verify_error: 3`, `saved: false` — чистая отмена, процесс жив.
+- `fb2-binary-document-integrity` не было (2 совпадения grep = unrelated
+  `profile-integrity-check`) — canary молчит, порчи кучи нет.
+- content 3323–3350 мс — LUT по-прежнему без эффекта (Раунд 21).
+- Побочно: `native-export-end failed: error.position_has_no_source_chapter`
+  → save `result: time-only` (позиция FB2 — закрытая проверка, без задачи).
+
+**Вывод:** фикс `15e1ccf` принят на устройстве по факту: verify доходит до
+конца и сохраняет индекс, отмена и warm-путь работают, крашей нет.

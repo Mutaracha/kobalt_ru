@@ -28,51 +28,51 @@
 Перевод beta9→beta10 и новое «Письмо» применены по согласованию пользователя.
 Изменён только `assets/ru.strings` в 010; текущий reference-tree хранит явное
 `approved_amendments` с прежним хешем этого файла. Остальные runtime-файлы
-сохраняют исходную эквивалентность. [Состав и проверки](../../doc/reports/translation-beta10/accepted.md).
+сохраняют исходную эквивалентность. [Состав и проверки](../../doc/archive/beta10/translation-beta10/accepted.md).
 
 Дополнительные исправления полной EN/RU сверки с исключениями пользователя
-также затрагивают только RU-каталог в 010. [Итог аудита](../../doc/reports/translation-beta10/full-catalog-accepted.md).
+также затрагивают только RU-каталог в 010. [Итог аудита](../../doc/archive/beta10/translation-beta10/full-catalog-accepted.md).
 
 ## Рефакторинг кода после консолидации
 
 R01 выделяет общий style/restore dark/comics toolbar actions в 050. В reference-tree
 явно записаны прежние хеши двух source-файлов и одного native-теста. Равенство
 остальных файлов сохраняется; семантическое сохранение проверяется отдельно
-тестами и устройством. [Область и чек-лист](../../doc/reports/patch-series/058-toolbar-code-refactor.md).
+тестами и устройством. [Область и чек-лист](../../doc/archive/beta11/patch-series/058-toolbar-code-refactor.md).
 
 R02 сводит имена ролей шрифтов к одному источнику в 010 без изменения aliases
-и видимости. [Область и проверки](../../doc/reports/patch-series/059-font-role-refactor.md).
+и видимости. [Область и проверки](../../doc/archive/beta11/patch-series/059-font-role-refactor.md).
 R01 и R02 приняты пользователем на устройстве.
 
 R03 извлекает прежнюю single-pass подстановку «Письма» в helper и добавляет
-прямые native cases. [Область и проверки](../../doc/reports/patch-series/060-letter-text-refactor.md).
+прямые native cases. [Область и проверки](../../doc/archive/beta11/patch-series/060-letter-text-refactor.md).
 Формулировки, вёрстка и HTML-экранирование не меняются.
 
 R04 убирает прямой доступ preset displayName к внутренним таблицам переводов
-и покрывает сохранённые EN/RU имена независимыми cases. [Область](../../doc/reports/patch-series/061-preset-name-refactor.md).
+и покрывает сохранённые EN/RU имена независимыми cases. [Область](../../doc/archive/beta11/patch-series/061-preset-name-refactor.md).
 R03 принят пользователем на устройстве; приёмка R04 отдельная.
 
 R05 объединяет правила сериализации/toggle статуса меню в menustatus, без изменения
-writer/callback. [Область](../../doc/reports/patch-series/062-menu-status-refactor.md).
-На будущее beta11: [согласование font-cache upstream fix](../../doc/reports/patch-series/beta11-upgrade-checklist.md).
+writer/callback. [Область](../../doc/archive/beta11/patch-series/062-menu-status-refactor.md).
+На будущее beta11: [согласование font-cache upstream fix](../../doc/archive/beta11/patch-series/beta11-upgrade-checklist.md).
 
 R06 отделяет tri-state cmap probe от политики RU picker/cache без изменения
-правил. [Область и тесты](../../doc/reports/patch-series/063-font-coverage-refactor.md).
+правил. [Область и тесты](../../doc/archive/beta11/patch-series/063-font-coverage-refactor.md).
 
 R07 сводит независимые reset options скрытых функций к таблице; frozen reference
-проверяет все 1024 комбинации flags × 3 menu modes. [Область](../../doc/reports/patch-series/064-feature-normalization-refactor.md).
+проверяет все 1024 комбинации flags × 3 menu modes. [Область](../../doc/archive/beta11/patch-series/064-feature-normalization-refactor.md).
 
 R08 объединяет lifecycle style/restore действий Navigation, сохраняя особые ветви.
 Integration regression покрывает реальные вход/выход панели и optional actions.
-[Блок UI/settings и чек-лист](../../doc/reports/patch-series/065-ui-settings-refactor.md).
+[Блок UI/settings и чек-лист](../../doc/archive/beta11/patch-series/065-ui-settings-refactor.md).
 
 R09 отделяет неизменённые правила выбора/переноса текста StatsCell от геометрии;
 frozen-algorithm и real-widget regressions PASS. R08/R09 приняты пользователем.
-[Блок представления данных](../../doc/reports/patch-series/066-reading-data-presentation-refactor.md).
+[Блок представления данных](../../doc/archive/beta11/patch-series/066-reading-data-presentation-refactor.md).
 
 R10 оценён: lifecycle без изменений, дополнительное объединение отложено из-за
 риска для async/save/USB/cache/Hybrid. Ограниченный цикл R01–R09 завершён;
-[итоговая ревизия и границы приёмки](../../doc/reports/patch-series/067-lifecycle-review-and-refactor-closeout.md).
+[итоговая ревизия и границы приёмки](../../doc/archive/beta11/patch-series/067-lifecycle-review-and-refactor-closeout.md).
 
 ## Принятые FB2 fixes после R09
 
@@ -82,7 +82,7 @@ R10 оценён: lifecycle без изменений, дополнительн�
 Основной 030 содержит fixes и engine tests; 034 — session restart regression,
 040 — real Layout regression, 060 — регистрацию. Все семь патчей применяются
 вместе, отдельных дополнительных overlays нет.
-[Подробности и evidence](../../doc/reports/patch-series/069-fb2-preview-and-zero-fraction-fixes.md).
+[Подробности и evidence](../../doc/archive/beta11/patch-series/069-fb2-preview-and-zero-fraction-fixes.md).
 
 ## Проверка эквивалентности
 
@@ -107,7 +107,7 @@ commit/hash серии и намеренно отличаются. Двоичн�
 Исторический standalone RU control overlay в `platforms/control-beta10/` не изменён
 и больше не является первым патчем полной серии. Не применять его дополнительно.
 Исторические отчёты/старые patch IDs относятся к своим SHA и не переписываются.
-[Таблица консолидации](../../doc/reports/patch-series/056-patch-consolidation.md),
+[Таблица консолидации](../../doc/archive/beta11/patch-series/056-patch-consolidation.md),
 [действующий план](../../FB2_FORK_PLAN.md).
 
 Сборка: `package.py prepare` экспортирует весь стек, затем Qt5 CI компилирует и
