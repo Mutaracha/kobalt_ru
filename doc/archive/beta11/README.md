@@ -59,6 +59,19 @@ fixes включены в патчи 010–072.
 - `beta11-suspend-decision-diagnostics.md` — suspend diagnostics
 - `beta11-usb-interception-gap.md` — 063 USB interception (fixed)
 
+### Перенесено из doc/reports и doc/reviews (2026-12-20)
+
+- Статус и device-протоколы серии: `beta11-series-status.md`,
+  `beta11-device-test-checklist.md`, `beta11-066a-device-test.md` /
+  `beta11-066a-verdict.md`, `beta11-066b-design.md`,
+  `beta11-068-device-test.md`, `beta11-069-device-test.md` /
+  `beta11-069-verdict.md`, `beta11-072-device-test.md` /
+  `beta11-072-verdict.md`
+- Ревью: `beta11-conflict-review.md`, `beta11-fb2-epub-audit.md`,
+  `beta11-fb2-hybrid-audit.md`, `beta11-translation-review.md`
+- Журнал патчей: [`patch-series/`](patch-series/) — история патчей 020–074,
+  inventory/summary, чеклист апгрейда, обзоры рефакторингов
+
 ## Связанные
 
 - Актуальный статус серии: [`beta11-series-status.md`](beta11-series-status.md)

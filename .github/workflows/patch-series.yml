@@ -4,7 +4,10 @@ name: Ordered patch series
 on:
   push:
     paths:
-      - 'platforms/patch-series/**'
+      - 'platforms/patch-series/patches/**'
+      - 'platforms/patch-series/*.py'
+      - 'platforms/patch-series/equivalence/**'
+      - 'platforms/patch-series/series.json'
       - 'scripts/**'
       - 'tests/**'
       - 'upstream.lock.json'
@@ -12,7 +15,10 @@ on:
       - '.github/workflows/patch-series.yml'
   pull_request:
     paths:
-      - 'platforms/patch-series/**'
+      - 'platforms/patch-series/patches/**'
+      - 'platforms/patch-series/*.py'
+      - 'platforms/patch-series/equivalence/**'
+      - 'platforms/patch-series/series.json'
       - 'scripts/**'
       - 'tests/**'
       - 'upstream.lock.json'

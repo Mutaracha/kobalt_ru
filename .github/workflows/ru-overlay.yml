@@ -2,11 +2,21 @@ name: Russian overlay checks
 on:
   push:
     paths:
-      - 'platforms/control-beta10/**'
+      - 'platforms/control-beta10/ru.patch'
+      - 'platforms/control-beta10/*.py'
+      - 'platforms/control-beta10/*.strings'
+      - 'platforms/control-beta10/*.json'
+      - 'platforms/control-beta10/*.cmake'
+      - 'platforms/control-beta10/*.sh'
       - '.github/workflows/ru-overlay.yml'
   pull_request:
     paths:
-      - 'platforms/control-beta10/**'
+      - 'platforms/control-beta10/ru.patch'
+      - 'platforms/control-beta10/*.py'
+      - 'platforms/control-beta10/*.strings'
+      - 'platforms/control-beta10/*.json'
+      - 'platforms/control-beta10/*.cmake'
+      - 'platforms/control-beta10/*.sh'
       - '.github/workflows/ru-overlay.yml'
   workflow_dispatch:
 permissions:
