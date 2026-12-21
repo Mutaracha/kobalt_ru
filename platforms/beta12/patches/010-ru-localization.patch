@@ -18520,7 +18520,7 @@ index 0000000..7fe6768
 +"settings.debug_mode_description" = "Показать вкладку отладки, отладочные поля колонтитулов и движок Faster.";
 +"settings.default_menu_view" = "Стиль меню по умолчанию";
 +"settings.default_menu_view_description" = "Выберите вид, который показывается при открытии меню чтения.";
-+"settings.defaults" = "По умолчанию";
++"settings.defaults" = "Базовые";
 +"settings.dictionaries" = "Словари";
 +"settings.dictionary_font" = "Шрифт";
 +"settings.dictionary_font_extra_large" = "Очень большой";
@@ -21011,7 +21011,7 @@ index 0000000..80fc68f
 +        reader::SettingsPanel settings(&host, {});
 +        settings.showButtonControls(pageButtons::paging(), {}, {});
 +        if (language == strings::Locale::Russian) {
-+            require(strings::get("settings.defaults").toUpper() == QString::fromUtf8("СТАНДАРТНЫЕ")
++            require(strings::get("settings.defaults").toUpper() == QString::fromUtf8("БАЗОВЫЕ")
 +                            && strings::get("settings.about").toUpper() == QString::fromUtf8("О ПРОГРАММЕ"),
 +                    "Approved compact settings captions changed");
 +            require(strings::get("sleep.letter_remaining")

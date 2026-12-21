@@ -10,7 +10,7 @@
       "status": "ready",
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.; RU/EN audit pass re-applied (sources: exported beta12 tree, doc/reports/beta12-ru-strings-audit.md).",
       "path": "platforms/beta12/patches/010-ru-localization.patch",
-      "sha256": "6cd7d9e374920fae41df0b7086eab180c8159c55bed64221d98fc2561232fe39"
+      "sha256": "85f7f6621a80872906f30928febe9b842863b590494ae235126eccca8955afe6"
     },
     {
       "id": "020-fb2-engine-core",
@@ -67,6 +67,14 @@
       "validation": "New patch appended to the ordered series (applies after 070). Diagnostics only: three emit sites, no control flow changed; parenthesised guards unchanged. Verified: prepare_source.py applies 010→080 cleanly; desktop fork tests compile the file set.",
       "path": "platforms/beta12/patches/080-hybrid-check-telemetry.patch",
       "sha256": "e45d9e626e06158e24b57ebf29a5b62f9a65dd039f137c09e7488f72cd993d02"
+    },
+    {
+      "id": "090-deferred-whole-book-search",
+      "scope": "Whole-book search waits for the page count instead of searching the opening slice: right after an opening the panel shows «Идёт поиск, дождитесь результата», the count is started (ReaderSession::requestPagination), and the query runs when the count ends. Matches found in a slice had neither excerpts nor page numbers, so the results list stayed empty while the header already reported matches (defect 1.3 of the Hybrid checklist).",
+      "status": "ready",
+      "validation": "New patch appended to the ordered series (applies after 080). Behaviour change limited to Book scope while ReaderSession::paginationPending() and the whole book is neither ready nor failed; other scopes, a ready book and a failed build keep the previous path. Verified: prepare_source.py applies 010→090 cleanly; desktop fork tests compile the search panel and the navigation controller.",
+      "path": "platforms/beta12/patches/090-deferred-whole-book-search.patch",
+      "sha256": "eea1f15849f9c0568290a8aa4666a32569f02ab2f4885b44197a82538511636d"
     }
   ]
 }
