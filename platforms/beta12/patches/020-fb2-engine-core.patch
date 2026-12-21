@@ -1059,12 +1059,25 @@ index b8ad09c..bc7f435 100644
      return result;
  }
  
-@@ -2368,6 +2118,13 @@ QImage EngineDocument::image(int pageNumber)
+@@ -2368,6 +2118,26 @@ QImage EngineDocument::image(int pageNumber)
          resources->setCurrentDecodedChapter(chapter);
      }
      const quint64 unready = resources ? resources->unreadyImageRequests() : 0;
 +    const bool trackSpread = beginComicImageRequests(pageNumber);
++    QElapsedTimer comicsClock;
++    comicsClock.start();
 +    const auto comics = paintComicPage(pageNumber, result, buffer);
++    // Composition happens once per newly visited screen: rendered pages stay in
++    // cache_, so this number is the cost a spread cache would have to remove.
++    if (diagnosticsActive() && comics != ComicPaint::NotHandled) {
++        diagnostic("comic-page-paint",
++                   { { "page", pageNumber },
++                     { "mode", QString::fromLatin1(comics == ComicPaint::Painted
++                                                          ? "spread" : "failed") },
++                     { "rotate", engine_->rotatedComicNode(pageNumber) != nullptr },
++                     { "elapsed_ms", double(comicsClock.nsecsElapsed()) / 1e6 } },
++                   false);
++    }
 +    if (comics == ComicPaint::Failed) {
 +        if (trackSpread) source_->resources->endImageRequests();
 +        return {};

@@ -16,9 +16,9 @@
       "id": "020-fb2-engine-core",
       "scope": "FB2 engine core: native FictionBook parsing, FB2 startup slice for large books, page-note marking (markFb2PageNotes), comic image painting (engine_document_comics.cpp, page_draw_buffer.h), fork styles CSS (reader_fork_styles), FB2 cache policy, locale default font face, render check tracing, image request trace, chapter layout note-body handling. Re-targeted to beta.12: merged beta.12 ResourceCache integration into PageDrawBuffer (setResources, inversionVerdict, keepInversionVerdict, KeptPixelsPause, IllustrationProbe.decoded); adapted captureBookCoordinates/capturePageCoordinates split across reader_session.cpp + book_opening_pipeline.cpp (functions moved by upstream); fold beta.12 hasChapterPlace() with fb2StartupSlice_ guard; adapted -cr-reader-line-height CSS property; mainWordRange() API (replaces wordsInMainText).",
       "status": "ready",
-      "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 (git apply --check exit=0). 65 files (24 created + 41 modified), 384155 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending. Rotated center-spread preview: EngineDocument::imageAt returns the quarter-turned bitmap the reader paints (identity hash stays on the unrotated artwork); comics.cpp asserts the landscape preview.",
+      "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 (git apply --check exit=0). 65 files (24 created + 41 modified), 384155 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending. Rotated center-spread preview: EngineDocument::imageAt returns the quarter-turned bitmap the reader paints (identity hash stays on the unrotated artwork); comics.cpp asserts the landscape preview. Page composition of a spread is timed (`comic-page-paint`: page, mode, rotate, elapsed_ms) for roadmap 2.2 measurement.",
       "path": "platforms/beta12/patches/020-fb2-engine-core.patch",
-      "sha256": "3eb0f10fb9deee25905ca9c5adbb2bc7760dcc52680177e37977befab1453390"
+      "sha256": "77ff1caf22bc9b5e5c1aea671366126a7a8b54be23e1f10511ab695d6d809b7c"
     },
     {
       "id": "030-reader-ui",
