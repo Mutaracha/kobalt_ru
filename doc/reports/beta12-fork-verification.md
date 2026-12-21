@@ -4,7 +4,9 @@
 **Scope:** code verification of the retargeted beta12 patch series against the
 tested beta11 fork baseline (documentation pass first, then patch checks, per
 task sequence). Upstream beta12 `288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc`,
-series `platforms/beta12/series.json` (7 patches 010→070, `ready`).
+series `platforms/beta12/series.json` (7 patches 010→070, `ready`; the
+diagnostics-only patch 080 was appended later and is not part of that
+verification).
 
 Per `AGENTS.md`, each finding separates **observation**, **confirmed
 mechanism**, **hypothesis** and **proposed remedy**. Remedies are proposals
