@@ -98,7 +98,7 @@
    "status": "ready",
    "validation": "Appended after 092 (applies on top of it). Emit sites only, each guarded by diagnosticsActive() and non-durable. Verified: applies cleanly to the beta.12 base + 010→092 tree.",
    "path": "platforms/beta12/patches/093-whole-book-none-reasons.patch",
-   "sha256": "990aca746be4a4f30894ec062827b5acb0d86b5280b94b3e4621f2ac657d1d14"
+   "sha256": "b1080fd03305deff54884281da9112924c7d991da13b6a4a5ae5f43c7776faf9"
   },
   {
    "id": "094-reader-search-guard-rails",

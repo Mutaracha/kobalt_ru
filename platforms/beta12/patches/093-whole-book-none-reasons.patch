@@ -71,15 +71,17 @@ index 168b07f..b777164 100644
      }
      if (building_ && (building_->key != key || building_->size != size_))
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index 7509e7e..6f29580 100644
+index 7509e7e..1fc4e9a 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
-@@ -645,6 +645,18 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -645,6 +645,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
          const auto full = engine->prepareFullDocument(wanted, !reading);
          if (!current())
              return;
++        // `diagnostic` names the background object above, so the event needs
++        // the namespace.
 +        if (diagnosticsActive())
-+            diagnostic("full-document-pass",
++            kobalt::diagnostic("full-document-pass",
 +                       { { "count_pass", reading },
 +                         { "cached_only", !reading },
 +                         { "result", QString::fromLatin1(
