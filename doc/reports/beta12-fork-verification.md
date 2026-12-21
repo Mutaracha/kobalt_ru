@@ -255,6 +255,11 @@ old strings (e.g. the plan's "engine-busy/false" wording) will miss.
 canonical in fork docs/telemetry references, or map old→new in analysis
 tooling. No behavior fix required.
 
+**Resolved (21.12.2026).** Canon published in
+[automatic-standby.md](../validation/automatic-standby.md#reason-vocabulary-beta12-is-canonical)
+with the old→new table; the validation doc now uses `engine`/`idle` instead of
+`engine-busy`. Nothing in the code changed.
+
 ### D8 — CI coverage gap: fork tests never configured in beta12
 
 **Observation.** beta12 CI = beta12-build.yml (qt5, `pewter.qt5-refresh`

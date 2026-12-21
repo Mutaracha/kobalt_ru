@@ -33,7 +33,6 @@ beta10 и beta11 — в [архиве](doc/archive/README.md)
 | 3 | **Гейт 8 — шрифты после смены font identity** | 020/060 (CI ✓ `c7aa20ee`) | на устройстве после crc32-смены identity шрифты применяются, кэш инвалидируется префиксом `kobalt-system-crc:` |
 | 4 | **Комиксы 2.2 — кэш композита разворота** | 020 (`engine_document_comics.cpp`) | замер сделан инструментом: событие `comic-page-paint` (page, mode, rotate, `elapsed_ms`) в `EngineDocument::image`; нужен device-прогон с быстрым листанием тяжёлой комикс-книги; при заметной доле — кэш композита с инвалидацией по странице/настройкам, иначе пункт закрывается решением «не оптимизируем» |
 | 5 | **Комиксы 2.3 — decode в режиме разворота** | замеры + 020/040 при необходимости | по архиву `15e1ccf` правок не требуется: 1 декодированное изображение ≈4 МиБ из лимита ≈41 МиБ, 0 evictions/отказов, `memory_pressure` нет ([отчёт](doc/reports/beta12-comics-phase2-measurements.md) §3); остаётся случай двух отдельных портретных страниц на развороте — нужна такая книга |
-| 7 | **D7 — канонизация standby-reason** | документация/тулинг | принять словарь upstream (`engine`, `book-opening`, `storage-drain`, `sleep-view`, `shutdown`, `idle`, `nickel`, `recent-touch`, …) как канон в форк-документации и telemetry-ссылках либо добавить mapping old→new в анализ-тулинг; поведение не меняется |
 | 8 | **Attribution 090 — README + About** | новый патч 090, README, 030 (`fork_about.cpp`) | notice о форке вверху README, ссылка на upstream Kobalt, идентификация форка на About-экране по «Rules for forks» upstream `288a2bd`; CI |
 | 9 | **B11-HYBRID-DEVICE — чеклист Hybrid** | device (user-side) | счётчик до/после adoption, TOC jump, поздний source search, ручные границы основного текста, сохранение позиции; чеклист — [хендофф](doc/archive/beta11/beta11-run118-combined-device-handoff.md) |
 | 10 | **Separated large-book preload — device check** | device (user-side) | отдельный прогон separated preload; ordinary preload его не заменяет |
@@ -71,15 +70,6 @@ mode. 2.3: spread читает две страницы одновременно 
 decoded cache (16 МиБ) и budget под двойной спрос, при необходимости
 bounded decode только для spread-пути. 2.4: `comicImageRects`
 пересчитывается при paint — кэш rects на тап делать только по замеру.
-
-**7. D7 (slоварь standby-reason).** Beta12 restructure `canSuspend()` в
-upstream-форму (`standbyBlocker()` + `canSuspend(bool)`); форк-хук
-`recordSuspendDecision` живёт, но пишет upstream-имена — прежний словарь
-beta11 (`engine-busy`, `opening`, `drain…`) исчез, появились `nickel`,
-`recent-touch`, `scenario`, `sleep-snapshot`. Гейт логики не менялся;
-задача — документационная: обновить канон в форк-документации/ссылках
-телеметрии либо добавить mapping в анализ-тулинг. Подробности —
-[D7 в отчёте верификации](doc/reports/beta12-fork-verification.md).
 
 **8. Attribution 090.** Upstream `288a2bd` («Rules for forks») требует:
 другое имя приложения (есть — `kobalt_ru`), notice о форке вверху README,
@@ -142,6 +132,17 @@ prefix tuning — только после замера.
 ---
 
 ## Закрытые задачи — финальные результаты
+
+### D7 — словарь standby-reason канонизирован — закрыто
+
+Канон опубликован в
+[automatic-standby.md](doc/validation/automatic-standby.md#reason-vocabulary-beta12-is-canonical):
+15 причин upstream (`engine`, `book-opening`, `storage-drain`, `sleep-view`,
+`shutdown`, `idle`, `nickel`, `recent-touch`, `scenario`, `sleep-snapshot`,
+`sleep-save`, `usb`, `sleep-fonts`, `network-sync`, `reader-save`) с таблицей
+old→new для beta11-архивов. Документ валидации переведён на канон
+(`engine`/`idle` вместо `engine-busy`), поведение не менялось, кода в правке
+нет.
 
 ### Комиксы 2.4 — тап-геометрия — закрыто анализом
 
