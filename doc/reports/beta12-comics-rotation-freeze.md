@@ -119,19 +119,91 @@
   3 с: читатель остаётся управляемым даже при потерянном кадре, а
   `reader-input-drop` с `released=true` фиксирует этот случай в журнале.
 
+## Прогон на устройстве `acf4753`: что показал журнал
+
+Источник — `external/reports/acf4753/diagnostics.zip` (процесс 215, тот же
+сценарий: около 15 перелистываний и повороты, один поворот пришёлся на уход в
+спящий режим в 217,03–217,98 с).
+
+| Поворот, с | Чем закрыт |
+| --- | --- |
+| 104,15 → 105,49 | `reader-viewport-transition reason=settled` |
+| 110,32 → 110,76 | `…reason=settled` |
+| 112,76 → 113,18 | `…reason=settled` |
+| 150,83, 156,75, 211,27, 217,75 | **ничего**: ни `render-*` после заглушки, ни `settled` |
+
+Первый провал — 150,83. До него было три удачных переключения размера страницы,
+и каждое заканчивалось `whole-book-redraw-adopted` (105,29 / 110,43 / 112,85);
+после 112,85 ни одного `whole-book-redraw-adopted` больше нет.
+
+Причина видна в фоновой работе. Сборка целой книги идёт шагами
+`engine-work-start/end work="Full document"`; в этом журнале они такие:
+
+| Время, с | Длительность |
+| --- | --- |
+| 69,36 → 71,07 | 1 707 мс (сборка книги для 1264×1680, `full-document-ready pages=124` в 70,70) |
+| 74,11 → 74,77 | 657 мс (пересборка для 1680×1264, `full-document-ready pages=66` в 74,67) |
+| 150,56 → 150,84 | 274 мс (начало сборки, `full-build-stage stage=1`, дальше ступеней нет) |
+| 44,40 / 44,69 / 50,28 / 126,42 / 153,18 / 157,43 / 207,75 / 212,63 / 218,77 | **0,7–1,3 мс** — `prepareFullDocument()` отвечает `None`, работы нет |
+
+То есть с 153 с каждый проход фоновой работы, который должен был достроить книгу
+нового размера, возвращался за миллисекунду. Отсюда обе наблюдаемые вещи:
+`wholeBookRedrawPending()` остаётся истинным — заглушка `reason=whole-book-redraw`
+ставится в 217,76 и не снимается; `full-document-ready` не появляется, поэтому
+`whole-book-redraw-adopted` не срабатывает.
+
+Ранние возвраты `prepareFullDocument()` (`src/engine/blaze/adapter/reader_source.cpp:2504`)
+до этой сборки ничем не отмечались, поэтому по журналу нельзя отличить
+`slicePages_ <= 0` / `windowFirst_ < 0` (не слайс) от `key == fullFailed_` (уже
+падало) и от `cachedOnly && !hasParsedCopy()` (ожидание разобранной копии). Это и
+закрывает патч 093.
+
+Второй, независимый провал 092: страховки не сработали. `wake-refresh` в журнале
+нет ни одного (пробуждение в 217,98 не дошло до `wakeReader()`), а
+`reader-input-drop` в 222,24 и 223,65 записаны без `released=true` — потому что
+предел в 3 с читал часы, которые перезапускал сам отчёт (не чаще раза в секунду).
+Это закрывает патч 094.
+
+## Патч 093 `093-whole-book-none-reasons`, только диагностика
+
+| Событие | Где | Поля |
+| --- | --- | --- |
+| `full-document-none` | каждый ранний возврат `EngineDocument::prepareFullDocument()` | `reason` (`not-a-slice`/`failed-before`/`uncached-before`/`cached-slice`/`no-parsed-copy`), `slice_pages`, `fb2_startup_slice`, `window_first`, `source_missing`, `source_shared`, `engine_missing`, `key`, `full_failed_key`, `full_uncached_key`, `has_resized`, `cached_only`, `size` |
+| `full-document-pass` | после вызова `prepareFullDocument()` из конвейера | `count_pass`, `cached_only`, `result` (`ready`/`stopped`/`none`), `whole_book_ready`, `whole_book_failed`, `memory_limited` |
+
+Поля неполные намеренно: событие пишет только то, что доступно в точке возврата.
+
+## Патч 094 `094-reader-search-guard-rails`, поведение
+
+- Предел заглушки в `ReadingPage::event()` считает возраст самой заглушки
+  (`transitionInputDrop`), а отчёт о вводе имеет отдельные часы
+  (`transitionDropReport`). Через 3 с после появления заглушки ввод проходит, и
+  это видно как `reader-input-drop released=true`.
+- Цепочка доводки (20 × 250 мс) в конце снимает заглушку, которую не снял ни
+  один кадр: `reader-viewport-transition reason=timeout`, `refresh()`.
+- Отложенный поиск по всей книге запускается через 15 с ожидания
+  (`search-deferred released=timeout`), чтобы счёт страниц, который не
+  завершился, показывал строки, а не вечное ожидание.
+
+Заглушка снимается по таймауту, а не по готовому кадру, — это страховка, а не
+исправление. Настоящее исправление зависит от причины отказа, которую назовёт
+`full-document-none` в следующем журнале.
+
 ## Что проверить в следующем прогоне
 
 Тот же сценарий: `Sin City vol 5.kepub.epub`, около 15 перелистываний в
 портретной ориентации, поворот в альбомную, затем обратно; желательно один раз
-с уходом в спящий режим между поворотами (как в журнале `d41ccff`).
+с уходом в спящий режим между поворотами (как в журнале `d41ccff`), и повторить
+после перезапуска книги и устройства.
 
 Ожидается в журнале: после каждого `rotation-blank-submitted` есть
 `render-end`/`frame-ready` новой ориентации; `rotation-strand` не появляется;
 `reader-input-drop` либо отсутствует, либо идёт с `released=true`; после
 `standby-resumed` есть `wake-refresh` и следующий за ним `reader-refresh-phase`;
-`reader-viewport-transition` с `reason=settled` закрывает каждую заглушку
-`reason=whole-book-redraw`/`resize`. Экран не остаётся на служебной странице, а
-меню открывается после поворота.
+каждая заглушка `reason=whole-book-redraw`/`resize` закрыта `reason=settled`
+(лучше) или `reason=timeout` (страховка); у каждого `full-document-pass` с
+`result=none` есть парный `full-document-none` с причиной. Экран не остаётся на
+служебной странице, а меню открывается после поворота.
 
 ## Почему это не относится к пункту 9 (Hybrid)
 
