@@ -69,76 +69,28 @@
    "sha256": "e45d9e626e06158e24b57ebf29a5b62f9a65dd039f137c09e7488f72cd993d02"
   },
   {
-   "id": "090-deferred-whole-book-search",
-   "scope": "Whole-book search waits for the page count instead of searching the opening slice: right after an opening the panel shows «Идёт поиск, дождитесь результата», the count is started (ReaderSession::requestPagination), and the query runs when the count ends. Matches found in a slice had neither excerpts nor page numbers, so the results list stayed empty while the header already reported matches (defect 1.3 of the Hybrid checklist).",
+   "id": "090-whole-book-search",
+   "scope": "Search over the whole book waits for the page count instead of searching the slice. A query in scope «Вся книга» while the book is not ready, not failed and the count still runs shows «Идёт поиск, дождитесь результата», calls ReaderSession::requestPagination() and runs when the count ends (refreshSearchPagination); `search-deferred` records the branch. A count that never reports back must not leave the panel waiting: 45 s after the defer the query runs anyway (`search-deferred released=timeout`), which is longer than a large book needs to count (554 991 characters take about 17 s on the device). Scope «В текущей главе», a ready book and a failed build keep the old path.",
    "status": "ready",
-   "validation": "New patch appended to the ordered series (applies after 080). Behaviour change limited to Book scope while ReaderSession::paginationPending() and the whole book is neither ready nor failed; other scopes, a ready book and a failed build keep the previous path. Verified: prepare_source.py applies 010→090 cleanly; desktop fork tests compile the search panel and the navigation controller.",
-   "path": "platforms/beta12/patches/090-deferred-whole-book-search.patch",
-   "sha256": "eea1f15849f9c0568290a8aa4666a32569f02ab2f4885b44197a82538511636d"
+   "validation": "Device: run 27be5b5 — search-deferred 135,21, full-document-ready pages=681 135,84, search-first-batch 136,55 (has_matches=true), search-visible-details rows=5. Earlier run 0f4e7cf showed the wait without rows because the count never started; the cause was in the count, not here.",
+   "path": "platforms/beta12/patches/090-whole-book-search.patch",
+   "sha256": "7d1e04c80ee21fbf0fc14c5e91a979c87bc8f06769f340a4e58501824a1393a7"
   },
   {
-   "id": "091-rotation-freeze-telemetry",
-   "scope": "Diagnostics only, no behaviour change: `rotation-strand` on every early exit of Reader::presentRotation, `reader-refresh-skip` on both early exits of Reader::refresh, `reader-viewport-transition` when the reading page enters or leaves the placeholder state, `reader-input-drop` (first event, then at most one per second) where the page swallows input during that placeholder, and `wake-refresh` at the end of Reader::wakeReader. Needed to tell a stranded rotation from a stranded placeholder in the comics portrait→landscape freeze (doc/reports/beta12-comics-rotation-freeze.md).",
+   "id": "091-reader-rotation",
+   "scope": "Comics rotation portrait→landscape: the reader keeps control of the screen. Telemetry: `rotation-strand` on every early exit of Reader::presentRotation, `reader-refresh-skip` on both early exits of Reader::refresh, `reader-viewport-transition` when the reading page enters or leaves the placeholder (whole-book-redraw / resize / settled / timeout), `reader-input-drop` where the page swallows input (first event, then at most one per second, `released=true` when the limit lets it through), `wake-refresh` at the end of Reader::wakeReader. Behaviour: presentRotation keeps the retry timer armed while the reader is hidden, refresh() re-arms it whenever a turn is still prepared, wakeReader() and resizeEvent() start a bounded settle chain (20 × 250 ms), the chain ends by clearing a placeholder that no frame released (reason=timeout) and refreshing, and the page releases input 3 s after the placeholder appeared — the report clock has its own timer, so the limit can actually fire.",
    "status": "ready",
-   "validation": "New patch appended to the ordered series (applies after 090). Emit sites only; the two Reader::refresh early returns keep their conditions and the viewport placeholder calls keep their order. Verified: prepare_source.py applies 010→091 cleanly; desktop fork tests compile the file set.",
-   "path": "platforms/beta12/patches/091-rotation-freeze-telemetry.patch",
-   "sha256": "1614ff49492c9f6ad6748543780a0c83f43215fbe6953b6264f397b79d9da86b"
+   "validation": "Device: run 381332a (restart of the book and of the device) — 10 rotation frames blanked, 10 placeholders whole-book-redraw, all closed with settled, no rotation-strand, no reader-input-drop, wake-refresh at 153,13. Runs d41ccff and acf4753 showed the failure: placeholders left open, input dropped without released.",
+   "path": "platforms/beta12/patches/091-reader-rotation.patch",
+   "sha256": "64f694be551f57da72e74ade87b404378001e90d07199921193b036eb8f4dcb7"
   },
   {
-   "id": "092-rotation-freeze-fix",
-   "scope": "Comics rotation freeze: a turn or a viewport placeholder that the host blanked is asked for again instead of being left on screen. presentRotation keeps the retry timer armed while the reader is hidden, refresh() re-arms it whenever the turn is still prepared, wakeReader() and resizeEvent() start a bounded settle chain (20 × 250 ms) that calls refresh() until neither the rotation nor the placeholder is pending, and the page releases input after 3 s in the placeholder so the reader cannot stay deaf.",
+   "id": "092-whole-book-count",
+   "scope": "The page count and the whole-book build run when the reader asks for them. (1) The pipeline no longer treats `bookFraction() < 0` as «the whole book is shown»: it asks `!partOfBook()`, so the startup slice of an FB2 book (whose fraction is unknown until its text is measured) is counted instead of being swallowed. (2) requestPagination() arms the work on every call, not only the flag. (3) The count pass belongs to the book and to the request generation instead of the frame revision, so a repaint, a menu or a key press in the search panel no longer drops it. (4) A pass that cannot run is retried up to 20 × 500 ms (BackgroundWork::paginationRetries). (5) The not-wanted exit no longer re-queues itself, which made two passes take turns. Telemetry: `full-document-none` at every early return of prepareFullDocument that answers without work, `full-document-pass` after each pipeline call, `refine-entry`/`refine-exit`, `pagination-request`, `pagination-entry`.",
    "status": "ready",
-   "validation": "Appended after 091 (applies on top of it). Verified: prepare_source.py applies 010→092 cleanly; desktop fork tests compile the file set. Device acceptance is pending: the same 15-turn portrait → landscape scenario on `Sin City vol 5.kepub.epub`, with `rotation-strand`/`reader-input-drop` absent from the journal.",
-   "path": "platforms/beta12/patches/092-rotation-freeze-fix.patch",
-   "sha256": "094e046a242c46443e93e208291806ee7a4670d52142b1c0a0d87cad622d80a7"
-  },
-  {
-   "id": "093-whole-book-none-reasons",
-   "scope": "Diagnostics only, no behaviour change: `full-document-none` at every early return of EngineDocument::prepareFullDocument that answers without work (not-a-slice with slice_pages/fb2_startup_slice/window_first/source flags, failed-before with both keys, uncached-before, cached-slice, no-parsed-copy), and `full-document-pass` after each pipeline call with count_pass, cached_only, result and the whole-book flags. Needed because on acf4753 every `Full document` engine pass answered in 1 ms and both the comics placeholder and the deferred search waited for a build that never ran.",
-   "status": "ready",
-   "validation": "Appended after 092 (applies on top of it). Emit sites only, each guarded by diagnosticsActive() and non-durable. Verified: applies cleanly to the beta.12 base + 010→092 tree.",
-   "path": "platforms/beta12/patches/093-whole-book-none-reasons.patch",
-   "sha256": "b1080fd03305deff54884281da9112924c7d991da13b6a4a5ae5f43c7776faf9"
-  },
-  {
-   "id": "094-reader-search-guard-rails",
-   "scope": "Two guard rails for work that never reports back. Reader: the placeholder limit read a clock that the rate-limited report restarted, so it could never fire — the report now has its own clock and the page releases input 3 s after the placeholder appeared; the bounded settle chain ends by clearing a placeholder that no frame released (`reader-viewport-transition reason=timeout`) and refreshing, so a comics rotation cannot leave a page that ignores input. Search: a deferred whole-book query starts anyway 15 s after the defer (`search-deferred released=timeout`), so a page count that never completes shows rows instead of a permanent wait.",
-   "status": "ready",
-   "validation": "Appended after 093 (applies on top of it). Verified: applies cleanly to the beta.12 base + 010→093 tree; the reader changes keep the 091/092 emit order, the page limit uses its own clock.",
-   "path": "platforms/beta12/patches/094-reader-search-guard-rails.patch",
-   "sha256": "ccb586d22c052a86e0da286bc27d5f6c7c15ab1769a20cf825330bc3f03a8897"
-  },
-  {
-   "id": "095-pagination-entry-reasons",
-   "scope": "Diagnostics only, no behaviour change: `refine-entry` at the top of ReaderSession::BookOpeningPipeline::refinePageEstimate (book_fraction, pages, count, whole-book flags, queued work), `refine-exit` with reason (`whole-book`, `measure-lost`, `not-wanted`) at the returns that used to be silent, and `pagination-entry` in the continuation that owns the count (engine, frame_matches, generation_matches, live generation, lease_revoked, count). The run 381332a showed two neighbour jobs for the FB2 book with no `Page estimates` pass after them and no `Full document` pass at all, and the journal could not say whether the continuation was dropped or returned early.",
-   "status": "ready",
-   "validation": "Appended after 094 (applies on top of it). Emit sites only, guarded by diagnosticsActive(), non-durable, all calls qualified with kobalt:: because refinePageEstimate has a local object named diagnostic. Verified: applies cleanly to the beta.12 base + 010→094 tree.",
-   "path": "platforms/beta12/patches/095-pagination-entry-reasons.patch",
-   "sha256": "bbe1f2e1f413ce00bb5119bc329fea88cc25056e5631e39b4d229307c7c69266"
-  },
-  {
-   "id": "096-pagination-arming",
-   "scope": "Search: the whole-book count is asked for again instead of being lost with the frame that asked. requestPagination() arms the work on every call (the count flag used to end the function on the second call), the count pass is bound to the book and to the request generation instead of the frame revision (a repaint, a menu or a key press in the search panel moved the revision and dropped the pass), a pass that cannot run is retried up to 20 times at 500 ms through a new BackgroundWork::paginationRetries, and the search backstop moves from 15 s to 45 s because a 554 991-character book takes about 17 s to count on the device.",
-   "status": "ready",
-   "validation": "Appended after 095 (applies on top of it). Verified: applies cleanly to the beta.12 base + 010→095 tree; the engine parks a build itself when work is queued, so the weaker guard does not hold up turns; retries stop at 20 and on a closed book.",
-   "path": "platforms/beta12/patches/096-pagination-arming.patch",
-   "sha256": "4a834a08341eb91e39a0324bff5c594734df46df631df4f6b4fd833743eb0fa8"
-  },
-  {
-   "id": "097-slice-count-branch",
-   "scope": "Search and page count for an FB2 book opened as a startup slice: ReaderSession::BookOpeningPipeline::refinePageEstimate treated `bookFraction() < 0` as \"the whole book is shown\", but that is also true for a slice that cannot say where the page is inside the book. The startup slice of 118-1-HYBRID-A11.fb2 reported book_fraction=-1 on every pass of run 0f4e7cf (refine-entry in 58,40 / 67,50 / 70,67 / 79,49 / 85,08 / 86,19 / 88,78 / 93,61 / 94,99), so refine-exit reason=whole-book swallowed every pass: no Page estimates, no Full document, whole_book_ready stayed false, and the deferred search waited for a count that never began. The branch now asks `!engine->partOfBook()`, the predicate the rest of the reader uses, which is true only for a document that holds part of the book; refine-entry also reports part_of_book.",
-   "status": "ready",
-   "validation": "Appended after 096 (applies on top of it). One condition changed plus one diagnostic field. Verified: applies cleanly to the beta.12 base + 010→096 tree. For a non-startup slice the two predicates are complementary, so the comics and chapter documents keep their behaviour.",
-   "path": "platforms/beta12/patches/097-slice-count-branch.patch",
-   "sha256": "8503a3d275117f6fca1bb12cc1b5f104542e96ebf1586dfc26d6fc81359a2ac4"
-  },
-  {
-   "id": "098-no-self-requeue",
-   "scope": "Quiet after the count: ReaderSession::BookOpeningPipeline::refinePageEstimate re-queued itself on the not-wanted exit, which queued a pass that cancelled the one already running. Run 27be5b5 shows eight such passes in 0,4 s (136,28-136,67, each refine-entry with growing queued_work and refine-exit reason=not-wanted) right after the whole book became ready. The exit now returns: a newer request owns the count (it moved the generation) or the book is closing, and in both cases this pass has nothing to resume.",
-   "status": "ready",
-   "validation": "Appended after 097 (applies on top of it). One call removed from one early return; the two other re-queues (whole-book cache branch, Stopped after a page turn) are untouched. Verified: applies cleanly to the beta.12 base + 010→097 tree.",
-   "path": "platforms/beta12/patches/098-no-self-requeue.patch",
-   "sha256": "251f3a1129e1fe8609d5f617049b55829c3a48a7964771627bbf5284c2632e87"
+   "validation": "Device: runs acf4753 → 0f4e7cf → 27be5b5 narrowed the chain; 27be5b5 counts 681 pages in about 13 s after the arming and the search resolves. `full-document-none` named the refusals of acf4753, `refine-entry part_of_book` named the swallowed slice of 0f4e7cf. No cross-patch rewrites inside the regrouped series (doc/reports/beta12-series-audit.md).",
+   "path": "platforms/beta12/patches/092-whole-book-count.patch",
+   "sha256": "71b4256bf48cf8f3b59ff066351165e800853addefd16b56c622d67df2ff3b6b"
   }
  ]
 }

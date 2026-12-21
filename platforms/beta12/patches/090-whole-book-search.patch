@@ -1,8 +1,8 @@
 diff --git a/src/app/reader/controllers/navigation_controller.cpp b/src/app/reader/controllers/navigation_controller.cpp
-index f3dd5b0..c050653 100644
+index f3dd5b0..05c0fd7 100644
 --- a/src/app/reader/controllers/navigation_controller.cpp
 +++ b/src/app/reader/controllers/navigation_controller.cpp
-@@ -4,6 +4,7 @@
+@@ -4,14 +4,24 @@
  #include "app/reader/views/reading_page.h"
  #include "engine/links.h"
  #include "reading/reader_session.h"
@@ -10,7 +10,24 @@ index f3dd5b0..c050653 100644
  #include "support/strings.h"
  #include "ui/controls/page_scrubber.h"
  #include "ui/panel_timing.h"
-@@ -277,15 +278,27 @@ void NavigationController::attachSearch(SearchPanel &panel, std::function<void()
+ #include "ui/style/metrics.h"
+ #include <QPointer>
++#include <QTimer>
+ #include <QPushButton>
+ #include <utility>
+ 
++namespace
++{
++// A large book counts for tens of seconds: the whole book of 554 991
++// characters takes about 17 s on the device. The limit is a backstop for a
++// count that never reports back, not the expected wait.
++constexpr int searchWaitLimitMs = 45000;
++} // namespace
++
+ namespace kobalt::reader {
+ NavigationController::NavigationController(ReaderSession &session, std::function<bool()> inactive,
+                                            OverlayPiece<LinkPanel> &linkPanel,
+@@ -277,15 +287,45 @@ void NavigationController::attachSearch(SearchPanel &panel, std::function<void()
              captureSearchOrigin();
              searchOrigin.applyTo(panel);
          }
@@ -35,6 +52,24 @@ index f3dd5b0..c050653 100644
 +            deferredSearch = query;
 +            panel.waitForWholeBook();
 +            session.requestPagination();
++            // A build that never reports back would leave the panel on its
++            // wait for good. Search what is there after the limit.
++            QPointer<NavigationController> guard(this);
++            QPointer<SearchPanel> view(&panel);
++            QTimer::singleShot(searchWaitLimitMs, this, [guard, view] {
++                if (!guard || !view || guard->deferredSearch.isEmpty())
++                    return;
++                const auto pending = std::exchange(guard->deferredSearch, QString());
++                if (kobalt::diagnosticsActive())
++                    kobalt::diagnostic("search-deferred",
++                                       { { "released", QString::fromLatin1("timeout") },
++                                         { "whole_book_ready", guard->session.state()
++                                                                       .value("whole_book_ready")
++                                                                       .toBool() },
++                                         { "pagination_pending", guard->session.paginationPending() } },
++                                       false);
++                guard->startSearch(*view, pending);
++            });
 +            if (diagnosticsActive())
 +                diagnostic("search-deferred",
 +                           { { "scope", "book" },
@@ -47,7 +82,7 @@ index f3dd5b0..c050653 100644
      };
      panel.detailsRequested = [this, &panel](QVector<SearchHit> hits,
                                              std::function<void(QVector<SearchHit>)> finished) {
-@@ -327,8 +340,32 @@ void NavigationController::captureSearchOrigin()
+@@ -327,8 +367,32 @@ void NavigationController::captureSearchOrigin()
                       session.bookPage() };
  }
  
@@ -80,7 +115,7 @@ index f3dd5b0..c050653 100644
      if (searchOrigin.position.isEmpty())
          return;
      // The reader may already be visiting a hit when the whole book is ready.
-@@ -380,6 +417,7 @@ void NavigationController::invalidateSearch()
+@@ -380,6 +444,7 @@ void NavigationController::invalidateSearch()
  {
      ++searchEpoch;
      pendingSearchHit = {};
