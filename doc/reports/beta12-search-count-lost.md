@@ -1,0 +1,105 @@
+# Поиск по всей книге: счёт страниц не начинается (сборка `381332a`)
+
+Книга `118-1-HYBRID-A11.fb2` (554 991 символ), поиск по области «Вся книга»
+сразу после открытия. Заглушка «Идёт поиск, дождитесь результата» появляется, но
+строки не приходят: счёт страниц не начинается.
+
+Источник — `external/reports/381332a/diagnostics.zip`, процесс 215.
+Метки времени — `monotonic_ms`, округлены до десятых секунды.
+
+## Хронология по журналу
+
+| Время, с | Событие | Значение |
+| --- | --- | --- |
+| 67,75 | `opening-stage` 0…4 | книга открыта |
+| 69,06 | `fb2-startup-plan` `slice=true`, 554 991 символ | открытие срезом |
+| 69,72 | `fb2-startup-layout` `pages=44`, `slice_end=28131` | 44 страницы среза |
+| 71,71 | `engine-work-start/end Neighbour pages and chapters` (85 мс), `completed=true` | соседние страницы готовы |
+| 80,47 | `engine-work-start/end Neighbour pages and chapters` (0,3 мс), `completed=true` | второй проход |
+| 80,98 | `panel-open panel=menu` | меню открыто |
+| 89,30 | `search-deferred` `pages=44`, `whole_book_cached=false` | запрос отложен до счёта |
+| 89,30–96,9 | — | ни одного `Page estimates`, ни одного `Full document` |
+| 96,96 | `reader-hidden` | чтение закрыто |
+
+`state.json` того же прогона: `book_fraction=0`, `pages=44`,
+`whole_book_ready=false`, `whole_book_cached=false`. То есть книга осталась
+срезом, а счёт не дошёл даже до первого прохода.
+
+## Что означает отсутствие событий
+
+`Page estimates` — имя фоновой операции, которая создаётся в
+`ReaderSession::BookOpeningPipeline::refinePageEstimate()`
+(`src/reading/book_opening_pipeline.cpp:586`) сразу после ветки «показана вся
+книга». Её отсутствие означает, что функция не дошла до этой строки: либо не
+вызывалась, либо вышла в ветке `bookFraction() < 0`. Второе исключено:
+`book_fraction=0` в состоянии кадра.
+
+Значит, не сработало продолжение, которое владеет счётом. Оно ставится в
+очередь движка из `resumeIdleWork()` (`book_opening_pipeline.cpp:400-420`) и
+проверяет два условия:
+
+```
+paginationCurrent = current() && paginationGeneration == generation
+current()         = latest->load() == job && !lease->revoked()
+```
+
+`job` — ревизия кадра, с которой продолжение было поставлено. Любая новая
+ревизия (перерисовка после открытия меню, набор запроса, обновление строки
+состояния) делает `current()` ложным, и продолжение выходит молча, ничего не
+запустив. Повторно счёт никто не просит: `requestPagination()` для этого не
+годится, потому что на втором вызове заканчивается на
+`background_->count.exchange(true)` — флаг уже взведён первым вызовом.
+
+Отсюда и наблюдаемое: два прохода соседних страниц (они не зависят от счёта),
+оба `completed=true`, и ни одного прохода счёта за 30 секунд.
+
+## Сравнение с beta.11
+
+Серия beta.11 собрана из того же репозитория и лежит в `platforms/beta11/`;
+дерево собирается командой
+`python3 scripts/prepare_source.py --version beta11 --output build/source-beta11`.
+
+| Что | beta.11 | beta.12 (серия 010→096) |
+| --- | --- | --- |
+| Флаг счёта и его взвод | `src/reading/reader_session.cpp:1540-1552` (`paginationPending()`, `requestMenuPagination()` с `count.exchange(true)`) | `src/reading/book_opening_pipeline.cpp:317-347`, тот же код после переноса в `BookOpeningPipeline` |
+| Продолжение, владеющее счётом | `src/reading/reader_session.cpp:3399-3470`, условие `!engine \|\| !current()` | `book_opening_pipeline.cpp:400-420`, то же условие |
+| Поиск после открытия | сразу по срезу: `src/app/reader/window/reader_build.cpp:605` вызывает `session->search(...)` без ожидания | отложен до счёта (патч 090), ожидание в панели |
+
+Вывод: механизм счёта в обеих сериях одинаковый, и потеря прохода есть в
+beta.11 тоже. Отличие только в том, что в beta.11 поиск не ждёт счёта и потому
+показывает строки сразу — без номеров страниц и выдержек (дефект, ради которого
+сделан патч 090). Переносить из beta.11 нечего: исправление должно быть в
+планировании счёта.
+
+## Патч 095 `095-pagination-entry-reasons`, только диагностика
+
+| Событие | Где | Поля |
+| --- | --- | --- |
+| `refine-entry` | начало `refinePageEstimate()` | `book_fraction`, `pages`, `count`, `whole_book_ready`, `whole_book_failed`, `queued_work` |
+| `refine-exit` | возвраты, которые раньше молчали | `reason` (`whole-book`/`measure-lost`/`not-wanted`), `count`, `cache_first`, `more`, `redraw_wait` |
+| `pagination-entry` | продолжение, владеющее счётом | `engine`, `frame_matches`, `generation_matches`, `generation`, `live_generation`, `lease_revoked`, `count` |
+
+## Патч 096 `096-pagination-arming`, поведение
+
+- `requestPagination()` взводит работу при каждом вызове, а не только флаг:
+  потерянный проход возвращается следующим же запросом.
+- Проход счёта привязан к книге и номеру запроса (`paginationGeneration`,
+  живая аренда источника), а не к ревизии кадра. Перерисовка, открытое меню и
+  набор запроса больше не убивают проход; работу сборки по-прежнему прерывает
+  движок, который паркует её при появлении работы в очереди.
+- Проход, который не смог запуститься (движок занят, кадр не тот), повторяется
+  до 20 раз по 500 мс (`BackgroundWork::paginationRetries`); повтор
+  прекращается при закрытии книги.
+- Запасной запуск поиска сдвинут с 15 с до 45 с: книга на 554 991 символ
+  считается на устройстве около 17 с, прежний предел срабатывал раньше
+  готовности.
+
+## Что проверить в следующем прогоне
+
+Поиск по всей книге сразу после открытия той же книги. Ожидается в журнале:
+`pagination-request` с `already_armed` (при повторном запросе — `true`, и всё
+равно работа), `pagination-entry` с `generation_matches=true`, затем
+`refine-entry` и `Page estimates`; при готовности — `full-document-ready` и
+`search-first-batch` со `rows` > 0 и номерами страниц в строках. Если строки не
+пришли, `refine-exit` назовёт причину, а `pagination-entry` — какой из трёх
+флагов был ложным.

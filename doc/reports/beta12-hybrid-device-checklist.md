@@ -6,9 +6,10 @@
 `hybrid-adoption` и `main-text-marks`), патч 090 (событие `search-deferred`) и
 патчи 091/092 (поворот комикса: `rotation-strand`, `reader-refresh-skip`,
 `reader-viewport-transition`, `reader-input-drop`, `wake-refresh`), 093
-(`full-document-none`, `full-document-pass`) и 094 (снятие заглушки по
-таймауту, поиск после `search-deferred released=timeout`) — номер сборки и
-артефакт указаны в сообщении к прогону.
+(`full-document-none`, `full-document-pass`), 094 (снятие заглушки по
+таймауту, поиск после `search-deferred released=timeout`), 095 (`refine-entry`,
+`refine-exit`, `pagination-entry`) и 096 (счёт страниц возвращается после
+потерянного прохода) — номер сборки и артефакт указаны в сообщении к прогону.
 
 Термины, которыми описываются результаты (других формулировок в отчётах не
 использовать):
