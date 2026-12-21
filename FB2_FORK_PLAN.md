@@ -10,7 +10,7 @@ beta10 и beta11 — в [архиве](doc/archive/README.md)
 
 ## Состояние
 
-- **Серия beta12** — 16 патчей 010→097, upstream `288a2bdb…`,
+- **Серия beta12** — 17 патчей 010→098, upstream `288a2bdb…`,
   все ready, SHA-256 в [series.json](platforms/beta12/series.json).
   CI зелёный по трём линиям (audit, desktop fork tests, qt5 device package);
   кодовая верификация против beta11 — [отчёт](doc/reports/beta12-fork-verification.md).
@@ -129,8 +129,12 @@ beta.11 — [отчёт](doc/reports/beta12-search-count-lost.md). Патч 095 
 `refine-entry` приходит с `book_fraction=-1` и сразу `refine-exit reason=whole-book`:
 ветка «показана вся книга» забирала себе стартовый срез FB2, у которого доля
 книги ещё не измерена. Патч 097 спрашивает `!partOfBook()` — тот же признак, что
-и остальной читатель. Приёмка: `search-first-batch` со `rows` > 0 и номерами
-страниц, либо `refine-exit` с названной причиной.
+и остальной читатель. Прогон `27be5b5` (сборка `f751c24`): `refine-entry` с
+`part_of_book=true`, `full-document-ready pages=681` в 135,84 (около 13 с от
+взвода счёта), `search-first-batch` в 136,55, `search-visible-details rows=5` —
+по журналу приёмка выполнена, визуальное подтверждение номеров страниц за
+пользователем. Патч 098 убирает восемь лишних проходов `not-wanted` в 0,4 с
+после готовности книги.
 
 **14. RU-строки: сверка с EN и терминология.** Причина — скриншоты
 `external/reports/22e866e/scr.zip` (117 снимков настроек beta12): заголовок
