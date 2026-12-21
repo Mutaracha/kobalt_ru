@@ -75,6 +75,22 @@
       "validation": "New patch appended to the ordered series (applies after 080). Behaviour change limited to Book scope while ReaderSession::paginationPending() and the whole book is neither ready nor failed; other scopes, a ready book and a failed build keep the previous path. Verified: prepare_source.py applies 010→090 cleanly; desktop fork tests compile the search panel and the navigation controller.",
       "path": "platforms/beta12/patches/090-deferred-whole-book-search.patch",
       "sha256": "eea1f15849f9c0568290a8aa4666a32569f02ab2f4885b44197a82538511636d"
+    },
+    {
+      "id": "091-rotation-freeze-telemetry",
+      "scope": "Diagnostics only, no behaviour change: `rotation-strand` on every early exit of Reader::presentRotation, `reader-refresh-skip` on both early exits of Reader::refresh, `reader-viewport-transition` when the reading page enters or leaves the placeholder state, `reader-input-drop` (first event, then at most one per second) where the page swallows input during that placeholder, and `wake-refresh` at the end of Reader::wakeReader. Needed to tell a stranded rotation from a stranded placeholder in the comics portrait→landscape freeze (doc/reports/beta12-comics-rotation-freeze.md).",
+      "status": "ready",
+      "validation": "New patch appended to the ordered series (applies after 090). Emit sites only; the two Reader::refresh early returns keep their conditions and the viewport placeholder calls keep their order. Verified: prepare_source.py applies 010→091 cleanly; desktop fork tests compile the file set.",
+      "path": "platforms/beta12/patches/091-rotation-freeze-telemetry.patch",
+      "sha256": "1614ff49492c9f6ad6748543780a0c83f43215fbe6953b6264f397b79d9da86b"
+    },
+    {
+      "id": "092-rotation-freeze-fix",
+      "scope": "Comics rotation freeze: a turn or a viewport placeholder that the host blanked is asked for again instead of being left on screen. presentRotation keeps the retry timer armed while the reader is hidden, refresh() re-arms it whenever the turn is still prepared, wakeReader() and resizeEvent() start a bounded settle chain (20 × 250 ms) that calls refresh() until neither the rotation nor the placeholder is pending, and the page releases input after 3 s in the placeholder so the reader cannot stay deaf.",
+      "status": "ready",
+      "validation": "Appended after 091 (applies on top of it). Verified: prepare_source.py applies 010→092 cleanly; desktop fork tests compile the file set. Device acceptance is pending: the same 15-turn portrait → landscape scenario on `Sin City vol 5.kepub.epub`, with `rotation-strand`/`reader-input-drop` absent from the journal.",
+      "path": "platforms/beta12/patches/092-rotation-freeze-fix.patch",
+      "sha256": "094e046a242c46443e93e208291806ee7a4670d52142b1c0a0d87cad622d80a7"
     }
   ]
 }

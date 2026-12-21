@@ -1,0 +1,132 @@
+diff --git a/src/app/reader/views/reading_page.cpp b/src/app/reader/views/reading_page.cpp
+index 290036f..c9984aa 100644
+--- a/src/app/reader/views/reading_page.cpp
++++ b/src/app/reader/views/reading_page.cpp
+@@ -38,6 +38,12 @@
+ #include <algorithm>
+ #include <cmath>
+ 
++namespace
++{
++// Longer than any rotation or resize the host reported: see setViewportTransition.
++constexpr qint64 strandedViewportLimitMs = 3000;
++} // namespace
++
+ namespace kobalt {
+ namespace metrics = ui::metrics;
+ using platform::textRefresh;
+@@ -1258,6 +1264,19 @@ bool ReadingPage::event(QEvent *event)
+                                      { "image_empty", image.isNull() } },
+                                    false);
+             }
++            // A placeholder that outlives this limit lost the frame that
++            // should have released it. The reader must stay usable: let the
++            // input through instead of swallowing it for good.
++            if (transitionInputDrop.isValid()
++                && transitionInputDrop.elapsed() >= strandedViewportLimitMs) {
++                if (kobalt::diagnosticsActive())
++                    kobalt::diagnostic("reader-input-drop",
++                                       { { "type", int(event->type()) },
++                                         { "released", true },
++                                         { "transition_ms", double(transitionInputDrop.elapsed()) } },
++                                       false);
++                break;
++            }
+             event->accept();
+             return true;
+         default:
+diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
+index d1dbc64..f105e1b 100644
+--- a/src/app/reader/window/reader.cpp
++++ b/src/app/reader/window/reader.cpp
+@@ -416,6 +416,7 @@ void Reader::wakeReader()
+     book->invalidateProgress();
+     startClock();
+     refresh();
++    requestSettledFrame();
+     if (kobalt::diagnosticsActive())
+         kobalt::diagnostic("wake-refresh",
+                            { { "viewport_transition", page->viewportTransition() },
+@@ -1237,6 +1238,11 @@ void Reader::presentRotation()
+                                  { "closing", closing } },
+                                false);
+         }
++        // A hidden reader cannot apply the turn, but the turn is still
++        // prepared. Keep the retry armed: the wake presents it instead of
++        // leaving the host's blank frame and a page that ignores input.
++        if (pendingRotation && lifecycleHidden && !closing)
++            rotationTimer.start();
+         return;
+     }
+     // Applying the orientation normally delivers resizeEvent before returning.
+@@ -1257,6 +1263,31 @@ void Reader::cancelRotation()
+     rotationTarget = {};
+ }
+ 
++void Reader::requestSettledFrame()
++{
++    // One chain at a time: every tick asks for the frame and re-arms itself
++    // until the rotation and the viewport placeholder are both gone.
++    if (settleFrameAttempts)
++        return;
++    QTimer::singleShot(250, this, [this] { settleFrame(); });
++}
++
++void Reader::settleFrame()
++{
++    if (closing || lifecycleHidden) {
++        settleFrameAttempts = 0;
++        return;
++    }
++    const bool unsettled = !rotationTarget.isEmpty() || page->viewportTransition();
++    if (!unsettled || settleFrameAttempts >= 20) {
++        settleFrameAttempts = 0;
++        return;
++    }
++    ++settleFrameAttempts;
++    refresh();
++    QTimer::singleShot(250, this, [this] { settleFrame(); });
++}
++
+ void Reader::paintEvent(QPaintEvent *event)
+ {
+     ReaderWindow::paintEvent(event);
+@@ -1356,6 +1387,7 @@ void Reader::resizeEvent(QResizeEvent *)
+         resizeText();
+     }
+     syncNavigation();
++    requestSettledFrame();
+ }
+ 
+ void Reader::placeOverlays()
+diff --git a/src/app/reader/window/reader_p.h b/src/app/reader/window/reader_p.h
+index fdcd321..ae70a45 100644
+--- a/src/app/reader/window/reader_p.h
++++ b/src/app/reader/window/reader_p.h
+@@ -623,6 +623,11 @@ private:
+     QSize rotationTarget;
+     void presentRotation();
+     void cancelRotation();
++    // A frame the host blanked, or a placeholder whose release never came,
++    // has to be asked for again: nothing else schedules that repaint.
++    void requestSettledFrame();
++    void settleFrame();
++    int settleFrameAttempts = 0;
+     kobalt::ui::LightSwipeNotice *brightnessNotice = nullptr;
+     void reopenAnnotationActions();
+     OverlayManager::Inventory overlayInventory() const;
+diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
+index d92cc2b..d6c52e3 100644
+--- a/src/app/reader/window/reader_refresh.cpp
++++ b/src/app/reader/window/reader_refresh.cpp
+@@ -91,6 +91,10 @@ void Reader::refresh()
+         const bool preview = appearanceEdit.preview() && appearanceEdit.preview()->busy();
+         if (!session->busy() && !preview)
+             presentRotation();
++        // The turn stays prepared until the engine is free: the timer is the
++        // only thing that presents it then, so it must be running.
++        if (!rotationTarget.isEmpty() && !rotationTimer.isActive() && !lifecycleHidden)
++            rotationTimer.start();
+         if (!rotationTarget.isEmpty() && kobalt::diagnosticsActive())
+             kobalt::diagnostic("reader-refresh-skip",
+                                { { "reason", QString::fromLatin1("rotation") },

@@ -1,0 +1,187 @@
+diff --git a/src/app/reader/views/reading_page.cpp b/src/app/reader/views/reading_page.cpp
+index ac536ab..290036f 100644
+--- a/src/app/reader/views/reading_page.cpp
++++ b/src/app/reader/views/reading_page.cpp
+@@ -7,6 +7,7 @@
+ #include "ui/controls/text.h"
+ #include "ui/controls/icons.h"
+ #include "reading_page.h"
++#include "support/diagnostics.h"
+ #include "engine/links.h"
+ #include "engine/types.h"
+ #include "render/bookmark_paint.h"
+@@ -748,6 +749,11 @@ void ReadingPage::setViewportTransition(bool active)
+     if (changingViewport == active)
+         return;
+     changingViewport = active;
++    // The placeholder swallows input until the reader publishes a settled
++    // frame; its age tells whether that frame ever came.
++    transitionDropReported = false;
++    if (active)
++        transitionInputDrop.start();
+     if (active) {
+         cancelHold();
+         annotationToggle.cancelTouch();
+@@ -1238,6 +1244,20 @@ bool ReadingPage::event(QEvent *event)
+         case QEvent::MouseMove:
+         case QEvent::MouseButtonRelease:
+         case QEvent::MouseButtonDblClick:
++            if (kobalt::diagnosticsActive()
++                && (!transitionDropReported
++                    || transitionInputDrop.elapsed() >= 1000)) {
++                transitionDropReported = true;
++                const double waited = transitionInputDrop.isValid()
++                        ? double(transitionInputDrop.elapsed())
++                        : 0;
++                transitionInputDrop.restart();
++                kobalt::diagnostic("reader-input-drop",
++                                   { { "type", int(event->type()) },
++                                     { "transition_ms", waited },
++                                     { "image_empty", image.isNull() } },
++                                   false);
++            }
+             event->accept();
+             return true;
+         default:
+diff --git a/src/app/reader/views/reading_page.h b/src/app/reader/views/reading_page.h
+index c3d853b..25d1170 100644
+--- a/src/app/reader/views/reading_page.h
++++ b/src/app/reader/views/reading_page.h
+@@ -17,6 +17,7 @@
+ #include <QPointer>
+ #include <QRegion>
+ #include <QTimeLine>
++#include <QElapsedTimer>
+ #include <QTimer>
+ #include <array>
+ #include <functional>
+@@ -310,6 +311,9 @@ private:
+     void paintContents(QPainter &painter, bool sleeping = false) const;
+     void paintBody(QPainter &painter) const;
+     bool changingViewport = false;
++    // Reports the first dropped event and then at most one per second.
++    QElapsedTimer transitionInputDrop;
++    bool transitionDropReported = false;
+     int headerRightWidth() const;
+     ui::HoldTimer holdTimer;
+     enum class HoldTarget { Current, Stale };
+diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
+index ad80946..d1dbc64 100644
+--- a/src/app/reader/window/reader.cpp
++++ b/src/app/reader/window/reader.cpp
+@@ -416,6 +416,15 @@ void Reader::wakeReader()
+     book->invalidateProgress();
+     startClock();
+     refresh();
++    if (kobalt::diagnosticsActive())
++        kobalt::diagnostic("wake-refresh",
++                           { { "viewport_transition", page->viewportTransition() },
++                             { "rotation_pending", !rotationTarget.isEmpty() },
++                             { "rotation_timer", rotationTimer.isActive() },
++                             { "main_busy", session->busy() },
++                             { "resize_pending", resizePending },
++                             { "menu_visible", topControls->isVisible() } },
++                           false);
+     QTimer::singleShot(0, this, [this] {
+         for (auto *widget : findChildren<QWidget *>())
+             QCoreApplication::sendPostedEvents(widget, QEvent::UpdateLater);
+@@ -1215,8 +1224,21 @@ void Reader::prepareRotation(QSize target, std::function<void()> rotate)
+ void Reader::presentRotation()
+ {
+     rotationTimer.stop();
+-    if (!pendingRotation || lifecycleHidden || closing)
++    if (!pendingRotation || lifecycleHidden || closing) {
++        if (kobalt::diagnosticsActive()) {
++            const char *reason = !pendingRotation ? "no-pending"
++                    : lifecycleHidden          ? "hidden"
++                                               : "closing";
++            kobalt::diagnostic("rotation-strand",
++                               { { "reason", QString::fromLatin1(reason) },
++                                 { "target_empty", rotationTarget.isEmpty() },
++                                 { "timer_active", rotationTimer.isActive() },
++                                 { "hidden", lifecycleHidden },
++                                 { "closing", closing } },
++                               false);
++        }
+         return;
++    }
+     // Applying the orientation normally delivers resizeEvent before returning.
+     // A host can also decline the turn. Keep input usable at the actual size.
+     QPointer<Reader> guard(this);
+@@ -1322,6 +1344,12 @@ void Reader::resizeEvent(QResizeEvent *)
+         page->setViewportTransition(true);
+         if (!prepared)
+             resizeTimer.start();
++        if (!page->viewportTransition() && kobalt::diagnosticsActive())
++            kobalt::diagnostic("reader-viewport-transition",
++                               { { "reason", QString::fromLatin1("resize") },
++                                 { "prepared", prepared },
++                                 { "main_busy", session->busy() } },
++                               false);
+         page->refreshContent();
+     } else {
+         resizeTimer.stop();
+diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
+index 8854d22..d92cc2b 100644
+--- a/src/app/reader/window/reader_refresh.cpp
++++ b/src/app/reader/window/reader_refresh.cpp
+@@ -74,13 +74,31 @@ void Reader::queueTextSizeRebuild()
+ 
+ void Reader::refresh()
+ {
+-    if (lifecycleHidden || rebuildingOverlay)
++    if (lifecycleHidden || rebuildingOverlay) {
++        if (kobalt::diagnosticsActive())
++            kobalt::diagnostic("reader-refresh-skip",
++                               { { "reason", QString::fromLatin1("hidden") },
++                                 { "lifecycle_hidden", lifecycleHidden },
++                                 { "rebuilding_overlay", rebuildingOverlay },
++                                 { "rotation_pending", !rotationTarget.isEmpty() },
++                                 { "viewport_transition", page->viewportTransition() } },
++                               false);
+         return;
++    }
+     // Keep the entire old frame until the host delivers the new geometry.
+     // resizeEvent publishes the prepared page, or the placeholder on timeout.
+     if (!rotationTarget.isEmpty()) {
+-        if (!session->busy() && (!appearanceEdit.preview() || !appearanceEdit.preview()->busy()))
++        const bool preview = appearanceEdit.preview() && appearanceEdit.preview()->busy();
++        if (!session->busy() && !preview)
+             presentRotation();
++        if (!rotationTarget.isEmpty() && kobalt::diagnosticsActive())
++            kobalt::diagnostic("reader-refresh-skip",
++                               { { "reason", QString::fromLatin1("rotation") },
++                                 { "main_busy", session->busy() },
++                                 { "preview_busy", preview },
++                                 { "viewport_transition", page->viewportTransition() },
++                                 { "rotation_timer", rotationTimer.isActive() } },
++                               false);
+         return;
+     }
+     // The window between the first frame and reader-resize-refresh-return
+@@ -185,11 +203,22 @@ void Reader::refresh()
+     // arrives. The wait releases through the frame state when the build
+     // fails, and the placeholder never replaces a settled viewport: the
+     // redraw request marks the session busy in the same call.
+-    if (session->wholeBookRedrawPending())
++    if (session->wholeBookRedrawPending()) {
++        if (!page->viewportTransition() && kobalt::diagnosticsActive())
++            kobalt::diagnostic("reader-viewport-transition",
++                               { { "reason", QString::fromLatin1("whole-book-redraw") },
++                                 { "main_busy", session->busy() } },
++                               false);
+         page->setViewportTransition(true);
+-    else if (!resizeTimer.isActive() && !session->busy()
+-             && (!appearanceEdit.preview() || !appearanceEdit.preview()->busy()))
++    } else if (!resizeTimer.isActive() && !session->busy()
++               && (!appearanceEdit.preview() || !appearanceEdit.preview()->busy())) {
++        if (page->viewportTransition() && kobalt::diagnosticsActive())
++            kobalt::diagnostic("reader-viewport-transition",
++                               { { "reason", QString::fromLatin1("settled") },
++                                 { "main_busy", session->busy() } },
++                               false);
+         page->setViewportTransition(false);
++    }
+     const auto nextImage = session->image();
+     const auto previousPageImage = page->image.cacheKey();
+     // Zen mode's reading stats count each turn that reaches the screen once,
