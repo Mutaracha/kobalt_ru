@@ -64,6 +64,16 @@ trigger. For upload/docs-only work (or workflow policy changes explicitly not
 requiring a build), use `[skip ci]` in the commit message; never use it to hide
 runtime changes. Do not dispatch/cancel builds just because new evidence arrived.
 
+The allowlists, not the branch, decide it. Code is `platforms/**` (patches, series
+manifests, Python tooling), `scripts/**`, `tests/**`, the workflow files themselves
+and `upstream.lock.json`; documentation (`doc/**`, `*.md`) and `external/**` are
+not. So a docs-only commit starts no run at all and carries `[skip ci]` as the
+record of that exception, while a commit that contains code starts the matching
+lanes by itself — wait for that push run instead of looking for another trigger.
+The agent's token cannot dispatch workflows (HTTP 403) and an empty or re-pushed
+commit is not a substitute; if a run is genuinely missing for a code commit, say
+so instead of guessing why.
+
 ## Environment and recovery
 
 Arena is Linux, not the Mac described in upstream build examples. Recheck

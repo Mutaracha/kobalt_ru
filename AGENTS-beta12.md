@@ -44,6 +44,14 @@ duplicate durable rules here.
   check whether changed assets or other non-library payload files also require
   it. If installed compatibility is unknown, explain the prerequisite rather
   than assuming the overlay is sufficient.
+- Triggers are path filters, not branch rules. A push touching
+  `platforms/beta12/patches/**`, `platforms/beta12/series.json`,
+  `platforms/beta12/*.py`, `platforms/patch-series/**`, `scripts/**`, `tests/**`,
+  a workflow file or `upstream.lock.json` starts the beta12 lanes by itself
+  (example: `70e4543` → audit gate, desktop fork tests and qt5 package, all
+  green); `doc/**`, `*.md` and `external/**` start nothing, so those commits
+  carry `[skip ci]`. Do not dispatch: the agent's token gets HTTP 403, and a
+  follow-up code commit is the normal way to get a run.
 - Device handoff: give build number, runtime source, artifact and test scope;
   physical validation remains separate. Follow the full-profile backup/schema
   contract before installing or rolling back a migrated profile. Do not restore
