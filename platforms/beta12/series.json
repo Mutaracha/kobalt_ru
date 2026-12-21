@@ -107,6 +107,22 @@
    "validation": "Appended after 093 (applies on top of it). Verified: applies cleanly to the beta.12 base + 010→093 tree; the reader changes keep the 091/092 emit order, the page limit uses its own clock.",
    "path": "platforms/beta12/patches/094-reader-search-guard-rails.patch",
    "sha256": "ccb586d22c052a86e0da286bc27d5f6c7c15ab1769a20cf825330bc3f03a8897"
+  },
+  {
+   "id": "095-pagination-entry-reasons",
+   "scope": "Diagnostics only, no behaviour change: `refine-entry` at the top of ReaderSession::BookOpeningPipeline::refinePageEstimate (book_fraction, pages, count, whole-book flags, queued work), `refine-exit` with reason (`whole-book`, `measure-lost`, `not-wanted`) at the returns that used to be silent, and `pagination-entry` in the continuation that owns the count (engine, frame_matches, generation_matches, live generation, lease_revoked, count). The run 381332a showed two neighbour jobs for the FB2 book with no `Page estimates` pass after them and no `Full document` pass at all, and the journal could not say whether the continuation was dropped or returned early.",
+   "status": "ready",
+   "validation": "Appended after 094 (applies on top of it). Emit sites only, guarded by diagnosticsActive(), non-durable, all calls qualified with kobalt:: because refinePageEstimate has a local object named diagnostic. Verified: applies cleanly to the beta.12 base + 010→094 tree.",
+   "path": "platforms/beta12/patches/095-pagination-entry-reasons.patch",
+   "sha256": "bbe1f2e1f413ce00bb5119bc329fea88cc25056e5631e39b4d229307c7c69266"
+  },
+  {
+   "id": "096-pagination-arming",
+   "scope": "Search: the whole-book count is asked for again instead of being lost with the frame that asked. requestPagination() arms the work on every call (the count flag used to end the function on the second call), the count pass is bound to the book and to the request generation instead of the frame revision (a repaint, a menu or a key press in the search panel moved the revision and dropped the pass), a pass that cannot run is retried up to 20 times at 500 ms through a new BackgroundWork::paginationRetries, and the search backstop moves from 15 s to 45 s because a 554 991-character book takes about 17 s to count on the device.",
+   "status": "ready",
+   "validation": "Appended after 095 (applies on top of it). Verified: applies cleanly to the beta.12 base + 010→095 tree; the engine parks a build itself when work is queued, so the weaker guard does not hold up turns; retries stop at 20 and on a closed book.",
+   "path": "platforms/beta12/patches/096-pagination-arming.patch",
+   "sha256": "4a834a08341eb91e39a0324bff5c594734df46df631df4f6b4fd833743eb0fa8"
   }
  ]
 }

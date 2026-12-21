@@ -1,0 +1,125 @@
+diff --git a/src/app/reader/controllers/navigation_controller.cpp b/src/app/reader/controllers/navigation_controller.cpp
+index e9c2b56..05c0fd7 100644
+--- a/src/app/reader/controllers/navigation_controller.cpp
++++ b/src/app/reader/controllers/navigation_controller.cpp
+@@ -16,9 +16,10 @@
+ 
+ namespace
+ {
+-// Long enough for a large book's page count, short enough that a build which
+-// never reports back does not leave the panel waiting forever.
+-constexpr int searchWaitLimitMs = 15000;
++// A large book counts for tens of seconds: the whole book of 554 991
++// characters takes about 17 s on the device. The limit is a backstop for a
++// count that never reports back, not the expected wait.
++constexpr int searchWaitLimitMs = 45000;
+ } // namespace
+ 
+ namespace kobalt::reader {
+diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
+index 831c6ed..db40687 100644
+--- a/src/reading/book_opening_pipeline.cpp
++++ b/src/reading/book_opening_pipeline.cpp
+@@ -12,6 +12,7 @@
+ #include "support/strings.h"
+ #include "sync/kosync.h"
+ #include <QFileInfo>
++#include <QTimer>
+ #include <utility>
+ 
+ namespace kobalt {
+@@ -322,8 +323,21 @@ bool ReaderSession::BookOpeningPipeline::paginationPending() const
+ 
+ void ReaderSession::BookOpeningPipeline::requestPagination()
+ {
+-    if (!paginationPending() || background_->count.exchange(true))
++    if (!paginationPending())
+         return;
++    // `count` says that the whole book is worth counting from here on, not
++    // that a pass is running: a pass ends as soon as a newer request takes
++    // over. Arming the work again on every call is what brings a dropped pass
++    // back; the flag alone used to end this function and with it the count.
++    const bool armed = background_->count.exchange(true);
++    if (diagnosticsActive())
++        kobalt::diagnostic("pagination-request",
++                           { { "already_armed", armed },
++                             { "generation", double(background_->paginationGeneration.load()) },
++                             { "whole_book_ready",
++                               session.frame.state.value("whole_book_ready").toBool() },
++                             { "retries", background_->paginationRetries.load() } },
++                           false);
+     // The initial estimate may already have finished and left the worker idle.
+     resumeIdleWork(0, session.scheduler.revision());
+ }
+@@ -409,26 +423,43 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
+         // the reader closes. Only an active job should own the engine.
+         const std::weak_ptr<Engine> weakEngine = engine;
+         const quint64 queued = engineWorkRequests();
+-        const auto paginationCurrent = [current, background, generation] {
+-            return current() && background->paginationGeneration.load() == generation;
++        // The count of the whole book does not belong to the frame that asked
++        // for it. A repaint, a menu or a key press in the search panel moves the
++        // frame revision, and the pass used to end there with nothing left to
++        // ask for it again. A newer request (another generation) or a closed
++        // book (revoked lease) still ends it: the engine parks the build itself
++        // as soon as anyone queues work for it.
++        const auto paginationCurrent = [background, generation, lease] {
++            return background->paginationGeneration.load() == generation && !lease->revoked();
+         };
+         EngineScheduler::enqueue([background, weakEngine, paginationCurrent, latest, generation,
+                                   guard, job, lease, queued] {
+             const auto engine = weakEngine.lock();
+             if (diagnosticsActive())
+-                kobalt::diagnostic("pagination-entry",
+-                           { { "engine", engine != nullptr },
+-                             { "frame_matches", latest->load() == job },
+-                             { "generation_matches",
+-                               background->paginationGeneration.load() == generation },
+-                             { "generation", double(generation) },
+-                             { "live_generation",
+-                               double(background->paginationGeneration.load()) },
+-                             { "lease_revoked", lease->revoked() },
+-                             { "count", background->count.load() } },
+-                           false);
+-            if (!engine || !paginationCurrent())
++                kobalt::diagnostic(
++                        "pagination-entry",
++                        { { "engine", engine != nullptr },
++                          { "frame_matches", latest->load() == job },
++                          { "generation_matches",
++                            background->paginationGeneration.load() == generation },
++                          { "generation", double(generation) },
++                          { "live_generation", double(background->paginationGeneration.load()) },
++                          { "lease_revoked", lease->revoked() },
++                          { "count", background->count.load() } },
++                        false);
++            if (!engine || !paginationCurrent()) {
++                if (guard && background->count.load() && !guard->retiring
++                    && background->paginationGeneration.load() == generation
++                    && background->paginationRetries.load() < 20) {
++                    background->paginationRetries.fetch_add(1);
++                    QTimer::singleShot(500, guard, [guard] {
++                        if (guard && !guard->retiring)
++                            guard->openingPipeline.requestPagination();
++                    });
++                }
+                 return;
++            }
++            background->paginationRetries.store(0);
+             EngineJob activity;
+             // After the neighbour pages: the documents that
+             // the last turn replaced.
+diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
+index f877e1f..b6ebb3b 100644
+--- a/src/reading/reader_session.h
++++ b/src/reading/reader_session.h
+@@ -763,6 +763,9 @@ private:
+         {
+             std::atomic_bool count{ false };
+             std::atomic<quint64> paginationGeneration{ 0 };
++            // A pass that nobody could run is asked for again a bounded number
++            // of times; a closed book or a ready one ends it.
++            std::atomic_int paginationRetries{ 0 };
+             std::atomic<HybridTurnPreparation> hybridTurn{ HybridTurnPreparation::Allowed };
+         };
+ 
