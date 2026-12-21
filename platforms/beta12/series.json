@@ -131,6 +131,14 @@
    "validation": "Appended after 096 (applies on top of it). One condition changed plus one diagnostic field. Verified: applies cleanly to the beta.12 base + 010→096 tree. For a non-startup slice the two predicates are complementary, so the comics and chapter documents keep their behaviour.",
    "path": "platforms/beta12/patches/097-slice-count-branch.patch",
    "sha256": "8503a3d275117f6fca1bb12cc1b5f104542e96ebf1586dfc26d6fc81359a2ac4"
+  },
+  {
+   "id": "098-no-self-requeue",
+   "scope": "Quiet after the count: ReaderSession::BookOpeningPipeline::refinePageEstimate re-queued itself on the not-wanted exit, which queued a pass that cancelled the one already running. Run 27be5b5 shows eight such passes in 0,4 s (136,28-136,67, each refine-entry with growing queued_work and refine-exit reason=not-wanted) right after the whole book became ready. The exit now returns: a newer request owns the count (it moved the generation) or the book is closing, and in both cases this pass has nothing to resume.",
+   "status": "ready",
+   "validation": "Appended after 097 (applies on top of it). One call removed from one early return; the two other re-queues (whole-book cache branch, Stopped after a page turn) are untouched. Verified: applies cleanly to the beta.12 base + 010→097 tree.",
+   "path": "platforms/beta12/patches/098-no-self-requeue.patch",
+   "sha256": "251f3a1129e1fe8609d5f617049b55829c3a48a7964771627bbf5284c2632e87"
   }
  ]
 }

@@ -1,0 +1,17 @@
+diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
+index 492a142..ef89b2d 100644
+--- a/src/reading/book_opening_pipeline.cpp
++++ b/src/reading/book_opening_pipeline.cpp
+@@ -688,7 +688,11 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+                          { "count", reading },
+                          { "more", more } },
+                        false);
+-        resumeAfterWork();
++        // A newer request owns the count (it moved the generation) or the book
++        // is closing: this pass has nothing left to resume. Asking again here
++        // queued a pass that cancelled the one already running, and the two
++        // took turns: run 27be5b5 shows eight such passes in 0,4 s right after
++        // the whole book became ready.
+         return;
+     }
+     // The start of a build reads and parses the package of the book before
