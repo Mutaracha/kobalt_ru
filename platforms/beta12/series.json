@@ -59,6 +59,14 @@
       "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 + 050 (git apply --check exit=0 on full stack). 22 files (0 created + 22 modified), 87019 bytes. Whole-book redraw wait: ReaderSession::wholeBookRedrawPending() gates Reader::refresh's viewport transition so a comics rotation keeps the placeholder until the spread frame of the new size; ReaderSession::resize logs whole-book-redraw-wait; BookOpeningPipeline releases the wait when the resize render adopted the cached whole book for the new size (whole-book-redraw-adopted). Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
       "path": "platforms/beta12/patches/070-fb2-optimizations.patch",
       "sha256": "d3ef6aba20fb418d438f94a592d6c916982faa0ab1df97b0833ce282f5de3b8f"
+    },
+    {
+      "id": "080-hybrid-check-telemetry",
+      "scope": "Diagnostics only, no behaviour change: hybrid adoption (`hybrid-adoption` in EngineDocument::adoptLayout: slice flag, pages/page index before and after, whether the reading place was kept) and manual main-text boundaries (`main-text-marks` with action apply/restore and start/end presence) for the Hybrid device checklist (plan item 9). Events are written only while diagnostics are active.",
+      "status": "ready",
+      "validation": "New patch appended to the ordered series (applies after 070). Diagnostics only: three emit sites, no control flow changed; parenthesised guards unchanged. Verified: prepare_source.py applies 010→080 cleanly; desktop fork tests compile the file set.",
+      "path": "platforms/beta12/patches/080-hybrid-check-telemetry.patch",
+      "sha256": "e45d9e626e06158e24b57ebf29a5b62f9a65dd039f137c09e7488f72cd993d02"
     }
   ]
 }
