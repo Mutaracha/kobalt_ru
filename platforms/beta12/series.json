@@ -123,6 +123,14 @@
    "validation": "Appended after 095 (applies on top of it). Verified: applies cleanly to the beta.12 base + 010→095 tree; the engine parks a build itself when work is queued, so the weaker guard does not hold up turns; retries stop at 20 and on a closed book.",
    "path": "platforms/beta12/patches/096-pagination-arming.patch",
    "sha256": "4a834a08341eb91e39a0324bff5c594734df46df631df4f6b4fd833743eb0fa8"
+  },
+  {
+   "id": "097-slice-count-branch",
+   "scope": "Search and page count for an FB2 book opened as a startup slice: ReaderSession::BookOpeningPipeline::refinePageEstimate treated `bookFraction() < 0` as \"the whole book is shown\", but that is also true for a slice that cannot say where the page is inside the book. The startup slice of 118-1-HYBRID-A11.fb2 reported book_fraction=-1 on every pass of run 0f4e7cf (refine-entry in 58,40 / 67,50 / 70,67 / 79,49 / 85,08 / 86,19 / 88,78 / 93,61 / 94,99), so refine-exit reason=whole-book swallowed every pass: no Page estimates, no Full document, whole_book_ready stayed false, and the deferred search waited for a count that never began. The branch now asks `!engine->partOfBook()`, the predicate the rest of the reader uses, which is true only for a document that holds part of the book; refine-entry also reports part_of_book.",
+   "status": "ready",
+   "validation": "Appended after 096 (applies on top of it). One condition changed plus one diagnostic field. Verified: applies cleanly to the beta.12 base + 010→096 tree. For a non-startup slice the two predicates are complementary, so the comics and chapter documents keep their behaviour.",
+   "path": "platforms/beta12/patches/097-slice-count-branch.patch",
+   "sha256": "8503a3d275117f6fca1bb12cc1b5f104542e96ebf1586dfc26d6fc81359a2ac4"
   }
  ]
 }

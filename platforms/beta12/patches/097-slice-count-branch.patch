@@ -1,0 +1,28 @@
+diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
+index db40687..492a142 100644
+--- a/src/reading/book_opening_pipeline.cpp
++++ b/src/reading/book_opening_pipeline.cpp
+@@ -578,6 +578,7 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+     if (diagnosticsActive())
+         kobalt::diagnostic("refine-entry",
+                    { { "book_fraction", engine->bookFraction() },
++                     { "part_of_book", engine->partOfBook() },
+                      { "pages", engine->pages() },
+                      { "count", background->count.load() },
+                      { "whole_book_ready", engine->fullDocumentReady() },
+@@ -608,7 +609,14 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+             return Publish::Done;
+         return current() ? Publish::Interrupted : Publish::Gone;
+     };
+-    if (engine->bookFraction() < 0) {
++    // `bookFraction()` is negative both when the document covers the whole
++    // book and when it cannot say where the page is inside a slice. The
++    // startup slice of an FB2 book is the second case, and the branch below
++    // used to swallow it: the page count never started and the whole book was
++    // never built, so a search that waits for the count never ran.
++    // `partOfBook()` answers the question the branch asks: this document holds
++    // only part of the book.
++    if (!engine->partOfBook()) {
+         if (diagnosticsActive())
+             kobalt::diagnostic("refine-exit",
+                        { { "reason", QString::fromLatin1("whole-book") },
