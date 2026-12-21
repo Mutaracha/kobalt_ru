@@ -3,9 +3,10 @@
 **Один прогон, одна сборка.** Всё, что проверяется здесь, читается из
 диагностического журнала; отдельных замеров «по субъективной оценке» не
 требуется, кроме пометок в заметке. Сборка должна содержать патч 080 (события
-`hybrid-adoption` и `main-text-marks`) и, начиная с прогона после `d41ccff`,
-патч 090 (событие `search-deferred`) — номер сборки и артефакт указаны в
-сообщении к прогону.
+`hybrid-adoption` и `main-text-marks`), патч 090 (событие `search-deferred`) и
+патчи 091/092 (поворот комикса: `rotation-strand`, `reader-refresh-skip`,
+`reader-viewport-transition`, `reader-input-drop`, `wake-refresh`) — номер
+сборки и артефакт указаны в сообщении к прогону.
 
 Термины, которыми описываются результаты (других формулировок в отчётах не
 использовать):
@@ -202,5 +203,6 @@ tuning принимаются по доминирующей фазе, а не п
 - Edit-reopen, About-экран, saved-middle slicing, полный корпус книг.
 - Комиксы (пункт 4 плана — отдельный прогон по протоколу
   [замеров фазы 2](beta12-comics-phase2-measurements.md) §2). Поворот
-  portrait→landscape на `Sin City vol 5.kepub.epub` разбирается отдельно:
-  [отчёт о зависании](beta12-comics-rotation-freeze.md).
+  portrait→landscape на `Sin City vol 5.kepub.epub` проверяется отдельно по
+  [отчёту о зависании](beta12-comics-rotation-freeze.md), раздел «Что проверить
+  в следующем прогоне»: те же события читаются из того же `diagnostics.zip`.
