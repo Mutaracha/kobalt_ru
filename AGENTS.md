@@ -74,6 +74,14 @@ The agent's token cannot dispatch workflows (HTTP 403) and an empty or re-pushed
 commit is not a substitute; if a run is genuinely missing for a code commit, say
 so instead of guessing why.
 
+Push code and documentation in separate pushes. The skip decision is taken from
+the commit at the head of the push, so a push whose tip carries `[skip ci]`
+starts no run even when it also contains code commits: `afed653c` plus a docs
+commit with `[skip ci]` produced nothing, while the same code pushed alone
+started all three beta12 lanes. A docs-only push between code pushes does not
+cancel a run already created for the code commit (concurrency cancels only
+runs of the same ref created later).
+
 ## Environment and recovery
 
 Arena is Linux, not the Mac described in upstream build examples. Recheck
