@@ -299,7 +299,7 @@ index 72af79d..8b1bdfd 100644
      stopping.start();
      book->stopReading(true);
 diff --git a/src/app/reader/controllers/navigation_controller.cpp b/src/app/reader/controllers/navigation_controller.cpp
-index f3dd5b0..05c0fd7 100644
+index f3dd5b0..f120889 100644
 --- a/src/app/reader/controllers/navigation_controller.cpp
 +++ b/src/app/reader/controllers/navigation_controller.cpp
 @@ -4,14 +4,24 @@
@@ -351,7 +351,7 @@ index f3dd5b0..05c0fd7 100644
 +            && !state.value("whole_book_failed").toBool() && session.paginationPending()) {
 +            deferredSearch = query;
 +            panel.waitForWholeBook();
-+            session.requestPagination();
++            session.requestPagination(ReaderSession::PaginationRequest::Search);
 +            // A build that never reports back would leave the panel on its
 +            // wait for good. Search what is there after the limit.
 +            QPointer<NavigationController> guard(this);

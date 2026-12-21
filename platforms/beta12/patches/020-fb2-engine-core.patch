@@ -3623,7 +3623,7 @@ index 877b4cc..3635ea5 100644
 +// Format stylesheet from the same pinned CREngine as the HTML stylesheet.
 +constexpr auto readerFb2Css = R"rrcss(@READER_FB2_CSS@)rrcss";
 diff --git a/src/engine/blaze/adapter/reader_text.cpp b/src/engine/blaze/adapter/reader_text.cpp
-index 7a8ded5..d09286e 100644
+index 7a8ded5..7bc37ad 100644
 --- a/src/engine/blaze/adapter/reader_text.cpp
 +++ b/src/engine/blaze/adapter/reader_text.cpp
 @@ -2006,6 +2006,11 @@ bool EngineDocument::prepareSearch()
@@ -3676,6 +3676,21 @@ index 7a8ded5..d09286e 100644
      if (windowFirst_ < 0 || slicePages_ <= 0)
          return setSearchBounds(bounds) ? searchDetailsLoaded(std::move(hits), scope)
                                         : QVector<SearchHit>();
+@@ -2655,6 +2684,14 @@ QVector<SearchHit> EngineDocument::searchDetails(QVector<SearchHit> hits, Search
+         auto found = document && document->setSearchBounds(bounds)
+                 ? document->searchDetailsLoaded({ hit }, scope)
+                 : QVector<SearchHit>();
++        if (found.isEmpty()) {
++            // The hit keeps its row even when its excerpt or its page is not
++            // ready yet: the panel fills the row when the text arrives. Adding
++            // only the resolved hits made the list shrink to one row and grow
++            // back to five a pause later (log search-run: rows=1, then rows=5).
++            result += hit;
++            continue;
++        }
+         for (auto &one : found)
+             document->labelChapterHit(one);
+         result += found;
 diff --git a/src/engine/blaze/adapter/reader_word_counts.cpp b/src/engine/blaze/adapter/reader_word_counts.cpp
 index 6284414..547c15a 100644
 --- a/src/engine/blaze/adapter/reader_word_counts.cpp

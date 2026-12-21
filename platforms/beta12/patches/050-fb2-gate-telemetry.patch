@@ -12,7 +12,7 @@ index dfa0bd6..e100870 100644
  "about.channel_beta" = "Бета";
  "about.channel_beta_detail" = "Предварительные версии, достаточно стабильные для повседневного чтения.";
 diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
-index 1d12225..9d958c4 100644
+index 1d12225..419df69 100644
 --- a/src/app/reader/window/reader.cpp
 +++ b/src/app/reader/window/reader.cpp
 @@ -416,6 +416,16 @@ void Reader::wakeReader()
@@ -32,6 +32,15 @@ index 1d12225..9d958c4 100644
      QTimer::singleShot(0, this, [this] {
          for (auto *widget : findChildren<QWidget *>())
              QCoreApplication::sendPostedEvents(widget, QEvent::UpdateLater);
+@@ -785,7 +795,7 @@ bool Reader::eventFilter(QObject *watched, QEvent *event)
+     // page is visible and no field needs them.
+     if (type == QEvent::Show && watched == topControls && clockTimer && isVisible()
+         && !services.lifecycle.suspended()) {
+-        session->requestPagination();
++        session->requestPagination(ReaderSession::PaginationRequest::Menu);
+         startClock();
+         book->minuteTick();
+         updateMenuStatus(true);
 @@ -1215,8 +1225,26 @@ void Reader::prepareRotation(QSize target, std::function<void()> rotate)
  void Reader::presentRotation()
  {
@@ -1282,10 +1291,39 @@ index 484a35f..31b8bdc 100644
      QString bookState(const QString &identity) const;
  };
 diff --git a/src/support/diagnostics.cpp b/src/support/diagnostics.cpp
-index c5cec63..81ec9de 100644
+index c5cec63..734039a 100644
 --- a/src/support/diagnostics.cpp
 +++ b/src/support/diagnostics.cpp
-@@ -513,10 +513,15 @@ QString diagnosticErrorCode(const QString &reason)
+@@ -93,6 +93,8 @@ std::deque<Entry> &queue = *new std::deque<Entry>;
+ QWaitCondition &wake = *new QWaitCondition, &idle = *new QWaitCondition;
+ std::thread *writer = nullptr;
+ thread_local bool onWriter = false;
++// Written and read only by the diagnostic writer thread.
++QJsonObject buildContext;
+ bool stopping = false, writing = false, forceFlush = false;
+ bool writerStartDeferred = false;
+ qint64 firstPending = 0, lastInput = 0;
+@@ -317,10 +319,19 @@ bool startWriter()
+                         || entry.event == "standby-input-device"
+                         || entry.event == "standby-diagnostic-capabilities"
+                         || entry.event == "standby-kernel-capabilities")) {
++                    // The build identity is the one thing a capture cannot
++                    // lose: the startup line belongs to the generation that
++                    // wrote it, and after rotation a capture has no build
++                    // number at all (log search-run). Keep it in every
++                    // session-context.json.
++                    if (entry.event == "startup")
++                        buildContext = fields;
+                     if (contextPath != entry.path || entry.event == "startup") {
+                         contextPath = entry.path;
+                         context = {};
+                     }
++                    if (!buildContext.isEmpty())
++                        context["build"] = buildContext;
+                     if (entry.event == "standby-input-device") {
+                         auto devices = context.value("input_devices").toObject();
+                         devices[fields.value("event_device").toString()] = fields;
+@@ -513,10 +524,15 @@ QString diagnosticErrorCode(const QString &reason)
      int count = 0;
      const auto *entries = strings::entries(&count);
      // Never persist arbitrary error text: it may contain a private file path.

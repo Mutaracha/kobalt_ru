@@ -23,7 +23,7 @@ index e100870..caeb518 100644
  "search_panel.search_stopped" = "Поиск остановлен";
  "search_panel.search_this_book" = "Искать в этой книге";
 diff --git a/src/app/reader/panels/search_panel.cpp b/src/app/reader/panels/search_panel.cpp
-index 03a03ce..da86504 100644
+index 03a03ce..ae6144f 100644
 --- a/src/app/reader/panels/search_panel.cpp
 +++ b/src/app/reader/panels/search_panel.cpp
 @@ -594,6 +594,27 @@ void SearchPanel::run(bool restorePage)
@@ -72,8 +72,30 @@ index 03a03ce..da86504 100644
      }
      scopeStatus->setAccessibleDescription(status->text());
      scopeStatus->setGeometry(chrome::inset, chrome::actionHeight, textWidth, chrome::statusHeight);
+@@ -940,9 +966,20 @@ void SearchPanel::redraw(bool refreshDetails)
+                 elapsed.start();
+             else
+                 elapsed.invalidate(); // Qt 5.2 leaves a default timer uninitialized.
+-            detailsRequested(requestedHits, [guard, epoch, elapsed](QVector<SearchHit> resolved) {
++            detailsRequested(requestedHits, [guard, epoch, elapsed,
++                                             requestedHits](QVector<SearchHit> resolved) {
+                 if (!guard || guard->detailsEpoch != epoch)
+                     return;
++                if (resolved.size() < requestedHits.size()) {
++                    // A row without an excerpt keeps its place and stays
++                    // disabled until the text arrives. Replacing the list made
++                    // the panel show one row and then five (log search-run).
++                    for (int row = resolved.size();
++                         row < requestedHits.size() && row < guard->visibleHits.size(); ++row)
++                        resolved.append(guard->visibleHits[row]);
++                    for (int row = resolved.size(); row < requestedHits.size(); ++row)
++                        resolved.append(requestedHits[row]);
++                }
+                 if (elapsed.isValid())
+                     diagnostic("search-visible-details",
+                                { { "elapsed_ms", elapsed.nsecsElapsed() / 1e6 },
 diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
-index 6eee098..d6c52e3 100644
+index 6eee098..8d2c0b1 100644
 --- a/src/app/reader/window/reader_refresh.cpp
 +++ b/src/app/reader/window/reader_refresh.cpp
 @@ -74,13 +74,35 @@ void Reader::queueTextSizeRebuild()
@@ -145,6 +167,24 @@ index 6eee098..d6c52e3 100644
      const auto nextImage = session->image();
      const auto previousPageImage = page->image.cacheKey();
      // Zen mode's reading stats count each turn that reaches the screen once,
+@@ -312,7 +353,7 @@ void Reader::syncFrameState()
+     // Applying Text or Layout can start a new count while the menu stays open.
+     if (topControls->isVisible() && !session->busy() && !closing
+         && !services.lifecycle.suspended()) {
+-        session->requestPagination();
++        session->requestPagination(ReaderSession::PaginationRequest::Menu);
+         updateMenuSession();
+     }
+     if (choices.shown() && !choosingTypography) {
+@@ -410,7 +451,7 @@ void Reader::showChapterText()
+         if (needsChapterCount && (footerSlot(slot) ? footerShown : headerShown)
+             && (field == Field::ChapterPage || field == Field::ChapterPagesLeft
+                 || field == Field::ChapterAndPage))
+-            session->requestPagination();
++            session->requestPagination(ReaderSession::PaginationRequest::Header);
+     }
+     updateHeaderText(values.chapter);
+ }
 diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
 index b67f494..1098a28 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp
@@ -1759,7 +1799,7 @@ index 67ff47e..380f926 100644
                  if (!recordIdentity.isEmpty()) {
                      // Tail sample for the v3 record: the hash loop above
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index d289d85..ef89b2d 100644
+index d289d85..2a47106 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
 @@ -12,6 +12,7 @@
@@ -1770,30 +1810,49 @@ index d289d85..ef89b2d 100644
  #include <utility>
  
  namespace kobalt {
-@@ -322,8 +323,21 @@ bool ReaderSession::BookOpeningPipeline::paginationPending() const
+@@ -147,6 +148,7 @@ void ReaderSession::BookOpeningPipeline::open(OpenRequest request,
+ {
+     session.navigator.resetTurnCount();
+     background_->count.store(false);
++    background_->paginationInFlight.store(false);
+     session.fullDocumentPending_ = false;
+     session.redrawOnFullReady_ = false;
+     session.syncDigest_.clear();
+@@ -320,9 +322,31 @@ bool ReaderSession::BookOpeningPipeline::paginationPending() const
+             && !session.frame.state.value("whole_book_failed").toBool();
+ }
  
- void ReaderSession::BookOpeningPipeline::requestPagination()
+-void ReaderSession::BookOpeningPipeline::requestPagination()
++void ReaderSession::BookOpeningPipeline::requestPagination(PaginationRequest source)
  {
 -    if (!paginationPending() || background_->count.exchange(true))
 +    if (!paginationPending())
-         return;
++        return;
 +    // `count` says that the whole book is worth counting from here on, not
 +    // that a pass is running: a pass ends as soon as a newer request takes
 +    // over. Arming the work again on every call is what brings a dropped pass
 +    // back; the flag alone used to end this function and with it the count.
 +    const bool armed = background_->count.exchange(true);
++    const bool inFlight = background_->paginationInFlight.load();
 +    if (diagnosticsActive())
 +        kobalt::diagnostic("pagination-request",
 +                           { { "already_armed", armed },
++                             { "source", QString::fromLatin1(paginationRequestName(source)) },
 +                             { "generation", double(background_->paginationGeneration.load()) },
 +                             { "whole_book_ready",
 +                               session.frame.state.value("whole_book_ready").toBool() },
-+                             { "retries", background_->paginationRetries.load() } },
++                             { "retries", background_->paginationRetries.load() },
++                             { "in_flight", inFlight } },
 +                           false);
++    // Asking again while a pass runs must not queue idle work: the generation
++    // would move and the engine would park the build that is already counting.
++    // Run 27be5b5 shows exactly that — the press on search parked a pass at
++    // 4200,48 s and the count started over half a second later.
++    if (inFlight)
+         return;
      // The initial estimate may already have finished and left the worker idle.
      resumeIdleWork(0, session.scheduler.revision());
- }
-@@ -409,14 +423,43 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
+@@ -409,14 +433,43 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
          // the reader closes. Only an active job should own the engine.
          const std::weak_ptr<Engine> weakEngine = engine;
          const quint64 queued = engineWorkRequests();
@@ -1833,7 +1892,7 @@ index d289d85..ef89b2d 100644
 +                    background->paginationRetries.fetch_add(1);
 +                    QTimer::singleShot(500, guard, [guard] {
 +                        if (guard && !guard->retiring)
-+                            guard->openingPipeline.requestPagination();
++                            guard->openingPipeline.requestPagination(PaginationRequest::Retry);
 +                    });
 +                }
                  return;
@@ -1842,10 +1901,18 @@ index d289d85..ef89b2d 100644
              EngineJob activity;
              // After the neighbour pages: the documents that
              // the last turn replaced.
-@@ -532,6 +575,16 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -532,6 +585,24 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
          QPointer<ReaderSession> guard, quint64 job, const std::shared_ptr<SourceLease> &lease,
          quint64 requests, const std::shared_ptr<BackgroundWork> &background)
  {
++    // The pass owns the count until it returns: a request that arrives while
++    // it runs waits for its answer instead of parking it.
++    const struct InFlight
++    {
++        std::atomic_bool &flag;
++        explicit InFlight(std::atomic_bool &target) : flag(target) { flag.store(true); }
++        ~InFlight() { flag.store(false); }
++    } inFlight(background->paginationInFlight);
 +    if (diagnosticsActive())
 +        kobalt::diagnostic("refine-entry",
 +                   { { "book_fraction", engine->bookFraction() },
@@ -1859,7 +1926,7 @@ index d289d85..ef89b2d 100644
      const std::function<bool()> wanted = [current, requests] {
          return current() && engineWorkRequests() == requests;
      };
-@@ -556,10 +609,36 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -556,10 +627,39 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
              return Publish::Done;
          return current() ? Publish::Interrupted : Publish::Gone;
      };
@@ -1875,7 +1942,10 @@ index d289d85..ef89b2d 100644
 +        if (diagnosticsActive())
 +            kobalt::diagnostic("refine-exit",
 +                       { { "reason", QString::fromLatin1("whole-book") },
-+                         { "redraw_wait", guard && guard->redrawOnFullReady_ } },
++                         { "redraw_wait", guard && guard->redrawOnFullReady_ },
++                         { "count", background->count.load() },
++                         { "pages", engine->pages() },
++                         { "whole_book_ready", engine->fullDocumentReady() } },
 +                       false);
          // The whole book is shown. Its parsed-book cache is written in short
          // steps while nothing else needs the engine, so that closing the book
@@ -1897,7 +1967,7 @@ index d289d85..ef89b2d 100644
          static constexpr int cacheStepMilliseconds = 20;
          while (wanted()) {
              engineActivity().checkpoint();
-@@ -592,10 +671,28 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -592,10 +692,34 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
      const bool cacheFirst =
              !reading && renderingMode::countsInBackground() && engine->progress->estimateComplete();
      bool more = cacheFirst ? false : measure();
@@ -1908,7 +1978,9 @@ index d289d85..ef89b2d 100644
 +                       { { "reason", QString::fromLatin1("measure-lost") },
 +                         { "count", reading },
 +                         { "cache_first", cacheFirst },
-+                         { "more", more } },
++                         { "more", more },
++                         { "frame_matches", current() },
++                         { "lease_revoked", !lease || lease->revoked() } },
 +                       false);
          return;
 +    }
@@ -1918,7 +1990,11 @@ index d289d85..ef89b2d 100644
 +            kobalt::diagnostic("refine-exit",
 +                       { { "reason", QString::fromLatin1("not-wanted") },
 +                         { "count", reading },
-+                         { "more", more } },
++                         { "more", more },
++                         { "wanted", wanted() },
++                         { "frame_matches", current() },
++                         { "lease_revoked", !lease || lease->revoked() },
++                         { "generation", double(background->paginationGeneration.load()) } },
 +                       false);
 +        // A newer request owns the count (it moved the generation) or the book
 +        // is closing: this pass has nothing left to resume. Asking again here
@@ -1928,7 +2004,7 @@ index d289d85..ef89b2d 100644
          return;
      }
      // The start of a build reads and parses the package of the book before
-@@ -631,6 +728,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -631,6 +755,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
          const auto full = engine->prepareFullDocument(wanted, !reading);
          if (!current())
              return;
@@ -2101,10 +2177,39 @@ index 50c5e6f..4f7bbfe 100644
              openRetained(job, state);
          else if (outcome.ready())
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 90cb5b4..9b8efce 100644
+index 90cb5b4..fb0c4c4 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
-@@ -1320,6 +1320,8 @@ void ReaderSession::resize(QSize size)
+@@ -754,9 +754,26 @@ bool ReaderSession::paginationPending() const
+     return openingPipeline.paginationPending();
+ }
+ 
+-void ReaderSession::requestPagination()
++const char *ReaderSession::paginationRequestName(PaginationRequest source)
++{
++    switch (source) {
++    case PaginationRequest::Header:
++        return "header";
++    case PaginationRequest::Menu:
++        return "menu";
++    case PaginationRequest::Search:
++        return "search";
++    case PaginationRequest::Retry:
++        return "retry";
++    case PaginationRequest::Other:
++        break;
++    }
++    return "other";
++}
++
++void ReaderSession::requestPagination(PaginationRequest source)
+ {
+-    openingPipeline.requestPagination();
++    openingPipeline.requestPagination(source);
+ }
+ 
+ void ReaderSession::cancelPendingTurn()
+@@ -1320,6 +1337,8 @@ void ReaderSession::resize(QSize size)
              // redraw once the whole book for this size is ready, so the
              // spread appears with the rotation and not at the next turn.
              redrawOnFullReady_ = true;
@@ -2113,7 +2218,7 @@ index 90cb5b4..9b8efce 100644
          }
      }
      request(true, RenderReason::PageLayout);
-@@ -1451,6 +1453,16 @@ void ReaderSession::chapterBoundaryActions(
+@@ -1451,6 +1470,16 @@ void ReaderSession::chapterBoundaryActions(
  
  void ReaderSession::applyChapterMarks(const QJsonObject &marks)
  {
@@ -2131,10 +2236,24 @@ index 90cb5b4..9b8efce 100644
      const auto engine = scheduler.engine();
      const auto lease = scheduler.lease();
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
-index 5697e8d..b6ebb3b 100644
+index 5697e8d..f512a02 100644
 --- a/src/reading/reader_session.h
 +++ b/src/reading/reader_session.h
-@@ -621,6 +621,21 @@ public:
+@@ -225,7 +225,12 @@ public:
+     // Stop the page estimate and the whole-book build; the exit does not wait
+     // for them and the next opening starts them again.
+     void cancelBackgroundPagination() { openingPipeline.cancelBackgroundPagination(); }
+-    void requestPagination();
++    // Who asks for the page count. It names the caller in the log, because a
++    // screen that asks on every paint and a reader who turns a page need
++    // different answers.
++    enum class PaginationRequest { Other, Header, Menu, Search, Retry };
++    static const char *paginationRequestName(PaginationRequest source);
++    void requestPagination(PaginationRequest source = PaginationRequest::Other);
+     bool paginationPending() const;
+     bool go(int page);
+     bool goTo(const QString &anchor, bool keepLayout = false);
+@@ -621,6 +626,21 @@ public:
  
      qint64 totalWords() const { return frame.totalWords; }
  
@@ -2156,13 +2275,26 @@ index 5697e8d..b6ebb3b 100644
  private:
      friend struct ReaderLocationProbe;
      // Background pagination only offers a document. A foreground render
-@@ -748,6 +763,9 @@ private:
+@@ -736,7 +756,7 @@ private:
+         void setBackgroundCounting(bool enabled) { background_->count.store(enabled); }
+ 
+         bool paginationPending() const;
+-        void requestPagination();
++        void requestPagination(PaginationRequest source = PaginationRequest::Other);
+         void pauseHybridTurnPreparation(bool paused);
+         // Stop the page estimate and the whole-book build without waiting.
+         void cancelBackgroundPagination();
+@@ -748,6 +768,13 @@ private:
          {
              std::atomic_bool count{ false };
              std::atomic<quint64> paginationGeneration{ 0 };
 +            // A pass that nobody could run is asked for again a bounded number
 +            // of times; a closed book or a ready one ends it.
 +            std::atomic_int paginationRetries{ 0 };
++            // A pass is running right now. A second request must not queue
++            // idle work: that moves the generation and parks the build the
++            // first request already started.
++            std::atomic_bool paginationInFlight{ false };
              std::atomic<HybridTurnPreparation> hybridTurn{ HybridTurnPreparation::Allowed };
          };
  
