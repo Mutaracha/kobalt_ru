@@ -3358,34 +3358,6 @@ index 18565b2..d3c9f99 100644
      } else {
          static const char *const names[] = { "magnifying-glass",
                                               "sun",
-@@ -1025,7 +1037,7 @@ QPainterPath boldSquare()
- }
- 
- void paintGeometry(QPainter &painter, const Geometry &shape, ControlIcon glyph, const QRectF &rect,
--                   QColor color, IconRendition rendition)
-+                   QColor color, IconRendition rendition, bool fill = false)
- {
-     if (rect.isEmpty() || shape.path.isEmpty())
-         return;
-@@ -1063,7 +1075,7 @@ void paintGeometry(QPainter &painter, const Geometry &shape, ControlIcon glyph,
-         painter.scale(side / shape.canvas, side / shape.canvas);
-     painter.setPen(shape.filled ? QPen(Qt::NoPen)
-                                 : QPen(color, shape.stroke, Qt::SolidLine, shape.cap, shape.join));
--    painter.setBrush(shape.filled ? QBrush(color) : QBrush(Qt::NoBrush));
-+    painter.setBrush(shape.filled || fill ? QBrush(color) : QBrush(Qt::NoBrush));
-     painter.drawPath(shape.path);
-     painter.restore();
- }
-@@ -1174,7 +1186,8 @@ private:
-         // engine has no theme. This fade is for Qt's own disabled painting.
-         if (mode == QIcon::Disabled)
-             painter->setOpacity(painter->opacity() * .4);
--        paintGeometry(*painter, shape, glyph, rect, state == QIcon::On ? active : color, rendition);
-+        paintGeometry(*painter, shape, glyph, rect, state == QIcon::On ? active : color, rendition,
-+                      glyph == ControlIcon::Comics && state == QIcon::On);
-         painter->restore();
-     }
- 
 @@ -1305,9 +1318,9 @@ void Button::refreshIcon()
      if (hasIconTheme && iconInk == colors.ink)
          return;
