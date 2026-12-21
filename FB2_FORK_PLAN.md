@@ -10,7 +10,7 @@ beta10 и beta11 — в [архиве](doc/archive/README.md)
 
 ## Состояние
 
-- **Серия beta12** — 15 патчей 010→096, upstream `288a2bdb…`,
+- **Серия beta12** — 16 патчей 010→097, upstream `288a2bdb…`,
   все ready, SHA-256 в [series.json](platforms/beta12/series.json).
   CI зелёный по трём линиям (audit, desktop fork tests, qt5 device package);
   кодовая верификация против beta11 — [отчёт](doc/reports/beta12-fork-verification.md).
@@ -124,8 +124,13 @@ beta.11 — [отчёт](doc/reports/beta12-search-count-lost.md). Патч 095 
 судьбу продолжения (`refine-entry`, `refine-exit`, `pagination-entry`), патч 096
 взводит работу при каждом запросе, привязывает проход к книге и номеру запроса,
 повторяет до 20 раз по 500 мс и отодвигает запасной запуск поиска до 45 с.
-Приёмка: `search-first-batch` со `rows` > 0 и номерами страниц, либо
-`refine-exit`/`pagination-entry` с названной причиной.
+Прогон `0f4e7cf` (095 + 096): проход счёта запускается
+(`pagination-entry` с `generation_matches=true` девять раз), но каждый
+`refine-entry` приходит с `book_fraction=-1` и сразу `refine-exit reason=whole-book`:
+ветка «показана вся книга» забирала себе стартовый срез FB2, у которого доля
+книги ещё не измерена. Патч 097 спрашивает `!partOfBook()` — тот же признак, что
+и остальной читатель. Приёмка: `search-first-batch` со `rows` > 0 и номерами
+страниц, либо `refine-exit` с названной причиной.
 
 **14. RU-строки: сверка с EN и терминология.** Причина — скриншоты
 `external/reports/22e866e/scr.zip` (117 снимков настроек beta12): заголовок

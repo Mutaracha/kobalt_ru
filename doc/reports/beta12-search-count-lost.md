@@ -71,6 +71,52 @@ beta.11 тоже. Отличие только в том, что в beta.11 по�
 сделан патч 090). Переносить из beta.11 нечего: исправление должно быть в
 планировании счёта.
 
+## Прогон `0f4e7cf` (патчи 095 + 096): проход запускается, но не считается
+
+Источник — `external/reports/0f4e7cf/diagnostics.zip`, процесс 215, та же книга.
+
+| Событие | Сколько | Что видно |
+| --- | --- | --- |
+| `pagination-request` | 8 | 67,45 (`already_armed=false`), затем 70,63 / 79,44 / 85,05 / 86,15 / 88,73 / 93,55 / 94,95 (`already_armed=true`) — работа взводится при каждом запросе |
+| `pagination-entry` | 9 | у всех `generation_matches=true`, `frame_matches=true`, `lease_revoked=false` — продолжение запускается |
+| `refine-entry` | 9 | у всех `book_fraction=-1`, `count=true`, `pages=44`, `whole_book_ready=false` |
+| `refine-exit` | 9 | у всех `reason=whole-book` |
+| `Page estimates` / `Full document` | 0 / 0 | счёт так и не начался |
+| `search-first-batch` | 0 | строк нет |
+
+Метки: 58,40 / 67,50 / 70,67 / 79,49 / 85,08 / 86,19 / 88,78 / 93,61 / 94,99.
+
+Значит 095/096 сделали своё: запрос взводится, продолжение доходит до
+`refinePageEstimate()`. Обрывается на первом же условии функции.
+
+## Причина: отрицательный `bookFraction()` — не признак целой книги
+
+`refinePageEstimate()` начинался с `if (engine->bookFraction() < 0)`: эта ветка
+означает «показана вся книга», пишет кэш разбора и выходит. Но
+`EngineDocument::bookFraction()` возвращает −1 в двух разных случаях
+(`src/engine/blaze/adapter/reader_slices.cpp:861`):
+
+* документ действительно покрывает всю книгу (`windowFirst_ < 0`);
+* документ — стартовый срез FB2, и положение страницы внутри книги ещё не
+  измерено: `textBefore(position()) < 0` или `spineItemText() == 0`.
+
+Книга `118-1-HYBRID-A11.fb2` открывается стартовым срезом
+(`fb2-startup-plan slice=true`, `fb2-startup-layout pages=44`, `slice_end=28131`),
+то есть попадает во второй случай. Ветка забирала каждый проход себе, и счёт не
+начинался никогда, сколько бы раз его ни просили.
+
+Признак, которым пользуется остальной читатель, — `Engine::partOfBook()`
+(`EngineDocument::partOfBook()`: стартовый срез или окно по элементам книги). Для
+несрезовых документов он обратен `bookFraction() < 0`, для стартового среза —
+нет. Отсюда правка 097.
+
+## Патч 097 `097-slice-count-branch`, поведение
+
+`refinePageEstimate()` спрашивает `!engine->partOfBook()` вместо
+`engine->bookFraction() < 0`; `refine-entry` дополнительно пишет
+`part_of_book`. Комиксы и главные документы не меняются: для них условия
+взаимно обратны.
+
 ## Патч 095 `095-pagination-entry-reasons`, только диагностика
 
 | Событие | Где | Поля |
@@ -97,9 +143,10 @@ beta.11 тоже. Отличие только в том, что в beta.11 по�
 ## Что проверить в следующем прогоне
 
 Поиск по всей книге сразу после открытия той же книги. Ожидается в журнале:
-`pagination-request` с `already_armed` (при повторном запросе — `true`, и всё
-равно работа), `pagination-entry` с `generation_matches=true`, затем
-`refine-entry` и `Page estimates`; при готовности — `full-document-ready` и
-`search-first-batch` со `rows` > 0 и номерами страниц в строках. Если строки не
-пришли, `refine-exit` назовёт причину, а `pagination-entry` — какой из трёх
-флагов был ложным.
+`refine-entry` с `part_of_book=true`, затем `Page estimates`, `Full document`,
+`full-document-ready` и `search-first-batch` со `rows` > 0 и номерами страниц в
+строках. Если счёт не дойдёт до готовности, `refine-exit` назовёт причину.
+
+Отдельно стоит помнить: `bookFraction()` у стартового среза FB2 остаётся
+отрицательным до измерения текста. Это влияет только на показ доли книги; счёт и
+сборку целой книги эта величина больше не решает.
