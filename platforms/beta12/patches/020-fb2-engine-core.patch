@@ -5348,7 +5348,7 @@ new file mode 100644
 index 0000000..6ee7591
 --- /dev/null
 +++ b/tests/unit/engine/comics.cpp
-@@ -0,0 +1,424 @@
+@@ -0,0 +1,426 @@
 +#include "check.h"
 +#include "reader_inputs.h"
 +#include "render/page_content.h"
@@ -5600,8 +5600,11 @@ index 0000000..6ee7591
 +    const auto centerBounds = inkBounds(center.image(1));
 +    require(centerBounds.width() == 1680 && qAbs(centerBounds.height() - 1160) <= 1,
 +            "Portrait-shaped center spread was not rotated to full landscape width");
-+    require(center.imageAt(centerBounds.center()).size() == QSize(1160, 1680),
-+            "Rotated center hit did not retain the original image identity");
++    const auto centerPreview = center.imageAt(centerBounds.center());
++    require(centerPreview.size() == QSize(1680, 1160),
++            "Rotated center preview kept the stored portrait orientation");
++    require(!imageContentId(centerPreview).isEmpty(),
++            "Rotated center preview lost its image identity");
 +    require(center.imageAt(QPoint(0, 0)).isNull(), "Letterbox outside rotated center hit artwork");
 +    const auto centerAnchor = center.position();
 +    require(inkBounds(center.imageFromAnchor()) == centerBounds,
@@ -7910,3 +7913,48 @@ index 0000000..14635ea
 +            "missing file has no identity");
 +    return 0;
 +}
+diff --git a/src/engine/blaze/adapter/reader_images.cpp b/src/engine/blaze/adapter/reader_images.cpp
+index b05d07b..97bbbba 100644
+--- a/src/engine/blaze/adapter/reader_images.cpp
++++ b/src/engine/blaze/adapter/reader_images.cpp
+@@ -6,6 +6,7 @@
+ #include <lvdrawbuf.h>
+ #include <lvimg.h>
+ #include <QCryptographicHash>
++#include <QTransform>
+ 
+ namespace kobalt {
+ QSet<QString> EngineDocument::imagesOnPages(const QVector<int> &pages)
+@@ -84,6 +85,9 @@ QImage EngineDocument::imageAt(QPoint point, const QString &resource)
+     if (!engine_ || (resource.isEmpty() && !QRect(QPoint(), size_).contains(point)))
+         return {};
+     LVImageSourceRef source;
++    // A portrait "center spread" bitmap is painted rotated to fill the landscape
++    // screen, so the preview must come back in the orientation the reader shows.
++    bool quarterTurn = false;
+     if (!resource.isEmpty()) {
+         // A preview is an explicit pixel request, including for artwork only used in the TOC.
+         if (source_ && source_->resources && !source_->resources->loadImage(resource))
+@@ -94,6 +98,8 @@ QImage EngineDocument::imageAt(QPoint point, const QString &resource)
+         const auto pointer = engine_->getNodeByPoint(lvPoint(point.x(), point.y()), true);
+         auto *node = pointer.isNull() ? nullptr : pointer.getNode();
+         source = node ? node->getObjectImageSource() : LVImageSourceRef();
++        quarterTurn =
++                node && node == engine_->rotatedComicNode(engine_->getCurPage());
+         // CREngine's synthetic cover has no DOM node.
+         const int current = engine_->getCurPage(true);
+         const auto *pages = engine_->getPageList();
+@@ -123,7 +129,12 @@ QImage EngineDocument::imageAt(QPoint point, const QString &resource)
+         identity.addData(
+                 QByteArray::fromRawData(reinterpret_cast<const char *>(pixels), image.width() * 4));
+     }
+-    setImageContentId(image, QString::fromLatin1(identity.result().toHex()));
++    const auto identityHex = QString::fromLatin1(identity.result().toHex());
++    // The stored bitmap is portrait; the page shows it a quarter turn clockwise.
++    // Rotate after hashing so the artwork keeps one content identity.
++    if (quarterTurn)
++        image = image.transformed(QTransform().rotate(90));
++    setImageContentId(image, identityHex);
+     return image;
+ }
+ } // namespace kobalt

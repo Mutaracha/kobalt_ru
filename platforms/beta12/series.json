@@ -6,27 +6,27 @@
   "patches": [
     {
       "id": "010-ru-localization",
-      "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests. Re-targeted to beta.12: platforms/ → src/hosts/, tests/model/ → tests/unit/. setLocale moved from begin() to showReader(). wordmarkFont added after brandFont (new brandFontForText context). ShantellSans entries added after PlaypenSans in manifest.json. Includes 341 new and updated Russian translations for beta.12 strings (Standalone Mode, Book Normalization, PocketBook integration, Wi-Fi/Bluetooth, Kindle screens, whole-word/case search, swipe limits, gesture controls, reading time in status bar, web search provider, KOSync errors, settings rewording).",
+      "scope": "Final RU strings, Russian font roles/assets/licences and font UI; locale tests. Re-targeted to beta.12: platforms/ → src/hosts/, tests/model/ → tests/unit/. setLocale moved from begin() to showReader(). wordmarkFont added after brandFont (new brandFontForText context). ShantellSans entries added after PlaypenSans in manifest.json. Includes 341 new and updated Russian translations for beta.12 strings (Standalone Mode, Book Normalization, PocketBook integration, Wi-Fi/Bluetooth, Kindle screens, whole-word/case search, swipe limits, gesture controls, reading time in status bar, web search provider, KOSync errors, settings rewording; RU/EN audit pass: Nitpicks→«Тонкая настройка», Defaults→«По умолчанию», split Power Management/Power Savings, 23 stale beta.12 descriptions, shorter strings, restored reviewed wording, swipe-limits wording, EPUB reader grammar).",
       "status": "ready",
-      "validation": "beta12 re-targeted; applies cleanly to beta.12 base. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
+      "validation": "beta12 re-targeted; applies cleanly to beta.12 base. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.; RU/EN audit pass re-applied (sources: exported beta12 tree, doc/reports/beta12-ru-strings-audit.md).",
       "path": "platforms/beta12/patches/010-ru-localization.patch",
-      "sha256": "707555b2bf252fa52f35102647ad18ca59c19b19ce519483c2d157333803bf7f"
+      "sha256": "6cd7d9e374920fae41df0b7086eab180c8159c55bed64221d98fc2561232fe39"
     },
     {
       "id": "020-fb2-engine-core",
       "scope": "FB2 engine core: native FictionBook parsing, FB2 startup slice for large books, page-note marking (markFb2PageNotes), comic image painting (engine_document_comics.cpp, page_draw_buffer.h), fork styles CSS (reader_fork_styles), FB2 cache policy, locale default font face, render check tracing, image request trace, chapter layout note-body handling. Re-targeted to beta.12: merged beta.12 ResourceCache integration into PageDrawBuffer (setResources, inversionVerdict, keepInversionVerdict, KeptPixelsPause, IllustrationProbe.decoded); adapted captureBookCoordinates/capturePageCoordinates split across reader_session.cpp + book_opening_pipeline.cpp (functions moved by upstream); fold beta.12 hasChapterPlace() with fb2StartupSlice_ guard; adapted -cr-reader-line-height CSS property; mainWordRange() API (replaces wordsInMainText).",
       "status": "ready",
-      "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 (git apply --check exit=0). 65 files (24 created + 41 modified), 384155 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
+      "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 (git apply --check exit=0). 65 files (24 created + 41 modified), 384155 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending. Rotated center-spread preview: EngineDocument::imageAt returns the quarter-turned bitmap the reader paints (identity hash stays on the unrotated artwork); comics.cpp asserts the landscape preview.",
       "path": "platforms/beta12/patches/020-fb2-engine-core.patch",
-      "sha256": "d4d47b9712f2910b8fae77105c585da7647a69d74d0c9450e2e74a5c1fb6a4b8"
+      "sha256": "3eb0f10fb9deee25905ca9c5adbb2bc7760dcc52680177e37977befab1453390"
     },
     {
       "id": "030-reader-ui",
       "scope": "Reader UI + fork features: fork_navigation (Look-based toolbar action styling/restore), sleep screens (letter/ribbon text, sleep designs, fork sleep status), reading page (comics mode, menu status), settings panels (appearance, button controls, debug page, style illustrations, text presets panel), activity panels (calendar, charts, view, style), chapter contents/graph, search/choice panels, fork reader actions, reader window (build, dialogs, refresh, settings, annotations), Kobo native lifecycle/standby input, home sleep screen, annotation export CSS, locale detection (locale.h/cpp), Look system extensions (looks::brand pixelSize, looks::wordmark, rootLooks italic), text presets locale fonts, rows italic, fork text preset names, menu status, features, typography, appearance model, bookmarks word list. Re-targeted to beta.12: styles:: → looks:: Look system, setStyleSheet → setLook/ownLook, styles.h → look.h, ToolbarComposition.darkTheme/comics removed (moved to Navigation private state), reader_text_presets → text_presets_controller.",
       "status": "ready",
-      "validation": "Applies cleanly to beta.12 base + 010 + 020. 81 files. CI compilation pending.",
+      "validation": "Applies cleanly to beta.12 base + 010 + 020. 81 files. CI compilation pending. Comics toggle uses the annotation toggle presentation (inverted cell when on) instead of the ink-only glyph.",
       "path": "platforms/beta12/patches/030-reader-ui.patch",
-      "sha256": "628328864b3cccf666d9dba25b9a488b9aa2733b1f4900048d6394ecb7139097"
+      "sha256": "fb0a1e4e0e6b58cad88d685e4617331a892ede556c4247dbf542041def177c49"
     },
     {
       "id": "040-fb2-binary-access",

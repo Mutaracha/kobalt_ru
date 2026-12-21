@@ -1797,7 +1797,7 @@ new file mode 100644
 index 0000000..608f4c0
 --- /dev/null
 +++ b/src/app/reader/window/fork_reader_actions.cpp
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,71 @@
 +#include "app/reader/views/fork_navigation.h"
 +#include "ui/controls/rows.h"
 +#include "reader_p.h"
@@ -1813,12 +1813,9 @@ index 0000000..608f4c0
 +{
 +    toolbarComposition.darkTheme->setCheckable(true);
 +    static_cast<kobalt::ui::Button *>(toolbarComposition.darkTheme)->setHighlightChecked(false);
++    // The comics toggle keeps the annotation toggle's presentation: paper ink
++    // when off, an inverted cell with a paper-coloured glyph when on.
 +    toolbarComposition.comics->setCheckable(true);
-+    auto *comicsButton = static_cast<ui::Button *>(toolbarComposition.comics);
-+    comicsButton->setHighlightChecked(false);
-+    ui::ButtonIcon comicsIcon{ ui::ControlIcon::Comics, ui::IconRendition::Action };
-+    comicsIcon.stateInkOnly = true;
-+    comicsButton->setIconConfiguration(comicsIcon);
 +}
 +
 +void Reader::refreshForkToolbarActions(bool settingsOpen, bool zen)
