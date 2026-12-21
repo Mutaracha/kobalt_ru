@@ -10,7 +10,7 @@
    "status": "ready",
    "validation": "beta12 re-targeted; applies cleanly to beta.12 base. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.; RU/EN audit pass re-applied (sources: exported beta12 tree, doc/reports/beta12-ru-strings-audit.md).",
    "path": "platforms/beta12/patches/010-ru-localization.patch",
-   "sha256": "85f7f6621a80872906f30928febe9b842863b590494ae235126eccca8955afe6"
+   "sha256": "da5329b5c07d7cec180264e3aeeb1e1ad4f12823285e118f3306c4b08941448b"
   },
   {
    "id": "020-fb2-engine-core",
@@ -18,15 +18,15 @@
    "status": "ready",
    "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 (git apply --check exit=0). 65 files (24 created + 41 modified), 384155 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending. Rotated center-spread preview: EngineDocument::imageAt returns the quarter-turned bitmap the reader paints (identity hash stays on the unrotated artwork); comics.cpp asserts the landscape preview. Page composition of a spread is timed (`comic-page-paint`: page, mode, rotate, visible, elapsed_ms) for roadmap 2.2 measurement.",
    "path": "platforms/beta12/patches/020-fb2-engine-core.patch",
-   "sha256": "1098a938c95e2c65a2661bbac2ddc7fd43454ba462a9031e8b8a4e3705270846"
+   "sha256": "821938821c72cd64e16a1d09f5801ebf967fae1cef74d21cc06f457a5092b81c"
   },
   {
    "id": "030-reader-ui",
-   "scope": "Reader UI + fork features: fork_navigation (Look-based toolbar action styling/restore), sleep screens (letter/ribbon text, sleep designs, fork sleep status), reading page (comics mode, menu status), settings panels (appearance, button controls, debug page, style illustrations, text presets panel), activity panels (calendar, charts, view, style), chapter contents/graph, search/choice panels, fork reader actions, reader window (build, dialogs, refresh, settings, annotations), Kobo native lifecycle/standby input, home sleep screen, annotation export CSS, locale detection (locale.h/cpp), Look system extensions (looks::brand pixelSize, looks::wordmark, rootLooks italic), text presets locale fonts, rows italic, fork text preset names, menu status, features, typography, appearance model, bookmarks word list. Re-targeted to beta.12: styles:: → looks:: Look system, setStyleSheet → setLook/ownLook, styles.h → look.h, ToolbarComposition.darkTheme/comics removed (moved to Navigation private state), reader_text_presets → text_presets_controller.",
+   "scope": "Reader UI + fork features: fork_navigation (Look-based toolbar action styling/restore), sleep screens (letter/ribbon text, sleep designs, fork sleep status), reading page (comics mode, menu status), settings panels (appearance, button controls, debug page, style illustrations, text presets panel), activity panels (calendar, charts, view, style), chapter contents/graph, search/choice panels, fork reader actions, reader window (build, dialogs, refresh, settings, annotations), Kobo native lifecycle/standby input, home sleep screen, annotation export CSS, locale detection (locale.h/cpp), Look system extensions (looks::brand pixelSize, looks::wordmark, rootLooks italic), text presets locale fonts, rows italic, fork text preset names, menu status, features, typography, appearance model, bookmarks word list. Re-targeted to beta.12: styles:: → looks:: Look system, setStyleSheet → setLook/ownLook, styles.h → look.h, ToolbarComposition.darkTheme/comics removed (moved to Navigation private state), reader_text_presets → text_presets_controller. Also carries the whole-book search wait: a query in scope «Вся книга» while the page count still runs shows «Идёт поиск, дождитесь результата», calls ReaderSession::requestPagination() and runs when the count ends (refreshSearchPagination); `search-deferred` records the branch, and 45 s after the defer the query runs anyway (`search-deferred released=timeout`) so a count that never reports back cannot leave the panel waiting. Rotation placeholder telemetry (`reader-viewport-transition`) lives in the reading page.",
    "status": "ready",
-   "validation": "Applies cleanly to beta.12 base + 010 + 020. 81 files. CI compilation pending. Comics toggle uses the annotation toggle presentation (inverted cell when on) instead of the ink-only glyph.",
+   "validation": "Applies cleanly to beta.12 base + 010 + 020. 81 files. CI compilation pending. Comics toggle uses the annotation toggle presentation (inverted cell when on) instead of the ink-only glyph. Folded from the retired 090-whole-book-search patch (navigation_controller.*, search_panel.h, reading_page.*).",
    "path": "platforms/beta12/patches/030-reader-ui.patch",
-   "sha256": "7643ff609b188577115111495500cf8c3fd1e4c171234594bea35cf88e76a2fc"
+   "sha256": "6210101e9fce891b6e0d8117c4591577e5c50b4691b76ce43303d34099f4f305"
   },
   {
    "id": "040-fb2-binary-access",
@@ -34,15 +34,15 @@
    "status": "ready",
    "validation": "beta12 re-targeted; applies cleanly to beta.12 base + patch 010 + 020 (git apply --check exit=0 on full stack). 31 files (5 created + 26 modified), 119171 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
    "path": "platforms/beta12/patches/040-fb2-binary-access.patch",
-   "sha256": "d9b46f250ab641b264f5eedc9d6a41cea3b2f86100aa698bf1561b1057b1c08d"
+   "sha256": "e47647e83ba7da74657adf419e85850e4bc4a47afdec3edbd7731dc1a5bf3a53"
   },
   {
    "id": "050-fb2-gate-telemetry",
-   "scope": "FB2 gate telemetry: fingerprint cache reuse (stableIdentity, readFingerprintCache/writeFingerprintCache with boot-stable identity matching), inspection timing (QElapsedTimer read/hash split), opening model phases (modelPrepareMs/ParseMs/PaginateMs), document cache eviction with fb2::removeBookCaches, native progress diagnostics, pewter test coverage for recent-book failures and diagnostic observer. Also completes the CRC-32 cache format merge (080): fixes fb2_binary_document.cpp hex64→hex8, fingerprintRecordBytes 64→8, binaryIndexSlot/fingerprintCacheSlot constData 16→8, readFingerprintCache mid(72,8); publication_fb2.cpp cached.size()==8 and crc32.h include. ru.strings about.by_author drops 'от' prefix. Also guards comics_reading_mode: ReaderSession::resize and requestAppearance keep the whole book on a page-size or appearance change, so comics rotation rebuilds the spread at the reading position instead of a one-page chapter slice (device defect, logs 29a3422 block B4).",
+   "scope": "FB2 gate telemetry: fingerprint cache reuse (stableIdentity, readFingerprintCache/writeFingerprintCache with boot-stable identity matching), inspection timing (QElapsedTimer read/hash split), opening model phases (modelPrepareMs/ParseMs/PaginateMs), document cache eviction with fb2::removeBookCaches, native progress diagnostics, pewter test coverage for recent-book failures and diagnostic observer. Also completes the CRC-32 cache format merge (080): fixes fb2_binary_document.cpp hex64→hex8, fingerprintRecordBytes 64→8, binaryIndexSlot/fingerprintCacheSlot constData 16→8, readFingerprintCache mid(72,8); publication_fb2.cpp cached.size()==8 and crc32.h include. ru.strings about.by_author drops 'от' prefix. Also guards comics_reading_mode: ReaderSession::resize and requestAppearance keep the whole book on a page-size or appearance change, so comics rotation rebuilds the spread at the reading position instead of a one-page chapter slice (device defect, logs 29a3422 block B4). Comics rotation portrait→landscape — the reader keeps control of the screen: presentRotation keeps its retry timer armed while the reader is hidden, refresh() re-arms it whenever a turn is still prepared, wakeReader() and resizeEvent() start a bounded settle chain (20 × 250 ms) that ends by clearing a placeholder no frame released (reason=timeout) and refreshing, and the reading page releases input 3 s after the placeholder appeared (the report clock has its own timer). Telemetry: `rotation-strand`, `reader-refresh-skip`, `reader-input-drop`, `wake-refresh`.",
    "status": "ready",
-   "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 (git apply --check exit=0 on full stack). 30 files (0 created + 30 modified), 96498 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
+   "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 (git apply --check exit=0 on full stack). 30 files (0 created + 30 modified), 96498 bytes. Applies cleanly to beta.12 base + preceding patches. CI compilation pending. Folded from the retired 091-reader-rotation patch (reader.cpp).",
    "path": "platforms/beta12/patches/050-fb2-gate-telemetry.patch",
-   "sha256": "5368d19cf055143c5b91e98e12ddc6b82089c453c285e44ac38f2737c2fdbe18"
+   "sha256": "35d2eb4157d22f431bdd7f507471b31931a8df086abbb4b992104e3664e61ddd"
   },
   {
    "id": "060-build-integration",
@@ -50,47 +50,16 @@
    "status": "ready",
    "validation": "Applies cleanly to beta.12 base + 010-050. 16 files. CI compilation pending.",
    "path": "platforms/beta12/patches/060-build-integration.patch",
-   "sha256": "455a3bd40f7d99d009f3c81b1909ee33befb5c4d01ba6b169f7cf8e4c94d628a"
+   "sha256": "5d04705ddc121dba22f00e9482dbd49daff01fede42675aa4ddbfe8f7834f7eb"
   },
   {
    "id": "070-fb2-optimizations",
-   "scope": "FB2 optimizations: search-in-progress UI string + scopeStatus logic, B2 full_ preservation across rebind, B5 domVersion derivation fix, styled condition typo fix, full-document-reset diagnostic, B3 fingerprint-gate-detail diagnostic, 066b hash skip (cold fingerprint-cache miss skips inspection hash; binary build produces fingerprint via producedFingerprint/persistIndexCache), opening_job producedFingerprint adoption + writeFingerprintCache, interception-ready diagnostic. DROPPED: pre-full searchText rewrite (reader_text.cpp) — upstream f67494cf already handles search via cursor.useWholeBook + fullDocumentReady check. Kept: cold-hash progress, defect fixes (B2/B3/B5), hash skip (066b). Adapted for CRC-32: cached.size()==8, Crc32 hash in 066b skip else branch, fingerprintDigest for empty-expected build.",
+   "scope": "FB2 optimizations: search-in-progress UI string + scopeStatus logic, B2 full_ preservation across rebind, B5 domVersion derivation fix, styled condition typo fix, full-document-reset diagnostic, B3 fingerprint-gate-detail diagnostic, 066b hash skip (cold fingerprint-cache miss skips inspection hash; binary build produces fingerprint via producedFingerprint/persistIndexCache), opening_job producedFingerprint adoption + writeFingerprintCache, interception-ready diagnostic. DROPPED: pre-full searchText rewrite (reader_text.cpp) — upstream f67494cf already handles search via cursor.useWholeBook + fullDocumentReady check. Kept: cold-hash progress, defect fixes (B2/B3/B5), hash skip (066b). Adapted for CRC-32: cached.size()==8, Crc32 hash in 066b skip else branch, fingerprintDigest for empty-expected build. Whole-book count and search pipeline: the pipeline asks `!partOfBook()` instead of `bookFraction() < 0`, so the startup slice of an FB2 book is counted instead of swallowed; requestPagination() arms the work on every call, not only the flag; the count pass belongs to the book and the request generation instead of the frame revision; a pass that cannot run is retried 20 × 500 ms (BackgroundWork::paginationRetries); the not-wanted exit no longer re-queues itself. Telemetry: `full-document-none`, `full-document-pass`, `pagination-request`, `pagination-entry`, `refine-entry`/`refine-exit`, `hybrid-adoption`, `main-text-marks`.",
    "status": "ready",
-   "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 + 050 (git apply --check exit=0 on full stack). 22 files (0 created + 22 modified), 87019 bytes. Whole-book redraw wait: ReaderSession::wholeBookRedrawPending() gates Reader::refresh's viewport transition so a comics rotation keeps the placeholder until the spread frame of the new size; ReaderSession::resize logs whole-book-redraw-wait; BookOpeningPipeline releases the wait when the resize render adopted the cached whole book for the new size (whole-book-redraw-adopted). Applies cleanly to beta.12 base + preceding patches. CI compilation pending.",
+   "validation": "beta12 re-targeted; applies cleanly to beta.12 base + 010 + 020 + 040 + 050 (git apply --check exit=0 on full stack). 22 files (0 created + 22 modified), 87019 bytes. Whole-book redraw wait: ReaderSession::wholeBookRedrawPending() gates Reader::refresh's viewport transition so a comics rotation keeps the placeholder until the spread frame of the new size; ReaderSession::resize logs whole-book-redraw-wait; BookOpeningPipeline releases the wait when the resize render adopted the cached whole book for the new size (whole-book-redraw-adopted). Applies cleanly to beta.12 base + preceding patches. CI compilation pending. Folded from the retired 092-whole-book-count and 080-hybrid-check-telemetry patches (book_opening_pipeline, reader_session.*, opening_job, reader_source, search_panel.cpp, reader_refresh, engine_document). The whole series 010→070 applies to the beta.12 base and reproduces the previous 11-patch tree byte for byte (two clean applies compared with diff -r: no differences).",
    "path": "platforms/beta12/patches/070-fb2-optimizations.patch",
-   "sha256": "d3ef6aba20fb418d438f94a592d6c916982faa0ab1df97b0833ce282f5de3b8f"
-  },
-  {
-   "id": "080-hybrid-check-telemetry",
-   "scope": "Diagnostics only, no behaviour change: hybrid adoption (`hybrid-adoption` in EngineDocument::adoptLayout: slice flag, pages/page index before and after, whether the reading place was kept) and manual main-text boundaries (`main-text-marks` with action apply/restore and start/end presence) for the Hybrid device checklist (plan item 9). Events are written only while diagnostics are active.",
-   "status": "ready",
-   "validation": "New patch appended to the ordered series (applies after 070). Diagnostics only: three emit sites, no control flow changed; parenthesised guards unchanged. Verified: prepare_source.py applies 010→080 cleanly; desktop fork tests compile the file set.",
-   "path": "platforms/beta12/patches/080-hybrid-check-telemetry.patch",
-   "sha256": "e45d9e626e06158e24b57ebf29a5b62f9a65dd039f137c09e7488f72cd993d02"
-  },
-  {
-   "id": "090-whole-book-search",
-   "scope": "Search over the whole book waits for the page count instead of searching the slice. A query in scope «Вся книга» while the book is not ready, not failed and the count still runs shows «Идёт поиск, дождитесь результата», calls ReaderSession::requestPagination() and runs when the count ends (refreshSearchPagination); `search-deferred` records the branch. A count that never reports back must not leave the panel waiting: 45 s after the defer the query runs anyway (`search-deferred released=timeout`), which is longer than a large book needs to count (554 991 characters take about 17 s on the device). Scope «В текущей главе», a ready book and a failed build keep the old path.",
-   "status": "ready",
-   "validation": "Device: run 27be5b5 — search-deferred 135,21, full-document-ready pages=681 135,84, search-first-batch 136,55 (has_matches=true), search-visible-details rows=5. Earlier run 0f4e7cf showed the wait without rows because the count never started; the cause was in the count, not here.",
-   "path": "platforms/beta12/patches/090-whole-book-search.patch",
-   "sha256": "7d1e04c80ee21fbf0fc14c5e91a979c87bc8f06769f340a4e58501824a1393a7"
-  },
-  {
-   "id": "091-reader-rotation",
-   "scope": "Comics rotation portrait→landscape: the reader keeps control of the screen. Telemetry: `rotation-strand` on every early exit of Reader::presentRotation, `reader-refresh-skip` on both early exits of Reader::refresh, `reader-viewport-transition` when the reading page enters or leaves the placeholder (whole-book-redraw / resize / settled / timeout), `reader-input-drop` where the page swallows input (first event, then at most one per second, `released=true` when the limit lets it through), `wake-refresh` at the end of Reader::wakeReader. Behaviour: presentRotation keeps the retry timer armed while the reader is hidden, refresh() re-arms it whenever a turn is still prepared, wakeReader() and resizeEvent() start a bounded settle chain (20 × 250 ms), the chain ends by clearing a placeholder that no frame released (reason=timeout) and refreshing, and the page releases input 3 s after the placeholder appeared — the report clock has its own timer, so the limit can actually fire.",
-   "status": "ready",
-   "validation": "Device: run 381332a (restart of the book and of the device) — 10 rotation frames blanked, 10 placeholders whole-book-redraw, all closed with settled, no rotation-strand, no reader-input-drop, wake-refresh at 153,13. Runs d41ccff and acf4753 showed the failure: placeholders left open, input dropped without released.",
-   "path": "platforms/beta12/patches/091-reader-rotation.patch",
-   "sha256": "64f694be551f57da72e74ade87b404378001e90d07199921193b036eb8f4dcb7"
-  },
-  {
-   "id": "092-whole-book-count",
-   "scope": "The page count and the whole-book build run when the reader asks for them. (1) The pipeline no longer treats `bookFraction() < 0` as «the whole book is shown»: it asks `!partOfBook()`, so the startup slice of an FB2 book (whose fraction is unknown until its text is measured) is counted instead of being swallowed. (2) requestPagination() arms the work on every call, not only the flag. (3) The count pass belongs to the book and to the request generation instead of the frame revision, so a repaint, a menu or a key press in the search panel no longer drops it. (4) A pass that cannot run is retried up to 20 × 500 ms (BackgroundWork::paginationRetries). (5) The not-wanted exit no longer re-queues itself, which made two passes take turns. Telemetry: `full-document-none` at every early return of prepareFullDocument that answers without work, `full-document-pass` after each pipeline call, `refine-entry`/`refine-exit`, `pagination-request`, `pagination-entry`.",
-   "status": "ready",
-   "validation": "Device: runs acf4753 → 0f4e7cf → 27be5b5 narrowed the chain; 27be5b5 counts 681 pages in about 13 s after the arming and the search resolves. `full-document-none` named the refusals of acf4753, `refine-entry part_of_book` named the swallowed slice of 0f4e7cf. No cross-patch rewrites inside the regrouped series (doc/reports/beta12-series-audit.md).",
-   "path": "platforms/beta12/patches/092-whole-book-count.patch",
-   "sha256": "71b4256bf48cf8f3b59ff066351165e800853addefd16b56c622d67df2ff3b6b"
+   "sha256": "334863316dc5a3a90a5a0afa1861b1e8c41b8bab8d3d9f32b476500f4678bb2c"
   }
- ]
+ ],
+ "note": "The series ends at 070: the tail patches 080–092 are folded into the patch that owns their files, so the shipped series is seven patches over the beta.12 base (doc/reports/beta12-series-audit.md)."
 }

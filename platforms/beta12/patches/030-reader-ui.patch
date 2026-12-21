@@ -1,5 +1,5 @@
 diff --git a/assets/en.strings b/assets/en.strings
-index c8cc613..fba881e 100644
+index 6175fc0..b73820b 100644
 --- a/assets/en.strings
 +++ b/assets/en.strings
 @@ -211,7 +211,7 @@
@@ -29,7 +29,7 @@ index c8cc613..fba881e 100644
  "error.saved_data_unavailable" = "Saved data could not be loaded. The original files have been preserved.";
  "marks.sort_button" = "Sort";
  "marks.sort_newest" = "Newest first";
-@@ -2389,3 +2389,88 @@
+@@ -2388,3 +2388,88 @@
  "sleep.follow_orientation" = "Follow reading orientation";
  "sleep.rotation_enabled" = "Your sleep screen will now also use landscape.";
  "sleep.rotation_disabled" = "Your sleep screen will only use portrait.";
@@ -232,6 +232,212 @@ index 9b4a0ed..a64b931 100644
      const auto dictionaryFamily = preferences.value("dictionary_font_face").toString();
      wordList->setExcerptFont(bookFamily);
      wordList->setGlossFont(dictionaryFamily.isEmpty() ? bookFamily : dictionaryFamily);
+diff --git a/src/app/reader/controllers/appearance_controller.cpp b/src/app/reader/controllers/appearance_controller.cpp
+index d925082..86473f3 100644
+--- a/src/app/reader/controllers/appearance_controller.cpp
++++ b/src/app/reader/controllers/appearance_controller.cpp
+@@ -201,6 +201,13 @@ void AppearanceController::resize(QSize viewport)
+     // The chapter preview is the visible page while editing. Reflow the
+     // whole book once when applying the final size and appearance.
+     bool resizedPreview = false;
++    // The first frame is on screen and resizeText() waits here until this
++    // returns; the two shares name which side holds that window.
++    const bool timed = diagnosticsActive();
++    QElapsedTimer clock;
++    if (timed)
++        clock.start();
++    double sessionMs = 0;
+     if (panelOpen()) {
+         if (viewport != appearanceViewport) {
+             mutate([viewport](ReaderSession &preview) { preview.resize(viewport); });
+@@ -208,9 +215,16 @@ void AppearanceController::resize(QSize viewport)
+         }
+     } else
+         session->resize(viewport);
++    if (timed)
++        sessionMs = clock.nsecsElapsed() / 1e6;
+     applyingText_ = session->busy();
+     if (!resizedPreview)
+         callbacks.refresh();
++    if (timed)
++        kobalt::diagnostic("appearance-resize-timings",
++                           { { "session_ms", sessionMs },
++                             { "refresh_ms", clock.nsecsElapsed() / 1e6 - sessionMs } },
++                           false);
+ }
+ 
+ void AppearanceController::syncLayout()
+@@ -336,10 +350,14 @@ void AppearanceController::showPage(AppearancePreview &view, QWidget &panel, con
+     if (!view.isVisible())
+         view.stackUnder(&panel);
+     // An edit that waits for its preview session has not reached these settings yet.
++    // A comics draft renders with no margins while the session keeps its
++    // saved margin settings: only a prose draft must match them exactly.
++    const bool comicsDraft =
++            settings.requestedAppearance().fields().value(appearance::comicsModeKey).toBool(false);
+     const bool settled = !dragging && !settings.busy()
+-            && settings.margin() == content.horizontalMargin
+-            && settings.topMargin() == content.verticalMargin
+-            && settings.bottomMargin() == content.verticalMargin
++            && (comicsDraft || settings.margin() == content.horizontalMargin)
++            && (comicsDraft || settings.topMargin() == content.verticalMargin)
++            && (comicsDraft || settings.bottomMargin() == content.verticalMargin)
+             && settings.image().size() == callbacks.viewport() && (!edited() || ready());
+     if (!settled)
+         previewPageRequested = 0;
+diff --git a/src/app/reader/controllers/host_lifecycle_controller.cpp b/src/app/reader/controllers/host_lifecycle_controller.cpp
+index 72af79d..8b1bdfd 100644
+--- a/src/app/reader/controllers/host_lifecycle_controller.cpp
++++ b/src/app/reader/controllers/host_lifecycle_controller.cpp
+@@ -347,6 +347,8 @@ void HostLifecycleController::requestExit()
+         state.closingTimes.started.start();
+     state.exitPending = true;
+     session->pauseHybridTurnPreparation(true);
++    // The exit does not wait for the page estimate or the whole-book build.
++    session->cancelBackgroundPagination();
+     QElapsedTimer stopping;
+     stopping.start();
+     book->stopReading(true);
+diff --git a/src/app/reader/controllers/navigation_controller.cpp b/src/app/reader/controllers/navigation_controller.cpp
+index f3dd5b0..05c0fd7 100644
+--- a/src/app/reader/controllers/navigation_controller.cpp
++++ b/src/app/reader/controllers/navigation_controller.cpp
+@@ -4,14 +4,24 @@
+ #include "app/reader/views/reading_page.h"
+ #include "engine/links.h"
+ #include "reading/reader_session.h"
++#include "support/diagnostics.h"
+ #include "support/strings.h"
+ #include "ui/controls/page_scrubber.h"
+ #include "ui/panel_timing.h"
+ #include "ui/style/metrics.h"
+ #include <QPointer>
++#include <QTimer>
+ #include <QPushButton>
+ #include <utility>
+ 
++namespace
++{
++// A large book counts for tens of seconds: the whole book of 554 991
++// characters takes about 17 s on the device. The limit is a backstop for a
++// count that never reports back, not the expected wait.
++constexpr int searchWaitLimitMs = 45000;
++} // namespace
++
+ namespace kobalt::reader {
+ NavigationController::NavigationController(ReaderSession &session, std::function<bool()> inactive,
+                                            OverlayPiece<LinkPanel> &linkPanel,
+@@ -277,15 +287,45 @@ void NavigationController::attachSearch(SearchPanel &panel, std::function<void()
+             captureSearchOrigin();
+             searchOrigin.applyTo(panel);
+         }
+-        const auto epoch = ++searchEpoch;
+-        QPointer<NavigationController> guard(this);
+-        session.search(
+-                query,
+-                [guard, epoch, view = QPointer<SearchPanel>(&panel)](SearchBatch batch) {
+-                    if (guard && view && guard->currentSearch(epoch))
+-                        view->append(batch, guard->session.pages());
+-                },
+-                panel.scope(), searchOrigin.position, false, panel.options());
++        deferredSearch.clear();
++        // A whole-book search needs the page count. Right after an opening the
++        // book is still a slice: searching it would report matches that have
++        // neither excerpts nor page numbers. Say that the search is running,
++        // start the count, and run the query when refreshSearchPagination sees
++        // the end of it.
++        const auto &state = session.state();
++        if (panel.scope() == SearchScope::Book && !state.value("whole_book_ready").toBool()
++            && !state.value("whole_book_failed").toBool() && session.paginationPending()) {
++            deferredSearch = query;
++            panel.waitForWholeBook();
++            session.requestPagination();
++            // A build that never reports back would leave the panel on its
++            // wait for good. Search what is there after the limit.
++            QPointer<NavigationController> guard(this);
++            QPointer<SearchPanel> view(&panel);
++            QTimer::singleShot(searchWaitLimitMs, this, [guard, view] {
++                if (!guard || !view || guard->deferredSearch.isEmpty())
++                    return;
++                const auto pending = std::exchange(guard->deferredSearch, QString());
++                if (kobalt::diagnosticsActive())
++                    kobalt::diagnostic("search-deferred",
++                                       { { "released", QString::fromLatin1("timeout") },
++                                         { "whole_book_ready", guard->session.state()
++                                                                       .value("whole_book_ready")
++                                                                       .toBool() },
++                                         { "pagination_pending", guard->session.paginationPending() } },
++                                       false);
++                guard->startSearch(*view, pending);
++            });
++            if (diagnosticsActive())
++                diagnostic("search-deferred",
++                           { { "scope", "book" },
++                             { "pages", session.pages() },
++                             { "whole_book_cached", state.value("whole_book_cached").toBool() } },
++                           false);
++            return;
++        }
++        startSearch(panel, query);
+     };
+     panel.detailsRequested = [this, &panel](QVector<SearchHit> hits,
+                                             std::function<void(QVector<SearchHit>)> finished) {
+@@ -327,8 +367,32 @@ void NavigationController::captureSearchOrigin()
+                      session.bookPage() };
+ }
+ 
++void NavigationController::startSearch(SearchPanel &panel, const QString &query)
++{
++    const auto epoch = ++searchEpoch;
++    QPointer<NavigationController> guard(this);
++    session.search(
++            query,
++            [guard, epoch, view = QPointer<SearchPanel>(&panel)](SearchBatch batch) {
++                if (guard && view && guard->currentSearch(epoch))
++                    view->append(batch, guard->session.pages());
++            },
++            panel.scope(), searchOrigin.position, false, panel.options());
++}
++
+ void NavigationController::refreshSearchPagination(SearchPanel &panel)
+ {
++    if (!deferredSearch.isEmpty()) {
++        // The count that the pending query was waiting for has ended. Search
++        // now: either the whole book is ready, or it will not be built at all
++        // (failure or memory limit) and waiting longer would hide the results.
++        const bool ready = session.state().value("whole_book_ready").toBool();
++        if (ready || !session.paginationPending()) {
++            const auto query = std::exchange(deferredSearch, QString());
++            startSearch(panel, query);
++        }
++        return;
++    }
+     if (searchOrigin.position.isEmpty())
+         return;
+     // The reader may already be visiting a hit when the whole book is ready.
+@@ -380,6 +444,7 @@ void NavigationController::invalidateSearch()
+ {
+     ++searchEpoch;
+     pendingSearchHit = {};
++    deferredSearch.clear();
+ }
+ 
+ void NavigationController::stopSearch()
+diff --git a/src/app/reader/controllers/navigation_controller.h b/src/app/reader/controllers/navigation_controller.h
+index ef722d8..ee99427 100644
+--- a/src/app/reader/controllers/navigation_controller.h
++++ b/src/app/reader/controllers/navigation_controller.h
+@@ -144,6 +144,10 @@ private:
+ 
+     SearchRange pendingSearchHit;
+     quint64 searchEpoch = 0;
++    // A whole-book query that waits for the page count instead of searching a
++    // part of the book. Resumed by refreshSearchPagination.
++    QString deferredSearch;
++    void startSearch(SearchPanel &panel, const QString &query);
+     std::function<bool()> readerHidden;
+     bool currentSearch(quint64 epoch) const;
+     void captureSearchOrigin();
 diff --git a/src/app/reader/controllers/sleep_controller.cpp b/src/app/reader/controllers/sleep_controller.cpp
 index 8d74062..bdbdebd 100644
 --- a/src/app/reader/controllers/sleep_controller.cpp
@@ -259,64 +465,12 @@ index a046ba9..c873ac1 100644
      sleep::Snapshot powerSnapshot(State state, bool exporting);
      void captureExit(State state, bool poweredOff);
  
-diff --git a/src/app/reader/controllers/appearance_controller.cpp b/src/app/reader/controllers/appearance_controller.cpp
---- a/src/app/reader/controllers/appearance_controller.cpp
-+++ b/src/app/reader/controllers/appearance_controller.cpp
-@@ -201,6 +201,13 @@
-     // The chapter preview is the visible page while editing. Reflow the
-     // whole book once when applying the final size and appearance.
-     bool resizedPreview = false;
-+    // The first frame is on screen and resizeText() waits here until this
-+    // returns; the two shares name which side holds that window.
-+    const bool timed = diagnosticsActive();
-+    QElapsedTimer clock;
-+    if (timed)
-+        clock.start();
-+    double sessionMs = 0;
-     if (panelOpen()) {
-         if (viewport != appearanceViewport) {
-             mutate([viewport](ReaderSession &preview) { preview.resize(viewport); });
-@@ -208,9 +215,16 @@
-         }
-     } else
-         session->resize(viewport);
-+    if (timed)
-+        sessionMs = clock.nsecsElapsed() / 1e6;
-     applyingText_ = session->busy();
-     if (!resizedPreview)
-         callbacks.refresh();
-+    if (timed)
-+        kobalt::diagnostic("appearance-resize-timings",
-+                           { { "session_ms", sessionMs },
-+                             { "refresh_ms", clock.nsecsElapsed() / 1e6 - sessionMs } },
-+                           false);
- }
- 
- void AppearanceController::syncLayout()
-@@ -336,10 +350,14 @@
-     if (!view.isVisible())
-         view.stackUnder(&panel);
-     // An edit that waits for its preview session has not reached these settings yet.
-+    // A comics draft renders with no margins while the session keeps its
-+    // saved margin settings: only a prose draft must match them exactly.
-+    const bool comicsDraft =
-+            settings.requestedAppearance().fields().value(appearance::comicsModeKey).toBool(false);
-     const bool settled = !dragging && !settings.busy()
--            && settings.margin() == content.horizontalMargin
--            && settings.topMargin() == content.verticalMargin
--            && settings.bottomMargin() == content.verticalMargin
-+            && (comicsDraft || settings.margin() == content.horizontalMargin)
-+            && (comicsDraft || settings.topMargin() == content.verticalMargin)
-+            && (comicsDraft || settings.bottomMargin() == content.verticalMargin)
-             && settings.image().size() == callbacks.viewport() && (!edited() || ready());
-     if (!settled)
-         previewPageRequested = 0;
-
 diff --git a/src/app/reader/controllers/text_presets_controller.cpp b/src/app/reader/controllers/text_presets_controller.cpp
-index 5e790ae..5e790ae 100644
+index 5e790ae..c4c5338 100644
 --- a/src/app/reader/controllers/text_presets_controller.cpp
 +++ b/src/app/reader/controllers/text_presets_controller.cpp
-@@ -372,6 +372,7 @@ Reader::refreshTextPresets
+@@ -371,7 +371,8 @@ void TextPresetsController::sync()
+     if (selectedIndex >= TextPresetSection::cardCount && !cards.isEmpty())
          cards.last() = presetView(presets[selectedIndex]);
      const auto *chosen = textpresets::find(presets, selected);
 -    presetSection->setState(cards, selected, chosen ? chosen->name : QString(), modified,
@@ -325,7 +479,8 @@ index 5e790ae..5e790ae 100644
                              preferences.value(textpresets::rowKey).toBool(false));
      if (!choosingNewBook)
          galleryEntries = presets;
-@@ -497,6 +498,7 @@ Reader::editTextPresetName
+@@ -496,7 +497,8 @@ void TextPresetsController::editName(const QString &id)
+     editor->setObjectName("textPresetNameInput");
      dialog->setFocusProxy(editor);
      editor->setMaxLength(textpresets::maximumName);
 -    editor->setText(existing ? preset.name : textpresets::suggestedName(presets, preset));
@@ -334,7 +489,8 @@ index 5e790ae..5e790ae 100644
      editor->selectAll();
      editor->setAccessibleName(strings::get("text_presets.name"));
      editor->setInputMethodHints(Qt::ImhNoPredictiveText);
-@@ -650,6 +652,6 @@ Reader::showTextPresetActions
+@@ -649,7 +651,7 @@ void TextPresetsController::showActions(const QString &id)
+                        ui::ControlIcon::Trash, [this, id] { confirmDelete(id); }),
      };
      ui::ActionMenuHeader header;
 -    header.title = preset->name;
@@ -342,7 +498,8 @@ index 5e790ae..5e790ae 100644
      header.caption = presetSummary(*preset);
      if (textpresets::newBookChoice(preferences) == id)
          header.detail = strings::get("text_presets.used_for_new_books");
-@@ -685,6 +687,6 @@ Reader::confirmDeleteTextPreset
+@@ -684,7 +686,7 @@ void TextPresetsController::confirmDelete(const QString &id)
+     auto *dialog =
              new ui::ChoiceModal(&surface,
                                  { strings::get("text_presets.delete_detail"),
 -                                  strings::get("text_presets.delete_prompt").arg(preset->name),
@@ -350,7 +507,7 @@ index 5e790ae..5e790ae 100644
                                    {} },
                                  { strings::get("common.cancel"), "textPresetDeleteCancel" },
                                  { strings::get("text_presets.delete"), "textPresetDeleteConfirm" });
-@@ -918,6 +920,6 @@ Reader::showTextPresetSettings
+@@ -918,7 +920,7 @@ void TextPresetsController::showSettings()
      const auto choice = textpresets::newBookChoice(preferences);
      const auto *chosen = textpresets::find(presets, choice);
      panel->defaultsPage.setNewBookText(
@@ -358,6 +515,32 @@ index 5e790ae..5e790ae 100644
 +            chosen ? textpresets::displayName(*chosen)
                     : strings::get(choice == "book" ? "settings.new_book_book_default"
                                                     : "settings.new_book_last_used"));
+ }
+diff --git a/src/app/reader/interface.cpp b/src/app/reader/interface.cpp
+index ca25cf6..7fe56bc 100644
+--- a/src/app/reader/interface.cpp
++++ b/src/app/reader/interface.cpp
+@@ -1,6 +1,7 @@
+ #include "app/reader_interface.h"
+ #include "app/reader_window.h"
+ #include "app/reader/views/opening.h"
++#include "model/appearance.h"
+ #include "ui/style/fonts.h"
+ #include "ui/style/metrics.h"
+ #include "reading/header_footer.h"
+@@ -11,6 +12,12 @@ namespace {
+ QSize readingViewport(QSize screen, const QJsonObject &preferences)
+ {
+     namespace reading = ui::metrics::reading;
++    // Comics hides every strip (ReadingPage::showHeader/showFooter and the
++    // progress edges), so the page body is the whole screen. Reserving the
++    // chrome here would disagree with Reader::bodySize and re-paginate the
++    // whole book twice on every comics opening.
++    if (preferences.value(appearance::comicsModeKey).toBool(false))
++        return screen;
+     const auto chrome =
+             headerfooter::select(preferences, isPhoneScreen(screen, ui::density())).layout;
+     screen.rheight() -=
 diff --git a/src/app/reader/panels/activity_calendar.cpp b/src/app/reader/panels/activity_calendar.cpp
 index 685e824..7a3655b 100644
 --- a/src/app/reader/panels/activity_calendar.cpp
@@ -388,15 +571,17 @@ index 685e824..7a3655b 100644
  
  void ActivityCalendar::arrange()
 diff --git a/src/app/reader/panels/activity_charts.cpp b/src/app/reader/panels/activity_charts.cpp
-index c710a84..1049a3b 100644
+index c710a84..de81f04 100644
 --- a/src/app/reader/panels/activity_charts.cpp
 +++ b/src/app/reader/panels/activity_charts.cpp
-@@ -7,4 +7,5 @@
+@@ -6,6 +6,7 @@
+ #include "ui/style/fonts.h"
  #include "ui/style/metrics.h"
  #include "ui/style/private_text.h"
 +#include "ui/style/locale_text.h"
  #include "ui/style/theme.h"
  #include <QLocale>
+ #include <QPainter>
 @@ -184,7 +185,7 @@ void WeekBars::setWeek(const QVector<qint64> &values, int todayIndex)
      QStringList entries;
      for (int i = 0; i < week.size(); ++i)
@@ -631,9 +816,10 @@ index be17011..694b441 100644
          auto caption = labels.value(sources[i]);
          if (!caption.isEmpty())
 diff --git a/src/app/reader/panels/chapter_contents.cpp b/src/app/reader/panels/chapter_contents.cpp
+index 93f348d..7fc1ff6 100644
 --- a/src/app/reader/panels/chapter_contents.cpp
 +++ b/src/app/reader/panels/chapter_contents.cpp
-@@ -455,11 +455,12 @@
+@@ -455,11 +455,12 @@ void ChapterContents::setBoundaries(int start, int end, int firstPage, int lastP
      redraw();
  }
  
@@ -648,7 +834,7 @@ diff --git a/src/app/reader/panels/chapter_contents.cpp b/src/app/reader/panels/
      for (int i = 0; i < items.size(); ++i) {
          changed = changed || items[i].page != pages[i];
          items[i].page = pages[i];
-@@ -555,9 +556,7 @@
+@@ -555,9 +556,7 @@ void ChapterContents::redraw()
  {
      page = qBound(0, page, pageCount() - 1);
      empty->setVisible(items.isEmpty());
@@ -659,7 +845,7 @@ diff --git a/src/app/reader/panels/chapter_contents.cpp b/src/app/reader/panels/
      if (listMode != ContentsList::Chapters)
          summary->setText((listMode == ContentsList::Landmarks
                                    ? strings::get("chapter_contents.landmark_count")
-@@ -748,6 +747,7 @@
+@@ -748,6 +747,7 @@ void ChapterContents::redraw()
              itemRow->leadingLabel()->setObjectName(item.name + "Number");
              itemRow->setAccessory(ui::ListRow::Caption{
                      !printed.value(row).isEmpty() ? printed[row]
@@ -667,7 +853,7 @@ diff --git a/src/app/reader/panels/chapter_contents.cpp b/src/app/reader/panels/
                              : item.page >= 0
                              ? (pageLabel ? pageLabel(item.page) : QString::number(item.page + 1))
                              : QString(),
-@@ -755,10 +755,12 @@
+@@ -755,10 +755,12 @@ void ChapterContents::redraw()
              itemRow->trailingLabel()->setObjectName(item.name + "Page");
          } else {
              // Without page numbers, the chapter number takes their place at
@@ -702,36 +888,8 @@ index 897bde9..1c4654d 100644
                  strings::get("activity.title").toUpper(), true);
      }
  };
-diff --git a/src/app/reader/panels/choice_screen.h b/src/app/reader/panels/choice_screen.h
---- a/src/app/reader/panels/choice_screen.h
-+++ b/src/app/reader/panels/choice_screen.h
-@@ -47,7 +47,7 @@
-     std::function<void(ContentsList)> switchList;
-     std::function<void(const QString &)> previewImage;
-     void setPosition(const QString &text);
--    void setPages(const QVector<int> &pages);
-+    void setPages(const QVector<int> &pages, bool pending);
-     void setBoundaries(int start, int end, int firstPage, int lastPage);
- 
-     int currentPage() const { return page; }
-@@ -95,6 +95,7 @@
-     int page = 0, rows = 1;
-     bool collapsible = true;
-     int startRow = -1, endRow = -1, firstMainPage = -1, lastMainPage = -1;
-+    bool pagesPending = false;
- };
- 
- class ChoiceScreen : public kobalt::ui::Panel
-@@ -135,7 +136,7 @@
-     }
- 
-     void setChapterPosition(const QString &text);
--    void setChapterPages(const QVector<int> &pages);
-+    void setChapterPages(const QVector<int> &pages, bool pending);
- 
-     void setChapterBoundaries(int start, int end, int firstPage, int lastPage)
-     {
 diff --git a/src/app/reader/panels/choice_screen.cpp b/src/app/reader/panels/choice_screen.cpp
+index bf08fbc..bc38ce4 100644
 --- a/src/app/reader/panels/choice_screen.cpp
 +++ b/src/app/reader/panels/choice_screen.cpp
 @@ -1,3 +1,4 @@
@@ -739,7 +897,7 @@ diff --git a/src/app/reader/panels/choice_screen.cpp b/src/app/reader/panels/cho
  #include "ui/controls/buttons.h"
  #include "ui/controls/icons.h"
  #include "ui/controls/text.h"
-@@ -350,9 +351,9 @@
+@@ -350,9 +351,9 @@ int ChoiceScreen::chapterPage() const
      return contents->currentPage();
  }
  
@@ -751,7 +909,7 @@ diff --git a/src/app/reader/panels/choice_screen.cpp b/src/app/reader/panels/cho
  }
  
  void ChoiceScreen::setChapterPosition(const QString &text)
-@@ -627,7 +628,7 @@
+@@ -627,7 +628,7 @@ void ChoiceScreen::presentFontButton(int row, const Choice &item, const QRect &b
      cellLook.pressed.fill = cellLook.fill;
      setLook(button, cellLook);
      const QFont labelFont = ui::chromeFont(metrics::text::body);
@@ -760,11 +918,41 @@ diff --git a/src/app/reader/panels/choice_screen.cpp b/src/app/reader/panels/cho
      label->setFont(labelFont);
      // The default slot draws its Aa with the private renderer.
      fontCell->helpFont = QFont(family);
+diff --git a/src/app/reader/panels/choice_screen.h b/src/app/reader/panels/choice_screen.h
+index 555189e..53f4384 100644
+--- a/src/app/reader/panels/choice_screen.h
++++ b/src/app/reader/panels/choice_screen.h
+@@ -47,7 +47,7 @@ public:
+     std::function<void(ContentsList)> switchList;
+     std::function<void(const QString &)> previewImage;
+     void setPosition(const QString &text);
+-    void setPages(const QVector<int> &pages);
++    void setPages(const QVector<int> &pages, bool pending);
+     void setBoundaries(int start, int end, int firstPage, int lastPage);
+ 
+     int currentPage() const { return page; }
+@@ -95,6 +95,7 @@ private:
+     int page = 0, rows = 1;
+     bool collapsible = true;
+     int startRow = -1, endRow = -1, firstMainPage = -1, lastMainPage = -1;
++    bool pagesPending = false;
+ };
+ 
+ class ChoiceScreen : public kobalt::ui::Panel
+@@ -135,7 +136,7 @@ public:
+     }
+ 
+     void setChapterPosition(const QString &text);
+-    void setChapterPages(const QVector<int> &pages);
++    void setChapterPages(const QVector<int> &pages, bool pending);
+ 
+     void setChapterBoundaries(int start, int end, int firstPage, int lastPage)
+     {
 diff --git a/src/app/reader/panels/search_panel.cpp b/src/app/reader/panels/search_panel.cpp
-index 35ddef0..bc56735 100644
+index 42677b1..03a03ce 100644
 --- a/src/app/reader/panels/search_panel.cpp
 +++ b/src/app/reader/panels/search_panel.cpp
-@@ -1009,7 +1009,7 @@ void SearchPanel::redraw(bool refreshDetails)
+@@ -1004,7 +1004,7 @@ void SearchPanel::redraw(bool refreshDetails)
                                                 : "search_panel.page_detail")
                                    .arg(label)
                                    .arg(hit.text)
@@ -773,6 +961,20 @@ index 35ddef0..bc56735 100644
                                    .arg(hit.chapter.simplified(), hit.text));
      }
  }
+diff --git a/src/app/reader/panels/search_panel.h b/src/app/reader/panels/search_panel.h
+index 742c1c4..a4a8de1 100644
+--- a/src/app/reader/panels/search_panel.h
++++ b/src/app/reader/panels/search_panel.h
+@@ -38,6 +38,9 @@ public:
+     void setChapters(const QVector<ChapterLink> &links);
+     void refreshPagination(const QVector<ChapterLink> &links);
+     void append(const SearchBatch &batch, int totalPages);
++    // The whole book is still being counted: show the wait instead of the
++    // slices of a part of the book. The caller runs the search afterwards.
++    void waitForWholeBook();
+     void stop();
+     void detach();
+     // Discard the query, excerpts and editor before returning the panel to the host.
 diff --git a/src/app/reader/panels/stats_cell.h b/src/app/reader/panels/stats_cell.h
 index 8cffe1a..bb69995 100644
 --- a/src/app/reader/panels/stats_cell.h
@@ -903,9 +1105,10 @@ index 8cffe1a..bb69995 100644
  };
  } // namespace kobalt
 diff --git a/src/app/reader/settings/appearance_panel.cpp b/src/app/reader/settings/appearance_panel.cpp
+index cda6df8..00f91b2 100644
 --- a/src/app/reader/settings/appearance_panel.cpp
 +++ b/src/app/reader/settings/appearance_panel.cpp
-@@ -375,6 +375,16 @@
+@@ -375,6 +375,16 @@ AppearancePanel::AppearancePanel(const AppearanceLayout &layout,
                                    "appearanceLooser", 100, maximumLineSpacing, 1, {}, {}, "%");
      spacingSlider->setMarkers({ 100, 110, 120, 130, 140, 150, 175, 200, 250, 300 },
                                ui::SettingSlider::MarkerMode::Stops);
@@ -951,6 +1154,7 @@ index 55b4896..f1d47a7 100644
          if (landscape && buttons.size() == 2) {
              if (invert->isChecked())
 diff --git a/src/app/reader/settings/debug_page.cpp b/src/app/reader/settings/debug_page.cpp
+index 8594ccf..47c0378 100644
 --- a/src/app/reader/settings/debug_page.cpp
 +++ b/src/app/reader/settings/debug_page.cpp
 @@ -1,4 +1,6 @@
@@ -960,7 +1164,7 @@ diff --git a/src/app/reader/settings/debug_page.cpp b/src/app/reader/settings/de
  #include "connections.h"
  #include "settings_rows.h"
  #include "platform/api/reader_host_services.h"
-@@ -20,6 +22,10 @@
+@@ -20,6 +22,10 @@ void DebugPage::build(QWidget *debugPage, bool radioSimulation)
      auto *debugRows = new QVBoxLayout(debugPage);
      debugRows->setContentsMargins(0, 0, 0, 0);
      debugRows->setSpacing(0);
@@ -971,7 +1175,7 @@ diff --git a/src/app/reader/settings/debug_page.cpp b/src/app/reader/settings/de
      section(debugPage, debugRows, "settingsDebugCacheHeading",
              strings::get("debug.section_caches"));
      evictBookCacheButton = listAction(
-@@ -71,6 +77,13 @@
+@@ -71,6 +77,13 @@ void DebugPage::build(QWidget *debugPage, bool radioSimulation)
      debugRows->addStretch(1);
  }
  
@@ -1091,7 +1295,7 @@ index b5ad05c..227dd14 100644
  
  } // namespace kobalt::reader
 diff --git a/src/app/reader/settings/style_illustrations.cpp b/src/app/reader/settings/style_illustrations.cpp
-index f956854..a533594 100644
+index f956854..37a26bc 100644
 --- a/src/app/reader/settings/style_illustrations.cpp
 +++ b/src/app/reader/settings/style_illustrations.cpp
 @@ -1,6 +1,7 @@
@@ -1201,7 +1405,7 @@ index 0000000..f9d46ae
 +} // namespace kobalt::reader::forkui
 \ No newline at end of file
 diff --git a/src/app/reader/views/navigation.cpp b/src/app/reader/views/navigation.cpp
-index 4426e10..da6e25b 100644
+index 4426e10..e4fa40e 100644
 --- a/src/app/reader/views/navigation.cpp
 +++ b/src/app/reader/views/navigation.cpp
 @@ -1,3 +1,5 @@
@@ -1291,14 +1495,14 @@ index 4426e10..da6e25b 100644
      if (formattingWarning) {
          formattingWarningLook = ui::ownLook(formattingWarning);
          formattingWarning->setFixedSize(chrome::cellWidth, chrome::actionHeight);
-@@ -724,6 +698,7 @@ Navigation::~Navigation()
-         if (auto *button = dynamic_cast<ui::Button *>(search)) {
+@@ -725,6 +699,7 @@ Navigation::~Navigation()
              button->setPaintMode(searchPaint);
          }
      }
 +    restoreForkToolbarActions();
      ui::setLook(session, sessionLook);
      if (sync) {
+         ui::setLook(sync, syncLook);
 @@ -845,8 +820,9 @@ void Navigation::update(QSize size, const NavigationState &state)
      rules->setGeometry(toolbar->rect());
      rules->show();
@@ -1335,10 +1539,10 @@ index 4426e10..da6e25b 100644
  
  bool Navigation::contains(QPoint global) const
 diff --git a/src/app/reader/views/navigation.h b/src/app/reader/views/navigation.h
-index 2130229..89207dc 100644
+index 2130229..156da78 100644
 --- a/src/app/reader/views/navigation.h
 +++ b/src/app/reader/views/navigation.h
-@@ -54,6 +54,7 @@ struct ToolbarComposition
+@@ -54,12 +54,14 @@ struct ToolbarComposition
      reader::ReturnButton *exitAction = nullptr;
      QPushButton *settings = nullptr, *bookmarks = nullptr, *annotate = nullptr;
      QLabel *clock = nullptr, *session = nullptr;
@@ -1346,10 +1550,13 @@ index 2130229..89207dc 100644
      ui::BatteryIndicator *battery = nullptr;
      ui::BluetoothIndicator *bluetooth = nullptr;
      ui::WifiIndicator *wifi = nullptr;
-@@ -61,2 +62,3 @@
+     QPushButton *formattingWarning = nullptr;
+     QPushButton *memoryLimitWarning = nullptr;
      QPushButton *search = nullptr, *sync = nullptr;
 +    QPushButton *darkTheme = nullptr, *comics = nullptr;
  };
+ // Search, Annotate and Bookmarks are tabs only in Zen mode.
+ enum class NavigationDestination {
 @@ -248,6 +250,8 @@ public:
      bool contains(QPoint global) const;
  
@@ -1416,10 +1623,43 @@ index 17f6348..29ea6a6 100644
          ui::captionLabel(hint,
                           qMax(phone ? int(ui::px(22)) : 1, qRound(opening::hintText * scale())));
 diff --git a/src/app/reader/views/reading_page.cpp b/src/app/reader/views/reading_page.cpp
-index 5807cff..ac536ab 100644
+index 5807cff..65bcd0b 100644
 --- a/src/app/reader/views/reading_page.cpp
 +++ b/src/app/reader/views/reading_page.cpp
-@@ -850,6 +850,7 @@ void ReadingPage::refreshStrips()
+@@ -7,6 +7,7 @@
+ #include "ui/controls/text.h"
+ #include "ui/controls/icons.h"
+ #include "reading_page.h"
++#include "support/diagnostics.h"
+ #include "engine/links.h"
+ #include "engine/types.h"
+ #include "render/bookmark_paint.h"
+@@ -37,6 +38,12 @@
+ #include <algorithm>
+ #include <cmath>
+ 
++namespace
++{
++// Longer than any rotation or resize the host reported: see setViewportTransition.
++constexpr qint64 strandedViewportLimitMs = 3000;
++} // namespace
++
+ namespace kobalt {
+ namespace metrics = ui::metrics;
+ using platform::textRefresh;
+@@ -748,6 +755,11 @@ void ReadingPage::setViewportTransition(bool active)
+     if (changingViewport == active)
+         return;
+     changingViewport = active;
++    // The placeholder swallows input until the reader publishes a settled
++    // frame; its age tells whether that frame ever came.
++    transitionDropReported = false;
++    if (active)
++        transitionInputDrop.start();
+     if (active) {
+         cancelHold();
+         annotationToggle.cancelTouch();
+@@ -850,6 +862,7 @@ void ReadingPage::refreshStrips()
  void ReadingPage::refreshContent(bool reading, bool now, PageTurnRefreshStrength strength,
                                   bool einkPreview, bool colourPreview)
  {
@@ -1427,7 +1667,42 @@ index 5807cff..ac536ab 100644
      const auto colors = palette();
      const bool geometryChanged = renderedSize != size() || renderedTop != topHeight()
              || renderedBottom != bottomHeight();
-@@ -1381,6 +1382,16 @@ QColor ReadingPage::pagePaper() const
+@@ -1237,6 +1250,34 @@ bool ReadingPage::event(QEvent *event)
+         case QEvent::MouseMove:
+         case QEvent::MouseButtonRelease:
+         case QEvent::MouseButtonDblClick:
++            if (kobalt::diagnosticsActive()
++                && (!transitionDropReported
++                    || !transitionDropReport.isValid()
++                    || transitionDropReport.elapsed() >= 1000)) {
++                transitionDropReported = true;
++                const double waited = transitionInputDrop.isValid()
++                        ? double(transitionInputDrop.elapsed())
++                        : 0;
++                transitionDropReport.restart();
++                kobalt::diagnostic("reader-input-drop",
++                                   { { "type", int(event->type()) },
++                                     { "transition_ms", waited },
++                                     { "image_empty", image.isNull() } },
++                                   false);
++            }
++            // A placeholder that outlives this limit lost the frame that
++            // should have released it. The reader must stay usable: let the
++            // input through instead of swallowing it for good.
++            if (transitionInputDrop.isValid()
++                && transitionInputDrop.elapsed() >= strandedViewportLimitMs) {
++                if (kobalt::diagnosticsActive())
++                    kobalt::diagnostic("reader-input-drop",
++                                       { { "type", int(event->type()) },
++                                         { "released", true },
++                                         { "transition_ms", double(transitionInputDrop.elapsed()) } },
++                                       false);
++                break;
++            }
+             event->accept();
+             return true;
+         default:
+@@ -1381,6 +1422,16 @@ QColor ReadingPage::pagePaper() const
      return ui::themeColors(ui::darkTheme(this)).paper;
  }
  
@@ -1445,10 +1720,18 @@ index 5807cff..ac536ab 100644
  {
      if (!height)
 diff --git a/src/app/reader/views/reading_page.h b/src/app/reader/views/reading_page.h
-index 60bdd0a..c3d853b 100644
+index 60bdd0a..7286555 100644
 --- a/src/app/reader/views/reading_page.h
 +++ b/src/app/reader/views/reading_page.h
-@@ -61,7 +61,9 @@ public:
+@@ -17,6 +17,7 @@
+ #include <QPointer>
+ #include <QRegion>
+ #include <QTimeLine>
++#include <QElapsedTimer>
+ #include <QTimer>
+ #include <array>
+ #include <functional>
+@@ -61,7 +62,9 @@ public:
  
      bool viewportTransition() const { return changingViewport; }
  
@@ -1459,7 +1742,7 @@ index 60bdd0a..c3d853b 100644
  
      // Leaves the header and footer bands blank without changing the page's
      // layout. Zen mode's reading menu uses it while it is open.
-@@ -69,7 +71,7 @@ public:
+@@ -69,7 +72,7 @@ public:
  
      bool stripsHidden() const { return stripsBlank; }
  
@@ -1468,7 +1751,7 @@ index 60bdd0a..c3d853b 100644
  
      // What the header and footer show. `notice`, such as an error, replaces
      // the footer's slots while it is set. It never adds a footer, because
-@@ -81,14 +83,15 @@ public:
+@@ -81,14 +84,15 @@ public:
      qreal progressFraction = 0;
      // Chapter starts on the progress bar, from 0 to 1.
      QVector<double> progressTicks;
@@ -1487,7 +1770,7 @@ index 60bdd0a..c3d853b 100644
      }
  
      // Chapter starts to draw, when the layout asks for ticks.
-@@ -96,7 +99,7 @@ public:
+@@ -96,7 +100,7 @@ public:
  
      bool progressAtBottom() const
      {
@@ -1496,6 +1779,19 @@ index 60bdd0a..c3d853b 100644
      }
  
      int headerTextPixels() const
+@@ -307,6 +311,12 @@ private:
+     void paintContents(QPainter &painter, bool sleeping = false) const;
+     void paintBody(QPainter &painter) const;
+     bool changingViewport = false;
++    // Reports the first dropped event and then at most one per second.
++    QElapsedTimer transitionInputDrop;
++    // Rate limits the report only; the release below reads the transition's
++    // own age, so restarting the report clock must not reset it.
++    QElapsedTimer transitionDropReport;
++    bool transitionDropReported = false;
+     int headerRightWidth() const;
+     ui::HoldTimer holdTimer;
+     enum class HoldTarget { Current, Stale };
 diff --git a/src/app/reader/views/sleep_design_style.cpp b/src/app/reader/views/sleep_design_style.cpp
 index d1b144a..54cd5e5 100644
 --- a/src/app/reader/views/sleep_design_style.cpp
@@ -1539,10 +1835,10 @@ index d1b144a..54cd5e5 100644
  
  std::unique_ptr<Block> titleBlock(const QString &value, const QFont &font, qreal width,
 diff --git a/src/app/reader/views/sleep_designs.cpp b/src/app/reader/views/sleep_designs.cpp
-index ada5f97..0181eae 100644
+index ada5f97..adb3b9b 100644
 --- a/src/app/reader/views/sleep_designs.cpp
 +++ b/src/app/reader/views/sleep_designs.cpp
-@@ -1,6 +1,8 @@
+@@ -1,5 +1,7 @@
  #include "sleep_screen.h"
  #include "sleep_design_style.h"
 +#include "sleep_letter_text.h"
@@ -1550,7 +1846,6 @@ index ada5f97..0181eae 100644
  #include "render/sleep_paint.h"
  #include "ui/style/fonts.h"
  #include "ui/style/private_text.h"
- #include "ui/style/theme.h"
 @@ -504,8 +506,16 @@ void paintWidgets(QPainter &painter, const Frame &frame, const Content &content,
                QPointF(layout.left.left() + pad, layout.left.center().y() - caption->height / 2.0),
                colors.ink);
@@ -1705,7 +2000,7 @@ index 0000000..ac49d9e
 +}
 +}
 diff --git a/src/app/reader/views/sleep_screen.cpp b/src/app/reader/views/sleep_screen.cpp
-index 6f10be0..38f87bf 100644
+index 6f10be0..801345e 100644
 --- a/src/app/reader/views/sleep_screen.cpp
 +++ b/src/app/reader/views/sleep_screen.cpp
 @@ -1,3 +1,4 @@
@@ -1794,7 +2089,7 @@ index e7b74d8..45f31b5 100644
  // Fits the cover without cropping. Unused space is always black.
 diff --git a/src/app/reader/window/fork_reader_actions.cpp b/src/app/reader/window/fork_reader_actions.cpp
 new file mode 100644
-index 0000000..608f4c0
+index 0000000..20b0406
 --- /dev/null
 +++ b/src/app/reader/window/fork_reader_actions.cpp
 @@ -0,0 +1,71 @@
@@ -1870,9 +2165,10 @@ index 0000000..608f4c0
 +
 +} // namespace kobalt::reader
 diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
+index 662386c..1d12225 100644
 --- a/src/app/reader/window/reader.cpp
 +++ b/src/app/reader/window/reader.cpp
-@@ -1425,14 +1425,15 @@
+@@ -1425,14 +1425,15 @@ void Reader::closeEvent(QCloseEvent *event)
          finishExit();
          return;
      }
@@ -1890,7 +2186,7 @@ diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
          && services.diagnostics.sleepMode()) {
          QElapsedTimer sleepDispatch;
          sleepDispatch.start();
-@@ -2113,14 +2114,14 @@
+@@ -2113,14 +2114,14 @@ void Reader::syncNavigation()
          if (face.isEmpty())
              face = settings->state().value("text_font_face").toString();
          if (face.isEmpty())
@@ -1907,7 +2203,7 @@ diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
              registerPickerFonts(face);
              navigation->setTextFace(face);
          }
-@@ -2552,7 +2553,7 @@
+@@ -2552,7 +2553,7 @@ void Reader::showChapters(ContentsList mode)
      choices->setGeometry(0, top, width(),
                           (navigation ? navigation->contentBottom(size()) : height()) - top);
      syncChapterBoundaries();
@@ -1916,7 +2212,7 @@ diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
      const auto groups = preferences.value("chapter_groups").toString();
      choices->showChoices(session->title(), std::move(items), current, ChoiceScreen::Mode::Chapters,
                           groups == "off"           ? ChapterGroups::Off
-@@ -2924,6 +2925,11 @@
+@@ -2924,6 +2925,11 @@ void Reader::finishExit()
      diagnostic("exit-save-ready", { { "elapsed_ms", double(closingTimes.started.elapsed()) } });
      if (sleepController->privateScreen())
          sleepController->captureExit(sleepState(), true);
@@ -1928,7 +2224,7 @@ diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
      exportRunning = true;
      dismissProgressChoice();
  #ifdef KOBALT_SCENARIO_PLAYER
-@@ -3152,6 +3158,7 @@
+@@ -3152,6 +3158,7 @@ void Reader::describe(QJsonObject &state)
      state["reading_chrome_font"] = QFontInfo(page->font()).family();
      state["session_reading_ms"] = double(book->sessionReadingMilliseconds());
      state["menu_session_text"] = menuSession->text();
@@ -1937,7 +2233,7 @@ diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
      state["menu_battery_font"] = QFontInfo(menuBattery->font()).family();
      state["ui_icon_set"] = QStringLiteral("Phosphor");
 diff --git a/src/app/reader/window/reader_annotations.cpp b/src/app/reader/window/reader_annotations.cpp
-index c61d084..2f00336 100644
+index c61d084..67cdb90 100644
 --- a/src/app/reader/window/reader_annotations.cpp
 +++ b/src/app/reader/window/reader_annotations.cpp
 @@ -38,7 +38,8 @@ const char *exportFormatName(AnnotationExportFormat format)
@@ -1987,7 +2283,8 @@ index c61d084..2f00336 100644
                    [this] { clearAnnotationDraft(); } });
      }
      if (selectionMenu && annotation->mode() && minimalAnnotationMode() && !quickAnnotations()) {
-@@ -379,6 +394,8 @@ Reader::annotationActionsFor
+@@ -378,6 +393,8 @@ void Reader::annotationActionsFor(const QVector<AnnotationAction> &actions, QRec
+                    int(metrics::links::actionHeight));
      // Load failures can open this menu with no actions: then there is no strip.
      const bool compact = selectionMenu && !menuActions.isEmpty() && menuActions.size() <= 6;
 +    if (styleChanged)
@@ -1995,7 +2292,6 @@ index c61d084..2f00336 100644
      QGridLayout *buttons = nullptr;
      int columns = menuActions.size();
      if (compact) {
-         int labelWidth = 0;
 @@ -728,7 +745,7 @@ void Reader::showAnnotationActions()
          bounds = topControls->geometry();
      if (!annotation->mode()) {
@@ -2024,15 +2320,18 @@ index c61d084..2f00336 100644
      } else {
          actions.append({ "annotationAddNote", ui::ControlIcon::Note,
 diff --git a/src/app/reader/window/reader_build.cpp b/src/app/reader/window/reader_build.cpp
-index 0f9aa76..32a1ece 100644
+index 0f9aa76..1882810 100644
 --- a/src/app/reader/window/reader_build.cpp
 +++ b/src/app/reader/window/reader_build.cpp
-@@ -42,3 +42,5 @@
+@@ -41,6 +41,8 @@
+ #include <QScreen>
  #include <QVBoxLayout>
  #include <utility>
 +#include "ui/controls/return_title_text.h"
 +#include <QScopedValueRollback>
  
+ namespace kobalt::reader {
+ namespace strings = kobalt::strings;
 @@ -106,6 +108,8 @@ class ReturnTitle final : public ui::InterfaceLabel
  {
  public:
@@ -2042,7 +2341,8 @@ index 0f9aa76..32a1ece 100644
  
  protected:
      void paintEvent(QPaintEvent *) override
-@@ -124,6 +128,5 @@ ReturnTitle::paintEvent
+@@ -123,8 +127,7 @@ protected:
+                                : colors.color(pressed ? QPalette::Window : QPalette::WindowText));
          const auto bounds = contentsRect().adjusted(margin(), margin(), -margin(), -margin());
          // Font line boxes include padding above and below the visible letters.
 -        ui::drawOpticalText(painter, bounds.translated(0, metrics::chrome::returnTitleOffset),
@@ -2050,7 +2350,8 @@ index 0f9aa76..32a1ece 100644
 +        ui::paintReturnTitle(painter, bounds, *this);
      }
  };
-@@ -165,6 +168,7 @@ ReturnButton::ReturnButton
+ 
+@@ -165,6 +168,7 @@ ReturnButton::ReturnButton(const QString &caption, QWidget *parent) : ui::Button
  
      title = new ReturnTitle(caption, this);
      title->setObjectName("readingMenuReturnTitle");
@@ -2058,8 +2359,7 @@ index 0f9aa76..32a1ece 100644
      title->setAttribute(Qt::WA_TransparentForMouseEvents);
      title->setAlignment(Qt::AlignCenter);
      title->setContentsMargins(0, 0, metrics::chrome::inset, 0);
-@@ -779,6 +783,12 @@ void Reader::buildReadingPage
-     auto *layout = new QVBoxLayout(this);
+@@ -780,6 +784,12 @@ void Reader::buildReadingPage()
      layout->setContentsMargins(0, 0, 0, 0);
      layout->setSpacing(0);
      page = new kobalt::ReadingPage(this, services.display.cancelAnimation);
@@ -2071,7 +2371,9 @@ index 0f9aa76..32a1ece 100644
 +                               .toBool(false);
      page->setLongPressDuration(pageNavigation::longPressDuration(preferences));
      page->rightClickAnnotations = services.hardware.rightClickAnnotations;
-@@ -1105,4 +1115,8 @@ static void prepareToolbar(PreparedControls &controls)
+     auto &links = navigationController.links;
+@@ -1104,6 +1114,10 @@ static void prepareToolbar(PreparedControls &controls)
+                                        strings::get("reader.page_layout"), ControlIcon::Layout);
      controls.graphButton = iconButton(topControls, top, "readingMenuGraph",
                                        strings::get("reader.chapter_lengths"), ControlIcon::Graph);
 +    toolbarComposition.darkTheme = iconButton(topControls, top, "rrDarkTheme",
@@ -2080,9 +2382,8 @@ index 0f9aa76..32a1ece 100644
 +            strings::get("reader.comics_reading_mode"), ControlIcon::Comics);
      toolbarComposition.search = iconButton(topControls, top, "readingMenuSearchOpen",
                                             strings::get("reader.search_book"), ControlIcon::Search);
-@@ -1296,7 +1310,19 @@ void Reader::buildToolbar()
-     topActions = std::move(prepared.topActions);
-     auto *back = toolbarComposition.exitAction;
+     toolbarComposition.sync = iconButton(topControls, top, "readingMenuKosyncManual",
+@@ -1298,6 +1312,18 @@ void Reader::buildToolbar()
      auto *lightButton = prepared.lightButton;
      toolbarButtons = { lightButton, prepared.typeButton, prepared.layoutButton,
                         toolbarComposition.settings, prepared.graphButton };
@@ -2100,7 +2401,9 @@ index 0f9aa76..32a1ece 100644
 +    });
      updateMenuStatus();
      connect(back, &QPushButton::clicked, this, [this] { close(); });
-@@ -1320,4 +1346,11 @@ void Reader::buildToolbar()
+     connect(lightButton, &QPushButton::clicked, this, [this] { toggleLight(); });
+@@ -1319,6 +1345,13 @@ void Reader::buildToolbar()
+     connect(prepared.typeButton, &QPushButton::clicked, this, [this] { selectPanel(0); });
      connect(prepared.layoutButton, &QPushButton::clicked, this, [this] { selectPanel(1); });
      connect(prepared.graphButton, &QPushButton::clicked, this, [this] { toggleGraph(); });
 +    connect(toolbarComposition.darkTheme, &QPushButton::clicked, this, [this] {
@@ -2112,6 +2415,7 @@ index 0f9aa76..32a1ece 100644
 +    styleForkToolbarActions();
      connect(toolbarComposition.search, &QPushButton::clicked, this,
              [this] { activateNavigation(kobalt::NavigationDestination::Search); });
+     connect(toolbarComposition.sync, &QPushButton::clicked, this,
 @@ -1617,6 +1650,19 @@ void Reader::buildAppearance(const kobalt::reader::AppearanceLayout &layout)
      spacingSlider = appearance.spacingSlider;
      marginSlider = appearance.marginSlider;
@@ -2203,6 +2507,7 @@ index 5109253..e7708d6 100644
                                          preview.displayedAppearance().settings.edited(patch));
                              });
 diff --git a/src/app/reader/window/reader_p.h b/src/app/reader/window/reader_p.h
+index 529d591..ae70a45 100644
 --- a/src/app/reader/window/reader_p.h
 +++ b/src/app/reader/window/reader_p.h
 @@ -18,6 +18,7 @@
@@ -2213,7 +2518,7 @@ diff --git a/src/app/reader/window/reader_p.h b/src/app/reader/window/reader_p.h
  #include "support/strings.h"
  // Private to the reader window: its declaration and the widgets only it uses.
  // Include it only from the reader's own translation units.
-@@ -105,6 +106,16 @@
+@@ -105,6 +106,16 @@ public:
      explicit ChapterHeader(QWidget *parent);
  };
  
@@ -2230,7 +2535,7 @@ diff --git a/src/app/reader/window/reader_p.h b/src/app/reader/window/reader_p.h
  class MenuSessionLabel final : public ui::InterfaceLabel
  {
  public:
-@@ -423,6 +434,9 @@
+@@ -423,6 +434,9 @@ private:
      kobalt::reader::Connections &radioConnections();
      void buildSleepController();
      SleepController::State sleepState() const;
@@ -2240,7 +2545,7 @@ diff --git a/src/app/reader/window/reader_p.h b/src/app/reader/window/reader_p.h
      void buildToolbar();
      void buildBottomControls();
      kobalt::reader::AppearanceLayout buildMenu();
-@@ -536,6 +550,7 @@
+@@ -536,6 +550,7 @@ private:
      const bool liveState = QFile::exists(book->paths().directory + "/live-state");
      QLabel *menuClock;
      MenuSessionLabel *menuSession;
@@ -2248,7 +2553,19 @@ diff --git a/src/app/reader/window/reader_p.h b/src/app/reader/window/reader_p.h
      kobalt::ui::BatteryIndicator *menuBattery;
      kobalt::ui::BluetoothIndicator *menuBluetooth;
      kobalt::ui::WifiIndicator *menuWifi;
-@@ -781,6 +796,10 @@
+@@ -608,6 +623,11 @@ private:
+     QSize rotationTarget;
+     void presentRotation();
+     void cancelRotation();
++    // A frame the host blanked, or a placeholder whose release never came,
++    // has to be asked for again: nothing else schedules that repaint.
++    void requestSettledFrame();
++    void settleFrame();
++    int settleFrameAttempts = 0;
+     kobalt::ui::LightSwipeNotice *brightnessNotice = nullptr;
+     void reopenAnnotationActions();
+     OverlayManager::Inventory overlayInventory() const;
+@@ -781,6 +801,10 @@ private:
                                   : strings::get("search_panel.page_number").arg(printed);
      }
  
@@ -2260,6 +2577,7 @@ diff --git a/src/app/reader/window/reader_p.h b/src/app/reader/window/reader_p.h
      {
          return preferences.value(secondaryNumberKey).toString(secondaryNumberStyles().first());
 diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
+index 53c33cd..6eee098 100644
 --- a/src/app/reader/window/reader_refresh.cpp
 +++ b/src/app/reader/window/reader_refresh.cpp
 @@ -1,6 +1,7 @@
@@ -2270,7 +2588,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
  #include "platform/api/reader_refresh.h"
  #include "ui/controls/rows.h"
  #include "ui/controls/text.h"
-@@ -82,6 +83,22 @@
+@@ -82,6 +83,22 @@ void Reader::refresh()
              presentRotation();
          return;
      }
@@ -2293,7 +2611,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      queueTextSizeRebuild();
      recoverSleepSave();
      // Each count starts its own clock; see cachedCountHoldMilliseconds().
-@@ -92,6 +109,7 @@
+@@ -92,6 +109,7 @@ void Reader::refresh()
          else if (auto *panel = searchPanel.built())
              navigationController.refreshSearchPagination(*panel);
      }
@@ -2301,7 +2619,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      // Apply a waiting KOSync result once the visible reader has settled.
      if (isVisible() && !services.lifecycle.suspended())
          progressSync.resume();
-@@ -140,6 +158,7 @@
+@@ -140,6 +158,7 @@ void Reader::refresh()
      const bool afterTurn = turnPainted && !turnFrame;
      if (!turnFrame)
          turnPainted = false;
@@ -2309,7 +2627,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      if (!darkReady)
          return;
      // syncFrameState consumes the completed jump and its return history.
-@@ -154,8 +173,10 @@
+@@ -154,8 +173,10 @@ void Reader::refresh()
      // The KOsync choice was checked above, before an apply could close
      // Settings. Without this second check it waits for the next refresh.
      progressSync.showChoice();
@@ -2320,7 +2638,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      // Publish only the final viewport. A cancelled intermediate layout must
      // not replace the placeholder while the window is still being resized.
      if (resizePending && !resizeTimer.isActive() && !session->busy()
-@@ -174,6 +195,7 @@
+@@ -174,6 +195,7 @@ void Reader::refresh()
      syncLinkDiscovery();
      syncAnnotations();
      restoreBrowserLookup();
@@ -2328,7 +2646,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      // The panel needs far longer to draw a page than this function needs
      // for the rest of its work. On a plain page turn, paint now and let the
      // controls, the chapter graph and the saved position follow.
-@@ -212,6 +234,7 @@
+@@ -212,6 +234,7 @@ void Reader::refresh()
          syncAppearanceControls(pickingFont);
          syncReadingControls();
      }
@@ -2336,7 +2654,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      // Jumps and layout changes join the activity batch. Layout memory is
      // saved separately because it is a user setting.
      saveSoon();
-@@ -235,6 +258,7 @@
+@@ -235,6 +258,7 @@ void Reader::refresh()
      if (!recordedOpening && pagePainted)
          recordOpening();
      publishResize();
@@ -2344,7 +2662,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      if (appearanceEdit.finishPending() && appearanceEdit.ready()) {
          resumeAppearanceApply();
          return;
-@@ -248,6 +272,7 @@
+@@ -248,6 +272,7 @@ void Reader::refresh()
      if (seekOpen && !session->busy())
          pageScrubber->showCurrentPage();
      finishAnnotationPresentation();
@@ -2352,7 +2670,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
  }
  
  bool Reader::publishPendingDarkMode()
-@@ -272,6 +297,16 @@
+@@ -272,6 +297,16 @@ bool Reader::publishPendingDarkMode()
      return true;
  }
  
@@ -2369,7 +2687,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
  void Reader::syncFrameState()
  {
      // Applying Text or Layout can start a new count while the menu stays open.
-@@ -284,9 +319,14 @@
+@@ -284,9 +319,14 @@ void Reader::syncFrameState()
          QVector<int> pages;
          for (const auto &chapter : session->chapters())
              pages.append(chapter.page);
@@ -2386,7 +2704,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      }
      syncBookmarks();
      navigationController.finishSearchHit(*page);
-@@ -346,6 +386,13 @@
+@@ -346,6 +386,13 @@ bool Reader::syncFontPicker()
  // footer's place until it clears.
  void Reader::showChapterText()
  {
@@ -2400,7 +2718,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      platform::requestRefresh(page, platform::RefreshIntent::ReadingPage);
      page->notice = !session->error().isEmpty() ? session->error() : session->imageWarning();
      page->stripPageMargin = session->margin();
-@@ -409,6 +456,12 @@
+@@ -409,6 +456,12 @@ void Reader::syncAppearancePreview()
          appearancePreview->clear();
          return;
      }
@@ -2413,7 +2731,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      const int side = kobalt::readingPixels(marginSlider->value());
      const int vertical = kobalt::readingPixels(verticalMarginSlider->value());
      kobalt::reader::AppearancePreview::Content content;
-@@ -416,13 +469,11 @@
+@@ -416,13 +469,11 @@ void Reader::syncAppearancePreview()
      content.bodyTop = page->topHeight();
      content.bodyHeight = bodySize().height();
      if (!textOpen) {
@@ -2431,7 +2749,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      content.axis = appearancePreviewAxis;
      content.text = textOpen;
      const bool dragging = marginSlider->interacting() || verticalMarginSlider->interacting();
-@@ -534,6 +585,12 @@
+@@ -534,6 +585,12 @@ void Reader::syncAppearanceControls(bool pickingFont)
          textPresets.sync();
          return;
      }
@@ -2444,7 +2762,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      if (!sizeSlider->interacting()) {
          const int halfPoints = kobalt::pixelHalfPoints(settings->fontSize());
          sizeSlider->setValue(halfPoints);
-@@ -722,6 +779,7 @@
+@@ -722,6 +779,7 @@ void Reader::syncReadingControls()
          if (action)
              action->setVisible(!settingsOpen);
      toolbarComposition.search->setVisible(!settingsOpen && !zen);
@@ -2452,7 +2770,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
      const bool bookmarksShown = features::enabled(preferences, features::Bookmarks);
      const bool annotationsShown = features::enabled(preferences, features::Annotations);
      const bool wordsShown = dictionaryWords.wordsEnabled();
-@@ -937,12 +995,15 @@
+@@ -937,12 +995,15 @@ void Reader::updateMenuStatus(bool refreshDevice)
  void Reader::updateMenuSession()
  {
      QString label;
@@ -2470,7 +2788,7 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
          const auto mode = preferences.value(appearance::menuReadingTimeKey).toString();
          const bool today = mode == "today";
          if (mode != "off") {
-@@ -956,6 +1017,12 @@
+@@ -956,6 +1017,12 @@ void Reader::updateMenuSession()
      if (menuSession->text() != label)
          menuSession->setText(label);
      menuSession->setVisible(!hideNativeStatus() && !zenMode() && (counting || !label.isEmpty()));
@@ -2483,7 +2801,6 @@ diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/re
  }
  
  // Stats and the reading strips use the same platform or session estimates.
-
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
 index 6342bde..ed23921 100644
 --- a/src/app/reader/window/reader_settings.cpp
@@ -2617,7 +2934,7 @@ index e277bcd..cb59bcf 100644
      friend class EngineDrain;
      std::mutex mutex;
 diff --git a/src/hosts/kobo/common/home_sleep_screen.cpp b/src/hosts/kobo/common/home_sleep_screen.cpp
-index 488425b..d7f63e0 100644
+index 488425b..d301d08 100644
 --- a/src/hosts/kobo/common/home_sleep_screen.cpp
 +++ b/src/hosts/kobo/common/home_sleep_screen.cpp
 @@ -524,6 +524,26 @@ bool HomeSleepScreen::prepareHomeScreen(bool powerOff, const QString &requestedI
@@ -2735,6 +3052,27 @@ index 4cc3e7f..727d0d9 100644
      std::function<void()> scanDone;
      bool eventFilter(QObject *object, QEvent *event) override;
      void beginSleep(const char *source);
+diff --git a/src/hosts/kobo/common/reader_opening.cpp b/src/hosts/kobo/common/reader_opening.cpp
+index e3fa6c3..2618323 100644
+--- a/src/hosts/kobo/common/reader_opening.cpp
++++ b/src/hosts/kobo/common/reader_opening.cpp
+@@ -516,8 +516,14 @@ void ReaderCoordinator::load(const QJsonObject &globalPreferences)
+     saved["dark_mode"] = preferences.value("dark_mode").toBool(false);
+     saved["bold_reading"] = preferences.value("bold_reading").toString("off");
+     saved["avoid_wasteful_styling"] = preferences.value("avoid_wasteful_styling").toBool(true);
+-    const auto size =
+-            run.interface->readingViewport(QGuiApplication::primaryScreen()->size(), preferences);
++    // The comics flag is per-book; readingViewport needs it to keep the
++    // layout size equal to Reader::bodySize, which hides the strips.
++    auto viewportPreferences = preferences;
++    if (saved.contains(kobalt::appearance::comicsModeKey))
++        viewportPreferences[kobalt::appearance::comicsModeKey] =
++                saved.value(kobalt::appearance::comicsModeKey);
++    const auto size = run.interface->readingViewport(
++            QGuiApplication::primaryScreen()->size(), viewportPreferences);
+     const auto nativeLocation = unread
+             ? QString()
+             : (useNative ? run.diskBaseline.location : run.nativePublication->location());
 diff --git a/src/hosts/kobo/common/standby_input.cpp b/src/hosts/kobo/common/standby_input.cpp
 index 57d0c80..12c71b0 100644
 --- a/src/hosts/kobo/common/standby_input.cpp
@@ -2807,6 +3145,24 @@ index 5f46cbe..9f38acb 100644
  // The touch driver calls this before it queues input for the GUI thread.
  void standbyTouchAcquired();
  
+diff --git a/src/hosts/standalone/reader.cpp b/src/hosts/standalone/reader.cpp
+index 081e534..4a32075 100644
+--- a/src/hosts/standalone/reader.cpp
++++ b/src/hosts/standalone/reader.cpp
+@@ -235,7 +235,12 @@ void ReaderController::begin(BookOpen book)
+         const auto safe = safeArea(pixels);
+         body.rheight() -= safe.top + safe.bottom;
+     }
+-    const auto viewport = readerInterface().readingViewport(body, settings);
++    // The comics flag is per-book; readingViewport needs it to keep the
++    // layout size equal to Reader::bodySize, which hides the strips.
++    auto viewportSettings = settings;
++    if (saved.contains(appearance::comicsModeKey))
++        viewportSettings[appearance::comicsModeKey] = saved.value(appearance::comicsModeKey);
++    const auto viewport = readerInterface().readingViewport(body, viewportSettings);
+     // A kept session still has this book loaded; another book needs a new one.
+     // Only a reload keeps one, and a reload keeps the reader's place.
+     const bool reload = kept && keptPath == path;
 diff --git a/src/model/appearance.h b/src/model/appearance.h
 index c917a56..57fa148 100644
 --- a/src/model/appearance.h
@@ -2824,15 +3180,17 @@ index c917a56..57fa148 100644
                                                      "line_spacing",
                                                      "paragraph_spacing",
 diff --git a/src/reading/appearance_settings.cpp b/src/reading/appearance_settings.cpp
-index dc6765c..5df1d6b 100644
+index dc6765c..3c9a9c0 100644
 --- a/src/reading/appearance_settings.cpp
 +++ b/src/reading/appearance_settings.cpp
-@@ -1,4 +1,5 @@
+@@ -1,6 +1,7 @@
  #include "appearance_settings.h"
  #include "settings/text_presets.h"
  #include "support/qt_compat.h"
 +#include "reading/locale_font_roles.h"
  
+ namespace kobalt::appearance {
+ QJsonObject readerPreferences(const QJsonObject &global, const QJsonObject &book)
 @@ -185,9 +186,9 @@ void applyFontDefault(QJsonObject &saved, const QJsonObject &preferences)
      // Global fallbacks also replace stale values in an existing book's state.
      for (const auto *key : fallbackFontKeys)
@@ -3331,7 +3689,7 @@ index 41655b6..5efb00a 100644
      }
  
 diff --git a/src/ui/controls/icons.cpp b/src/ui/controls/icons.cpp
-index 18565b2..d3c9f99 100644
+index 18565b2..57d5ec0 100644
 --- a/src/ui/controls/icons.cpp
 +++ b/src/ui/controls/icons.cpp
 @@ -1,4 +1,5 @@
@@ -3358,7 +3716,7 @@ index 18565b2..d3c9f99 100644
      } else {
          static const char *const names[] = { "magnifying-glass",
                                               "sun",
-@@ -1305,9 +1318,9 @@ void Button::refreshIcon()
+@@ -1305,9 +1317,9 @@ void Button::refreshIcon()
      if (hasIconTheme && iconInk == colors.ink)
          return;
      const auto &configuration = configuredIcon;
@@ -3972,10 +4330,10 @@ index 637e8d2..799fab3 100644
      editorialValues["font_face"] = "Amaron";
      require(shipped[4].id == "editorial" && shipped[4].name == "Editorial"
 diff --git a/tests/unit/support/diagnostics.cpp b/tests/unit/support/diagnostics.cpp
-index 6ea7000..dd9f533 100644
+index b41069c..1e83525 100644
 --- a/tests/unit/support/diagnostics.cpp
 +++ b/tests/unit/support/diagnostics.cpp
-@@ -77,6 +77,23 @@ static void checkDiagnostics(QCoreApplication &app)
+@@ -69,6 +69,23 @@ static void checkDiagnostics(QCoreApplication &app)
      if (kobalt::diagnosticsActive())
          qFatal("Diagnostics reported active before initialization");
      kobalt::initializeDiagnostics(directory.path());
@@ -4553,80 +4911,3 @@ index 0000000..842af17
 +
 +    std::puts("PASS: quick action ownership, feature independence and state glyphs");
 +}
-diff --git a/src/app/reader/interface.cpp b/src/app/reader/interface.cpp
-index ca25cf6..7fe56bc 100644
---- a/src/app/reader/interface.cpp
-+++ b/src/app/reader/interface.cpp
-@@ -1,6 +1,7 @@
- #include "app/reader_interface.h"
- #include "app/reader_window.h"
- #include "app/reader/views/opening.h"
-+#include "model/appearance.h"
- #include "ui/style/fonts.h"
- #include "ui/style/metrics.h"
- #include "reading/header_footer.h"
-@@ -11,6 +12,12 @@
- QSize readingViewport(QSize screen, const QJsonObject &preferences)
- {
-     namespace reading = ui::metrics::reading;
-+    // Comics hides every strip (ReadingPage::showHeader/showFooter and the
-+    // progress edges), so the page body is the whole screen. Reserving the
-+    // chrome here would disagree with Reader::bodySize and re-paginate the
-+    // whole book twice on every comics opening.
-+    if (preferences.value(appearance::comicsModeKey).toBool(false))
-+        return screen;
-     const auto chrome =
-             headerfooter::select(preferences, isPhoneScreen(screen, ui::density())).layout;
-     screen.rheight() -=
-diff --git a/src/app/reader/controllers/host_lifecycle_controller.cpp b/src/app/reader/controllers/host_lifecycle_controller.cpp
-index 72af79d..8b1bdfd 100644
---- a/src/app/reader/controllers/host_lifecycle_controller.cpp
-+++ b/src/app/reader/controllers/host_lifecycle_controller.cpp
-@@ -347,6 +347,8 @@
-         state.closingTimes.started.start();
-     state.exitPending = true;
-     session->pauseHybridTurnPreparation(true);
-+    // The exit does not wait for the page estimate or the whole-book build.
-+    session->cancelBackgroundPagination();
-     QElapsedTimer stopping;
-     stopping.start();
-     book->stopReading(true);
-diff --git a/src/hosts/kobo/common/reader_opening.cpp b/src/hosts/kobo/common/reader_opening.cpp
-index e3fa6c3..2618323 100644
---- a/src/hosts/kobo/common/reader_opening.cpp
-+++ b/src/hosts/kobo/common/reader_opening.cpp
-@@ -516,8 +516,14 @@
-     saved["dark_mode"] = preferences.value("dark_mode").toBool(false);
-     saved["bold_reading"] = preferences.value("bold_reading").toString("off");
-     saved["avoid_wasteful_styling"] = preferences.value("avoid_wasteful_styling").toBool(true);
--    const auto size =
--            run.interface->readingViewport(QGuiApplication::primaryScreen()->size(), preferences);
-+    // The comics flag is per-book; readingViewport needs it to keep the
-+    // layout size equal to Reader::bodySize, which hides the strips.
-+    auto viewportPreferences = preferences;
-+    if (saved.contains(kobalt::appearance::comicsModeKey))
-+        viewportPreferences[kobalt::appearance::comicsModeKey] =
-+                saved.value(kobalt::appearance::comicsModeKey);
-+    const auto size = run.interface->readingViewport(
-+            QGuiApplication::primaryScreen()->size(), viewportPreferences);
-     const auto nativeLocation = unread
-             ? QString()
-             : (useNative ? run.diskBaseline.location : run.nativePublication->location());
-diff --git a/src/hosts/standalone/reader.cpp b/src/hosts/standalone/reader.cpp
-index 081e534..4a32075 100644
---- a/src/hosts/standalone/reader.cpp
-+++ b/src/hosts/standalone/reader.cpp
-@@ -235,7 +235,12 @@
-         const auto safe = safeArea(pixels);
-         body.rheight() -= safe.top + safe.bottom;
-     }
--    const auto viewport = readerInterface().readingViewport(body, settings);
-+    // The comics flag is per-book; readingViewport needs it to keep the
-+    // layout size equal to Reader::bodySize, which hides the strips.
-+    auto viewportSettings = settings;
-+    if (saved.contains(appearance::comicsModeKey))
-+        viewportSettings[appearance::comicsModeKey] = saved.value(appearance::comicsModeKey);
-+    const auto viewport = readerInterface().readingViewport(body, viewportSettings);
-     // A kept session still has this book loaded; another book needs a new one.
-     // Only a reload keeps one, and a reload keeps the reader's place.
-     const bool reload = kept && keptPath == path;

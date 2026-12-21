@@ -1,5 +1,5 @@
 diff --git a/src/engine/blaze/adapter/column_view.h b/src/engine/blaze/adapter/column_view.h
-index 9395887..74d1ff1 100644
+index 9395887..b37c81d 100644
 --- a/src/engine/blaze/adapter/column_view.h
 +++ b/src/engine/blaze/adapter/column_view.h
 @@ -1,6 +1,9 @@
@@ -134,7 +134,7 @@ index 9395887..74d1ff1 100644
              LVDocView::getCurrentPageLinks(list);
              return;
          }
-@@ -368,4 +426,15 @@
+@@ -368,5 +426,16 @@ private:
      const std::shared_ptr<CallbackTarget> callbackTarget_ =
              std::make_shared<CallbackTarget>(CallbackTarget{ this });
      lvRect margins;
@@ -150,6 +150,7 @@ index 9395887..74d1ff1 100644
 +    int firstPage(int screen) const { return firstColumn(screen); }
 +    int comicOffset(int physical) const { return (physical * viewportWidth / 2 + (physical + 1) * viewportWidth / 2 - viewportWidth) / 2; }
  };
+ } // namespace kobalt
 diff --git a/src/engine/blaze/adapter/column_view_comics.cpp b/src/engine/blaze/adapter/column_view_comics.cpp
 new file mode 100644
 index 0000000..f2907e5
@@ -280,7 +281,7 @@ index 0000000..f2907e5
 +}
 +} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
-index b8ad09c..bc7f435 100644
+index b8ad09c..f856af7 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp
 +++ b/src/engine/blaze/adapter/engine_document.cpp
 @@ -1,3 +1,8 @@
@@ -647,7 +648,8 @@ index b8ad09c..bc7f435 100644
      // The generic monospace family for code, also under a chosen reading font,
      // and fallback faces for characters that a reading font lacks. The picker
      // offers script fallbacks when they match the document language.
-@@ -795,25 +504,4 @@ EngineDocument::layoutFontDigest
+@@ -794,27 +503,6 @@ bool EngineDocument::initializeFonts()
+     return true;
  }
  
 -// A layout key only needs to detect changed font contents. For files outside
@@ -673,6 +675,7 @@ index b8ad09c..bc7f435 100644
 -
  // The font manager and its registered files are shared by every live document.
  QString EngineDocument::layoutFontDigest() const
+ {
 @@ -909,28 +597,31 @@ void EngineDocument::setDocumentCache(QString directory, QByteArray fingerprint,
  
  QByteArray EngineDocument::documentCachePolicy() const
@@ -1087,7 +1090,7 @@ index b8ad09c..bc7f435 100644
      if (columns_ == 1) {
          engine_->drawColumn(buffer, pageNumber, 0);
      } else {
-@@ -2399,6 +2156,8 @@ QImage EngineDocument::image(int pageNumber)
+@@ -2399,6 +2170,8 @@ QImage EngineDocument::image(int pageNumber)
                  buffer.imageRegions.append(region.translated(x, 0));
          }
      }
@@ -1096,7 +1099,7 @@ index b8ad09c..bc7f435 100644
      // CREngine composites into 0x00RRGGBB. Qt's opaque RGB32 contract requires
      // 0xffRRGGBB, including when a painter uses this image as a source.
      bool hasColor = false;
-@@ -2593,6 +2352,10 @@ quint64 EngineDocument::layoutSignature() const
+@@ -2593,6 +2366,10 @@ quint64 EngineDocument::layoutSignature() const
      mix(quint64(quintptr(engine_->getDocument())));
      mix(engine_->getDocumentRenderingHash(true));
      mix(columns_);
@@ -1107,7 +1110,7 @@ index b8ad09c..bc7f435 100644
      mix(columns_ > 1 && hideNonlinearFragments_);
      mix(columns_ > 1 && chapterStartsSpread_);
      mix(verticalSpacing_ == "center" ? 2 : verticalSpacing_ == "expand" ? 1 : 0);
-@@ -2845,7 +2608,14 @@ QVector<ChapterLink> EngineDocument::tocChapters(ChapterPositions *positions) co
+@@ -2845,7 +2622,14 @@ QVector<ChapterLink> EngineDocument::tocChapters(ChapterPositions *positions) co
              return;
          for (int i = 0; i < item->getChildCount() && result.size() < maximumChapterEntries; ++i) {
              auto *child = item->getChild(i);
@@ -1123,7 +1126,7 @@ index b8ad09c..bc7f435 100644
              const int start =
                      pointer.isNull() || !inWindow(pointer.getNode()) || pointer.toPoint().y < 0
                      ? -1
-@@ -2985,6 +2755,9 @@ QString EngineDocument::chapterTitle(const QString &position) const
+@@ -2985,6 +2769,9 @@ QString EngineDocument::chapterTitle(const QString &position) const
  
  bool EngineDocument::hasChapterPlace(const ChapterLink &link, const ldomXPointerEx &pointer) const
  {
@@ -1133,7 +1136,7 @@ index b8ad09c..bc7f435 100644
      // An entry outside the window has no page, but its position still
      // orders it before or after the window.
      if (link.page < 0)
-@@ -3057,7 +2830,7 @@ PageInfo EngineDocument::pageInfo() const
+@@ -3057,7 +2844,7 @@ PageInfo EngineDocument::pageInfo() const
      if (!engine_ || total <= 0)
          return info;
      const LayoutGeneration generation{ 0, layoutSignature() };
@@ -1142,7 +1145,7 @@ index b8ad09c..bc7f435 100644
          // The window can start or end inside a contents entry. Its page
          // indexes describe neither the entire chapter nor the entire book.
          info.bookPage = info.bookPages = Query<int>::pending(generation);
-@@ -3091,7 +2864,11 @@ ChapterProgress EngineDocument::chapterProgress() const
+@@ -3091,7 +2878,11 @@ ChapterProgress EngineDocument::chapterProgress() const
  
  ChapterProgress EngineDocument::chapterPageCount(const std::function<bool()> &current) const
  {
@@ -1155,7 +1158,7 @@ index b8ad09c..bc7f435 100644
          return {};
      if (fullDocumentReady()) {
          const int page = full_->pagesOf({ anchor_ }, false, nullptr, current).value(0, -1);
-@@ -3103,10 +2880,12 @@ ChapterProgress EngineDocument::chapterPageCount(const std::function<bool()> &cu
+@@ -3103,10 +2894,12 @@ ChapterProgress EngineDocument::chapterPageCount(const std::function<bool()> &cu
              }
          }
      }
@@ -1169,7 +1172,7 @@ index b8ad09c..bc7f435 100644
      // The chapter must start at the beginning of its item. A heading
      // lower on the first screen of the next item can share that screen
      // with this chapter, even when both anchors map to spine-start pages.
-@@ -3169,6 +2948,8 @@ QString EngineDocument::textFontFace() const
+@@ -3169,6 +2962,8 @@ QString EngineDocument::textFontFace() const
  
  int EngineDocument::embeddedFontCount() const
  {
@@ -1178,7 +1181,7 @@ index b8ad09c..bc7f435 100644
      if (source_ && source_->embeddedFonts >= 0) {
          return source_->embeddedFonts;
      }
-@@ -3238,7 +3019,8 @@ QJsonObject EngineDocument::settingsState() const
+@@ -3238,7 +3033,8 @@ QJsonObject EngineDocument::settingsState() const
                { "reduce_chapter_spacing", reduceChapterSpacing_ },
                { "vertical_justification", verticalSpacing_ },
                { "vertical_spacing_scope", verticalSpacingScope_ },
@@ -1188,53 +1191,6 @@ index b8ad09c..bc7f435 100644
                { "two_columns_landscape", twoColumnsLandscape_ },
                { "chapter_starts_spread", chapterStartsSpread_ },
                { "column_spacing_percent", columnSpacingPercent_ },
-diff --git a/src/engine/blaze/adapter/font_checksum.h b/src/engine/blaze/adapter/font_checksum.h
-new file mode 100644
-index 0000000..ebb9ec1
---- /dev/null
-+++ b/src/engine/blaze/adapter/font_checksum.h
-@@ -0,0 +1,41 @@
-+#pragma once
-+
-+#include <QByteArray>
-+#include <QFile>
-+#include <QString>
-+#include <zlib.h>
-+
-+namespace kobalt {
-+
-+// A layout key only needs to detect changed font contents. For files outside
-+// the verified bundle, include the length and CRC-32 of the entire file.
-+inline QByteArray layoutFontChecksum(const QString &path)
-+{
-+    QFile file(path);
-+    if (!file.open(QIODevice::ReadOnly))
-+        return {};
-+    QByteArray buffer(64 * 1024, Qt::Uninitialized);
-+    uLong crc = crc32(0L, Z_NULL, 0);
-+    qint64 size = 0;
-+    for (;;) {
-+        const auto count = file.read(buffer.data(), buffer.size());
-+        if (count < 0)
-+            return {};
-+        if (!count)
-+            return QByteArray::number(size) + ':' + QByteArray::number(quint32(crc), 16);
-+        crc = crc32(crc, reinterpret_cast<const Bytef *>(buffer.constData()), uInt(count));
-+        size += count;
-+    }
-+}
-+
-+// The identity a font slot is stored under: the shared layout checksum under a
-+// fork-specific prefix, so system font ids never collide with upstream ones.
-+inline QByteArray systemFontIdentity(const QString &path)
-+{
-+    const QByteArray checksum = layoutFontChecksum(path);
-+    if (checksum.isEmpty())
-+        return QByteArray();
-+    return QByteArray("kobalt-system-crc:") + checksum;
-+}
-+
-+} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
 index 7a4557b..dd433d4 100644
 --- a/src/engine/blaze/adapter/engine_document.h
@@ -1521,6 +1477,53 @@ index 0000000..341a2e7
 +            buffer.imageRegions.append(region.translated(offset, vertical).intersected(clip));
 +    }
 +    return ComicPaint::Painted;
++}
++
++} // namespace kobalt
+diff --git a/src/engine/blaze/adapter/font_checksum.h b/src/engine/blaze/adapter/font_checksum.h
+new file mode 100644
+index 0000000..ebb9ec1
+--- /dev/null
++++ b/src/engine/blaze/adapter/font_checksum.h
+@@ -0,0 +1,41 @@
++#pragma once
++
++#include <QByteArray>
++#include <QFile>
++#include <QString>
++#include <zlib.h>
++
++namespace kobalt {
++
++// A layout key only needs to detect changed font contents. For files outside
++// the verified bundle, include the length and CRC-32 of the entire file.
++inline QByteArray layoutFontChecksum(const QString &path)
++{
++    QFile file(path);
++    if (!file.open(QIODevice::ReadOnly))
++        return {};
++    QByteArray buffer(64 * 1024, Qt::Uninitialized);
++    uLong crc = crc32(0L, Z_NULL, 0);
++    qint64 size = 0;
++    for (;;) {
++        const auto count = file.read(buffer.data(), buffer.size());
++        if (count < 0)
++            return {};
++        if (!count)
++            return QByteArray::number(size) + ':' + QByteArray::number(quint32(crc), 16);
++        crc = crc32(crc, reinterpret_cast<const Bytef *>(buffer.constData()), uInt(count));
++        size += count;
++    }
++}
++
++// The identity a font slot is stored under: the shared layout checksum under a
++// fork-specific prefix, so system font ids never collide with upstream ones.
++inline QByteArray systemFontIdentity(const QString &path)
++{
++    const QByteArray checksum = layoutFontChecksum(path);
++    if (checksum.isEmpty())
++        return QByteArray();
++    return QByteArray("kobalt-system-crc:") + checksum;
 +}
 +
 +} // namespace kobalt
@@ -2599,6 +2602,51 @@ index 0000000..b394d68
 +// Numeric FB2 labels only; EPUB keeps the upstream stylesheet.
 +const char *noteLabelsCss();
 +} // namespace kobalt::forkstyles
+diff --git a/src/engine/blaze/adapter/reader_images.cpp b/src/engine/blaze/adapter/reader_images.cpp
+index b05d07b..97bbbba 100644
+--- a/src/engine/blaze/adapter/reader_images.cpp
++++ b/src/engine/blaze/adapter/reader_images.cpp
+@@ -6,6 +6,7 @@
+ #include <lvdrawbuf.h>
+ #include <lvimg.h>
+ #include <QCryptographicHash>
++#include <QTransform>
+ 
+ namespace kobalt {
+ QSet<QString> EngineDocument::imagesOnPages(const QVector<int> &pages)
+@@ -84,6 +85,9 @@ QImage EngineDocument::imageAt(QPoint point, const QString &resource)
+     if (!engine_ || (resource.isEmpty() && !QRect(QPoint(), size_).contains(point)))
+         return {};
+     LVImageSourceRef source;
++    // A portrait "center spread" bitmap is painted rotated to fill the landscape
++    // screen, so the preview must come back in the orientation the reader shows.
++    bool quarterTurn = false;
+     if (!resource.isEmpty()) {
+         // A preview is an explicit pixel request, including for artwork only used in the TOC.
+         if (source_ && source_->resources && !source_->resources->loadImage(resource))
+@@ -94,6 +98,8 @@ QImage EngineDocument::imageAt(QPoint point, const QString &resource)
+         const auto pointer = engine_->getNodeByPoint(lvPoint(point.x(), point.y()), true);
+         auto *node = pointer.isNull() ? nullptr : pointer.getNode();
+         source = node ? node->getObjectImageSource() : LVImageSourceRef();
++        quarterTurn =
++                node && node == engine_->rotatedComicNode(engine_->getCurPage());
+         // CREngine's synthetic cover has no DOM node.
+         const int current = engine_->getCurPage(true);
+         const auto *pages = engine_->getPageList();
+@@ -123,7 +129,12 @@ QImage EngineDocument::imageAt(QPoint point, const QString &resource)
+         identity.addData(
+                 QByteArray::fromRawData(reinterpret_cast<const char *>(pixels), image.width() * 4));
+     }
+-    setImageContentId(image, QString::fromLatin1(identity.result().toHex()));
++    const auto identityHex = QString::fromLatin1(identity.result().toHex());
++    // The stored bitmap is portrait; the page shows it a quarter turn clockwise.
++    // Rotate after hashing so the artwork keeps one content identity.
++    if (quarterTurn)
++        image = image.transformed(QTransform().rotate(90));
++    setImageContentId(image, identityHex);
+     return image;
+ }
+ } // namespace kobalt
 diff --git a/src/engine/blaze/adapter/reader_links.cpp b/src/engine/blaze/adapter/reader_links.cpp
 index 3420cb3..eec492a 100644
 --- a/src/engine/blaze/adapter/reader_links.cpp
@@ -3575,7 +3623,7 @@ index 877b4cc..3635ea5 100644
 +// Format stylesheet from the same pinned CREngine as the HTML stylesheet.
 +constexpr auto readerFb2Css = R"rrcss(@READER_FB2_CSS@)rrcss";
 diff --git a/src/engine/blaze/adapter/reader_text.cpp b/src/engine/blaze/adapter/reader_text.cpp
-index 7a8ded5..c370121 100644
+index 7a8ded5..d09286e 100644
 --- a/src/engine/blaze/adapter/reader_text.cpp
 +++ b/src/engine/blaze/adapter/reader_text.cpp
 @@ -2006,6 +2006,11 @@ bool EngineDocument::prepareSearch()
@@ -3590,8 +3638,7 @@ index 7a8ded5..c370121 100644
      ensureSearchText();
      auto &cache = *searchText_;
      QElapsedTimer budget;
-@@ -2484,11 +2484,30 @@ SearchBatch EngineDocument::searchText(const QString &query, SearchCursor cursor
-     if (!bounds.valid) {
+@@ -2485,6 +2490,25 @@ SearchBatch EngineDocument::searchText(const QString &query, SearchCursor cursor
          result.done = !current || current();
          return result;
      }
@@ -3617,13 +3664,7 @@ index 7a8ded5..c370121 100644
      if (cursor.useWholeBook && fullDocumentReady()) {
          if (full_->setSearchBounds(bounds))
              return full_->searchLoaded(query, cursor, maximum, scope, details, current);
-         result.done = true;
-         return result;
-     }
-     cursor.useWholeBook = false;
-@@ -2630,10 +2630,15 @@ QVector<SearchHit> EngineDocument::searchDetails(
-     const auto bounds = searchBounds(scope, origin);
-     if (!bounds.valid)
+@@ -2632,6 +2656,11 @@ QVector<SearchHit> EngineDocument::searchDetails(QVector<SearchHit> hits, Search
          return {};
      if (fullDocumentReady() && full_->setSearchBounds(bounds))
          return full_->searchDetailsLoaded(std::move(hits), scope);
@@ -3635,8 +3676,6 @@ index 7a8ded5..c370121 100644
      if (windowFirst_ < 0 || slicePages_ <= 0)
          return setSearchBounds(bounds) ? searchDetailsLoaded(std::move(hits), scope)
                                         : QVector<SearchHit>();
-     QVector<SearchHit> result;
-     for (const auto &hit : hits) {
 diff --git a/src/engine/blaze/adapter/reader_word_counts.cpp b/src/engine/blaze/adapter/reader_word_counts.cpp
 index 6284414..547c15a 100644
 --- a/src/engine/blaze/adapter/reader_word_counts.cpp
@@ -5008,10 +5047,10 @@ index 4161ad1..0852e7e 100644
      std::map<QString, Entry> entries_;
      std::map<QString, QByteArray> fingerprints_;
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index c4a17f67..d289d85d 100644
+index c4a17f6..d289d85 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
-@@ -66,6 +66,7 @@
+@@ -66,6 +66,7 @@ void prepareNeighbours(Engine &engine, int direction, const std::function<bool()
  
  void capturePageCoordinates(QJsonObject &state, Engine &engine)
  {
@@ -5019,7 +5058,7 @@ index c4a17f67..d289d85d 100644
      state["page"] = engine.page();
      state["pages"] = engine.pages();
      state["next_page"] = engine.turnTarget(engine.page(), 1);
-@@ -92,7 +93,7 @@
+@@ -92,7 +93,7 @@ ReaderFrame capture(Engine &engine, const PositionCodec &positions, bool neighbo
          step.start();
      };
      ReaderFrame result;
@@ -5028,7 +5067,7 @@ index c4a17f67..d289d85d 100644
      result.formattingWarning = pageFormattingWarning(result.image);
      took("image_ms");
      result.markup = captureFrameMarkup(engine, markup, markupGeneration, result.image.cacheKey());
-@@ -147,6 +148,7 @@
+@@ -147,6 +148,7 @@ void ReaderSession::BookOpeningPipeline::open(OpenRequest request,
      session.navigator.resetTurnCount();
      background_->count.store(false);
      session.fullDocumentPending_ = false;
@@ -5036,7 +5075,7 @@ index c4a17f67..d289d85d 100644
      session.syncDigest_.clear();
      session.syncFilename_ =
              QFileInfo(request.syncFilename.isNull() ? request.path : request.syncFilename)
-@@ -175,6 +177,9 @@
+@@ -175,6 +177,9 @@ void ReaderSession::BookOpeningPipeline::open(OpenRequest request,
      const auto userStyleSheetPath = std::move(request.userStyleSheetPath);
      const auto factory = std::move(request.resources);
      session.running = true;
@@ -5046,7 +5085,7 @@ index c4a17f67..d289d85d 100644
      session.retiring = false;
      session.loadingImage = false;
      session.preview_ = false;
-@@ -336,6 +341,15 @@
+@@ -336,6 +341,15 @@ void ReaderSession::BookOpeningPipeline::pauseHybridTurnPreparation(bool paused)
      }
  }
  
@@ -5062,7 +5101,7 @@ index c4a17f67..d289d85d 100644
  void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 job)
  {
      if (session.running || session.navigator.hasPendingTurn() || session.retiring
-@@ -660,6 +674,14 @@
+@@ -660,6 +674,14 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
                  engineActivity().checkpoint();
                  engine->prepareFullDocumentTurn(prepareWanted);
              }
@@ -5178,10 +5217,33 @@ index aef17fd..69b5e37 100644
  
  ReaderSession::ReaderSession(EngineFontInputs fonts, QString placeholderFamily)
 diff --git a/tests/pewter/refresh_qt5.cpp b/tests/pewter/refresh_qt5.cpp
-index 78a1f3d..3f33af9 100644
+index 78a1f3d..5db769c 100644
 --- a/tests/pewter/refresh_qt5.cpp
 +++ b/tests/pewter/refresh_qt5.cpp
-@@ -168,6 +168,18 @@ int main(int argc, char **argv)
+@@ -113,7 +113,9 @@ int main(int argc, char **argv)
+     using namespace kobalt;
+     using namespace kobalt::platform;
+     nextAnimationIoctl = ioctl;
+-    // Only the first full automatic i.MX update at the new size is the blank frame.
++    // The full automatic i.MX update at the new size is the blank frame of
++    // the rotation. It is passed through, so the old orientation's frame
++    // does not stay on screen while the new one is drawn.
+     {
+         Update blank{ 0, 0, 400, 300, 257, 1, 42 };
+         auto submit = [](Update update, unsigned long request = PageAnimation::sendImx) {
+@@ -131,9 +133,9 @@ int main(int argc, char **argv)
+         require(updates.size() == 5, "Rotation suppressed an unrelated update");
+         pendingRotationSize = QSize(400, 300);
+         submit(blank);
+-        require(updates.size() == 5, "Rotation displayed the blank framebuffer");
++        require(updates.size() == 6, "Rotation suppressed the blank framebuffer");
+         submit(blank);
+-        require(updates.size() == 6, "Rotation suppressed a later frame");
++        require(updates.size() == 7, "Rotation suppressed a later frame");
+         updates.clear();
+     }
+     nativeFlush = flush<FlushFlags>;
+@@ -168,6 +170,18 @@ int main(int argc, char **argv)
      *pixels = QImage(reader.size(), QImage::Format_RGB32);
      pixels->fill(Qt::white);
      store.endPaint();
@@ -5200,31 +5262,6 @@ index 78a1f3d..3f33af9 100644
      const QRect damage(10, 20, 280, 360);
      for (bool legacy : { true, false })
          for (bool dark : { false, true }) {
---- a/tests/pewter/refresh_qt5.cpp
-+++ b/tests/pewter/refresh_qt5.cpp
-@@ -113,7 +113,9 @@
-     using namespace kobalt;
-     using namespace kobalt::platform;
-     nextAnimationIoctl = ioctl;
--    // Only the first full automatic i.MX update at the new size is the blank frame.
-+    // The full automatic i.MX update at the new size is the blank frame of
-+    // the rotation. It is passed through, so the old orientation's frame
-+    // does not stay on screen while the new one is drawn.
-     {
-         Update blank{ 0, 0, 400, 300, 257, 1, 42 };
-         auto submit = [](Update update, unsigned long request = PageAnimation::sendImx) {
-@@ -131,9 +133,9 @@
-         require(updates.size() == 5, "Rotation suppressed an unrelated update");
-         pendingRotationSize = QSize(400, 300);
-         submit(blank);
--        require(updates.size() == 5, "Rotation displayed the blank framebuffer");
-+        require(updates.size() == 6, "Rotation suppressed the blank framebuffer");
-         submit(blank);
--        require(updates.size() == 6, "Rotation suppressed a later frame");
-+        require(updates.size() == 7, "Rotation suppressed a later frame");
-         updates.clear();
-     }
-     nativeFlush = flush<FlushFlags>;
 diff --git a/tests/support/publisher_capability_fixture.h b/tests/support/publisher_capability_fixture.h
 new file mode 100644
 index 0000000..4ca7339
@@ -5359,7 +5396,7 @@ index 6df12d4..a2d7e04 100644
      expect(!(changed == sources), "prepared font paths participate in source identity");
 diff --git a/tests/unit/engine/comics.cpp b/tests/unit/engine/comics.cpp
 new file mode 100644
-index 0000000..6ee7591
+index 0000000..8df5250
 --- /dev/null
 +++ b/tests/unit/engine/comics.cpp
 @@ -0,0 +1,426 @@
@@ -5789,7 +5826,6 @@ index 0000000..6ee7591
 +    const auto portraitBounds = inkBounds(wideCentered.image(wideCentered.page()));
 +    require(portraitBounds.width() > portraitBounds.height(), "Portrait viewport rotated an already-wide source");
 +    std::puts("PASS: comics fit, zero effective margins, orientation and editable base persistence");
-+}
 diff --git a/tests/unit/engine/comics_layout.cpp b/tests/unit/engine/comics_layout.cpp
 new file mode 100644
 index 0000000..331b036
@@ -6985,6 +7021,59 @@ index 0000000..1523255
 +    setChapterModeOverride(-1);
 +    std::puts("PASS: FB2 engine sources, metadata, cover, encoding, preview, EPUB reuse and parsed cache");
 +}
+diff --git a/tests/unit/engine/font_checksum.cpp b/tests/unit/engine/font_checksum.cpp
+new file mode 100644
+index 0000000..14635ea
+--- /dev/null
++++ b/tests/unit/engine/font_checksum.cpp
+@@ -0,0 +1,47 @@
++// Fork: system font identities stay CRC-32 based under a fork-specific prefix,
++// so font slots never collide with upstream sha-256 ids.
++#include "engine/blaze/adapter/font_checksum.h"
++
++#include <QFile>
++#include <QTemporaryDir>
++
++#include "check.h"
++
++int main()
++{
++    QTemporaryDir dir;
++    require(dir.isValid(), "temporary directory");
++    const QString path = dir.filePath("system-font.ttf");
++    const QByteArray content = "fork system font bytes for the identity check";
++    {
++        QFile file(path);
++        require(file.open(QIODevice::WriteOnly), "fixture opens for writing");
++        require(file.write(content) == content.size(), "fixture written");
++    }
++
++    const QByteArray identity = kobalt::systemFontIdentity(path);
++    require(identity.startsWith("kobalt-system-crc:"), "identity keeps the fork prefix");
++
++    const uLong crc = crc32(crc32(0L, Z_NULL, 0),
++                            reinterpret_cast<const Bytef *>(content.constData()),
++                            uInt(content.size()));
++    const QByteArray expected =
++        QByteArray::number(qint64(content.size())) + ':' + QByteArray::number(quint32(crc), 16);
++    require(identity == QByteArray("kobalt-system-crc:") + expected,
++            "identity is <size>:<crc32-hex> of the content");
++
++    const QString twinPath = dir.filePath("renamed-font.ttf");
++    require(QFile::copy(path, twinPath), "twin fixture copied");
++    require(kobalt::systemFontIdentity(twinPath) == identity, "identity ignores the file name");
++
++    {
++        QFile file(path);
++        require(file.open(QIODevice::WriteOnly), "fixture reopens");
++        require(file.write("different bytes") == 15, "content changed");
++    }
++    require(kobalt::systemFontIdentity(path) != identity, "content change changes the identity");
++
++    require(kobalt::systemFontIdentity(dir.filePath("absent.ttf")).isEmpty(),
++            "missing file has no identity");
++    return 0;
++}
 diff --git a/tests/unit/engine/format_semantics.cpp b/tests/unit/engine/format_semantics.cpp
 new file mode 100644
 index 0000000..2c19fc2
@@ -7874,101 +7963,3 @@ index 0000000..69bccbe
 +    require(!controls.comicsOption->isChecked(), "comics enabled globally by default");
 +    std::puts("PASS: comics setting, chrome draft geometry and graphics refresh lifecycle");
 +}
-diff --git a/tests/unit/engine/font_checksum.cpp b/tests/unit/engine/font_checksum.cpp
-new file mode 100644
-index 0000000..14635ea
---- /dev/null
-+++ b/tests/unit/engine/font_checksum.cpp
-@@ -0,0 +1,47 @@
-+// Fork: system font identities stay CRC-32 based under a fork-specific prefix,
-+// so font slots never collide with upstream sha-256 ids.
-+#include "engine/blaze/adapter/font_checksum.h"
-+
-+#include <QFile>
-+#include <QTemporaryDir>
-+
-+#include "check.h"
-+
-+int main()
-+{
-+    QTemporaryDir dir;
-+    require(dir.isValid(), "temporary directory");
-+    const QString path = dir.filePath("system-font.ttf");
-+    const QByteArray content = "fork system font bytes for the identity check";
-+    {
-+        QFile file(path);
-+        require(file.open(QIODevice::WriteOnly), "fixture opens for writing");
-+        require(file.write(content) == content.size(), "fixture written");
-+    }
-+
-+    const QByteArray identity = kobalt::systemFontIdentity(path);
-+    require(identity.startsWith("kobalt-system-crc:"), "identity keeps the fork prefix");
-+
-+    const uLong crc = crc32(crc32(0L, Z_NULL, 0),
-+                            reinterpret_cast<const Bytef *>(content.constData()),
-+                            uInt(content.size()));
-+    const QByteArray expected =
-+        QByteArray::number(qint64(content.size())) + ':' + QByteArray::number(quint32(crc), 16);
-+    require(identity == QByteArray("kobalt-system-crc:") + expected,
-+            "identity is <size>:<crc32-hex> of the content");
-+
-+    const QString twinPath = dir.filePath("renamed-font.ttf");
-+    require(QFile::copy(path, twinPath), "twin fixture copied");
-+    require(kobalt::systemFontIdentity(twinPath) == identity, "identity ignores the file name");
-+
-+    {
-+        QFile file(path);
-+        require(file.open(QIODevice::WriteOnly), "fixture reopens");
-+        require(file.write("different bytes") == 15, "content changed");
-+    }
-+    require(kobalt::systemFontIdentity(path) != identity, "content change changes the identity");
-+
-+    require(kobalt::systemFontIdentity(dir.filePath("absent.ttf")).isEmpty(),
-+            "missing file has no identity");
-+    return 0;
-+}
-diff --git a/src/engine/blaze/adapter/reader_images.cpp b/src/engine/blaze/adapter/reader_images.cpp
-index b05d07b..97bbbba 100644
---- a/src/engine/blaze/adapter/reader_images.cpp
-+++ b/src/engine/blaze/adapter/reader_images.cpp
-@@ -6,6 +6,7 @@
- #include <lvdrawbuf.h>
- #include <lvimg.h>
- #include <QCryptographicHash>
-+#include <QTransform>
- 
- namespace kobalt {
- QSet<QString> EngineDocument::imagesOnPages(const QVector<int> &pages)
-@@ -84,6 +85,9 @@ QImage EngineDocument::imageAt(QPoint point, const QString &resource)
-     if (!engine_ || (resource.isEmpty() && !QRect(QPoint(), size_).contains(point)))
-         return {};
-     LVImageSourceRef source;
-+    // A portrait "center spread" bitmap is painted rotated to fill the landscape
-+    // screen, so the preview must come back in the orientation the reader shows.
-+    bool quarterTurn = false;
-     if (!resource.isEmpty()) {
-         // A preview is an explicit pixel request, including for artwork only used in the TOC.
-         if (source_ && source_->resources && !source_->resources->loadImage(resource))
-@@ -94,6 +98,8 @@ QImage EngineDocument::imageAt(QPoint point, const QString &resource)
-         const auto pointer = engine_->getNodeByPoint(lvPoint(point.x(), point.y()), true);
-         auto *node = pointer.isNull() ? nullptr : pointer.getNode();
-         source = node ? node->getObjectImageSource() : LVImageSourceRef();
-+        quarterTurn =
-+                node && node == engine_->rotatedComicNode(engine_->getCurPage());
-         // CREngine's synthetic cover has no DOM node.
-         const int current = engine_->getCurPage(true);
-         const auto *pages = engine_->getPageList();
-@@ -123,7 +129,12 @@ QImage EngineDocument::imageAt(QPoint point, const QString &resource)
-         identity.addData(
-                 QByteArray::fromRawData(reinterpret_cast<const char *>(pixels), image.width() * 4));
-     }
--    setImageContentId(image, QString::fromLatin1(identity.result().toHex()));
-+    const auto identityHex = QString::fromLatin1(identity.result().toHex());
-+    // The stored bitmap is portrait; the page shows it a quarter turn clockwise.
-+    // Rotate after hashing so the artwork keeps one content identity.
-+    if (quarterTurn)
-+        image = image.transformed(QTransform().rotate(90));
-+    setImageContentId(image, identityHex);
-     return image;
- }
- } // namespace kobalt

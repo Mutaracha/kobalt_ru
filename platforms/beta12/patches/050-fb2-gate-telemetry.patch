@@ -1,8 +1,8 @@
 diff --git a/assets/ru.strings b/assets/ru.strings
-index 7fe6768..c35aca4 100644
+index dfa0bd6..e100870 100644
 --- a/assets/ru.strings
 +++ b/assets/ru.strings
-@@ -1937,7 +1937,7 @@
+@@ -1938,7 +1938,7 @@
  "about.available_notice" = "Доступен Kobalt %1. При обновлении прогресс чтения сохранится, а устройство перезагрузится.";
  "about.available_title" = "Доступна новая версия Kobalt";
  "about.build_number" = "Сборка %1";
@@ -12,10 +12,119 @@ index 7fe6768..c35aca4 100644
  "about.channel_beta" = "Бета";
  "about.channel_beta_detail" = "Предварительные версии, достаточно стабильные для повседневного чтения.";
 diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
-index 1d12225..ad80946 100644
+index 1d12225..9d958c4 100644
 --- a/src/app/reader/window/reader.cpp
 +++ b/src/app/reader/window/reader.cpp
-@@ -1462,8 +1462,15 @@
+@@ -416,6 +416,16 @@ void Reader::wakeReader()
+     book->invalidateProgress();
+     startClock();
+     refresh();
++    requestSettledFrame();
++    if (kobalt::diagnosticsActive())
++        kobalt::diagnostic("wake-refresh",
++                           { { "viewport_transition", page->viewportTransition() },
++                             { "rotation_pending", !rotationTarget.isEmpty() },
++                             { "rotation_timer", rotationTimer.isActive() },
++                             { "main_busy", session->busy() },
++                             { "resize_pending", resizePending },
++                             { "menu_visible", topControls->isVisible() } },
++                           false);
+     QTimer::singleShot(0, this, [this] {
+         for (auto *widget : findChildren<QWidget *>())
+             QCoreApplication::sendPostedEvents(widget, QEvent::UpdateLater);
+@@ -1215,8 +1225,26 @@ void Reader::prepareRotation(QSize target, std::function<void()> rotate)
+ void Reader::presentRotation()
+ {
+     rotationTimer.stop();
+-    if (!pendingRotation || lifecycleHidden || closing)
++    if (!pendingRotation || lifecycleHidden || closing) {
++        if (kobalt::diagnosticsActive()) {
++            const char *reason = !pendingRotation ? "no-pending"
++                    : lifecycleHidden          ? "hidden"
++                                               : "closing";
++            kobalt::diagnostic("rotation-strand",
++                               { { "reason", QString::fromLatin1(reason) },
++                                 { "target_empty", rotationTarget.isEmpty() },
++                                 { "timer_active", rotationTimer.isActive() },
++                                 { "hidden", lifecycleHidden },
++                                 { "closing", closing } },
++                               false);
++        }
++        // A hidden reader cannot apply the turn, but the turn is still
++        // prepared. Keep the retry armed: the wake presents it instead of
++        // leaving the host's blank frame and a page that ignores input.
++        if (pendingRotation && lifecycleHidden && !closing)
++            rotationTimer.start();
+         return;
++    }
+     // Applying the orientation normally delivers resizeEvent before returning.
+     // A host can also decline the turn. Keep input usable at the actual size.
+     QPointer<Reader> guard(this);
+@@ -1235,6 +1263,43 @@ void Reader::cancelRotation()
+     rotationTarget = {};
+ }
+ 
++void Reader::requestSettledFrame()
++{
++    // One chain at a time: every tick asks for the frame and re-arms itself
++    // until the rotation and the viewport placeholder are both gone.
++    if (settleFrameAttempts)
++        return;
++    QTimer::singleShot(250, this, [this] { settleFrame(); });
++}
++
++void Reader::settleFrame()
++{
++    if (closing || lifecycleHidden) {
++        settleFrameAttempts = 0;
++        return;
++    }
++    const bool unsettled = !rotationTarget.isEmpty() || page->viewportTransition();
++    if (!unsettled || settleFrameAttempts >= 20) {
++        if (unsettled && page->viewportTransition()) {
++            // Nothing delivered the frame that releases the placeholder: the
++            // whole book of this page size never arrived. Show what there is
++            // instead of a page that ignores input.
++            page->setViewportTransition(false);
++            if (kobalt::diagnosticsActive())
++                kobalt::diagnostic("reader-viewport-transition",
++                                   { { "reason", QString::fromLatin1("timeout") },
++                                     { "rotation_pending", !rotationTarget.isEmpty() },
++                                     { "main_busy", session->busy() } });
++            refresh();
++        }
++        settleFrameAttempts = 0;
++        return;
++    }
++    ++settleFrameAttempts;
++    refresh();
++    QTimer::singleShot(250, this, [this] { settleFrame(); });
++}
++
+ void Reader::paintEvent(QPaintEvent *event)
+ {
+     ReaderWindow::paintEvent(event);
+@@ -1322,12 +1387,19 @@ void Reader::resizeEvent(QResizeEvent *)
+         page->setViewportTransition(true);
+         if (!prepared)
+             resizeTimer.start();
++        if (!page->viewportTransition() && kobalt::diagnosticsActive())
++            kobalt::diagnostic("reader-viewport-transition",
++                               { { "reason", QString::fromLatin1("resize") },
++                                 { "prepared", prepared },
++                                 { "main_busy", session->busy() } },
++                               false);
+         page->refreshContent();
+     } else {
+         resizeTimer.stop();
+         resizeText();
+     }
+     syncNavigation();
++    requestSettledFrame();
+ }
+ 
+ void Reader::placeOverlays()
+@@ -1462,8 +1534,15 @@ void Reader::closeEvent(QCloseEvent *event)
      if (cacheEviction) {
          // Debug mode: nothing is kept for a quick return, and the engine
          // worker removes the cache before the host releases the book.
@@ -32,7 +141,7 @@ index 1d12225..ad80946 100644
          if (finished)
              finished(nullptr);
      } else if (finished) {
-@@ -2896,7 +2903,12 @@
+@@ -2896,7 +2975,12 @@ void Reader::recordOpening()
  
  void Reader::finishExit()
  {
@@ -62,9 +171,10 @@ index 989537f..1717cf1 100644
              if (error) *error = source->resources->error();
              if (result) *result = OpeningResult::failed(
 diff --git a/src/hosts/kobo/display/page_animation.cpp b/src/hosts/kobo/display/page_animation.cpp
+index 5d17d1c..25746b4 100644
 --- a/src/hosts/kobo/display/page_animation.cpp
 +++ b/src/hosts/kobo/display/page_animation.cpp
-@@ -238,7 +238,9 @@
+@@ -238,7 +238,9 @@ int PageAnimation::submit(Ioctl next, int fd, unsigned long request, void *argum
  int submitPageAnimation(int fd, unsigned long request, void *argument)
  {
      // libkobo sends the empty framebuffer directly during a rotation, before
@@ -75,7 +185,7 @@ diff --git a/src/hosts/kobo/display/page_animation.cpp b/src/hosts/kobo/display/
      if (request == PageAnimation::sendImx && argument && !pendingRotationSize.isEmpty()) {
          const auto size = pendingRotationSize;
          pendingRotationSize = {};
-@@ -247,10 +249,8 @@
+@@ -247,10 +249,8 @@ int submitPageAnimation(int fd, unsigned long request, void *argument)
          constexpr uint32_t automatic = 257, full = 1;
          if (!update[0] && !update[1] && update[2] == uint32_t(size.width())
              && update[3] == uint32_t(size.height()) && update[4] == automatic
@@ -1005,7 +1115,7 @@ index 69b7aad..94c7a78 100644
  
  // The stages, in the order runOpening calls them. Each one leaves a failure in
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 69b5e374..90cb5b40 100644
+index 69b5e37..90cb5b4 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
 @@ -14,6 +14,7 @@
@@ -1016,7 +1126,7 @@ index 69b5e374..90cb5b40 100644
  #include "publication/publication.h"
  #include "storage/sleep_snapshot.h"
  #include "storage/preview_store.h"
-@@ -320,14 +321,15 @@
+@@ -320,14 +321,15 @@ std::unique_ptr<ReaderSession> ReaderSession::retained()
  }
  
  void ReaderSession::evictDocumentCache(bool allBooks, const QString &documentCache,
@@ -1034,7 +1144,7 @@ index 69b5e374..90cb5b40 100644
          EngineJob activity;
          mainthread::blocking("document-cache-evict");
          bool removed = engine->removeDocumentCache(allBooks);
-@@ -337,10 +339,16 @@
+@@ -337,10 +339,16 @@ void ReaderSession::evictDocumentCache(bool allBooks, const QString &documentCac
              removed = folder.isSymLink() ? QFile::remove(documentCache)
                                           : QDir(documentCache).removeRecursively();
          }
@@ -1051,7 +1161,7 @@ index 69b5e374..90cb5b40 100644
                       { "previews_removed", tiles } },
                     DiagnosticSeverity::Warning);
      });
-@@ -598,6 +606,10 @@
+@@ -598,6 +606,10 @@ void ReaderSession::requestAppearance(const appearance::Requested &settings, QSi
      else if (chapterMode == hybridChapterMode
               || (chapterMode < 0 && renderingMode::countsInBackground()))
          chapterMode = next != desired || resized ? 1 : -1;
@@ -1062,7 +1172,7 @@ index 69b5e374..90cb5b40 100644
      if (chapterMode >= 0)
          fullDocumentPending_ = false;
      const bool modeChanged = chapterMode >= 0 && chapterMode != previousMode;
-@@ -613,6 +625,10 @@
+@@ -613,6 +625,10 @@ void ReaderSession::requestAppearance(const appearance::Requested &settings, QSi
          // Only the chapter mode changes: Hybrid shows the whole book that its
          // build laid out.
          switchingMode_ = next == desired && !resized;
@@ -1073,7 +1183,7 @@ index 69b5e374..90cb5b40 100644
          desired = next;
          request(true, reason);
          switchingMode_ = false;
-@@ -1292,7 +1308,19 @@
+@@ -1292,7 +1308,19 @@ void ReaderSession::resize(QSize size)
          navigator.resetTurnCount();
          openingPipeline.setBackgroundCounting(false);
          fullDocumentPending_ = false;
@@ -1095,10 +1205,10 @@ index 69b5e374..90cb5b40 100644
      request(true, RenderReason::PageLayout);
  }
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
-index a343fd78..5697e8d9 100644
+index a343fd7..5697e8d 100644
 --- a/src/reading/reader_session.h
 +++ b/src/reading/reader_session.h
-@@ -154,9 +154,12 @@
+@@ -154,9 +154,12 @@ public:
      // Debug mode, in place of retained() when the reader closes: drops the
      // book and removes its parsed-book cache. With `allBooks` it removes the
      // whole cache, also `documentCache` when the book opened without it, and
@@ -1114,7 +1224,7 @@ index a343fd78..5697e8d9 100644
      void cancelSource();
      void revokeSource();
  
-@@ -176,6 +179,10 @@
+@@ -176,6 +179,10 @@ public:
      bool openedForReload() const { return reloadOpening; }
  
      bool recoveredOpeningPosition() const { return openingResult_.recoveredPosition; }
@@ -1125,7 +1235,7 @@ index a343fd78..5697e8d9 100644
  
      bool nativePositionFallback() const { return openingResult_.nativePositionFallback; }
  
-@@ -215,6 +222,9 @@
+@@ -215,6 +222,9 @@ public:
      void cancelPendingTurn();
      // Suspend optional work for the next Hybrid turn while the reader is closing.
      void pauseHybridTurnPreparation(bool paused);
@@ -1135,7 +1245,7 @@ index a343fd78..5697e8d9 100644
      void requestPagination();
      bool paginationPending() const;
      bool go(int page);
-@@ -728,6 +738,8 @@
+@@ -728,6 +738,8 @@ private:
          bool paginationPending() const;
          void requestPagination();
          void pauseHybridTurnPreparation(bool paused);
@@ -1144,7 +1254,7 @@ index a343fd78..5697e8d9 100644
  
      private:
          enum class HybridTurnPreparation { Allowed, Paused, Deferred };
-@@ -853,6 +865,11 @@
+@@ -853,6 +865,11 @@ private:
      QJsonObject desired;
      int desiredChapterMode = -1;
      bool fullDocumentPending_ = false;
@@ -1854,7 +1964,7 @@ index 13b814c..0135cc2 100644
      QTemporaryDir directory;
      require(directory.isValid(), "temporary directory");
 diff --git a/tests/unit/support/diagnostics.cpp b/tests/unit/support/diagnostics.cpp
-index b41069c..6ea7000 100644
+index 1e83525..dd9f533 100644
 --- a/tests/unit/support/diagnostics.cpp
 +++ b/tests/unit/support/diagnostics.cpp
 @@ -63,6 +63,14 @@ static void checkDiagnostics(QCoreApplication &app)

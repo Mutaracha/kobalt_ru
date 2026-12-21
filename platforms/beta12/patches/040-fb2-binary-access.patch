@@ -1,8 +1,8 @@
 diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
-index bc7f435..d747394 100644
+index f856af7..b67f494 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp
 +++ b/src/engine/blaze/adapter/engine_document.cpp
-@@ -13,6 +13,8 @@
+@@ -14,6 +14,8 @@
  #include <QDir>
  #include "engine/engine_worker.h"
  #include "reader_source.h"
@@ -11,7 +11,7 @@ index bc7f435..d747394 100644
  #include "publication/font_limits.h"
  #include "publication/image_policy.h"
  #include "publication/resource_cache.h"
-@@ -634,33 +636,55 @@ QByteArray EngineDocument::documentCachePolicy() const
+@@ -612,33 +614,55 @@ QByteArray EngineDocument::documentCachePolicy() const
      return policy_;
  }
  
@@ -75,7 +75,7 @@ index bc7f435..d747394 100644
  }
  
  bool EngineDocument::saveDocumentCacheStep(int milliseconds)
-@@ -669,7 +693,7 @@ bool EngineDocument::saveDocumentCacheStep(int milliseconds)
+@@ -647,7 +671,7 @@ bool EngineDocument::saveDocumentCacheStep(int milliseconds)
      // The same book and key as saveDocumentCache(); a step that cannot write
      // leaves the rest to it.
      if (!engine_ || cacheDirectory_.isEmpty() || cacheFingerprint_.isEmpty()
@@ -85,7 +85,7 @@ index bc7f435..d747394 100644
      const auto name = engine_->getDocProps()->getStringDef(DOC_PROP_FILE_NAME, "");
      if (QString::fromUtf8(UnicodeToUtf8(name).c_str())
 diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
-index dd433d4..b01854f 100644
+index dd433d4..0f8d7ba 100644
 --- a/src/engine/blaze/adapter/engine_document.h
 +++ b/src/engine/blaze/adapter/engine_document.h
 @@ -405,6 +405,7 @@ public:
@@ -96,9 +96,7 @@ index dd433d4..b01854f 100644
      bool resolveTocFragments(int item) const;
      enum class AppearanceAction { Validate, Apply };
      bool updateAppearance(const appearance::Patch &patch, QSize size, OpeningProgress progress,
---- a/src/engine/blaze/adapter/engine_document.h
-+++ b/src/engine/blaze/adapter/engine_document.h
-@@ -931,6 +931,17 @@
+@@ -930,6 +931,17 @@ private:
      // The pages whose last draw showed a placeholder for an image that was
      // not loaded yet.
      QSet<int> placeholderPages_;
@@ -368,7 +366,7 @@ index 75b380c..93773de 100644
      /// save last file position
      void savePosition();
 diff --git a/src/engine/blaze/crengine/include/lvtinydom.h b/src/engine/blaze/crengine/include/lvtinydom.h
-index 47324faf..12d4723d 100644
+index 47324fa..12d4723 100644
 --- a/src/engine/blaze/crengine/include/lvtinydom.h
 +++ b/src/engine/blaze/crengine/include/lvtinydom.h
 @@ -2941,6 +2941,7 @@ private:
@@ -408,7 +406,7 @@ index 47324faf..12d4723d 100644
 +
  #endif
 diff --git a/src/engine/blaze/crengine/src/lvdocview.cpp b/src/engine/blaze/crengine/src/lvdocview.cpp
-index 4cb713b0..5d0ab7d8 100644
+index 4cb713b..5d0ab7d 100644
 --- a/src/engine/blaze/crengine/src/lvdocview.cpp
 +++ b/src/engine/blaze/crengine/src/lvdocview.cpp
 @@ -541,6 +541,7 @@ void LVDocView::gatherStylesheetsMatchingRulesets( lUInt32 nodeDataIndex, lStrin
@@ -484,7 +482,7 @@ index 4cb713b0..5d0ab7d8 100644
  	{
          ldomDocumentWriter writer(m_doc);
 diff --git a/src/engine/blaze/crengine/src/lvtinydom.cpp b/src/engine/blaze/crengine/src/lvtinydom.cpp
-index bb311986..93edf1ce 100644
+index bb31198..93edf1c 100644
 --- a/src/engine/blaze/crengine/src/lvtinydom.cpp
 +++ b/src/engine/blaze/crengine/src/lvtinydom.cpp
 @@ -6038,10 +6038,19 @@ bool ldomDocument::partialRender( ldomNode * node ) {
@@ -587,10 +585,10 @@ index e4d1f49..4216a2c 100644
          if (error)
              *error = strings::get("error.cannot_start_the_native_publication_service");
 diff --git a/src/hosts/kobo/common/reader_coordinator.cpp b/src/hosts/kobo/common/reader_coordinator.cpp
-index d71d5fb7..0c4ee5af 100644
+index d71d5fb..0c4ee5a 100644
 --- a/src/hosts/kobo/common/reader_coordinator.cpp
 +++ b/src/hosts/kobo/common/reader_coordinator.cpp
-@@ -734,6 +734,8 @@
+@@ -734,6 +734,8 @@ void ReaderCoordinator::showReader()
                      kobalt::storage::closeProfile();
                  auto timing = closing;
                  timing.add("profile", profile);
@@ -599,7 +597,7 @@ index d71d5fb7..0c4ee5af 100644
                  kobalt::reportBookClose(timing);
                  status("closed");
                  finishHomeNavigation();
-@@ -891,7 +893,7 @@
+@@ -891,7 +893,7 @@ void ReaderCoordinator::preloadLastBook()
          const auto path = record.value("path").toString();
          // A plain EPUB that is still on the device. Protected books
          // open in Nickel's reader and are never preloaded.
@@ -608,7 +606,7 @@ index d71d5fb7..0c4ee5af 100644
              return true;
          const auto stored = storage::readBookState(paths, identity, paths.bookState(identity));
          if (stored.status != storage::ReadStatus::Ok
-@@ -929,8 +931,13 @@
+@@ -929,8 +931,13 @@ void ReaderCoordinator::startPreload(const QString &identity, const QString &pat
      saved["avoid_wasteful_styling"] = preferences.value("avoid_wasteful_styling").toBool(true);
      if (!environment_.interface())
          return;
@@ -1442,7 +1440,7 @@ index 32b6b31..a8ead0a 100644
              names_ = QStringList{ resourceName };
              sizes_.clear();
 diff --git a/src/publication/resource_cache.cpp b/src/publication/resource_cache.cpp
-index 6c7ca28..e96ce45 100644
+index 6c7ca28..7a57ceb 100644
 --- a/src/publication/resource_cache.cpp
 +++ b/src/publication/resource_cache.cpp
 @@ -25,6 +25,9 @@ ResourceCache::ResourceCache(QStringList names, Access access)
@@ -1516,9 +1514,7 @@ index 6c7ca28..e96ce45 100644
  QSize ResourceCache::deferredImageSize(const QString &name)
  {
      if ((cancelled_ && cancelled_()) || !imageProbe_ || !contains(name))
---- a/src/publication/resource_cache.cpp
-+++ b/src/publication/resource_cache.cpp
-@@ -250,6 +250,23 @@
+@@ -209,6 +250,23 @@ ResourceCache::DecodedPixels ResourceCache::decodedImage(const QString &name, QS
      return {};
  }
  
@@ -1543,7 +1539,7 @@ index 6c7ca28..e96ce45 100644
                                       const QString &chapter)
  {
 diff --git a/src/publication/resource_cache.h b/src/publication/resource_cache.h
-index 0852e7e..9781d0a 100644
+index 0852e7e..18d6d26 100644
 --- a/src/publication/resource_cache.h
 +++ b/src/publication/resource_cache.h
 @@ -6,6 +6,7 @@
@@ -1597,19 +1593,7 @@ index 0852e7e..9781d0a 100644
      QSize deferredImageSize(const QString &name);
      bool imageReady(const QString &name);
      bool loadNextImage();
-@@ -190,6 +206,9 @@ private:
-     CheckedLoader checkedLoader_;
-     Statistics transferStatistics_;
-     ImageProbe imageProbe_;
-+    BinaryAccess binaryDocument_;
-+    std::function<bool(const QByteArray &)> inspectedFingerprint_;
-+    std::function<bool(const QVector<qint64> &)> inspectedSourceIdentity_;
-     QMap<QString, QSize> imageSizes_;
-     QSet<QString> readyImages_;
-     QStringList pendingImages_;
---- a/src/publication/resource_cache.h
-+++ b/src/publication/resource_cache.h
-@@ -152,6 +152,9 @@
+@@ -136,6 +152,9 @@ public:
      const QSet<QString> &preferredDecodedImages() const { return preferredDecoded_; }
  
      DecodedPixels decodedImage(const QString &name, QSize size);
@@ -1619,6 +1603,16 @@ index 0852e7e..9781d0a 100644
      void keepDecodedImage(const QString &name, QSize size, DecodedPixels pixels,
                            const QString &chapter = {});
  
+@@ -190,6 +209,9 @@ private:
+     CheckedLoader checkedLoader_;
+     Statistics transferStatistics_;
+     ImageProbe imageProbe_;
++    BinaryAccess binaryDocument_;
++    std::function<bool(const QByteArray &)> inspectedFingerprint_;
++    std::function<bool(const QVector<qint64> &)> inspectedSourceIdentity_;
+     QMap<QString, QSize> imageSizes_;
+     QSet<QString> readyImages_;
+     QStringList pendingImages_;
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
 index a75d592..b7275ad 100644
 --- a/src/reading/opening_job.cpp

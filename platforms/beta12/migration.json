@@ -1,10 +1,10 @@
 {
-  "schema": 1,
-  "status": "compile-verified-findings-open",
-  "beta11_fork": "65d656cb5058d3af2a905b99823e84083392e92e",
-  "beta11_upstream": "9f74370fb41571bc3a338cf979699077067d9c0d",
-  "beta12_upstream": "288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc",
-  "series": "platforms/beta12/series.json",
-  "plan": "doc/reports/beta12-migration-plan.md",
-  "previous_profile": "platforms/beta11/series.json"
+ "schema": 1,
+ "status": "device-checks-accepted",
+ "beta11_fork": "65d656cb5058d3af2a905b99823e84083392e92e",
+ "beta11_upstream": "9f74370fb41571bc3a338cf979699077067d9c0d",
+ "beta12_upstream": "288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc",
+ "series": "platforms/beta12/series.json",
+ "plan": "doc/reports/beta12-migration-plan.md",
+ "previous_profile": "platforms/beta11/series.json"
 }

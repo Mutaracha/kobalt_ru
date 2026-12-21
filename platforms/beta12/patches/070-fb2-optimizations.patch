@@ -1,5 +1,5 @@
 diff --git a/assets/en.strings b/assets/en.strings
-index 6175fc0..c8cc613 100644
+index b73820b..0167a7c 100644
 --- a/assets/en.strings
 +++ b/assets/en.strings
 @@ -2380,6 +2380,7 @@
@@ -11,7 +11,7 @@ index 6175fc0..c8cc613 100644
  /* These pages contain search results, not EPUB pages. */
  "search_panel.result_pages" = "Page %1 of %2";
 diff --git a/assets/ru.strings b/assets/ru.strings
-index c35aca4..940fd48 100644
+index e100870..caeb518 100644
 --- a/assets/ru.strings
 +++ b/assets/ru.strings
 @@ -1274,6 +1274,7 @@
@@ -23,10 +23,38 @@ index c35aca4..940fd48 100644
  "search_panel.search_stopped" = "Поиск остановлен";
  "search_panel.search_this_book" = "Искать в этой книге";
 diff --git a/src/app/reader/panels/search_panel.cpp b/src/app/reader/panels/search_panel.cpp
-index 42677b1..35ddef0 100644
+index 03a03ce..da86504 100644
 --- a/src/app/reader/panels/search_panel.cpp
 +++ b/src/app/reader/panels/search_panel.cpp
-@@ -825,9 +825,14 @@ void SearchPanel::redraw(bool refreshDetails)
+@@ -594,6 +594,27 @@ void SearchPanel::run(bool restorePage)
+         requested(text, changed);
+ }
+ 
++void SearchPanel::waitForWholeBook()
++{
++    const auto text = query->text().trimmed();
++    if (text.isEmpty())
++        return;
++    // No results can be placed in a book whose pages are still being counted:
++    // the matches would arrive without excerpts or page numbers.
++    closePopup();
++    updates.stop();
++    pendingStatus.clear();
++    invalidateRows();
++    clearDetails();
++    hits.clear();
++    shownCount = firstResult = 0;
++    scanning = true;
++    searched = true;
++    complete = false;
++    status->setText(strings::get("search_panel.search_in_progress"));
++    redraw();
++}
++
+ void SearchPanel::append(const SearchBatch &batch, int totalPages)
+ {
+     if (batch.reset) {
+@@ -825,9 +846,14 @@ void SearchPanel::redraw(bool refreshDetails)
                                                     : "search_panel.matches_so_far_by_page")
                                       .arg(matches, scopeLabel().toLower()));
      } else {
@@ -44,8 +72,81 @@ index 42677b1..35ddef0 100644
      }
      scopeStatus->setAccessibleDescription(status->text());
      scopeStatus->setGeometry(chrome::inset, chrome::actionHeight, textWidth, chrome::statusHeight);
+diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
+index 6eee098..d6c52e3 100644
+--- a/src/app/reader/window/reader_refresh.cpp
++++ b/src/app/reader/window/reader_refresh.cpp
+@@ -74,13 +74,35 @@ void Reader::queueTextSizeRebuild()
+ 
+ void Reader::refresh()
+ {
+-    if (lifecycleHidden || rebuildingOverlay)
++    if (lifecycleHidden || rebuildingOverlay) {
++        if (kobalt::diagnosticsActive())
++            kobalt::diagnostic("reader-refresh-skip",
++                               { { "reason", QString::fromLatin1("hidden") },
++                                 { "lifecycle_hidden", lifecycleHidden },
++                                 { "rebuilding_overlay", rebuildingOverlay },
++                                 { "rotation_pending", !rotationTarget.isEmpty() },
++                                 { "viewport_transition", page->viewportTransition() } },
++                               false);
+         return;
++    }
+     // Keep the entire old frame until the host delivers the new geometry.
+     // resizeEvent publishes the prepared page, or the placeholder on timeout.
+     if (!rotationTarget.isEmpty()) {
+-        if (!session->busy() && (!appearanceEdit.preview() || !appearanceEdit.preview()->busy()))
++        const bool preview = appearanceEdit.preview() && appearanceEdit.preview()->busy();
++        if (!session->busy() && !preview)
+             presentRotation();
++        // The turn stays prepared until the engine is free: the timer is the
++        // only thing that presents it then, so it must be running.
++        if (!rotationTarget.isEmpty() && !rotationTimer.isActive() && !lifecycleHidden)
++            rotationTimer.start();
++        if (!rotationTarget.isEmpty() && kobalt::diagnosticsActive())
++            kobalt::diagnostic("reader-refresh-skip",
++                               { { "reason", QString::fromLatin1("rotation") },
++                                 { "main_busy", session->busy() },
++                                 { "preview_busy", preview },
++                                 { "viewport_transition", page->viewportTransition() },
++                                 { "rotation_timer", rotationTimer.isActive() } },
++                               false);
+         return;
+     }
+     // The window between the first frame and reader-resize-refresh-return
+@@ -179,9 +201,28 @@ void Reader::refresh()
+     refreshPhase("text");
+     // Publish only the final viewport. A cancelled intermediate layout must
+     // not replace the placeholder while the window is still being resized.
+-    if (resizePending && !resizeTimer.isActive() && !session->busy()
+-        && (!appearanceEdit.preview() || !appearanceEdit.preview()->busy()))
++    // A comics page-size change waits for the whole book of the new size:
++    // the chapter slice the resize renders is one image page without the
++    // spread, so the placeholder stays until the ready build's redraw
++    // arrives. The wait releases through the frame state when the build
++    // fails, and the placeholder never replaces a settled viewport: the
++    // redraw request marks the session busy in the same call.
++    if (session->wholeBookRedrawPending()) {
++        if (!page->viewportTransition() && kobalt::diagnosticsActive())
++            kobalt::diagnostic("reader-viewport-transition",
++                               { { "reason", QString::fromLatin1("whole-book-redraw") },
++                                 { "main_busy", session->busy() } },
++                               false);
++        page->setViewportTransition(true);
++    } else if (!resizeTimer.isActive() && !session->busy()
++               && (!appearanceEdit.preview() || !appearanceEdit.preview()->busy())) {
++        if (page->viewportTransition() && kobalt::diagnosticsActive())
++            kobalt::diagnostic("reader-viewport-transition",
++                               { { "reason", QString::fromLatin1("settled") },
++                                 { "main_busy", session->busy() } },
++                               false);
+         page->setViewportTransition(false);
++    }
+     const auto nextImage = session->image();
+     const auto previousPageImage = page->image.cacheKey();
+     // Zen mode's reading stats count each turn that reaches the screen once,
 diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
-index 91754a7d..ca9f13dd 100644
+index b67f494..1098a28 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp
 +++ b/src/engine/blaze/adapter/engine_document.cpp
 @@ -517,9 +517,17 @@ QString EngineDocument::layoutFontDigest() const
@@ -66,7 +167,25 @@ index 91754a7d..ca9f13dd 100644
      }
      registeredFontDigest = QString::fromLatin1(catalog.result().toHex());
      return registeredFontDigest;
-@@ -942,10 +950,16 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+@@ -720,6 +728,8 @@ bool EngineDocument::removeDocumentCache(bool allBooks)
+     full_.reset();
+     retired_.clear();
+     cache_.clear();
++    retainedSize_ = {};
++    retained_ = {};
+     searchText_.reset();
+     sourceIndex_.reset();
+     engine_.reset();
+@@ -802,6 +812,8 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+     rangeWords_ = {};
+     nativeLocation_ = saved.value("imported_native_location").toString();
+     cache_.clear();
++    retainedSize_ = {};
++    retained_ = {};
+     spareImage_ = {};
+     damage_.clear();
+     size_ = size;
+@@ -942,10 +954,16 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
      properties->setString(PROP_FALLBACK_FONT_FACES, lString8(fallbackFontFaces));
      // A saved position is an XPointer, whose form depends on the DOM version.
      // Keep the version that wrote it, so that it still resolves after an engine
@@ -87,7 +206,7 @@ index 91754a7d..ca9f13dd 100644
      if (domVersion_ <= 0 || domVersion_ > gDOMVersionCurrent)
          domVersion_ = gDOMVersionCurrent;
      properties->setInt(PROP_REQUESTED_DOM_VERSION, domVersion_);
-@@ -1378,7 +1392,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1378,7 +1396,7 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
      const bool bionicChanged = bionic != bionic_;
      // Outline thickness changes pixels only. Keep the formatted page and its anchors.
      const bool thicknessChanged = weight != weight_;
@@ -96,27 +215,7 @@ index 91754a7d..ca9f13dd 100644
              || normalizeLightWeights != normalizeLightWeights_
              || normalizeBlankPages != normalizeBlankPages_
              || normalizeBodyFontSize != normalizeBodyFontSize_
---- a/src/engine/blaze/adapter/engine_document.cpp
-+++ b/src/engine/blaze/adapter/engine_document.cpp
-@@ -728,6 +728,8 @@
-     full_.reset();
-     retired_.clear();
-     cache_.clear();
-+    retainedSize_ = {};
-+    retained_ = {};
-     searchText_.reset();
-     sourceIndex_.reset();
-     engine_.reset();
-@@ -810,6 +812,8 @@
-     rangeWords_ = {};
-     nativeLocation_ = saved.value("imported_native_location").toString();
-     cache_.clear();
-+    retainedSize_ = {};
-+    retained_ = {};
-     spareImage_ = {};
-     damage_.clear();
-     size_ = size;
-@@ -1546,10 +1550,33 @@
+@@ -1532,10 +1550,33 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
          size_ = size;
          engine_->Resize(size.width(), size.height());
      }
@@ -154,7 +253,7 @@ index 91754a7d..ca9f13dd 100644
      if (thicknessChanged) {
          engine_->clearImageCache();
          // Rebuild drawn paragraphs without repaginating or changing anchors.
-@@ -1588,6 +1615,18 @@
+@@ -1574,6 +1615,18 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
                  engine_->setColumnSpacing(columnSpacing_);
                  size_ = previousSize;
                  engine_->Resize(size_.width(), size_.height());
@@ -173,7 +272,7 @@ index 91754a7d..ca9f13dd 100644
                  return false;
              }
          }
-@@ -1624,6 +1663,8 @@
+@@ -1610,6 +1663,8 @@ bool EngineDocument::renderLayout()
          // The reading position stays in anchor_ for resumeLayout().
          layoutInterrupted_ = true;
          cache_.clear();
@@ -182,7 +281,7 @@ index 91754a7d..ca9f13dd 100644
          damage_.clear();
          return false;
      }
-@@ -1979,6 +2020,8 @@
+@@ -1965,6 +2020,8 @@ void EngineDocument::releaseImages()
      alternateViewport_ = {};
      comicImageRequests_.clear();
      cache_.clear();
@@ -191,7 +290,7 @@ index 91754a7d..ca9f13dd 100644
      spareImage_ = {};
      damage_.clear();
      if (engine_)
-@@ -2012,6 +2055,8 @@
+@@ -1998,6 +2055,8 @@ bool EngineDocument::refreshImages()
          imageInversion_.clear();
          // Every loaded image is a placeholder again.
          cache_.clear();
@@ -201,136 +300,10 @@ index 91754a7d..ca9f13dd 100644
      }
      // A load changes the pages that drew a placeholder. The other pages
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index 1717cf19..e8ccd432 100644
+index 1717cf1..b777164 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
-@@ -783,7 +783,17 @@ bool EngineDocument::rebindResources(const std::shared_ptr<ResourceCache> &resou
- {
-     // A spine item that was opened ahead holds the source too. It reads
-     // through the old access, so it goes, with every other side document.
-+    // The whole-book background document (full_) was built for this book and
-+    // does not hold the resource access being rebound; preserve it so a
-+    // retained reopen does not lose a ready full_ and force a «Расчёт…»
-+    // rebuild. Side documents (ahead_, kept_, building_) still go.
-+    auto preservedFull = std::move(full_);
-+    auto preservedKey = std::move(fullKey_);
-+    auto preservedSize = fullSize_;
-     dropSideDocuments();
-+    full_ = std::move(preservedFull);
-+    fullKey_ = std::move(preservedKey);
-+    fullSize_ = preservedSize;
-     // A separated document owns a descriptor and source-generation resolver.
-     // Reopen it through fresh access rather than retaining a revoked endpoint.
-     if (source_ && source_->fb2Binary) return false;
-@@ -1257,7 +1267,23 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
- #endif
-     applySlice();
-     document->koblazeResetRenderCheck();
-+    QElapsedTimer renderTimer;
-+    renderTimer.start();
-     engine_->Render();
-+    const double renderMs = double(renderTimer.elapsed());
-+    {
-+        const auto &split = ldomRenderSplit();
-+        diagnostic("crengine-render-split",
-+                   { { "render_ms", renderMs },
-+                     { "total_ms", double(split.totalMs) },
-+                     { "doc_ms", double(split.docMs) },
-+                     { "style_init_ms", double(split.styleInitMs) },
-+                     { "layout_ms", double(split.layoutMs) },
-+                     { "finalize_ms", double(split.finalizeMs) },
-+                     { "view_post_ms", double(split.viewPostMs) },
-+                     { "pages", double(split.pages) } },
-+                   false);
-+    }
-     const auto &renderCheck = document->koblazeRenderCheck();
-     QJsonObject currentInputs, savedInputs;
-     for (int i = 0; i < KoblazeStyleInputs::count; ++i) {
-@@ -1282,8 +1308,19 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
-         diagnostic("fb2-cache-layout-check", {
-             { "cache_hit", openedFromCache_ }, { "layout", layoutCheck }
-         }, false);
-+    QElapsedTimer columnsTimer;
-+    columnsTimer.start();
-     engine_->groupColumns(hideNonlinearFragments_, chapterStartsSpread_);
-+    const double columnsMs = double(columnsTimer.elapsed());
-+    QElapsedTimer comicsTimer;
-+    comicsTimer.start();
-     engine_->rebuildComicSpreads();
-+    const double comicsMs = double(comicsTimer.elapsed());
-+    // Full-document builds run the same open path, so this split also
-+    // reports where the whole-book layout spends its time.
-+    diagnostic("model-layout-split", { { "render_ms", renderMs }, { "columns_ms", columnsMs },
-+                                       { "comics_ms", comicsMs }, { "slice", fb2StartupSlice_ } },
-+               false);
-     openingTimes_["model_paginate_ms"] = double(phase.restart());
-     cutSlice();
- #if __has_include(<koblaze.h>)
-@@ -2410,14 +2447,29 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
-     if (slicePages_ <= 0 || (!fb2StartupSlice_ && windowFirst_ < 0) || !source_ || source_->parent || !engine_)
-         return FullDocument::None;
-     const auto key = fullDocumentKey(settingsState());
--    if (full_ && (key != fullKey_ || size_ != fullSize_))
-+    if (full_ && (key != fullKey_ || size_ != fullSize_)) {
-+        diagnostic("full-document-reset",
-+                   { { "key_match", key == fullKey_ },
-+                     { "size_match", size_ == fullSize_ },
-+                     { "full_key", fullKey_ },
-+                     { "live_key", key },
-+                     { "full_size", QString("%1x%2").arg(fullSize_.width()).arg(fullSize_.height()) },
-+                     { "live_size", QString("%1x%2").arg(size_.width()).arg(size_.height()) },
-+                     { "fb2_startup_slice", fb2StartupSlice_ } });
-         full_.reset();
-+    }
-     // The key holds the page size: the kept whole book serves only the page
-     // size that followed it.
-     if (resized_ && key != resizedKey_)
-         resized_.reset();
--    if (full_)
-+    if (full_) {
-+        // This build parsed the book itself: write its parsed book in idle
-+        // steps, so a later build or opening loads it instead of parsing
-+        // the file again. A document opened from its cache keeps the file.
-+        if (!full_->openedFromCache())
-+            full_->saveDocumentCacheStep(20);
-         return FullDocument::Ready;
-+    }
-     if (key == fullFailed_ || (cachedOnly && key == fullUncached_ && !resized_))
-         return FullDocument::None;
-     if (current && !current())
-@@ -2516,10 +2568,16 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
-                 koblazeSetPausePoint(&FullBuild::pausePoint, state);
-                 try {
-                     const StopCheck check(wanted);
--                    const OpeningProgress progress = [bookProgress](OpeningStage stage,
--                                                                    int percent) {
-+                    const OpeningProgress progress = [bookProgress, seen = std::make_shared<int>(-1)](
-+                                                               OpeningStage stage, int percent) {
-                         bookProgress->setBuildProgress(engineProgressPercent(stage, percent) * 99
-                                                        / 100);
-+                        if (*seen != static_cast<int>(stage)) {
-+                            *seen = static_cast<int>(stage);
-+                            diagnostic("full-build-stage", { { "stage", double(stage) },
-+                                                             { "percent", double(percent) } },
-+                                       false);
-+                        }
-                     };
-                     if (resize) {
-                         // The layout asks this check, as the layout of an
-@@ -2634,7 +2692,9 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
-         diagnostic("full-document-ready",
-                    { { "pages", next->pages() },
-                      { "from_cache", next->openedFromCache() },
--                     { "parks", parks } },
-+                     { "parks", parks },
-+                     { "key", key },
-+                     { "size", QString("%1x%2").arg(size_.width()).arg(size_.height()) } },
-                    false);
-     if (externalChapters_)
-         next->setChapters(contents_, graph_);
---- a/src/engine/blaze/adapter/reader_source.cpp
-+++ b/src/engine/blaze/adapter/reader_source.cpp
-@@ -278,6 +278,28 @@
+@@ -278,6 +278,28 @@ qint64 decodedMemoryLimit(const ResourceCache &resources)
      return qMax(qint64(0), (resources.decodedBytes() + spareBytes) / 4);
  }
  
@@ -359,7 +332,7 @@ index 1717cf19..e8ccd432 100644
  class DeferredImage : public LVImageSource
  {
  public:
-@@ -325,6 +347,27 @@
+@@ -325,6 +347,27 @@ public:
                  return LVCreateDummyImageSource(node, size.width(), size.height())
                          ->Decode(callback);
              if (cacheable) {
@@ -387,6 +360,210 @@ index 1717cf19..e8ccd432 100644
                  ResourceCache::DecodedPixels pixels;
                  bool failed = false;
                  {
+@@ -783,7 +826,17 @@ bool EngineDocument::rebindResources(const std::shared_ptr<ResourceCache> &resou
+ {
+     // A spine item that was opened ahead holds the source too. It reads
+     // through the old access, so it goes, with every other side document.
++    // The whole-book background document (full_) was built for this book and
++    // does not hold the resource access being rebound; preserve it so a
++    // retained reopen does not lose a ready full_ and force a «Расчёт…»
++    // rebuild. Side documents (ahead_, kept_, building_) still go.
++    auto preservedFull = std::move(full_);
++    auto preservedKey = std::move(fullKey_);
++    auto preservedSize = fullSize_;
+     dropSideDocuments();
++    full_ = std::move(preservedFull);
++    fullKey_ = std::move(preservedKey);
++    fullSize_ = preservedSize;
+     // A separated document owns a descriptor and source-generation resolver.
+     // Reopen it through fresh access rather than retaining a revoked endpoint.
+     if (source_ && source_->fb2Binary) return false;
+@@ -1257,7 +1310,23 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+ #endif
+     applySlice();
+     document->koblazeResetRenderCheck();
++    QElapsedTimer renderTimer;
++    renderTimer.start();
+     engine_->Render();
++    const double renderMs = double(renderTimer.elapsed());
++    {
++        const auto &split = ldomRenderSplit();
++        diagnostic("crengine-render-split",
++                   { { "render_ms", renderMs },
++                     { "total_ms", double(split.totalMs) },
++                     { "doc_ms", double(split.docMs) },
++                     { "style_init_ms", double(split.styleInitMs) },
++                     { "layout_ms", double(split.layoutMs) },
++                     { "finalize_ms", double(split.finalizeMs) },
++                     { "view_post_ms", double(split.viewPostMs) },
++                     { "pages", double(split.pages) } },
++                   false);
++    }
+     const auto &renderCheck = document->koblazeRenderCheck();
+     QJsonObject currentInputs, savedInputs;
+     for (int i = 0; i < KoblazeStyleInputs::count; ++i) {
+@@ -1282,8 +1351,19 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+         diagnostic("fb2-cache-layout-check", {
+             { "cache_hit", openedFromCache_ }, { "layout", layoutCheck }
+         }, false);
++    QElapsedTimer columnsTimer;
++    columnsTimer.start();
+     engine_->groupColumns(hideNonlinearFragments_, chapterStartsSpread_);
++    const double columnsMs = double(columnsTimer.elapsed());
++    QElapsedTimer comicsTimer;
++    comicsTimer.start();
+     engine_->rebuildComicSpreads();
++    const double comicsMs = double(comicsTimer.elapsed());
++    // Full-document builds run the same open path, so this split also
++    // reports where the whole-book layout spends its time.
++    diagnostic("model-layout-split", { { "render_ms", renderMs }, { "columns_ms", columnsMs },
++                                       { "comics_ms", comicsMs }, { "slice", fb2StartupSlice_ } },
++               false);
+     openingTimes_["model_paginate_ms"] = double(phase.restart());
+     cutSlice();
+ #if __has_include(<koblaze.h>)
+@@ -1427,10 +1507,24 @@ bool EngineDocument::hasPageAt(const QString &position) const
+ bool EngineDocument::adoptLayout(EngineDocument &next, const std::function<bool()> &current)
+ {
+     const auto place = position();
++    const int pagesBefore = pages();
++    const int pageBefore = page();
+     if ((current && !current()) || !next.hasPageAt(place)
+         || ((fb2StartupSlice_ || next.position() != place) && !next.goTo(place))
+         || (current && !current()))
+         return false;
++    if (diagnosticsActive()) {
++        // A Hybrid open reads a prefix of the book; the whole book takes over
++        // here. The reader must stay in place and the counters must be rebuilt.
++        diagnostic("hybrid-adoption",
++                   { { "slice", fb2StartupSlice_ },
++                     { "pages_before", pagesBefore },
++                     { "page_before", pageBefore },
++                     { "pages_after", next.pages() },
++                     { "page_after", next.page() },
++                     { "place_kept", next.position() == place } },
++                   false);
++    }
+     auto old = std::make_unique<EngineDocument>(fonts_);
+     *old = std::move(*this);
+     *this = std::move(next);
+@@ -2407,25 +2501,81 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+                                                          bool cachedOnly)
+ {
+ #if __has_include(<koblaze.h>) && defined(KOBLAZE_CANCEL_CHECK)
+-    if (slicePages_ <= 0 || (!fb2StartupSlice_ && windowFirst_ < 0) || !source_ || source_->parent || !engine_)
++    if (slicePages_ <= 0 || (!fb2StartupSlice_ && windowFirst_ < 0) || !source_ || source_->parent || !engine_) {
++        if (diagnosticsActive())
++            diagnostic("full-document-none",
++                       { { "reason", QString::fromLatin1("not-a-slice") },
++                         { "slice_pages", slicePages_ },
++                         { "fb2_startup_slice", fb2StartupSlice_ },
++                         { "window_first", windowFirst_ },
++                         { "source_missing", !source_ },
++                         { "source_shared", source_ && source_->parent != nullptr },
++                         { "engine_missing", !engine_ },
++                         { "cached_only", cachedOnly } },
++                       false);
+         return FullDocument::None;
++    }
+     const auto key = fullDocumentKey(settingsState());
+-    if (full_ && (key != fullKey_ || size_ != fullSize_))
++    if (full_ && (key != fullKey_ || size_ != fullSize_)) {
++        diagnostic("full-document-reset",
++                   { { "key_match", key == fullKey_ },
++                     { "size_match", size_ == fullSize_ },
++                     { "full_key", fullKey_ },
++                     { "live_key", key },
++                     { "full_size", QString("%1x%2").arg(fullSize_.width()).arg(fullSize_.height()) },
++                     { "live_size", QString("%1x%2").arg(size_.width()).arg(size_.height()) },
++                     { "fb2_startup_slice", fb2StartupSlice_ } });
+         full_.reset();
++    }
+     // The key holds the page size: the kept whole book serves only the page
+     // size that followed it.
+     if (resized_ && key != resizedKey_)
+         resized_.reset();
+-    if (full_)
++    if (full_) {
++        // This build parsed the book itself: write its parsed book in idle
++        // steps, so a later build or opening loads it instead of parsing
++        // the file again. A document opened from its cache keeps the file.
++        if (!full_->openedFromCache())
++            full_->saveDocumentCacheStep(20);
+         return FullDocument::Ready;
+-    if (key == fullFailed_ || (cachedOnly && key == fullUncached_ && !resized_))
++    }
++    if (key == fullFailed_ || (cachedOnly && key == fullUncached_ && !resized_)) {
++        if (diagnosticsActive())
++            diagnostic("full-document-none",
++                       { { "reason", QString::fromLatin1(key == fullFailed_ ? "failed-before"
++                                                                          : "uncached-before") },
++                         { "key", key },
++                         { "cached_only", cachedOnly },
++                         { "full_failed_key", fullFailed_ },
++                         { "full_uncached_key", fullUncached_ },
++                         { "has_resized", resized_ != nullptr },
++                         { "fb2_startup_slice", fb2StartupSlice_ },
++                         { "size", QStringLiteral("%1x%2").arg(size_.width()).arg(size_.height()) } },
++                       false);
+         return FullDocument::None;
++    }
+     if (current && !current())
+         return FullDocument::Stopped;
+-    if (cachedOnly && fb2StartupSlice_)
++    if (cachedOnly && fb2StartupSlice_) {
++        if (diagnosticsActive())
++            diagnostic("full-document-none",
++                       { { "reason", QString::fromLatin1("cached-slice") },
++                         { "key", key },
++                         { "has_resized", resized_ != nullptr },
++                         { "size", QStringLiteral("%1x%2").arg(size_.width()).arg(size_.height()) } },
++                       false);
+         return FullDocument::None;
++    }
+     if (cachedOnly && !resized_ && !hasParsedCopy()) {
+         fullUncached_ = key;
++        if (diagnosticsActive())
++            diagnostic("full-document-none",
++                       { { "reason", QString::fromLatin1("no-parsed-copy") },
++                         { "key", key },
++                         { "cached_only", cachedOnly },
++                         { "fb2_startup_slice", fb2StartupSlice_ },
++                         { "size", QStringLiteral("%1x%2").arg(size_.width()).arg(size_.height()) } },
++                       false);
+         return FullDocument::None;
+     }
+     if (building_ && (building_->key != key || building_->size != size_))
+@@ -2516,10 +2666,16 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+                 koblazeSetPausePoint(&FullBuild::pausePoint, state);
+                 try {
+                     const StopCheck check(wanted);
+-                    const OpeningProgress progress = [bookProgress](OpeningStage stage,
+-                                                                    int percent) {
++                    const OpeningProgress progress = [bookProgress, seen = std::make_shared<int>(-1)](
++                                                               OpeningStage stage, int percent) {
+                         bookProgress->setBuildProgress(engineProgressPercent(stage, percent) * 99
+                                                        / 100);
++                        if (*seen != static_cast<int>(stage)) {
++                            *seen = static_cast<int>(stage);
++                            diagnostic("full-build-stage", { { "stage", double(stage) },
++                                                             { "percent", double(percent) } },
++                                       false);
++                        }
+                     };
+                     if (resize) {
+                         // The layout asks this check, as the layout of an
+@@ -2634,7 +2790,9 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+         diagnostic("full-document-ready",
+                    { { "pages", next->pages() },
+                      { "from_cache", next->openedFromCache() },
+-                     { "parks", parks } },
++                     { "parks", parks },
++                     { "key", key },
++                     { "size", QString("%1x%2").arg(size_.width()).arg(size_.height()) } },
+                    false);
+     if (externalChapters_)
+         next->setChapters(contents_, graph_);
 diff --git a/src/hosts/kobo/nickel-qt5/reader_controller.cpp b/src/hosts/kobo/nickel-qt5/reader_controller.cpp
 index 7b00bd0..e676f52 100644
 --- a/src/hosts/kobo/nickel-qt5/reader_controller.cpp
@@ -402,10 +579,28 @@ index 7b00bd0..e676f52 100644
          // Nickel has finished its startup. Get the book shown last ready, so
          // tapping it opens at once.
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 2b788fc..6cd9a3b 100644
+index 2b788fc..6697536 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
-@@ -322,6 +322,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+@@ -1,4 +1,5 @@
+ #include "fb2_binary_document.h"
++#include "support/diagnostics.h"
+ #include <QCryptographicHash>
+ #include <QDateTime>
+ #include <QDir>
+@@ -12,6 +13,11 @@
+ #ifdef Q_OS_UNIX
+ #include <sys/stat.h>
+ #endif
++#ifdef __linux__
++#include <sys/resource.h>
++#include <sys/syscall.h>
++#include <unistd.h>
++#endif
+ 
+ namespace kobalt::fb2 {
+ namespace {
+@@ -322,6 +328,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
          } else {
              verified = result->index_.build(result->file_, fingerprint, stopped);
              result->indexBuildMs_ = phase.restart();
@@ -416,21 +611,141 @@ index 2b788fc..6cd9a3b 100644
          }
      }
      if (!verified)
-@@ -335,11 +339,22 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
-         phase.restart();
-         result->index_.saveCache(cacheFile);
-         pruneBinaryIndexSlots(cacheFile, binaryIndexSlots);
-+        result->indexCacheSaved_ = true;
-         result->indexSaveMs_ = phase.elapsed();
-     }
-     if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-cache-write"));
+@@ -329,17 +339,133 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+                                            : QStringLiteral("index-build-"))
+                       + QString::number(int(result->index_.error())));
+     if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-index"));
+-    // Corrupt/missing cache rebuilds from the source; inability to write it is
+-    // not a reading failure. A fingerprint mismatch during verification is.
+-    if (!result->reusedIndex_ && !cacheFile.isEmpty()) {
+-        phase.restart();
+-        result->index_.saveCache(cacheFile);
+-        pruneBinaryIndexSlots(cacheFile, binaryIndexSlots);
+-        result->indexSaveMs_ = phase.elapsed();
+-    }
+-    if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-cache-write"));
++    // Structure-first open (big-book open): payload verification runs on a
++    // background thread and persists the cache only once every checksum is
++    // filled, so a fast reopen never loads an unverified index. Inability
++    // to write the cache is not a reading failure; a fingerprint mismatch
++    // during warm verification still fails closed in matchesSource().
++    // `cancelled` is copied for the thread and must outlive this document.
++    result->beginVerify(cacheFile, cancelled);
      return result;
  }
++
++BinaryDocument::~BinaryDocument()
++{
++    // Graceful: verification either finishes (persisting the index when a
++    // cache path was known) or observes the revoked/cancelled lease and
++    // stops at the next chunk boundary. Normal close revokes the lease
++    // before destruction, so the join stays short.
++    if (verifyThread_.joinable()) verifyThread_.join();
++}
++
++void BinaryDocument::waitForVerify()
++{
++    if (verifyThread_.joinable()) verifyThread_.join();
++}
++
++namespace {
++// Set before the verification thread starts and probed at every chunk
++// boundary: if a concurrent write smashes this object (device crash 6ae3294
++// read a garbage lease_ slot from the verify thread), the probe turns the
++// run into a stopped verification with a diagnostic instead of a wild read.
++constexpr quint32 verifyCanaryMagic = 0x4B314F42u;
++} // namespace
++
++void BinaryDocument::beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled)
++{
++    if (reusedIndex_ || verifyThread_.joinable()) return;
++    verifyCacheFile_ = cacheFile;
++    verifyCancelled_ = cancelled;
++    verifyCanary_ = verifyCanaryMagic;
++    {
++        std::lock_guard<std::mutex> guard(verifyMutex_);
++        verifyDone_ = false;
++        verifyPersistPath_.clear();
++    }
++    // The thread keeps its own lease and cancellation copies: no stopped()
++    // decision may depend on members a concurrent writer could smash.
++    auto lease = lease_;
++    verifyThread_ = std::thread(
++            [this, lease = std::move(lease)] { verifyMain(std::move(lease)); });
++}
++
++void BinaryDocument::verifyMain(std::shared_ptr<SourceLease> lease)
++{
++    const auto cancelledCopy = verifyCancelled_;
++    const auto stopped = [this, &lease, &cancelledCopy] {
++        if (verifyCanary_ != verifyCanaryMagic) {
++            diagnostic("fb2-binary-document-integrity",
++                       { { "canary", double(verifyCanary_) },
++                         { "expected", double(verifyCanaryMagic) } });
++            return true;
++        }
++        return !lease || lease->revoked() || (cancelledCopy && cancelledCopy());
++    };
++#ifdef __linux__
++    // Background verification must not steal cycles from page rendering: the
++    // device log shows a 25 s verify overlapping active reading.
++    setpriority(PRIO_PROCESS, static_cast<id_t>(syscall(SYS_gettid)), 10);
++#endif
++    QElapsedTimer timer;
++    timer.start();
++    // Own file handle: the engine thread keeps file_ for its reads, the
++    // verification must not share a cursor with it.
++    bool ok = false;
++    QFile source(path_);
++    if (source.open(QIODevice::ReadOnly) && source.size() == index_.sourceSize())
++        ok = index_.verifyAll(source, stopped);
++    const qint64 verifyMs = timer.elapsed();
++    bool saved = false;
++    qint64 saveMs = 0;
++    {
++        // Final handoff section: serve whichever cache path arrived first —
++        // the open() cacheFile or persistIndexCache()'s provisional slot —
++        // and only then flip verifyDone_. After that flip persistIndexCache
++        // saves directly and never blocks the opening job on a decode.
++        std::lock_guard<std::mutex> guard(verifyMutex_);
++        const QString target = !verifyCacheFile_.isEmpty() ? verifyCacheFile_
++                                                           : verifyPersistPath_;
++        verifyPersistPath_.clear();
++        if (ok && !stopped() && !target.isEmpty()) {
++            timer.restart();
++            saved = index_.saveCache(target);
++            if (saved) {
++                pruneBinaryIndexSlots(target, binaryIndexSlots);
++                indexCacheSaved_ = true;
++            }
++            saveMs = timer.elapsed();
++        }
++        verifyDone_ = true;
++    }
++    if (saved) indexSaveMs_ = saveMs;
++    diagnostic("fb2-binary-index-verify", {
++            {"success", ok}, {"cancelled", stopped()},
++            {"verify_ms", double(verifyMs)}, {"saved", saved},
++            {"save_ms", double(saveMs)},
++            {"verify_error", double(int(index_.verifyError()))}});
++}
 +
 +bool BinaryDocument::persistIndexCache(const QString &path)
 +{
 +    if (path.isEmpty() || indexCacheSaved_ || producedFingerprint_.isEmpty())
 +        return false;
++    {
++        // Hand the provisional slot to the running verification instead of
++        // blocking the opening job on a whole-book decode: the thread saves
++        // once every checksum is filled. A finished (or never started)
++        // verification saves directly below.
++        std::lock_guard<std::mutex> guard(verifyMutex_);
++        if (!verifyDone_) {
++            verifyPersistPath_ = path;
++            return true;
++        }
++        if (indexCacheSaved_) return false;
++    }
 +    if (!index_.saveCache(path)) return false;
 +    pruneBinaryIndexSlots(path, binaryIndexSlots);
 +    indexCacheSaved_ = true;
@@ -440,10 +755,21 @@ index 2b788fc..6cd9a3b 100644
  {
      if (failed_ || !lease_ || lease_->end() == SourceLease::End::Revoked
 diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
-index 745bd05..7b499ac 100644
+index 745bd05..0e81af0 100644
 --- a/src/publication/fb2_binary_document.h
 +++ b/src/publication/fb2_binary_document.h
-@@ -52,11 +52,11 @@ constexpr int fingerprintSampleBytes = 65536;
+@@ -5,7 +5,10 @@
+ #include <QFile>
+ #include <QString>
+ #include <QStringList>
++#include <atomic>
+ #include <memory>
++#include <mutex>
++#include <thread>
+ 
+ namespace kobalt::fb2 {
+ // File generation bound by a full content hash: device, inode, size, mtime and
+@@ -52,11 +55,11 @@ constexpr int fingerprintSampleBytes = 65536;
  // Gate decision record, diagnostics only: what the slot below held and how
  // the live stamps compared. `record` is "v1" (current format, checksum ok),
  // "none" (slot missing or unreadable) or "invalid" (present but corrupt);
@@ -460,7 +786,26 @@ index 745bd05..7b499ac 100644
  struct FingerprintRead {
      bool healed = false;
      bool compared = false;
-@@ -95,6 +95,13 @@ public:
+@@ -86,8 +89,18 @@ void writeFingerprintCache(const QString &path, const QVector<qint64> &identity,
+ class BinaryDocument
+ {
+ public:
++    // Structure-first open (big-book open): builds the XML/range structure
++    // without decoding payloads, then verifies every entry checksum on a
++    // background thread and persists the index cache only once that
++    // verification completed. A revoked/cancelled lease stops the thread
++    // promptly; destruction joins it.
+     static std::shared_ptr<BinaryDocument> open(const QString &path, qint64 size,
+             const QByteArray &fingerprint, std::shared_ptr<SourceLease> lease, const BinaryIndex::Cancelled &cancelled = {}, const QString &cacheFile = {}, QString *rejection = nullptr, const QVector<qint64> &inspectedIdentity = {});
++    ~BinaryDocument();
++    // Blocks until the background verification finished (it then holds every
++    // checksum and, when a cache path was known, has attempted the save).
++    // Diagnostics/tests only; normal reading never waits.
++    void waitForVerify();
+     bool valid();
+     bool reusedIndex() const { return reusedIndex_; }
+     // True when warm metadata reuse skipped its full source re-hash because the
+@@ -95,6 +108,16 @@ public:
      // generation. Any identity or fingerprint mismatch falls back to full
      // verification; a skipped re-hash never serves unchecked bytes.
      bool skippedReverification() const { return skippedReverification_; }
@@ -470,14 +815,18 @@ index 745bd05..7b499ac 100644
 +    QByteArray producedFingerprint() const { return producedFingerprint_; }
 +    // Save the built index to a cache path that was unknown at open() time
 +    // (because the fingerprint was provisional). No-op if already saved.
++    // While the background verification still runs, the path is handed to
++    // its thread (returns true immediately) — the opening job never waits
++    // on a whole-book decode here.
 +    bool persistIndexCache(const QString &path);
      // open() phase timings, diagnostics only: persistent-cache load, full
      // source verification (warm reuse without an inspected generation),
      // cold index build and cache write. Each is zero on paths that skip
-@@ -105,6 +112,18 @@ public:
+@@ -105,7 +128,23 @@ public:
      qint64 indexBuildMs() const { return indexBuildMs_; }
      qint64 indexBuildScanMs() const { return index_.buildScanMs(); }
      qint64 indexBuildValidateMs() const { return index_.buildValidateMs(); }
+-    qint64 indexSaveMs() const { return indexSaveMs_; }
 +    // Scan sub-phase split of the cold build, diagnostics only: block I/O,
 +    // whole-file CRC, tokenization, base64 decode and per-resource checksum
 +    // wall time plus byte counters. Forwarded from the live index; zero when
@@ -485,25 +834,58 @@ index 745bd05..7b499ac 100644
 +    qint64 indexScanIoMs() const { return index_.scanIoMs(); }
 +    qint64 indexScanCrcMs() const { return index_.scanCrcMs(); }
 +    qint64 indexScanTokenizeMs() const { return index_.scanTokenizeMs(); }
++    qint64 indexScanContentMs() const { return index_.scanContentMs(); }
 +    qint64 indexScanDecodeMs() const { return index_.scanDecodeMs(); }
 +    qint64 indexScanShaMs() const { return index_.scanShaMs(); }
 +    qint64 indexScanBinaryRawBytes() const { return index_.scanBinaryRawBytes(); }
 +    qint64 indexScanDecodedBytes() const { return index_.scanDecodedBytes(); }
 +    qint64 indexScanStructureBytes() const { return index_.scanStructureBytes(); }
-     qint64 indexSaveMs() const { return indexSaveMs_; }
++    // Cache write duration of the background verification; zero until it
++    // completes (or when it had nothing to save). Atomic: written from the
++    // verification thread, read by diagnostics on the engine thread.
++    qint64 indexSaveMs() const { return indexSaveMs_.load(); }
      // Lazy binary decode counters, diagnostics only: read() attempts that
      // reached the cache lookup, full-resource decodes served from bytes
-@@ -131,6 +150,8 @@ private:
+     // (cache misses), their total time and decoded bytes. Counters only
+@@ -124,6 +163,10 @@ public:
+     qint64 read(const QString &id, qint64 offset, void *out, qint64 count);
+     int cachedBytes() const { return cache_.totalCost(); }
+ private:
++    // Spawns the verification thread after a fresh structure build; no-op on
++    // warm reuse (the loaded index already carries every checksum).
++    void beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled);
++    void verifyMain(std::shared_ptr<SourceLease> lease);
+     BinaryIndex index_;
+     QFile file_;
+     QString path_;
+@@ -131,8 +174,24 @@ private:
      QVector<qint64> identity_;
      QCache<QString, QByteArray> cache_{16 * 1024 * 1024};
      bool failed_ = false, reusedIndex_ = false, skippedReverification_ = false;
-+    bool indexCacheSaved_ = false;
+-    qint64 indexCacheMs_ = 0, indexVerifyMs_ = 0, indexBuildMs_ = 0, indexSaveMs_ = 0;
++    std::atomic<bool> indexCacheSaved_{false};
 +    QByteArray producedFingerprint_;
-     qint64 indexCacheMs_ = 0, indexVerifyMs_ = 0, indexBuildMs_ = 0, indexSaveMs_ = 0;
++    qint64 indexCacheMs_ = 0, indexVerifyMs_ = 0, indexBuildMs_ = 0;
++    std::atomic<qint64> indexSaveMs_{0};
      qint64 binaryReads_ = 0, binaryDecodes_ = 0, binaryDecodeMs_ = 0, binaryDecodedBytes_ = 0;
++    std::thread verifyThread_;
++    QString verifyCacheFile_;
++    BinaryIndex::Cancelled verifyCancelled_;
++    // Integrity probe for the verification thread: beginVerify() stamps it,
++    // stopped() checks it before touching any other member (see
++    // fb2-binary-document-integrity).
++    quint32 verifyCanary_ = 0;
++    // Handoff for the provisional-fingerprint cache slot: persistIndexCache
++    // never waits on the decode, it drops the path here (under the mutex)
++    // and the verification thread saves it in its final section.
++    std::mutex verifyMutex_;
++    bool verifyDone_ = true;
++    QString verifyPersistPath_;
      QVector<qint64> identity() const;
+ };
+ } // namespace kobalt::fb2
 diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
-index e903a14..9d6b8b9 100644
+index e903a14..b76b64a 100644
 --- a/src/publication/fb2_binary_index.cpp
 +++ b/src/publication/fb2_binary_index.cpp
 @@ -38,17 +38,25 @@ public:
@@ -650,28 +1032,80 @@ index e903a14..9d6b8b9 100644
      // Publish atomically only after XML, resource syntax and fingerprint agree.
      structure_.clear(); entries_.clear(); fingerprint_.clear(); sourceSize_ = 0;
      buildScanMs_ = 0; buildValidateMs_ = 0;
-+    scanIoMs_ = 0; scanCrcMs_ = 0; scanTokenizeMs_ = 0;
++    scanIoMs_ = 0; scanCrcMs_ = 0; scanTokenizeMs_ = 0; scanContentMs_ = 0;
 +    scanDecodeMs_ = 0; scanShaMs_ = 0;
 +    scanBinaryRawBytes_ = 0; scanDecodedBytes_ = 0; scanStructureBytes_ = 0;
      error_ = Error::None;
      if (cancelled && cancelled()) return fail(Error::Cancelled);
      if (limits.source < 0 || limits.structure < 0 || limits.resource < 0 || limits.resources < 0 || limits.ranges < 0)
-@@ -173,12 +256,14 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -167,19 +250,64 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+     Input input(source, cancelled);
+     QByteArray structure, binaryName;
+     QVector<Entry> pending;
+-    Decoder decoder;
+     int depth = 0;
+     bool binary = false;
      Entry entry;
      int ranges = 0;
      bool rangeLimit = false;
-+    qint64 tokenizeMs = 0, binaryRawBytes = 0;
++    qint64 tokenizeMs = 0, binaryRawBytes = 0, contentMs = 0;
++    // Per-resource base64 arithmetic for the structure phase: non-space
++    // length, trailing '=' run and the derived exact decoded size. Payload
++    // decoding itself waits for verifyAll()/readVerified().
++    qint64 binNonSpace = 0, binTailEq = 0;
      auto append = [&](const QByteArray &bytes) {
          if (bytes.size() > limits.structure - structure.size()) return false;
          structure += bytes;
          return true;
      };
      auto content = [&](qint64 offset, const QByteArray &bytes) {
+-        if (!decoder.feed(bytes, limits.resource)) return false;
 +        binaryRawBytes += bytes.size();
-         if (!decoder.feed(bytes, limits.resource)) return false;
++        // Structure phase: classify the base64 alphabet with one table lookup
++        // per raw byte (no branch chain) and count non-space characters
++        // without decoding; ranges and the exact decoded size are all the
++        // first frame needs. '=' may only trail the payload.
++        // -3 whitespace, -2 '=', 0..63 sextet, -1 invalid.
++        static const qint8 contentKind[256] = {
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -3, -3, -1, -1, -3, -1, -1,  // 0x00-0x0f
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0x10-0x1f
++        -3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 62, -1, -1, -1, 63,  // 0x20-0x2f
++        52, 53, 54, 55, 56, 57, 58, 59, 60, 61, -1, -1, -1, -2, -1, -1,  // 0x30-0x3f
++        -1,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14,  // 0x40-0x4f
++        15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, -1, -1, -1, -1, -1,  // 0x50-0x5f
++        -1, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,  // 0x60-0x6f
++        41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, -1, -1, -1, -1, -1,  // 0x70-0x7f
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0x80-0x8f
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0x90-0x9f
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xa0-0xaf
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xb0-0xbf
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xc0-0xcf
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xd0-0xdf
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xe0-0xef
++        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xf0-0xff
++        };
++        QElapsedTimer contentTimer;
++        contentTimer.start();
++        bool invalid = false;
++        const char *at = bytes.constData();
++        const char *const stop = at + bytes.size();
++        for (; at != stop; ++at) {
++            const qint8 kind = contentKind[static_cast<unsigned char>(*at)];
++            if (kind == -3) continue;
++            ++binNonSpace;
++            if (kind == -2) {
++                ++binTailEq;
++            } else {
++                if (binTailEq || kind < 0) invalid = true;
++                binTailEq = 0;
++            }
++        }
++        contentMs += contentTimer.elapsed();
++        if (invalid) return false;
          if (!bytes.isEmpty()) {
              if (ranges >= limits.ranges) { rangeLimit = true; return false; }
-@@ -188,18 +273,23 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+             ++ranges;
+@@ -188,18 +316,23 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
          return true;
      };
      QElapsedTimer phase;
@@ -685,7 +1119,8 @@ index e903a14..9d6b8b9 100644
              const auto text = input.text();
 +            tokenizeMs += subPhase.elapsed();
              if (binary && !content(begin, text))
-                 return fail(decoder.overLimit || rangeLimit ? Error::Limit : Error::Invalid);
+-                return fail(decoder.overLimit || rangeLimit ? Error::Limit : Error::Invalid);
++                return fail(rangeLimit ? Error::Limit : Error::Invalid);
              if (!binary && !append(text)) return fail(Error::Limit);
              continue;
          }
@@ -695,35 +1130,56 @@ index e903a14..9d6b8b9 100644
          if (token.isEmpty())
              return fail(input.interrupted ? Error::Cancelled : Error::Invalid);
          if (token.startsWith("<!--") || token.startsWith("<?")) {
-@@ -225,7 +315,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -213,7 +346,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+         }
+         if (token.startsWith("<![CDATA[")) {
+             if (binary && !content(begin + 9, token.mid(9, token.size() - 12)))
+-                return fail(decoder.overLimit || rangeLimit ? Error::Limit : Error::Invalid);
++                return fail(rangeLimit ? Error::Limit : Error::Invalid);
+             if (!binary && !append(token)) return fail(Error::Limit);
+             continue;
+         }
+@@ -223,19 +356,25 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+         const auto tagName = name(token, closing);
+         const auto local = tagName.mid(tagName.lastIndexOf(':') + 1);
          if (binary) {
-             if (!closing || tagName != binaryName || !decoder.complete()) return fail(Error::Invalid);
-             entry.decodedSize = decoder.size;
+-            if (!closing || tagName != binaryName || !decoder.complete()) return fail(Error::Invalid);
+-            entry.decodedSize = decoder.size;
 -            entry.sha256 = decoder.hash.result().toHex();
-+            entry.checksum = decoder.hash.result().toHex();
++            if (!closing || tagName != binaryName) return fail(Error::Invalid);
++            // Exact decoded size without decoding: whitespace never counts,
++            // '=' only trails, whole quartets only, and an all-padding body
++            // is not a payload. The resource budget is exact here as well.
++            const qint64 dataChars = binNonSpace - binTailEq;
++            if (binNonSpace % 4 || dataChars % 4 == 1 || (binNonSpace && !dataChars))
++                return fail(Error::Invalid);
++            entry.decodedSize = dataChars * 3 / 4;
++            if (entry.decodedSize > limits.resource) return fail(Error::Limit);
              pending.append(entry);
              binary = false;
          } else if (!closing && local == "binary") {
-@@ -235,7 +325,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+             if (depth != 1 || pending.size() >= limits.resources) return fail(Error::Unsupported);
+             entry = {};
+-            decoder.reset();
++            binNonSpace = 0;
++            binTailEq = 0;
              binaryName = tagName;
              binary = !empty;
              if (empty) {
 -                entry.sha256 = decoder.hash.result().toHex();
-+                entry.checksum = decoder.hash.result().toHex();
                  pending.append(entry);
              }
          }
-@@ -244,10 +334,20 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -244,10 +383,19 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
          else if (!empty) ++depth;
      }
      buildScanMs_ = phase.restart();
 +    scanIoMs_ = input.ioMs;
 +    scanCrcMs_ = input.crcMs;
 +    scanTokenizeMs_ = tokenizeMs;
-+    scanDecodeMs_ = decoder.decodeMs;
-+    scanShaMs_ = decoder.shaMs;
++    scanContentMs_ = contentMs;
 +    scanBinaryRawBytes_ = binaryRawBytes;
-+    scanDecodedBytes_ = decoder.totalOut;
++    for (const auto &item : pending) scanDecodedBytes_ += item.decodedSize;
 +    scanStructureBytes_ = structure.size();
      if (input.interrupted || (cancelled && cancelled())) return fail(Error::Cancelled);
      if (input.io || input.position != size) return fail(Error::Io);
@@ -735,7 +1191,7 @@ index e903a14..9d6b8b9 100644
  
      QXmlStreamReader xml(structure);
      QMap<QString, Entry> entries;
-@@ -280,17 +380,12 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -280,17 +428,12 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
      if (xml.hasError() || !root || at != pending.size()) return fail(Error::Invalid);
      buildValidateMs_ = phase.elapsed();
      structure_ = std::move(structure); entries_ = std::move(entries);
@@ -754,7 +1210,19 @@ index e903a14..9d6b8b9 100644
  bool fingerprintDigest(const QByteArray &bytes) {
      if (bytes.size() != 8) return false;
      for (char c : bytes) if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
-@@ -307,7 +402,7 @@ bool BinaryIndex::saveCache(const QString &path) const
+@@ -300,6 +443,11 @@ bool fingerprintDigest(const QByteArray &bytes) {
+ 
+ bool BinaryIndex::saveCache(const QString &path) const
+ {
++    std::lock_guard<std::mutex> guard(*entriesMutex_);
++    // Never persist an index whose verification has not finished: loadCache
++    // requires 8-hex checksums on every entry and would reject the file.
++    for (auto it = entries_.cbegin(); it != entries_.cend(); ++it)
++        if (it->checksum.isEmpty()) return false;
+     if (path.isEmpty() || !fingerprintDigest(fingerprint_) || metadataBytes() > 2 * 1024 * 1024)
+         return false;
+     QByteArray payload;
+@@ -307,7 +455,7 @@ bool BinaryIndex::saveCache(const QString &path) const
      out.setVersion(QDataStream::Qt_5_0);
      out << QByteArray("KFB2IDX1") << fingerprint_ << sourceSize_ << structure_ << quint32(entries_.size());
      for (auto it = entries_.cbegin(); it != entries_.cend(); ++it) {
@@ -763,7 +1231,16 @@ index e903a14..9d6b8b9 100644
              << quint32(it->ranges.size());
          for (const auto &range : it->ranges) out << range.offset << range.length;
      }
-@@ -368,12 +463,13 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
+@@ -323,7 +471,7 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
+ {
+     // Read lengths ourselves, before allocation: QDataStream's QByteArray >>
+     // may otherwise trust an arbitrarily large serialized length in a bad file.
+-    *this = {};
++    reset();
+     QFile file(path);
+     if (path.isEmpty() || !fingerprintDigest(fingerprint) || !file.open(QIODevice::ReadOnly)
+         || file.size() < 32 || file.size() > cacheLimit) return false;
+@@ -368,12 +516,13 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
          Entry entry;
          entry.type = type;
          in >> entry.decodedSize;
@@ -779,7 +1256,7 @@ index e903a14..9d6b8b9 100644
              || ranges > quint32(bounds.ranges - all.size())) return false;
          for (quint32 j = 0; j < ranges; ++j) {
              Range range;
-@@ -420,7 +516,7 @@ qint64 BinaryIndex::metadataBytes() const
+@@ -420,7 +569,7 @@ qint64 BinaryIndex::metadataBytes() const
  {
      qint64 bytes = structure_.size() + fingerprint_.size();
      for (auto it = entries_.cbegin(); it != entries_.cend(); ++it)
@@ -788,20 +1265,129 @@ index e903a14..9d6b8b9 100644
              + qint64(it->ranges.capacity()) * sizeof(Range);
      return bytes;
  }
-@@ -476,7 +572,7 @@ QByteArray BinaryIndex::readVerified(QIODevice &source, const QString &id, const
+@@ -456,12 +605,19 @@ QByteArray BinaryIndex::readVerified(QIODevice &source, const QString &id, const
+     error_ = Error::None;
+     auto abort = [&](Error error) { fail(error); return QByteArray(); };
+     if (cancelled && cancelled()) return abort(Error::Cancelled);
+-    if (fingerprint_.isEmpty() || !entries_.contains(id)) return abort(Error::Invalid);
++    Entry entry;
++    {
++        // Ranges/decodedSize are immutable after build(); only the checksum
++        // slot is shared with the background verifyAll().
++        std::lock_guard<std::mutex> guard(*entriesMutex_);
++        const auto it = entries_.find(id);
++        if (fingerprint_.isEmpty() || it == entries_.end()) return abort(Error::Invalid);
++        entry = it.value();
++    }
+     if (source.isSequential() || source.size() != sourceSize_) return abort(Error::Changed);
+     Decoder decoder;
+     QByteArray out;
+-    const auto &entry = entries_[id];
+-    out.reserve(int(entry.decodedSize));
++    if (entry.decodedSize > 0) out.reserve(int(entry.decodedSize));
+     for (const auto &range : entry.ranges) {
+         if (!source.seek(range.offset)) return abort(Error::Io);
+         qint64 remaining = range.length;
+@@ -476,7 +632,84 @@ QByteArray BinaryIndex::readVerified(QIODevice &source, const QString &id, const
      if (cancelled && cancelled()) return abort(Error::Cancelled);
      if (source.size() != sourceSize_) return abort(Error::Changed);
      if (!decoder.complete() || decoder.size != entry.decodedSize) return abort(Error::Invalid);
 -    if (decoder.hash.result().toHex() != entry.sha256) return abort(Error::Changed);
-+    if (decoder.hash.result().toHex() != entry.checksum) return abort(Error::Changed);
++    // Deferred checksum: the first reader fills what the structure build
++    // left empty; later readers keep comparing against the stored value.
++    const auto crc = decoder.hash.result().toHex();
++    {
++        std::lock_guard<std::mutex> guard(*entriesMutex_);
++        const auto it = entries_.find(id);
++        if (it == entries_.end()) return abort(Error::Invalid);
++        if (it->checksum.isEmpty()) it->checksum = crc;
++        else if (it->checksum != crc) return abort(Error::Changed);
++    }
      return out;
  }
++
++bool BinaryIndex::verifyAll(QIODevice &source, const Cancelled &cancelled)
++{
++    // Own error channel: the engine thread keeps error_ for build()/reads,
++    // this runs on the background verification thread.
++    verifyError_ = Error::None;
++    auto abort = [&](Error error) { verifyError_ = error; return false; };
++    if (cancelled && cancelled()) return abort(Error::Cancelled);
++    if (source.isSequential() || source.size() != sourceSize_) return abort(Error::Changed);
++    QVector<QString> todo;
++    {
++        std::lock_guard<std::mutex> guard(*entriesMutex_);
++        for (auto it = entries_.cbegin(); it != entries_.cend(); ++it)
++            if (it->checksum.isEmpty()) todo.append(it.key());
++    }
++    for (const auto &id : todo) {
++        if (cancelled && cancelled()) return abort(Error::Cancelled);
++        Entry entry;
++        {
++            std::lock_guard<std::mutex> guard(*entriesMutex_);
++            entry = entries_.value(id);
++        }
++        Decoder decoder;
++        for (const auto &range : entry.ranges) {
++            if (!source.seek(range.offset)) return abort(Error::Io);
++            qint64 remaining = range.length;
++            while (remaining) {
++                if (cancelled && cancelled()) return abort(Error::Cancelled);
++                const auto bytes = source.read(qMin(qint64(blockSize), remaining));
++                if (bytes.isEmpty()) return abort(Error::Io);
++                remaining -= bytes.size();
++                if (!decoder.feed(bytes, limits_.resource)) return abort(Error::Invalid);
++            }
++        }
++        if (!decoder.complete() || decoder.size != entry.decodedSize)
++            return abort(Error::Invalid);
++        const auto crc = decoder.hash.result().toHex();
++        std::lock_guard<std::mutex> guard(*entriesMutex_);
++        const auto it = entries_.find(id);
++        if (it == entries_.end()) return abort(Error::Invalid);
++        if (it->checksum.isEmpty()) it->checksum = crc;
++        else if (it->checksum != crc) return abort(Error::Changed);
++    }
++    return true;
++}
++
++void BinaryIndex::reset()
++{
++    structure_.clear();
++    fingerprint_.clear();
++    entries_.clear();
++    sourceSize_ = 0;
++    buildScanMs_ = 0;
++    buildValidateMs_ = 0;
++    scanIoMs_ = 0;
++    scanCrcMs_ = 0;
++    scanTokenizeMs_ = 0;
++    scanContentMs_ = 0;
++    scanDecodeMs_ = 0;
++    scanShaMs_ = 0;
++    scanBinaryRawBytes_ = 0;
++    scanDecodedBytes_ = 0;
++    scanStructureBytes_ = 0;
++    limits_ = Limits{};
++    error_ = Error::None;
++    verifyError_ = Error::None;
++    // entriesMutex_ intentionally kept: it outlives any reset.
++}
  } // namespace kobalt::fb2
 diff --git a/src/publication/fb2_binary_index.h b/src/publication/fb2_binary_index.h
-index 7c22cdd..67cb6e0 100644
+index 7c22cdd..5f91a22 100644
 --- a/src/publication/fb2_binary_index.h
 +++ b/src/publication/fb2_binary_index.h
-@@ -25,7 +25,11 @@ public:
+@@ -5,6 +5,8 @@
+ #include <QString>
+ #include <QVector>
+ #include <functional>
++#include <memory>
++#include <mutex>
+ 
+ namespace kobalt::fb2 {
+ // Worker-only building block, not yet selected by the reader. The caller owns
+@@ -25,19 +27,39 @@ public:
      struct Entry {
          QString type;
          qint64 decodedSize = 0;
@@ -810,33 +1396,75 @@ index 7c22cdd..67cb6e0 100644
 +        // encoding as the source fingerprint). Plan 1.2a-B: the per-entry
 +        // integrity check matches the CRC-32 source authorization instead of
 +        // a stronger hash the source gate itself does not provide.
++        // Structure-first build (big-book open): empty until verifyAll() or
++        // the first readVerified() fills it; saveCache() refuses to persist
++        // a cache whose entries are still unverified.
 +        QByteArray checksum;
          QVector<Range> ranges;
      };
      using Cancelled = std::function<bool()>;
-@@ -52,6 +56,9 @@ public:
+ 
+-    // expectedFingerprint is Publication's SHA256(little-endian length + bytes),
+-    // in hex. A missing/wrong inspection generation is never silently accepted.
++    // expectedFingerprint is Publication's source fingerprint (CRC-32 of the
++    // little-endian length prefix plus the bytes, 8 hex) or empty to expose
++    // the produced value. A missing/wrong inspection generation is never
++    // silently accepted.
++    // Structure phase (big-book open): validates the XML skeleton and the
++    // base64 alphabet, records payload ranges and the exact decoded size
++    // without decoding any payload, so the first frame never waits for a
++    // whole-book decode. Per-entry checksums are deferred to verifyAll()
++    // or the first readVerified().
+     bool build(QIODevice &source, const QByteArray &expectedFingerprint,
+                const Cancelled &cancelled, Limits limits);
+     bool build(QIODevice &source, const QByteArray &expectedFingerprint,
+                const Cancelled &cancelled = {}) {
+         return build(source, expectedFingerprint, cancelled, Limits{});
+     }
++    // Fills every deferred entry checksum by decoding its ranges from the
++    // caller's device (the structure build never decodes). Fails closed on
++    // the first invalid payload; a failed verification persists nothing.
++    // Safe to run while another thread reads other entries through
++    // readVerified(); the checksum slot is the only mutated field.
++    bool verifyAll(QIODevice &source, const Cancelled &cancelled = {});
+     // Full-byte verification for reuse of immutable parsed metadata. Never
+     // authorize a new source generation from only pathname/stat or a caller key.
+     bool matchesSource(QIODevice &source, const Cancelled &cancelled = {});
+@@ -52,24 +74,60 @@ public:
      QByteArray readBinary(QIODevice &source, const QString &id, const Cancelled &cancelled = {});
      const QByteArray &structure() const { return structure_; }
      const QMap<QString, Entry> &entries() const { return entries_; }
 +    // The fingerprint build() verified against, or — when called with an empty
-+    // expected (066b) — the SHA256 it produced as a side effect of its scan.
++    // expected (066b) — the CRC-32 it produced as a side effect of its scan.
 +    const QByteArray &fingerprint() const { return fingerprint_; }
++    qint64 sourceSize() const { return sourceSize_; }
      Error error() const { return error_; }
-     // Last build() phase timings, diagnostics only: the single-pass
-     // scan loop (read/tokenize/base64/hash, interleaved by construction)
-@@ -60,6 +67,20 @@ public:
+-    // Last build() phase timings, diagnostics only: the single-pass
+-    // scan loop (read/tokenize/base64/hash, interleaved by construction)
++    // Last verifyAll() outcome, diagnostics only: read it after the
++    // verifying thread has been joined (BinaryDocument::waitForVerify()).
++    Error verifyError() const { return verifyError_; }
++    // Last build() phase timings, diagnostics only: the structure-phase
++    // scan loop (read/tokenize/alphabet check, interleaved by construction)
+     // and the structure validation pass. Zero before the first build and
+     // on any path that did not complete the phase; failures leave the
      // unfinished phases zero. Reading them changes no behaviour.
      qint64 buildScanMs() const { return buildScanMs_; }
      qint64 buildValidateMs() const { return buildValidateMs_; }
-+    // Scan sub-phase accumulation, diagnostics only: the single-pass loop
-+    // interleaves block I/O, whole-file CRC, tokenization, base64 decode and
-+    // per-resource SHA-256, so each activity accrues its own wall time and
-+    // byte counters instead of a guessed split. The parts are disjoint and
-+    // their sum stays within buildScanMs (plus timer overhead). Zero on paths
-+    // that never reached the loop. Reading them changes no behaviour.
++    // Scan sub-phase accumulation, diagnostics only: the structure-phase loop
++    // interleaves block I/O, whole-file CRC and tokenization, so each
++    // activity accrues its own wall time and byte counters instead of a
++    // guessed split. Payload decoding and per-entry checksumming moved to
++    // verifyAll(), so scanDecodeMs/scanShaMs stay zero for a structure
++    // build; scanDecodedBytes is the arithmetically derived total.
++    // Zero on paths that never reached the loop. Reading them changes no
++    // behaviour.
 +    qint64 scanIoMs() const { return scanIoMs_; }
 +    qint64 scanCrcMs() const { return scanCrcMs_; }
 +    qint64 scanTokenizeMs() const { return scanTokenizeMs_; }
++    // Structure-phase payload classification (alphabet/count/range tracking),
++    // diagnostics only: the per-byte loop over every binary run.
++    qint64 scanContentMs() const { return scanContentMs_; }
 +    qint64 scanDecodeMs() const { return scanDecodeMs_; }
 +    qint64 scanShaMs() const { return scanShaMs_; }
 +    qint64 scanBinaryRawBytes() const { return scanBinaryRawBytes_; }
@@ -845,18 +1473,28 @@ index 7c22cdd..67cb6e0 100644
  
  private:
      friend class BinaryDocument;
-@@ -68,6 +89,9 @@ private:
+     QByteArray readVerified(QIODevice &source, const QString &id, const Cancelled &cancelled);
++    // Reload state for a fresh cache candidate; keeps entriesMutex_ stable.
++    void reset();
+     QByteArray structure_, fingerprint_;
      QMap<QString, Entry> entries_;
      qint64 sourceSize_ = 0;
      qint64 buildScanMs_ = 0, buildValidateMs_ = 0;
 +    qint64 scanIoMs_ = 0, scanCrcMs_ = 0, scanTokenizeMs_ = 0;
++    qint64 scanContentMs_ = 0;
 +    qint64 scanDecodeMs_ = 0, scanShaMs_ = 0;
 +    qint64 scanBinaryRawBytes_ = 0, scanDecodedBytes_ = 0, scanStructureBytes_ = 0;
      Limits limits_;
      Error error_ = Error::None;
++    Error verifyError_ = Error::None;
++    // Serializes the checksum slot between the background verifyAll() and
++    // readVerified(); ranges and decoded sizes are immutable after build().
++    std::shared_ptr<std::mutex> entriesMutex_ = std::make_shared<std::mutex>();
      bool fail(Error error) { error_ = error; return false; }
+ };
+ } // namespace kobalt::fb2
 diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
-index a2244b5..7716c3a 100644
+index a2244b5..cece438 100644
 --- a/src/publication/local_resources.cpp
 +++ b/src/publication/local_resources.cpp
 @@ -23,9 +23,19 @@ public:
@@ -879,13 +1517,14 @@ index a2244b5..7716c3a 100644
              QElapsedTimer timer;
              timer.start();
              QString rejection;
-@@ -39,6 +49,16 @@ public:
+@@ -39,6 +49,17 @@ public:
                  {"index_build_ms", double(binary ? binary->indexBuildMs() : 0)},
                  {"index_build_scan_ms", double(binary ? binary->indexBuildScanMs() : 0)},
                  {"index_build_validate_ms", double(binary ? binary->indexBuildValidateMs() : 0)},
 +                {"index_scan_io_ms", double(binary ? binary->indexScanIoMs() : 0)},
 +                {"index_scan_crc_ms", double(binary ? binary->indexScanCrcMs() : 0)},
 +                {"index_scan_tokenize_ms", double(binary ? binary->indexScanTokenizeMs() : 0)},
++                {"index_scan_content_ms", double(binary ? binary->indexScanContentMs() : 0)},
 +                {"index_scan_decode_ms", double(binary ? binary->indexScanDecodeMs() : 0)},
 +                {"index_scan_sha_ms", double(binary ? binary->indexScanShaMs() : 0)},
 +                {"index_scan_binary_raw_bytes",
@@ -896,7 +1535,7 @@ index a2244b5..7716c3a 100644
                  {"index_save_ms", double(binary ? binary->indexSaveMs() : 0)},
                  {"elapsed_ms", double(timer.elapsed())}, {"rejection", rejection}});
          }
-@@ -271,10 +291,16 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
+@@ -271,10 +292,16 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
                                         std::move(probe), std::move(binary),
                                         [access](const QByteArray &inspected) {
                                             if (!access->separateBinary) return true;
@@ -1119,11 +1758,202 @@ index 67ff47e..380f926 100644
                  const auto recordIdentity = fb2::stableIdentity(inspectedIdentity_);
                  if (!recordIdentity.isEmpty()) {
                      // Tail sample for the v3 record: the hash loop above
+diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
+index d289d85..ef89b2d 100644
+--- a/src/reading/book_opening_pipeline.cpp
++++ b/src/reading/book_opening_pipeline.cpp
+@@ -12,6 +12,7 @@
+ #include "support/strings.h"
+ #include "sync/kosync.h"
+ #include <QFileInfo>
++#include <QTimer>
+ #include <utility>
+ 
+ namespace kobalt {
+@@ -322,8 +323,21 @@ bool ReaderSession::BookOpeningPipeline::paginationPending() const
+ 
+ void ReaderSession::BookOpeningPipeline::requestPagination()
+ {
+-    if (!paginationPending() || background_->count.exchange(true))
++    if (!paginationPending())
+         return;
++    // `count` says that the whole book is worth counting from here on, not
++    // that a pass is running: a pass ends as soon as a newer request takes
++    // over. Arming the work again on every call is what brings a dropped pass
++    // back; the flag alone used to end this function and with it the count.
++    const bool armed = background_->count.exchange(true);
++    if (diagnosticsActive())
++        kobalt::diagnostic("pagination-request",
++                           { { "already_armed", armed },
++                             { "generation", double(background_->paginationGeneration.load()) },
++                             { "whole_book_ready",
++                               session.frame.state.value("whole_book_ready").toBool() },
++                             { "retries", background_->paginationRetries.load() } },
++                           false);
+     // The initial estimate may already have finished and left the worker idle.
+     resumeIdleWork(0, session.scheduler.revision());
+ }
+@@ -409,14 +423,43 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
+         // the reader closes. Only an active job should own the engine.
+         const std::weak_ptr<Engine> weakEngine = engine;
+         const quint64 queued = engineWorkRequests();
+-        const auto paginationCurrent = [current, background, generation] {
+-            return current() && background->paginationGeneration.load() == generation;
++        // The count of the whole book does not belong to the frame that asked
++        // for it. A repaint, a menu or a key press in the search panel moves the
++        // frame revision, and the pass used to end there with nothing left to
++        // ask for it again. A newer request (another generation) or a closed
++        // book (revoked lease) still ends it: the engine parks the build itself
++        // as soon as anyone queues work for it.
++        const auto paginationCurrent = [background, generation, lease] {
++            return background->paginationGeneration.load() == generation && !lease->revoked();
+         };
+-        EngineScheduler::enqueue([background, weakEngine, paginationCurrent, guard, job, lease,
+-                                  queued] {
++        EngineScheduler::enqueue([background, weakEngine, paginationCurrent, latest, generation,
++                                  guard, job, lease, queued] {
+             const auto engine = weakEngine.lock();
+-            if (!engine || !paginationCurrent())
++            if (diagnosticsActive())
++                kobalt::diagnostic(
++                        "pagination-entry",
++                        { { "engine", engine != nullptr },
++                          { "frame_matches", latest->load() == job },
++                          { "generation_matches",
++                            background->paginationGeneration.load() == generation },
++                          { "generation", double(generation) },
++                          { "live_generation", double(background->paginationGeneration.load()) },
++                          { "lease_revoked", lease->revoked() },
++                          { "count", background->count.load() } },
++                        false);
++            if (!engine || !paginationCurrent()) {
++                if (guard && background->count.load() && !guard->retiring
++                    && background->paginationGeneration.load() == generation
++                    && background->paginationRetries.load() < 20) {
++                    background->paginationRetries.fetch_add(1);
++                    QTimer::singleShot(500, guard, [guard] {
++                        if (guard && !guard->retiring)
++                            guard->openingPipeline.requestPagination();
++                    });
++                }
+                 return;
++            }
++            background->paginationRetries.store(0);
+             EngineJob activity;
+             // After the neighbour pages: the documents that
+             // the last turn replaced.
+@@ -532,6 +575,16 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+         QPointer<ReaderSession> guard, quint64 job, const std::shared_ptr<SourceLease> &lease,
+         quint64 requests, const std::shared_ptr<BackgroundWork> &background)
+ {
++    if (diagnosticsActive())
++        kobalt::diagnostic("refine-entry",
++                   { { "book_fraction", engine->bookFraction() },
++                     { "part_of_book", engine->partOfBook() },
++                     { "pages", engine->pages() },
++                     { "count", background->count.load() },
++                     { "whole_book_ready", engine->fullDocumentReady() },
++                     { "whole_book_failed", engine->fullDocumentFailed() },
++                     { "queued_work", double(requests) } },
++                   false);
+     const std::function<bool()> wanted = [current, requests] {
+         return current() && engineWorkRequests() == requests;
+     };
+@@ -556,10 +609,36 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+             return Publish::Done;
+         return current() ? Publish::Interrupted : Publish::Gone;
+     };
+-    if (engine->bookFraction() < 0) {
++    // `bookFraction()` is negative both when the document covers the whole
++    // book and when it cannot say where the page is inside a slice. The
++    // startup slice of an FB2 book is the second case, and the branch below
++    // used to swallow it: the page count never started and the whole book was
++    // never built, so a search that waits for the count never ran.
++    // `partOfBook()` answers the question the branch asks: this document holds
++    // only part of the book.
++    if (!engine->partOfBook()) {
++        if (diagnosticsActive())
++            kobalt::diagnostic("refine-exit",
++                       { { "reason", QString::fromLatin1("whole-book") },
++                         { "redraw_wait", guard && guard->redrawOnFullReady_ } },
++                       false);
+         // The whole book is shown. Its parsed-book cache is written in short
+         // steps while nothing else needs the engine, so that closing the book
+         // has little left to write and a crash keeps the parse.
++        // A comics page-size change may find its whole book already here: the
++        // resize render adopted the cached book for this size, so the frame
++        // the reader holds is the spread it waits for — draw it now instead
++        // of waiting for a ready that never comes. A frame from the old size
++        // keeps the wait until the new render lands.
++        if (guard && !guard->running
++            && guard->frame.image.size() == guard->desiredSize
++            && std::exchange(guard->redrawOnFullReady_, false)) {
++            diagnostic("whole-book-redraw-adopted",
++                       { { "width", guard->desiredSize.width() },
++                         { "height", guard->desiredSize.height() } },
++                       false);
++            guard->request(false, RenderReason::PageLayout);
++        }
+         static constexpr int cacheStepMilliseconds = 20;
+         while (wanted()) {
+             engineActivity().checkpoint();
+@@ -592,10 +671,28 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+     const bool cacheFirst =
+             !reading && renderingMode::countsInBackground() && engine->progress->estimateComplete();
+     bool more = cacheFirst ? false : measure();
+-    if (!current())
++    if (!current()) {
++        if (diagnosticsActive())
++            kobalt::diagnostic("refine-exit",
++                       { { "reason", QString::fromLatin1("measure-lost") },
++                         { "count", reading },
++                         { "cache_first", cacheFirst },
++                         { "more", more } },
++                       false);
+         return;
++    }
+     if (!wanted()) {
+-        resumeAfterWork();
++        if (diagnosticsActive())
++            kobalt::diagnostic("refine-exit",
++                       { { "reason", QString::fromLatin1("not-wanted") },
++                         { "count", reading },
++                         { "more", more } },
++                       false);
++        // A newer request owns the count (it moved the generation) or the book
++        // is closing: this pass has nothing left to resume. Asking again here
++        // queued a pass that cancelled the one already running, and the two
++        // took turns: run 27be5b5 shows eight such passes in 0,4 s right after
++        // the whole book became ready.
+         return;
+     }
+     // The start of a build reads and parses the package of the book before
+@@ -631,6 +728,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+         const auto full = engine->prepareFullDocument(wanted, !reading);
+         if (!current())
+             return;
++        // `diagnostic` names the background object above, so the event needs
++        // the namespace.
++        if (diagnosticsActive())
++            kobalt::diagnostic("full-document-pass",
++                       { { "count_pass", reading },
++                         { "cached_only", !reading },
++                         { "result", QString::fromLatin1(
++                                             full == Engine::FullDocument::Ready      ? "ready"
++                                             : full == Engine::FullDocument::Stopped  ? "stopped"
++                                                                                      : "none") },
++                         { "whole_book_ready", engine->fullDocumentReady() },
++                         { "whole_book_failed", engine->fullDocumentFailed() },
++                         { "memory_limited", engine->fullDocumentMemoryLimited() } },
++                       false);
+         if (full == Engine::FullDocument::None
+             && (engine->fullDocumentFailed() != hadFailed
+                 || engine->fullDocumentMemoryLimited() != hadMemoryLimited))
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
-index 50c5e6f..f54f5a5 100644
+index 50c5e6f..4f7bbfe 100644
 --- a/src/reading/opening_job.cpp
 +++ b/src/reading/opening_job.cpp
-@@ -113,9 +113,40 @@ void bindResources(OpeningJob &job, OpeningState &state)
+@@ -113,9 +113,46 @@ void bindResources(OpeningJob &job, OpeningState &state)
      // The readability probe below may prepare the separated binary source
      // before EngineDocument sees it. Supply its disk-cache path first; otherwise
      // that probe would rebuild the index without the persistent cache.
@@ -1136,8 +1966,14 @@ index 50c5e6f..f54f5a5 100644
 +    // value. The cache is persisted under the produced-fingerprint path.
 +    if (state.resources && !job.documentCachePath.isEmpty()) {
 +        const auto probeSlot = fb2::binaryIndexSlot(job.documentCachePath, state.digest);
-+        const auto binary = state.resources->binaryDocument([&job] { return job.cancelled(); },
-+                                                            probeSlot);
++        // The cancelled probe is copied into BinaryDocument::open and can be
++        // invoked by the background verification thread long after this frame
++        // is gone: capturing `job` by reference left that copy dangling (the
++        // faulting reads were the dead OpeningJob's `lease_`). Capture the
++        // lease by value instead — identical to job.cancelled(), and the
++        // shared_ptr keeps the SourceLease alive for the verifier.
++        const auto binary = state.resources->binaryDocument(
++                [lease = job.lease] { return !lease || lease->revoked(); }, probeSlot);
 +        if (binary && state.digest.isEmpty()) {
 +            state.digest = binary->producedFingerprint();
 +            if (!state.digest.isEmpty()) {
@@ -1167,7 +2003,7 @@ index 50c5e6f..f54f5a5 100644
      const auto userStyleSheet = readUserStyleSheet(job.userStyleSheetPath);
      // A deferred image failure or changed user CSS requires a fresh
      // layout, even when the publication and appearance are unchanged. A
-@@ -173,7 +204,8 @@ void inspectSource(OpeningJob &job, OpeningState &state)
+@@ -173,7 +210,8 @@ void inspectSource(OpeningJob &job, OpeningState &state)
                                                strings::key("error.cannot_read_the_publication"));
      else if (!state.publication.inspect(
                       file, nullptr, &state.outcome,
@@ -1177,7 +2013,7 @@ index 50c5e6f..f54f5a5 100644
          /* The inspector supplies the typed failure. */
      } else if (!file.seek(0))
          state.outcome = OpeningResult::failed(OpeningFailureKind::Io,
-@@ -182,35 +214,13 @@ void inspectSource(OpeningJob &job, OpeningState &state)
+@@ -182,35 +220,13 @@ void inspectSource(OpeningJob &job, OpeningState &state)
          state.directoryMs = state.timer.elapsed();
          state.digest = state.publication.fingerprint();
          state.syncDigest = kosync::documentDigest(file);
@@ -1220,7 +2056,7 @@ index 50c5e6f..f54f5a5 100644
          }
          job.report(OpeningStage::Content, 100);
          state.hashMs = state.timer.elapsed() - state.directoryMs;
-@@ -392,14 +402,27 @@ OpeningOutput runOpening(OpeningJob &job)
+@@ -392,14 +408,38 @@ OpeningOutput runOpening(OpeningJob &job)
      diagnostic("open-start");
      inspectSource(job, state);
      if (outcome.ready()) {
@@ -1250,11 +2086,88 @@ index 50c5e6f..f54f5a5 100644
 +            mergeSavedState(job, state);
          job.engine->mainTextMarks = job.saved.value("main_text_marks").toObject();
 -        bindResources(job, state);
++        if (diagnosticsActive()) {
++            const auto &marks = job.engine->mainTextMarks;
++            const auto boundary = [&marks](const char *edge) {
++                return !marks.value(QLatin1String(edge)).toObject().value("anchor").toString().isEmpty();
++            };
++            diagnostic("main-text-marks",
++                       { { "action", QStringLiteral("restore") },
++                         { "start", boundary("start") },
++                         { "end", boundary("end") } },
++                       false);
++        }
          if (state.retainedHit && outcome.ready())
              openRetained(job, state);
          else if (outcome.ready())
+diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
+index 90cb5b4..9b8efce 100644
+--- a/src/reading/reader_session.cpp
++++ b/src/reading/reader_session.cpp
+@@ -1320,6 +1320,8 @@ void ReaderSession::resize(QSize size)
+             // redraw once the whole book for this size is ready, so the
+             // spread appears with the rotation and not at the next turn.
+             redrawOnFullReady_ = true;
++            diagnostic("whole-book-redraw-wait",
++                       { { "width", size.width() }, { "height", size.height() } }, false);
+         }
+     }
+     request(true, RenderReason::PageLayout);
+@@ -1451,6 +1453,16 @@ void ReaderSession::chapterBoundaryActions(
+ 
+ void ReaderSession::applyChapterMarks(const QJsonObject &marks)
+ {
++    if (diagnosticsActive()) {
++        const auto boundary = [&marks](const char *edge) {
++            return !marks.value(QLatin1String(edge)).toObject().value("anchor").toString().isEmpty();
++        };
++        diagnostic("main-text-marks",
++                   { { "action", QStringLiteral("apply") },
++                     { "start", boundary("start") },
++                     { "end", boundary("end") } },
++                   false);
++    }
+     frame.state["main_text_marks"] = marks;
+     const auto engine = scheduler.engine();
+     const auto lease = scheduler.lease();
+diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
+index 5697e8d..b6ebb3b 100644
+--- a/src/reading/reader_session.h
++++ b/src/reading/reader_session.h
+@@ -621,6 +621,21 @@ public:
+ 
+     qint64 totalWords() const { return frame.totalWords; }
+ 
++    // True while a comics page-size change waits for the whole book of the
++    // new size before the reader may show a frame. The chapter slice the
++    // resize renders is one image page without the spread, so the reader
++    // keeps its placeholder until the ready build's redraw arrives. A
++    // failed or memory-limited build never delivers that redraw and
++    // releases the wait; the slice frame shows as it did before.
++    bool wholeBookRedrawPending() const
++    {
++        if (!redrawOnFullReady_)
++            return false;
++        const auto &state = frame.state;
++        return !state.value(QLatin1String("whole_book_failed")).toBool()
++                && !state.value(QLatin1String("whole_book_memory_limited")).toBool();
++    }
++
+ private:
+     friend struct ReaderLocationProbe;
+     // Background pagination only offers a document. A foreground render
+@@ -748,6 +763,9 @@ private:
+         {
+             std::atomic_bool count{ false };
+             std::atomic<quint64> paginationGeneration{ 0 };
++            // A pass that nobody could run is asked for again a bounded number
++            // of times; a closed book or a ready one ends it.
++            std::atomic_int paginationRetries{ 0 };
+             std::atomic<HybridTurnPreparation> hybridTurn{ HybridTurnPreparation::Allowed };
+         };
+ 
 diff --git a/tests/unit/engine/fb2_engine.cpp b/tests/unit/engine/fb2_engine.cpp
-index b905c26..a7aeb9c 100644
+index b905c26..c9003f1 100644
 --- a/tests/unit/engine/fb2_engine.cpp
 +++ b/tests/unit/engine/fb2_engine.cpp
 @@ -739,6 +739,9 @@ void separatedGenerationAndCache()
@@ -1291,11 +2204,20 @@ index b905c26..a7aeb9c 100644
          std::puts("AUDIT PASS: native source chapter selection and bounded search before full");
      }
      strictNotePagination(bytes, "synthetic-12-chapters", true);
+@@ -1357,6 +1377,8 @@ void authorizedGenerationSkipsReverification()
+                                           lease, {}, cacheFile);
+     require(cold && !cold->reusedIndex() && !cold->skippedReverification(),
+             "cold build skipped verification");
++    // The cache lands with the background verification; wait before reopening.
++    cold->waitForVerify();
+     // Warm reuse without a generation still fully re-verifies.
+     auto plain = fb2::BinaryDocument::open(path, bytes.size(), publication.fingerprint(),
+                                            std::make_shared<SourceLease>(), {}, cacheFile);
 diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
-index 1c544d2..809f941 100644
+index 1c544d2..dab0a64 100644
 --- a/tests/unit/publication/fb2_binary_index.cpp
 +++ b/tests/unit/publication/fb2_binary_index.cpp
-@@ -59,9 +59,33 @@ int main(int argc, char **argv)
+@@ -59,9 +59,41 @@ int main(int argc, char **argv)
      Index index;
      require(index.build(source, fingerprint(source)), "index simple/CDATA/comment binary");
      require(index.buildScanMs() >= 0 && index.buildValidateMs() >= 0, "build phases expose timings");
@@ -1303,8 +2225,10 @@ index 1c544d2..809f941 100644
 +    // wall time must sum within the total scan, and the byte counters must
 +    // describe what the scan actually processed.
 +    require(index.scanIoMs() >= 0 && index.scanCrcMs() >= 0 && index.scanTokenizeMs() >= 0
++                && index.scanContentMs() >= 0
 +                && index.scanDecodeMs() >= 0 && index.scanShaMs() >= 0
 +                && index.scanIoMs() + index.scanCrcMs() + index.scanTokenizeMs()
++                        + index.scanContentMs()
 +                        + index.scanDecodeMs() + index.scanShaMs()
 +                        <= index.buildScanMs() + 50,
 +            "scan sub-phase timings");
@@ -1315,6 +2239,12 @@ index 1c544d2..809f941 100644
      require(index.structure() == book({}), "projection must preserve all other bytes");
      require(index.entries().size() == 1 && index.entries()["pic"].decodedSize == 3,
              "binary metadata");
++    // Structure-first build: the scan must not decode or checksum payloads;
++    // verification fills the deferred checksums the first frame never waits
++    // for.
++    require(index.scanDecodeMs() == 0 && index.scanShaMs() == 0,
++            "structure phase does not decode or checksum payloads");
++    require(index.verifyAll(source, {}), "deferred verification fills checksums");
 +    // Plan 1.2a-B: per-entry integrity is the CRC-32 of the decoded payload
 +    // (8 hex, little-endian — same encoding as the source fingerprint).
 +    {
@@ -1329,7 +2259,7 @@ index 1c544d2..809f941 100644
      require(index.readBinary(source, "pic") == "abc" && index.error() == Index::Error::None,
              "resolve binary ID");
      require(index.readBinary(source, "pic") == "abc", "independent repeated reads");
-@@ -85,7 +109,11 @@ int main(int argc, char **argv)
+@@ -85,7 +117,11 @@ int main(int argc, char **argv)
      auto expected = fingerprint(source);
      require(!index.build(source, QByteArray(8, '0')) && index.error() == Index::Error::Changed,
              "inspection fingerprint mismatch");
@@ -1342,7 +2272,7 @@ index 1c544d2..809f941 100644
      require(!index.build(source, expected, [] { return true; })
                  && index.error() == Index::Error::Cancelled, "pre-index cancellation");
      int checks = 0;
-@@ -161,6 +189,11 @@ int main(int argc, char **argv)
+@@ -161,6 +197,11 @@ int main(int argc, char **argv)
                      && document->indexVerifyMs() == 0 && document->indexBuildMs() >= 0
                      && document->indexBuildScanMs() + document->indexBuildValidateMs()
                              <= document->indexBuildMs()
@@ -1354,6 +2284,179 @@ index 1c544d2..809f941 100644
                      && document->indexSaveMs() == 0, "cold import phases");
          for (int i = 0; i < 11; ++i) {
              const auto id = "p" + QString::number(i);
+@@ -197,6 +238,8 @@ int main(int argc, char **argv)
+         auto oldLease = std::make_shared<SourceLease>();
+         auto old = fb2::BinaryDocument::open(local.fileName(), local.size(), key, oldLease, {}, cacheFile);
+         require(old && !old->reusedIndex(), "memo cold build");
++        // The cache only exists after the background verification persisted it.
++        old->waitForVerify();
+         // A new executable instance has no shared static state or open access.
+         require(QProcess::execute(app.applicationFilePath(), {"--persistent-probe", local.fileName(),
+                     cacheFile, QString::fromLatin1(key), "warm"}) == 0, "fresh process warm index");
+@@ -252,6 +295,9 @@ int main(int argc, char **argv)
+         require(replacement && !replacement->reusedIndex()
+                     && replacement->read("pic", 0, &byte, 1) == 1 && byte == 'e',
+                 "memo did not rebuild changed generation");
++        // The changed-generation cache must land before the original key
++        // reopens against the same slot below.
++        replacement->waitForVerify();
+         require(local.seek(0) && local.write(original) == original.size() && local.flush(),
+                 "restore memo fixture");
+         auto evicted = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
+@@ -264,6 +310,7 @@ int main(int argc, char **argv)
+         auto rebuilt = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
+             std::make_shared<SourceLease>(), {}, cacheFile);
+         require(rebuilt && !rebuilt->reusedIndex(), "corrupt cache did not rebuild");
++        rebuilt->waitForVerify();
+         require(QProcess::execute(app.applicationFilePath(), {"--persistent-probe", local.fileName(),
+                     cacheFile, QString::fromLatin1(key), "warm"}) == 0, "rebuilt cache not reusable");
+         auto noWrite = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
+@@ -304,6 +351,98 @@ int main(int argc, char **argv)
+         }
+     }
+ 
++    {
++        // Device crash 6ae3294: the background verify thread died mid-run
++        // while the reader kept working around it. Hammer reads, unrelated
++        // allocations and a second document's build/destroy against a live
++        // verification; the document, its lease and every verified byte must
++        // survive the churn.
++        QTemporaryDir root;
++        require(root.isValid(), "churn root");
++        QTemporaryFile local;
++        const auto payload = QByteArray(8 * 1024 * 1024, 'q').toBase64();
++        const auto bytes = book(payload);
++        require(local.open() && local.write(bytes) == bytes.size() && local.flush(),
++                "churn fixture");
++        const auto key = fingerprint(local);
++        auto lease = std::make_shared<SourceLease>();
++        auto doc = fb2::BinaryDocument::open(local.fileName(), local.size(), key, lease, {},
++                                             root.filePath("churn.idx"));
++        require(doc && !doc->reusedIndex(), "churn cold open");
++        for (int i = 0; i < 200; ++i) {
++            char byte = 0;
++            doc->read("pic", i % payload.size(), &byte, 1);
++            {
++                QVector<QByteArray> churn;
++                for (int k = 0; k < 64; ++k) churn.append(QByteArray(4096, char(k)));
++            }
++            if (i % 20 == 0) {
++                auto otherLease = std::make_shared<SourceLease>();
++                auto other = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
++                                                       otherLease, {});
++                require(other && !other->reusedIndex(), "churn second document");
++                otherLease->revoke();
++            }
++        }
++        doc->waitForVerify();
++        require(doc->valid() && doc->canCheckpoint(), "document intact after churn");
++        QByteArray out(payload.size(), 0);
++        require(doc->read("pic", 0, out.data(), out.size()) == out.size() && out == payload,
++                "verified bytes intact after churn");
++    }
++
++    {
++        // The provisional cache slot must hand off to a live verification
++        // instead of blocking, and the verification thread must persist the
++        // handed-off path so the next open reuses it.
++        QTemporaryDir root;
++        require(root.isValid(), "handoff root");
++        QTemporaryFile local;
++        const auto payload = QByteArray(2 * 1024 * 1024, 'h').toBase64();
++        const auto bytes = book(payload);
++        require(local.open() && local.write(bytes) == bytes.size() && local.flush(),
++                "handoff fixture");
++        const auto cacheFile = root.filePath("handoff.idx");
++        // Empty fingerprint = provisional open: the build produces the key
++        // and persistIndexCache becomes the only save trigger.
++        auto doc = fb2::BinaryDocument::open(local.fileName(), local.size(), {},
++                                             std::make_shared<SourceLease>(), {});
++        require(doc && !doc->reusedIndex() && !doc->producedFingerprint().isEmpty(),
++                "handoff provisional open");
++        require(doc->persistIndexCache(cacheFile), "handoff rejected during verify");
++        doc->waitForVerify();
++        require(QFile::exists(cacheFile), "handed-off cache never saved");
++        auto warm = fb2::BinaryDocument::open(local.fileName(), local.size(),
++                                              doc->producedFingerprint(),
++                                              std::make_shared<SourceLease>(), {}, cacheFile);
++        require(warm && warm->reusedIndex(), "handoff cache not reusable");
++        warm->waitForVerify();
++    }
++
++    {
++        // Closing must join a revoked verification promptly and leave the
++        // cache slot clean for a fresh cold open.
++        QTemporaryDir root;
++        require(root.isValid(), "close root");
++        QTemporaryFile local;
++        const auto payload = QByteArray(4 * 1024 * 1024, 'd').toBase64();
++        const auto bytes = book(payload);
++        require(local.open() && local.write(bytes) == bytes.size() && local.flush(),
++                "close fixture");
++        const auto key = fingerprint(local);
++        auto lease = std::make_shared<SourceLease>();
++        {
++            auto doc = fb2::BinaryDocument::open(local.fileName(), local.size(), key, lease, {});
++            require(doc && !doc->reusedIndex(), "close cold open");
++            lease->revoke();
++        }
++        auto fresh = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
++                                               std::make_shared<SourceLease>(), {},
++                                               root.filePath("close.idx"));
++        require(fresh && !fresh->reusedIndex(), "reopen after joined close");
++        fresh->waitForVerify();
++    }
++
+     // Explicit opt-in only: the original is not required for normal CI.
+     const auto original = qgetenv("KOBALT_LARGE_FB2");
+     if (!original.isEmpty()) {
+@@ -330,6 +469,7 @@ int main(int argc, char **argv)
+         auto cold = fb2::BinaryDocument::open(file.fileName(), file.size(), key,
+                                                std::make_shared<SourceLease>(), {}, cacheFile);
+         const auto coldMs = timer.elapsed();
++        cold->waitForVerify();
+         timer.restart();
+         auto warm = fb2::BinaryDocument::open(file.fileName(), file.size(), key,
+                                                std::make_shared<SourceLease>(), {}, cacheFile);
+@@ -363,5 +503,38 @@ int main(int argc, char **argv)
+                     static_cast<long long>(index.metadataBytes()));
+         std::puts("PASS: original203MiB projection501999 bytes,188 binary resources, sampled lazy reads");
+     }
++    {
++        // A value-captured probe — the pattern bindResources now passes into
++        // open()/beginVerify — must stay callable after its origin scope is
++        // gone; the verifier invokes such copies at chunk boundaries long
++        // after the opening frame has returned (device crashes 6ae3294,
++        // 4a69e10 were a [&job] capture outliving its OpeningJob).
++        QTemporaryDir root;
++        QTemporaryFile local;
++        const auto payload = QByteArray(4096, 'p').toBase64();
++        const auto bytes = book(payload);
++        require(local.open() && local.write(bytes) == bytes.size() && local.flush(),
++                "probe fixture");
++        const auto key = fingerprint(local);
++        auto flag = std::make_shared<bool>(false);
++        std::function<bool()> probe;
++        std::unique_ptr<fb2::BinaryDocument> doc;
++        {
++            auto lease = std::make_shared<SourceLease>();
++            probe = [flag] { return *flag; };
++            doc = fb2::BinaryDocument::open(local.fileName(), local.size(), key, lease, {},
++                                            root.filePath("probe.idx"));
++            require(doc, "probe open");
++        }
++        *flag = true;  // origin scope is gone; the value-captured state still works
++        QBuffer probeInput;
++        probeInput.open(QBuffer::ReadOnly);
++        const auto result = doc->readVerified(probeInput, "probe", probe);
++        require(result.state == fb2::BinaryDocument::ReadResult::error
++                        && result.error.code == fb2::BinaryDocument::Error::cancelled,
++                "value-captured probe still cancels after its origin scope ended");
++        std::puts("PASS: value-captured cancel probe outlives its origin scope");
++    }
++
+     std::puts("PASS: binary index, exact structure, CDATA/comment, bounds, cancellation, freshness, large input");
+ }
 diff --git a/tests/unit/publication/local_resources.cpp b/tests/unit/publication/local_resources.cpp
 index 0135cc2..510f6b6 100644
 --- a/tests/unit/publication/local_resources.cpp
@@ -1491,1266 +2594,3 @@ index 0135cc2..510f6b6 100644
              QBuffer source(&live);
              if (!source.open(QIODevice::ReadOnly))
                  return QByteArray{};
-diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
-index 5697e8d..f877e1f 100644
---- a/src/reading/reader_session.h
-+++ b/src/reading/reader_session.h
-@@ -621,6 +621,21 @@
- 
-     qint64 totalWords() const { return frame.totalWords; }
- 
-+    // True while a comics page-size change waits for the whole book of the
-+    // new size before the reader may show a frame. The chapter slice the
-+    // resize renders is one image page without the spread, so the reader
-+    // keeps its placeholder until the ready build's redraw arrives. A
-+    // failed or memory-limited build never delivers that redraw and
-+    // releases the wait; the slice frame shows as it did before.
-+    bool wholeBookRedrawPending() const
-+    {
-+        if (!redrawOnFullReady_)
-+            return false;
-+        const auto &state = frame.state;
-+        return !state.value(QLatin1String("whole_book_failed")).toBool()
-+                && !state.value(QLatin1String("whole_book_memory_limited")).toBool();
-+    }
-+
- private:
-     friend struct ReaderLocationProbe;
-     // Background pagination only offers a document. A foreground render
-diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 90cb5b4..fabf48b 100644
---- a/src/reading/reader_session.cpp
-+++ b/src/reading/reader_session.cpp
-@@ -1320,6 +1320,8 @@
-             // redraw once the whole book for this size is ready, so the
-             // spread appears with the rotation and not at the next turn.
-             redrawOnFullReady_ = true;
-+            diagnostic("whole-book-redraw-wait",
-+                       { { "width", size.width() }, { "height", size.height() } }, false);
-         }
-     }
-     request(true, RenderReason::PageLayout);
-diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
-index 6eee098..8854d22 100644
---- a/src/app/reader/window/reader_refresh.cpp
-+++ b/src/app/reader/window/reader_refresh.cpp
-@@ -179,8 +179,16 @@
-     refreshPhase("text");
-     // Publish only the final viewport. A cancelled intermediate layout must
-     // not replace the placeholder while the window is still being resized.
--    if (resizePending && !resizeTimer.isActive() && !session->busy()
--        && (!appearanceEdit.preview() || !appearanceEdit.preview()->busy()))
-+    // A comics page-size change waits for the whole book of the new size:
-+    // the chapter slice the resize renders is one image page without the
-+    // spread, so the placeholder stays until the ready build's redraw
-+    // arrives. The wait releases through the frame state when the build
-+    // fails, and the placeholder never replaces a settled viewport: the
-+    // redraw request marks the session busy in the same call.
-+    if (session->wholeBookRedrawPending())
-+        page->setViewportTransition(true);
-+    else if (!resizeTimer.isActive() && !session->busy()
-+             && (!appearanceEdit.preview() || !appearanceEdit.preview()->busy()))
-         page->setViewportTransition(false);
-     const auto nextImage = session->image();
-     const auto previousPageImage = page->image.cacheKey();
-diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index d289d85..7509e7e 100644
---- a/src/reading/book_opening_pipeline.cpp
-+++ b/src/reading/book_opening_pipeline.cpp
-@@ -560,6 +560,20 @@
-         // The whole book is shown. Its parsed-book cache is written in short
-         // steps while nothing else needs the engine, so that closing the book
-         // has little left to write and a crash keeps the parse.
-+        // A comics page-size change may find its whole book already here: the
-+        // resize render adopted the cached book for this size, so the frame
-+        // the reader holds is the spread it waits for — draw it now instead
-+        // of waiting for a ready that never comes. A frame from the old size
-+        // keeps the wait until the new render lands.
-+        if (guard && !guard->running
-+            && guard->frame.image.size() == guard->desiredSize
-+            && std::exchange(guard->redrawOnFullReady_, false)) {
-+            diagnostic("whole-book-redraw-adopted",
-+                       { { "width", guard->desiredSize.width() },
-+                         { "height", guard->desiredSize.height() } },
-+                       false);
-+            guard->request(false, RenderReason::PageLayout);
-+        }
-         static constexpr int cacheStepMilliseconds = 20;
-         while (wanted()) {
-             engineActivity().checkpoint();
-diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 6cd9a3b..b4af638 100644
---- a/src/publication/fb2_binary_document.cpp
-+++ b/src/publication/fb2_binary_document.cpp
-@@ -1,4 +1,5 @@
- #include "fb2_binary_document.h"
-+#include "support/diagnostics.h"
- #include <QCryptographicHash>
- #include <QDateTime>
- #include <QDir>
-@@ -333,23 +334,80 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
-                                            : QStringLiteral("index-build-"))
-                       + QString::number(int(result->index_.error())));
-     if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-index"));
--    // Corrupt/missing cache rebuilds from the source; inability to write it is
--    // not a reading failure. A fingerprint mismatch during verification is.
--    if (!result->reusedIndex_ && !cacheFile.isEmpty()) {
--        phase.restart();
--        result->index_.saveCache(cacheFile);
--        pruneBinaryIndexSlots(cacheFile, binaryIndexSlots);
--        result->indexCacheSaved_ = true;
--        result->indexSaveMs_ = phase.elapsed();
--    }
--    if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-cache-write"));
-+    // Structure-first open (big-book open): payload verification runs on a
-+    // background thread and persists the cache only once every checksum is
-+    // filled, so a fast reopen never loads an unverified index. Inability
-+    // to write the cache is not a reading failure; a fingerprint mismatch
-+    // during warm verification still fails closed in matchesSource().
-+    // `cancelled` is copied for the thread and must outlive this document.
-+    result->beginVerify(cacheFile, cancelled);
-     return result;
- }
- 
-+BinaryDocument::~BinaryDocument()
-+{
-+    // Graceful: verification either finishes (persisting the index when a
-+    // cache path was known) or observes the revoked/cancelled lease and
-+    // stops at the next chunk boundary. Normal close revokes the lease
-+    // before destruction, so the join stays short.
-+    if (verifyThread_.joinable()) verifyThread_.join();
-+}
-+
-+void BinaryDocument::waitForVerify()
-+{
-+    if (verifyThread_.joinable()) verifyThread_.join();
-+}
-+
-+void BinaryDocument::beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled)
-+{
-+    if (reusedIndex_ || verifyThread_.joinable()) return;
-+    verifyCacheFile_ = cacheFile;
-+    verifyCancelled_ = cancelled;
-+    verifyThread_ = std::thread([this] { verifyMain(); });
-+}
-+
-+void BinaryDocument::verifyMain()
-+{
-+    const auto stopped = [this] {
-+        return !lease_ || lease_->revoked() || (verifyCancelled_ && verifyCancelled_());
-+    };
-+    QElapsedTimer timer;
-+    timer.start();
-+    // Own file handle: the engine thread keeps file_ for its reads, the
-+    // verification must not share a cursor with it.
-+    bool ok = false;
-+    QFile source(path_);
-+    if (source.open(QIODevice::ReadOnly) && source.size() == index_.sourceSize())
-+        ok = index_.verifyAll(source, stopped);
-+    const qint64 verifyMs = timer.elapsed();
-+    bool saved = false;
-+    qint64 saveMs = 0;
-+    if (ok && !stopped() && !verifyCacheFile_.isEmpty()) {
-+        timer.restart();
-+        saved = index_.saveCache(verifyCacheFile_);
-+        if (saved) {
-+            pruneBinaryIndexSlots(verifyCacheFile_, binaryIndexSlots);
-+            indexCacheSaved_ = true;
-+        }
-+        saveMs = timer.elapsed();
-+    }
-+    if (saved) indexSaveMs_ = saveMs;
-+    diagnostic("fb2-binary-index-verify", {
-+            {"success", ok}, {"cancelled", stopped()},
-+            {"verify_ms", double(verifyMs)}, {"saved", saved},
-+            {"save_ms", double(saveMs)},
-+            {"verify_error", double(int(index_.verifyError()))}});
-+}
-+
- bool BinaryDocument::persistIndexCache(const QString &path)
- {
-     if (path.isEmpty() || indexCacheSaved_ || producedFingerprint_.isEmpty())
-         return false;
-+    // The provisional-fingerprint path may land before the background
-+    // verification ends; persisting unfilled checksums would produce a
-+    // cache that loadCache rejects.
-+    waitForVerify();
-+    if (indexCacheSaved_) return false;
-     if (!index_.saveCache(path)) return false;
-     pruneBinaryIndexSlots(path, binaryIndexSlots);
-     indexCacheSaved_ = true;
-diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
-index 7b499ac..ac4e936 100644
---- a/src/publication/fb2_binary_document.h
-+++ b/src/publication/fb2_binary_document.h
-@@ -5,7 +5,9 @@
- #include <QFile>
- #include <QString>
- #include <QStringList>
-+#include <atomic>
- #include <memory>
-+#include <thread>
- 
- namespace kobalt::fb2 {
- // File generation bound by a full content hash: device, inode, size, mtime and
-@@ -86,8 +88,18 @@ void writeFingerprintCache(const QString &path, const QVector<qint64> &identity,
- class BinaryDocument
- {
- public:
-+    // Structure-first open (big-book open): builds the XML/range structure
-+    // without decoding payloads, then verifies every entry checksum on a
-+    // background thread and persists the index cache only once that
-+    // verification completed. A revoked/cancelled lease stops the thread
-+    // promptly; destruction joins it.
-     static std::shared_ptr<BinaryDocument> open(const QString &path, qint64 size,
-             const QByteArray &fingerprint, std::shared_ptr<SourceLease> lease, const BinaryIndex::Cancelled &cancelled = {}, const QString &cacheFile = {}, QString *rejection = nullptr, const QVector<qint64> &inspectedIdentity = {});
-+    ~BinaryDocument();
-+    // Blocks until the background verification finished (it then holds every
-+    // checksum and, when a cache path was known, has attempted the save).
-+    // Diagnostics/tests only; normal reading never waits.
-+    void waitForVerify();
-     bool valid();
-     bool reusedIndex() const { return reusedIndex_; }
-     // True when warm metadata reuse skipped its full source re-hash because the
-@@ -124,7 +136,10 @@ public:
-     qint64 indexScanBinaryRawBytes() const { return index_.scanBinaryRawBytes(); }
-     qint64 indexScanDecodedBytes() const { return index_.scanDecodedBytes(); }
-     qint64 indexScanStructureBytes() const { return index_.scanStructureBytes(); }
--    qint64 indexSaveMs() const { return indexSaveMs_; }
-+    // Cache write duration of the background verification; zero until it
-+    // completes (or when it had nothing to save). Atomic: written from the
-+    // verification thread, read by diagnostics on the engine thread.
-+    qint64 indexSaveMs() const { return indexSaveMs_.load(); }
-     // Lazy binary decode counters, diagnostics only: read() attempts that
-     // reached the cache lookup, full-resource decodes served from bytes
-     // (cache misses), their total time and decoded bytes. Counters only
-@@ -143,6 +158,10 @@ public:
-     qint64 read(const QString &id, qint64 offset, void *out, qint64 count);
-     int cachedBytes() const { return cache_.totalCost(); }
- private:
-+    // Spawns the verification thread after a fresh structure build; no-op on
-+    // warm reuse (the loaded index already carries every checksum).
-+    void beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled);
-+    void verifyMain();
-     BinaryIndex index_;
-     QFile file_;
-     QString path_;
-@@ -150,10 +169,14 @@ private:
-     QVector<qint64> identity_;
-     QCache<QString, QByteArray> cache_{16 * 1024 * 1024};
-     bool failed_ = false, reusedIndex_ = false, skippedReverification_ = false;
--    bool indexCacheSaved_ = false;
-+    std::atomic<bool> indexCacheSaved_{false};
-     QByteArray producedFingerprint_;
--    qint64 indexCacheMs_ = 0, indexVerifyMs_ = 0, indexBuildMs_ = 0, indexSaveMs_ = 0;
-+    qint64 indexCacheMs_ = 0, indexVerifyMs_ = 0, indexBuildMs_ = 0;
-+    std::atomic<qint64> indexSaveMs_{0};
-     qint64 binaryReads_ = 0, binaryDecodes_ = 0, binaryDecodeMs_ = 0, binaryDecodedBytes_ = 0;
-+    std::thread verifyThread_;
-+    QString verifyCacheFile_;
-+    BinaryIndex::Cancelled verifyCancelled_;
-     QVector<qint64> identity() const;
- };
- } // namespace kobalt::fb2
-diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
-index 9d6b8b9..061abb2 100644
---- a/src/publication/fb2_binary_index.cpp
-+++ b/src/publication/fb2_binary_index.cpp
-@@ -250,13 +250,16 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
-     Input input(source, cancelled);
-     QByteArray structure, binaryName;
-     QVector<Entry> pending;
--    Decoder decoder;
-     int depth = 0;
-     bool binary = false;
-     Entry entry;
-     int ranges = 0;
-     bool rangeLimit = false;
-     qint64 tokenizeMs = 0, binaryRawBytes = 0;
-+    // Per-resource base64 arithmetic for the structure phase: non-space
-+    // length, trailing '=' run and the derived exact decoded size. Payload
-+    // decoding itself waits for verifyAll()/readVerified().
-+    qint64 binNonSpace = 0, binTailEq = 0;
-     auto append = [&](const QByteArray &bytes) {
-         if (bytes.size() > limits.structure - structure.size()) return false;
-         structure += bytes;
-@@ -264,7 +267,21 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
-     };
-     auto content = [&](qint64 offset, const QByteArray &bytes) {
-         binaryRawBytes += bytes.size();
--        if (!decoder.feed(bytes, limits.resource)) return false;
-+        // Structure phase: validate the base64 alphabet and count non-space
-+        // characters without decoding; ranges and the exact decoded size are
-+        // all the first frame needs. '=' may only trail the payload.
-+        bool invalid = false;
-+        for (char c : bytes) {
-+            if (space(c)) continue;
-+            ++binNonSpace;
-+            if (c == '=') {
-+                ++binTailEq;
-+            } else {
-+                if (binTailEq || Decoder::value(c) < 0) invalid = true;
-+                binTailEq = 0;
-+            }
-+        }
-+        if (invalid) return false;
-         if (!bytes.isEmpty()) {
-             if (ranges >= limits.ranges) { rangeLimit = true; return false; }
-             ++ranges;
-@@ -283,7 +300,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
-             const auto text = input.text();
-             tokenizeMs += subPhase.elapsed();
-             if (binary && !content(begin, text))
--                return fail(decoder.overLimit || rangeLimit ? Error::Limit : Error::Invalid);
-+                return fail(rangeLimit ? Error::Limit : Error::Invalid);
-             if (!binary && !append(text)) return fail(Error::Limit);
-             continue;
-         }
-@@ -303,7 +320,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
-         }
-         if (token.startsWith("<![CDATA[")) {
-             if (binary && !content(begin + 9, token.mid(9, token.size() - 12)))
--                return fail(decoder.overLimit || rangeLimit ? Error::Limit : Error::Invalid);
-+                return fail(rangeLimit ? Error::Limit : Error::Invalid);
-             if (!binary && !append(token)) return fail(Error::Limit);
-             continue;
-         }
-@@ -313,19 +330,25 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
-         const auto tagName = name(token, closing);
-         const auto local = tagName.mid(tagName.lastIndexOf(':') + 1);
-         if (binary) {
--            if (!closing || tagName != binaryName || !decoder.complete()) return fail(Error::Invalid);
--            entry.decodedSize = decoder.size;
--            entry.checksum = decoder.hash.result().toHex();
-+            if (!closing || tagName != binaryName) return fail(Error::Invalid);
-+            // Exact decoded size without decoding: whitespace never counts,
-+            // '=' only trails, whole quartets only, and an all-padding body
-+            // is not a payload. The resource budget is exact here as well.
-+            const qint64 dataChars = binNonSpace - binTailEq;
-+            if (binNonSpace % 4 || dataChars % 4 == 1 || (binNonSpace && !dataChars))
-+                return fail(Error::Invalid);
-+            entry.decodedSize = dataChars * 3 / 4;
-+            if (entry.decodedSize > limits.resource) return fail(Error::Limit);
-             pending.append(entry);
-             binary = false;
-         } else if (!closing && local == "binary") {
-             if (depth != 1 || pending.size() >= limits.resources) return fail(Error::Unsupported);
-             entry = {};
--            decoder.reset();
-+            binNonSpace = 0;
-+            binTailEq = 0;
-             binaryName = tagName;
-             binary = !empty;
-             if (empty) {
--                entry.checksum = decoder.hash.result().toHex();
-                 pending.append(entry);
-             }
-         }
-@@ -337,10 +360,8 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
-     scanIoMs_ = input.ioMs;
-     scanCrcMs_ = input.crcMs;
-     scanTokenizeMs_ = tokenizeMs;
--    scanDecodeMs_ = decoder.decodeMs;
--    scanShaMs_ = decoder.shaMs;
-     scanBinaryRawBytes_ = binaryRawBytes;
--    scanDecodedBytes_ = decoder.totalOut;
-+    for (const auto &item : pending) scanDecodedBytes_ += item.decodedSize;
-     scanStructureBytes_ = structure.size();
-     if (input.interrupted || (cancelled && cancelled())) return fail(Error::Cancelled);
-     if (input.io || input.position != size) return fail(Error::Io);
-@@ -395,6 +416,11 @@ bool fingerprintDigest(const QByteArray &bytes) {
- 
- bool BinaryIndex::saveCache(const QString &path) const
- {
-+    std::lock_guard<std::mutex> guard(*entriesMutex_);
-+    // Never persist an index whose verification has not finished: loadCache
-+    // requires 8-hex checksums on every entry and would reject the file.
-+    for (auto it = entries_.cbegin(); it != entries_.cend(); ++it)
-+        if (it->checksum.isEmpty()) return false;
-     if (path.isEmpty() || !fingerprintDigest(fingerprint_) || metadataBytes() > 2 * 1024 * 1024)
-         return false;
-     QByteArray payload;
-@@ -418,7 +444,7 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
- {
-     // Read lengths ourselves, before allocation: QDataStream's QByteArray >>
-     // may otherwise trust an arbitrarily large serialized length in a bad file.
--    *this = {};
-+    reset();
-     QFile file(path);
-     if (path.isEmpty() || !fingerprintDigest(fingerprint) || !file.open(QIODevice::ReadOnly)
-         || file.size() < 32 || file.size() > cacheLimit) return false;
-@@ -552,12 +578,19 @@ QByteArray BinaryIndex::readVerified(QIODevice &source, const QString &id, const
-     error_ = Error::None;
-     auto abort = [&](Error error) { fail(error); return QByteArray(); };
-     if (cancelled && cancelled()) return abort(Error::Cancelled);
--    if (fingerprint_.isEmpty() || !entries_.contains(id)) return abort(Error::Invalid);
-+    Entry entry;
-+    {
-+        // Ranges/decodedSize are immutable after build(); only the checksum
-+        // slot is shared with the background verifyAll().
-+        std::lock_guard<std::mutex> guard(*entriesMutex_);
-+        const auto it = entries_.find(id);
-+        if (fingerprint_.isEmpty() || it == entries_.end()) return abort(Error::Invalid);
-+        entry = it.value();
-+    }
-     if (source.isSequential() || source.size() != sourceSize_) return abort(Error::Changed);
-     Decoder decoder;
-     QByteArray out;
--    const auto &entry = entries_[id];
--    out.reserve(int(entry.decodedSize));
-+    if (entry.decodedSize > 0) out.reserve(int(entry.decodedSize));
-     for (const auto &range : entry.ranges) {
-         if (!source.seek(range.offset)) return abort(Error::Io);
-         qint64 remaining = range.length;
-@@ -572,7 +605,83 @@ QByteArray BinaryIndex::readVerified(QIODevice &source, const QString &id, const
-     if (cancelled && cancelled()) return abort(Error::Cancelled);
-     if (source.size() != sourceSize_) return abort(Error::Changed);
-     if (!decoder.complete() || decoder.size != entry.decodedSize) return abort(Error::Invalid);
--    if (decoder.hash.result().toHex() != entry.checksum) return abort(Error::Changed);
-+    // Deferred checksum: the first reader fills what the structure build
-+    // left empty; later readers keep comparing against the stored value.
-+    const auto crc = decoder.hash.result().toHex();
-+    {
-+        std::lock_guard<std::mutex> guard(*entriesMutex_);
-+        const auto it = entries_.find(id);
-+        if (it == entries_.end()) return abort(Error::Invalid);
-+        if (it->checksum.isEmpty()) it->checksum = crc;
-+        else if (it->checksum != crc) return abort(Error::Changed);
-+    }
-     return out;
- }
-+
-+bool BinaryIndex::verifyAll(QIODevice &source, const Cancelled &cancelled)
-+{
-+    // Own error channel: the engine thread keeps error_ for build()/reads,
-+    // this runs on the background verification thread.
-+    verifyError_ = Error::None;
-+    auto abort = [&](Error error) { verifyError_ = error; return false; };
-+    if (cancelled && cancelled()) return abort(Error::Cancelled);
-+    if (source.isSequential() || source.size() != sourceSize_) return abort(Error::Changed);
-+    QVector<QString> todo;
-+    {
-+        std::lock_guard<std::mutex> guard(*entriesMutex_);
-+        for (auto it = entries_.cbegin(); it != entries_.cend(); ++it)
-+            if (it->checksum.isEmpty()) todo.append(it.key());
-+    }
-+    for (const auto &id : todo) {
-+        if (cancelled && cancelled()) return abort(Error::Cancelled);
-+        Entry entry;
-+        {
-+            std::lock_guard<std::mutex> guard(*entriesMutex_);
-+            entry = entries_.value(id);
-+        }
-+        Decoder decoder;
-+        for (const auto &range : entry.ranges) {
-+            if (!source.seek(range.offset)) return abort(Error::Io);
-+            qint64 remaining = range.length;
-+            while (remaining) {
-+                if (cancelled && cancelled()) return abort(Error::Cancelled);
-+                const auto bytes = source.read(qMin(qint64(blockSize), remaining));
-+                if (bytes.isEmpty()) return abort(Error::Io);
-+                remaining -= bytes.size();
-+                if (!decoder.feed(bytes, limits_.resource)) return abort(Error::Invalid);
-+            }
-+        }
-+        if (!decoder.complete() || decoder.size != entry.decodedSize)
-+            return abort(Error::Invalid);
-+        const auto crc = decoder.hash.result().toHex();
-+        std::lock_guard<std::mutex> guard(*entriesMutex_);
-+        const auto it = entries_.find(id);
-+        if (it == entries_.end()) return abort(Error::Invalid);
-+        if (it->checksum.isEmpty()) it->checksum = crc;
-+        else if (it->checksum != crc) return abort(Error::Changed);
-+    }
-+    return true;
-+}
-+
-+void BinaryIndex::reset()
-+{
-+    structure_.clear();
-+    fingerprint_.clear();
-+    entries_.clear();
-+    sourceSize_ = 0;
-+    buildScanMs_ = 0;
-+    buildValidateMs_ = 0;
-+    scanIoMs_ = 0;
-+    scanCrcMs_ = 0;
-+    scanTokenizeMs_ = 0;
-+    scanDecodeMs_ = 0;
-+    scanShaMs_ = 0;
-+    scanBinaryRawBytes_ = 0;
-+    scanDecodedBytes_ = 0;
-+    scanStructureBytes_ = 0;
-+    limits_ = Limits{};
-+    error_ = Error::None;
-+    verifyError_ = Error::None;
-+    // entriesMutex_ intentionally kept: it outlives any reset.
-+}
- } // namespace kobalt::fb2
-diff --git a/src/publication/fb2_binary_index.h b/src/publication/fb2_binary_index.h
-index 67cb6e0..466e102 100644
---- a/src/publication/fb2_binary_index.h
-+++ b/src/publication/fb2_binary_index.h
-@@ -5,6 +5,8 @@
- #include <QString>
- #include <QVector>
- #include <functional>
-+#include <memory>
-+#include <mutex>
- 
- namespace kobalt::fb2 {
- // Worker-only building block, not yet selected by the reader. The caller owns
-@@ -29,19 +31,35 @@ public:
-         // encoding as the source fingerprint). Plan 1.2a-B: the per-entry
-         // integrity check matches the CRC-32 source authorization instead of
-         // a stronger hash the source gate itself does not provide.
-+        // Structure-first build (big-book open): empty until verifyAll() or
-+        // the first readVerified() fills it; saveCache() refuses to persist
-+        // a cache whose entries are still unverified.
-         QByteArray checksum;
-         QVector<Range> ranges;
-     };
-     using Cancelled = std::function<bool()>;
- 
--    // expectedFingerprint is Publication's SHA256(little-endian length + bytes),
--    // in hex. A missing/wrong inspection generation is never silently accepted.
-+    // expectedFingerprint is Publication's source fingerprint (CRC-32 of the
-+    // little-endian length prefix plus the bytes, 8 hex) or empty to expose
-+    // the produced value. A missing/wrong inspection generation is never
-+    // silently accepted.
-+    // Structure phase (big-book open): validates the XML skeleton and the
-+    // base64 alphabet, records payload ranges and the exact decoded size
-+    // without decoding any payload, so the first frame never waits for a
-+    // whole-book decode. Per-entry checksums are deferred to verifyAll()
-+    // or the first readVerified().
-     bool build(QIODevice &source, const QByteArray &expectedFingerprint,
-                const Cancelled &cancelled, Limits limits);
-     bool build(QIODevice &source, const QByteArray &expectedFingerprint,
-                const Cancelled &cancelled = {}) {
-         return build(source, expectedFingerprint, cancelled, Limits{});
-     }
-+    // Fills every deferred entry checksum by decoding its ranges from the
-+    // caller's device (the structure build never decodes). Fails closed on
-+    // the first invalid payload; a failed verification persists nothing.
-+    // Safe to run while another thread reads other entries through
-+    // readVerified(); the checksum slot is the only mutated field.
-+    bool verifyAll(QIODevice &source, const Cancelled &cancelled = {});
-     // Full-byte verification for reuse of immutable parsed metadata. Never
-     // authorize a new source generation from only pathname/stat or a caller key.
-     bool matchesSource(QIODevice &source, const Cancelled &cancelled = {});
-@@ -57,22 +75,28 @@ public:
-     const QByteArray &structure() const { return structure_; }
-     const QMap<QString, Entry> &entries() const { return entries_; }
-     // The fingerprint build() verified against, or — when called with an empty
--    // expected (066b) — the SHA256 it produced as a side effect of its scan.
-+    // expected (066b) — the CRC-32 it produced as a side effect of its scan.
-     const QByteArray &fingerprint() const { return fingerprint_; }
-+    qint64 sourceSize() const { return sourceSize_; }
-     Error error() const { return error_; }
--    // Last build() phase timings, diagnostics only: the single-pass
--    // scan loop (read/tokenize/base64/hash, interleaved by construction)
-+    // Last verifyAll() outcome, diagnostics only: read it after the
-+    // verifying thread has been joined (BinaryDocument::waitForVerify()).
-+    Error verifyError() const { return verifyError_; }
-+    // Last build() phase timings, diagnostics only: the structure-phase
-+    // scan loop (read/tokenize/alphabet check, interleaved by construction)
-     // and the structure validation pass. Zero before the first build and
-     // on any path that did not complete the phase; failures leave the
-     // unfinished phases zero. Reading them changes no behaviour.
-     qint64 buildScanMs() const { return buildScanMs_; }
-     qint64 buildValidateMs() const { return buildValidateMs_; }
--    // Scan sub-phase accumulation, diagnostics only: the single-pass loop
--    // interleaves block I/O, whole-file CRC, tokenization, base64 decode and
--    // per-resource SHA-256, so each activity accrues its own wall time and
--    // byte counters instead of a guessed split. The parts are disjoint and
--    // their sum stays within buildScanMs (plus timer overhead). Zero on paths
--    // that never reached the loop. Reading them changes no behaviour.
-+    // Scan sub-phase accumulation, diagnostics only: the structure-phase loop
-+    // interleaves block I/O, whole-file CRC and tokenization, so each
-+    // activity accrues its own wall time and byte counters instead of a
-+    // guessed split. Payload decoding and per-entry checksumming moved to
-+    // verifyAll(), so scanDecodeMs/scanShaMs stay zero for a structure
-+    // build; scanDecodedBytes is the arithmetically derived total.
-+    // Zero on paths that never reached the loop. Reading them changes no
-+    // behaviour.
-     qint64 scanIoMs() const { return scanIoMs_; }
-     qint64 scanCrcMs() const { return scanCrcMs_; }
-     qint64 scanTokenizeMs() const { return scanTokenizeMs_; }
-@@ -85,6 +109,8 @@ public:
- private:
-     friend class BinaryDocument;
-     QByteArray readVerified(QIODevice &source, const QString &id, const Cancelled &cancelled);
-+    // Reload state for a fresh cache candidate; keeps entriesMutex_ stable.
-+    void reset();
-     QByteArray structure_, fingerprint_;
-     QMap<QString, Entry> entries_;
-     qint64 sourceSize_ = 0;
-@@ -94,6 +120,10 @@ private:
-     qint64 scanBinaryRawBytes_ = 0, scanDecodedBytes_ = 0, scanStructureBytes_ = 0;
-     Limits limits_;
-     Error error_ = Error::None;
-+    Error verifyError_ = Error::None;
-+    // Serializes the checksum slot between the background verifyAll() and
-+    // readVerified(); ranges and decoded sizes are immutable after build().
-+    std::shared_ptr<std::mutex> entriesMutex_ = std::make_shared<std::mutex>();
-     bool fail(Error error) { error_ = error; return false; }
- };
- } // namespace kobalt::fb2
-diff --git a/tests/unit/engine/fb2_engine.cpp b/tests/unit/engine/fb2_engine.cpp
-index a7aeb9c..c9003f1 100644
---- a/tests/unit/engine/fb2_engine.cpp
-+++ b/tests/unit/engine/fb2_engine.cpp
-@@ -1377,6 +1377,8 @@ void authorizedGenerationSkipsReverification()
-                                           lease, {}, cacheFile);
-     require(cold && !cold->reusedIndex() && !cold->skippedReverification(),
-             "cold build skipped verification");
-+    // The cache lands with the background verification; wait before reopening.
-+    cold->waitForVerify();
-     // Warm reuse without a generation still fully re-verifies.
-     auto plain = fb2::BinaryDocument::open(path, bytes.size(), publication.fingerprint(),
-                                            std::make_shared<SourceLease>(), {}, cacheFile);
-diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
-index 809f941..0789f9f 100644
---- a/tests/unit/publication/fb2_binary_index.cpp
-+++ b/tests/unit/publication/fb2_binary_index.cpp
-@@ -75,6 +75,12 @@ int main(int argc, char **argv)
-     require(index.structure() == book({}), "projection must preserve all other bytes");
-     require(index.entries().size() == 1 && index.entries()["pic"].decodedSize == 3,
-             "binary metadata");
-+    // Structure-first build: the scan must not decode or checksum payloads;
-+    // verification fills the deferred checksums the first frame never waits
-+    // for.
-+    require(index.scanDecodeMs() == 0 && index.scanShaMs() == 0,
-+            "structure phase does not decode or checksum payloads");
-+    require(index.verifyAll(source, {}), "deferred verification fills checksums");
-     // Plan 1.2a-B: per-entry integrity is the CRC-32 of the decoded payload
-     // (8 hex, little-endian — same encoding as the source fingerprint).
-     {
-@@ -230,6 +236,8 @@ int main(int argc, char **argv)
-         auto oldLease = std::make_shared<SourceLease>();
-         auto old = fb2::BinaryDocument::open(local.fileName(), local.size(), key, oldLease, {}, cacheFile);
-         require(old && !old->reusedIndex(), "memo cold build");
-+        // The cache only exists after the background verification persisted it.
-+        old->waitForVerify();
-         // A new executable instance has no shared static state or open access.
-         require(QProcess::execute(app.applicationFilePath(), {"--persistent-probe", local.fileName(),
-                     cacheFile, QString::fromLatin1(key), "warm"}) == 0, "fresh process warm index");
-@@ -285,6 +293,9 @@ int main(int argc, char **argv)
-         require(replacement && !replacement->reusedIndex()
-                     && replacement->read("pic", 0, &byte, 1) == 1 && byte == 'e',
-                 "memo did not rebuild changed generation");
-+        // The changed-generation cache must land before the original key
-+        // reopens against the same slot below.
-+        replacement->waitForVerify();
-         require(local.seek(0) && local.write(original) == original.size() && local.flush(),
-                 "restore memo fixture");
-         auto evicted = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
-@@ -297,6 +308,7 @@ int main(int argc, char **argv)
-         auto rebuilt = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
-             std::make_shared<SourceLease>(), {}, cacheFile);
-         require(rebuilt && !rebuilt->reusedIndex(), "corrupt cache did not rebuild");
-+        rebuilt->waitForVerify();
-         require(QProcess::execute(app.applicationFilePath(), {"--persistent-probe", local.fileName(),
-                     cacheFile, QString::fromLatin1(key), "warm"}) == 0, "rebuilt cache not reusable");
-         auto noWrite = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
-@@ -363,6 +375,7 @@ int main(int argc, char **argv)
-         auto cold = fb2::BinaryDocument::open(file.fileName(), file.size(), key,
-                                                std::make_shared<SourceLease>(), {}, cacheFile);
-         const auto coldMs = timer.elapsed();
-+        cold->waitForVerify();
-         timer.restart();
-         auto warm = fb2::BinaryDocument::open(file.fileName(), file.size(), key,
-                                                std::make_shared<SourceLease>(), {}, cacheFile);
-diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index b4af638..c2a8898 100644
---- a/src/publication/fb2_binary_document.cpp
-+++ b/src/publication/fb2_binary_document.cpp
-@@ -363,6 +363,11 @@ void BinaryDocument::beginVerify(const QString &cacheFile, const BinaryIndex::Ca
-     if (reusedIndex_ || verifyThread_.joinable()) return;
-     verifyCacheFile_ = cacheFile;
-     verifyCancelled_ = cancelled;
-+    {
-+        std::lock_guard<std::mutex> guard(verifyMutex_);
-+        verifyDone_ = false;
-+        verifyPersistPath_.clear();
-+    }
-     verifyThread_ = std::thread([this] { verifyMain(); });
- }
- 
-@@ -382,14 +387,25 @@ void BinaryDocument::verifyMain()
-     const qint64 verifyMs = timer.elapsed();
-     bool saved = false;
-     qint64 saveMs = 0;
--    if (ok && !stopped() && !verifyCacheFile_.isEmpty()) {
--        timer.restart();
--        saved = index_.saveCache(verifyCacheFile_);
--        if (saved) {
--            pruneBinaryIndexSlots(verifyCacheFile_, binaryIndexSlots);
--            indexCacheSaved_ = true;
-+    {
-+        // Final handoff section: serve whichever cache path arrived first —
-+        // the open() cacheFile or persistIndexCache()'s provisional slot —
-+        // and only then flip verifyDone_. After that flip persistIndexCache
-+        // saves directly and never blocks the opening job on a decode.
-+        std::lock_guard<std::mutex> guard(verifyMutex_);
-+        const QString target = !verifyCacheFile_.isEmpty() ? verifyCacheFile_
-+                                                           : verifyPersistPath_;
-+        verifyPersistPath_.clear();
-+        if (ok && !stopped() && !target.isEmpty()) {
-+            timer.restart();
-+            saved = index_.saveCache(target);
-+            if (saved) {
-+                pruneBinaryIndexSlots(target, binaryIndexSlots);
-+                indexCacheSaved_ = true;
-+            }
-+            saveMs = timer.elapsed();
-         }
--        saveMs = timer.elapsed();
-+        verifyDone_ = true;
-     }
-     if (saved) indexSaveMs_ = saveMs;
-     diagnostic("fb2-binary-index-verify", {
-@@ -403,11 +419,18 @@ bool BinaryDocument::persistIndexCache(const QString &path)
- {
-     if (path.isEmpty() || indexCacheSaved_ || producedFingerprint_.isEmpty())
-         return false;
--    // The provisional-fingerprint path may land before the background
--    // verification ends; persisting unfilled checksums would produce a
--    // cache that loadCache rejects.
--    waitForVerify();
--    if (indexCacheSaved_) return false;
-+    {
-+        // Hand the provisional slot to the running verification instead of
-+        // blocking the opening job on a whole-book decode: the thread saves
-+        // once every checksum is filled. A finished (or never started)
-+        // verification saves directly below.
-+        std::lock_guard<std::mutex> guard(verifyMutex_);
-+        if (!verifyDone_) {
-+            verifyPersistPath_ = path;
-+            return true;
-+        }
-+        if (indexCacheSaved_) return false;
-+    }
-     if (!index_.saveCache(path)) return false;
-     pruneBinaryIndexSlots(path, binaryIndexSlots);
-     indexCacheSaved_ = true;
-diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
-index ac4e936..c3614d0 100644
---- a/src/publication/fb2_binary_document.h
-+++ b/src/publication/fb2_binary_document.h
-@@ -7,6 +7,7 @@
- #include <QStringList>
- #include <atomic>
- #include <memory>
-+#include <mutex>
- #include <thread>
- 
- namespace kobalt::fb2 {
-@@ -113,6 +114,9 @@ public:
-     QByteArray producedFingerprint() const { return producedFingerprint_; }
-     // Save the built index to a cache path that was unknown at open() time
-     // (because the fingerprint was provisional). No-op if already saved.
-+    // While the background verification still runs, the path is handed to
-+    // its thread (returns true immediately) — the opening job never waits
-+    // on a whole-book decode here.
-     bool persistIndexCache(const QString &path);
-     // open() phase timings, diagnostics only: persistent-cache load, full
-     // source verification (warm reuse without an inspected generation),
-@@ -131,6 +135,7 @@ public:
-     qint64 indexScanIoMs() const { return index_.scanIoMs(); }
-     qint64 indexScanCrcMs() const { return index_.scanCrcMs(); }
-     qint64 indexScanTokenizeMs() const { return index_.scanTokenizeMs(); }
-+    qint64 indexScanContentMs() const { return index_.scanContentMs(); }
-     qint64 indexScanDecodeMs() const { return index_.scanDecodeMs(); }
-     qint64 indexScanShaMs() const { return index_.scanShaMs(); }
-     qint64 indexScanBinaryRawBytes() const { return index_.scanBinaryRawBytes(); }
-@@ -177,6 +182,12 @@ private:
-     std::thread verifyThread_;
-     QString verifyCacheFile_;
-     BinaryIndex::Cancelled verifyCancelled_;
-+    // Handoff for the provisional-fingerprint cache slot: persistIndexCache
-+    // never waits on the decode, it drops the path here (under the mutex)
-+    // and the verification thread saves it in its final section.
-+    std::mutex verifyMutex_;
-+    bool verifyDone_ = true;
-+    QString verifyPersistPath_;
-     QVector<qint64> identity() const;
- };
- } // namespace kobalt::fb2
-diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
-index 061abb2..63a5596 100644
---- a/src/publication/fb2_binary_index.cpp
-+++ b/src/publication/fb2_binary_index.cpp
-@@ -20,6 +20,21 @@ namespace {
- constexpr int blockSize = 64 * 1024;
- const QString fb2Namespace = QStringLiteral("http://www.gribuser.ru/xml/fictionbook/2.0");
- bool space(char ch) { return ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t'; }
-+// Structure-scan classifier for one raw source byte: -3 whitespace, -2 '=',
-+// 0..63 base64 sextet, -1 invalid. A single inline test replaces the
-+// space()+value() call pair the structure phase paid ~8.7 s for across a
-+// 203 MiB book (raw pointers keep QByteArray iterator overhead out too).
-+inline qint8 base64Class(unsigned char c)
-+{
-+    if (c == ' ' || c == '\n' || c == '\r' || c == '\t') return -3;
-+    if (c == '=') return -2;
-+    if (c >= 'A' && c <= 'Z') return qint8(c - 'A');
-+    if (c >= 'a' && c <= 'z') return qint8(c - 'a' + 26);
-+    if (c >= '0' && c <= '9') return qint8(c - '0' + 52);
-+    if (c == '+') return 62;
-+    if (c == '/') return 63;
-+    return -1;
-+}
- void prefix(Crc32 &hash, qint64 length)
- {
-     const quint64 bytes = qToLittleEndian(quint64(length));
-@@ -235,7 +250,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
-     // Publish atomically only after XML, resource syntax and fingerprint agree.
-     structure_.clear(); entries_.clear(); fingerprint_.clear(); sourceSize_ = 0;
-     buildScanMs_ = 0; buildValidateMs_ = 0;
--    scanIoMs_ = 0; scanCrcMs_ = 0; scanTokenizeMs_ = 0;
-+    scanIoMs_ = 0; scanCrcMs_ = 0; scanTokenizeMs_ = 0; scanContentMs_ = 0;
-     scanDecodeMs_ = 0; scanShaMs_ = 0;
-     scanBinaryRawBytes_ = 0; scanDecodedBytes_ = 0; scanStructureBytes_ = 0;
-     error_ = Error::None;
-@@ -255,7 +270,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
-     Entry entry;
-     int ranges = 0;
-     bool rangeLimit = false;
--    qint64 tokenizeMs = 0, binaryRawBytes = 0;
-+    qint64 tokenizeMs = 0, binaryRawBytes = 0, contentMs = 0;
-     // Per-resource base64 arithmetic for the structure phase: non-space
-     // length, trailing '=' run and the derived exact decoded size. Payload
-     // decoding itself waits for verifyAll()/readVerified().
-@@ -267,20 +282,29 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
-     };
-     auto content = [&](qint64 offset, const QByteArray &bytes) {
-         binaryRawBytes += bytes.size();
--        // Structure phase: validate the base64 alphabet and count non-space
--        // characters without decoding; ranges and the exact decoded size are
--        // all the first frame needs. '=' may only trail the payload.
-+        // Structure phase: classify the base64 alphabet with one table-free
-+        // inline test per raw byte (raw pointers, no iterator/call overhead)
-+        // and count non-space characters without decoding; ranges and the
-+        // exact decoded size are all the first frame needs. '=' may only
-+        // trail the payload.
-+        // Local timer: the shared subPhase is declared after this lambda.
-+        QElapsedTimer contentTimer;
-+        contentTimer.start();
-         bool invalid = false;
--        for (char c : bytes) {
--            if (space(c)) continue;
-+        const char *at = bytes.constData();
-+        const char *const stop = at + bytes.size();
-+        for (; at != stop; ++at) {
-+            const qint8 kind = base64Class(static_cast<unsigned char>(*at));
-+            if (kind == -3) continue;
-             ++binNonSpace;
--            if (c == '=') {
-+            if (kind == -2) {
-                 ++binTailEq;
-             } else {
--                if (binTailEq || Decoder::value(c) < 0) invalid = true;
-+                if (binTailEq || kind < 0) invalid = true;
-                 binTailEq = 0;
-             }
-         }
-+        contentMs += contentTimer.elapsed();
-         if (invalid) return false;
-         if (!bytes.isEmpty()) {
-             if (ranges >= limits.ranges) { rangeLimit = true; return false; }
-@@ -360,6 +384,7 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
-     scanIoMs_ = input.ioMs;
-     scanCrcMs_ = input.crcMs;
-     scanTokenizeMs_ = tokenizeMs;
-+    scanContentMs_ = contentMs;
-     scanBinaryRawBytes_ = binaryRawBytes;
-     for (const auto &item : pending) scanDecodedBytes_ += item.decodedSize;
-     scanStructureBytes_ = structure.size();
-@@ -674,6 +699,7 @@ void BinaryIndex::reset()
-     scanIoMs_ = 0;
-     scanCrcMs_ = 0;
-     scanTokenizeMs_ = 0;
-+    scanContentMs_ = 0;
-     scanDecodeMs_ = 0;
-     scanShaMs_ = 0;
-     scanBinaryRawBytes_ = 0;
-diff --git a/src/publication/fb2_binary_index.h b/src/publication/fb2_binary_index.h
-index 466e102..5f91a22 100644
---- a/src/publication/fb2_binary_index.h
-+++ b/src/publication/fb2_binary_index.h
-@@ -100,6 +100,9 @@ public:
-     qint64 scanIoMs() const { return scanIoMs_; }
-     qint64 scanCrcMs() const { return scanCrcMs_; }
-     qint64 scanTokenizeMs() const { return scanTokenizeMs_; }
-+    // Structure-phase payload classification (alphabet/count/range tracking),
-+    // diagnostics only: the per-byte loop over every binary run.
-+    qint64 scanContentMs() const { return scanContentMs_; }
-     qint64 scanDecodeMs() const { return scanDecodeMs_; }
-     qint64 scanShaMs() const { return scanShaMs_; }
-     qint64 scanBinaryRawBytes() const { return scanBinaryRawBytes_; }
-@@ -116,6 +119,7 @@ private:
-     qint64 sourceSize_ = 0;
-     qint64 buildScanMs_ = 0, buildValidateMs_ = 0;
-     qint64 scanIoMs_ = 0, scanCrcMs_ = 0, scanTokenizeMs_ = 0;
-+    qint64 scanContentMs_ = 0;
-     qint64 scanDecodeMs_ = 0, scanShaMs_ = 0;
-     qint64 scanBinaryRawBytes_ = 0, scanDecodedBytes_ = 0, scanStructureBytes_ = 0;
-     Limits limits_;
-diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
-index 7716c3a..cece438 100644
---- a/src/publication/local_resources.cpp
-+++ b/src/publication/local_resources.cpp
-@@ -52,6 +52,7 @@ public:
-                 {"index_scan_io_ms", double(binary ? binary->indexScanIoMs() : 0)},
-                 {"index_scan_crc_ms", double(binary ? binary->indexScanCrcMs() : 0)},
-                 {"index_scan_tokenize_ms", double(binary ? binary->indexScanTokenizeMs() : 0)},
-+                {"index_scan_content_ms", double(binary ? binary->indexScanContentMs() : 0)},
-                 {"index_scan_decode_ms", double(binary ? binary->indexScanDecodeMs() : 0)},
-                 {"index_scan_sha_ms", double(binary ? binary->indexScanShaMs() : 0)},
-                 {"index_scan_binary_raw_bytes",
-diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
-index 0789f9f..f8d35db 100644
---- a/tests/unit/publication/fb2_binary_index.cpp
-+++ b/tests/unit/publication/fb2_binary_index.cpp
-@@ -63,8 +63,10 @@ int main(int argc, char **argv)
-     // wall time must sum within the total scan, and the byte counters must
-     // describe what the scan actually processed.
-     require(index.scanIoMs() >= 0 && index.scanCrcMs() >= 0 && index.scanTokenizeMs() >= 0
-+                && index.scanContentMs() >= 0
-                 && index.scanDecodeMs() >= 0 && index.scanShaMs() >= 0
-                 && index.scanIoMs() + index.scanCrcMs() + index.scanTokenizeMs()
-+                        + index.scanContentMs()
-                         + index.scanDecodeMs() + index.scanShaMs()
-                         <= index.buildScanMs() + 50,
-             "scan sub-phase timings");
-diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index c2a8898..6697536 100644
---- a/src/publication/fb2_binary_document.cpp
-+++ b/src/publication/fb2_binary_document.cpp
-@@ -13,6 +13,11 @@
- #ifdef Q_OS_UNIX
- #include <sys/stat.h>
- #endif
-+#ifdef __linux__
-+#include <sys/resource.h>
-+#include <sys/syscall.h>
-+#include <unistd.h>
-+#endif
- 
- namespace kobalt::fb2 {
- namespace {
-@@ -358,24 +363,49 @@ void BinaryDocument::waitForVerify()
-     if (verifyThread_.joinable()) verifyThread_.join();
- }
- 
-+namespace {
-+// Set before the verification thread starts and probed at every chunk
-+// boundary: if a concurrent write smashes this object (device crash 6ae3294
-+// read a garbage lease_ slot from the verify thread), the probe turns the
-+// run into a stopped verification with a diagnostic instead of a wild read.
-+constexpr quint32 verifyCanaryMagic = 0x4B314F42u;
-+} // namespace
-+
- void BinaryDocument::beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled)
- {
-     if (reusedIndex_ || verifyThread_.joinable()) return;
-     verifyCacheFile_ = cacheFile;
-     verifyCancelled_ = cancelled;
-+    verifyCanary_ = verifyCanaryMagic;
-     {
-         std::lock_guard<std::mutex> guard(verifyMutex_);
-         verifyDone_ = false;
-         verifyPersistPath_.clear();
-     }
--    verifyThread_ = std::thread([this] { verifyMain(); });
-+    // The thread keeps its own lease and cancellation copies: no stopped()
-+    // decision may depend on members a concurrent writer could smash.
-+    auto lease = lease_;
-+    verifyThread_ = std::thread(
-+            [this, lease = std::move(lease)] { verifyMain(std::move(lease)); });
- }
- 
--void BinaryDocument::verifyMain()
-+void BinaryDocument::verifyMain(std::shared_ptr<SourceLease> lease)
- {
--    const auto stopped = [this] {
--        return !lease_ || lease_->revoked() || (verifyCancelled_ && verifyCancelled_());
-+    const auto cancelledCopy = verifyCancelled_;
-+    const auto stopped = [this, &lease, &cancelledCopy] {
-+        if (verifyCanary_ != verifyCanaryMagic) {
-+            diagnostic("fb2-binary-document-integrity",
-+                       { { "canary", double(verifyCanary_) },
-+                         { "expected", double(verifyCanaryMagic) } });
-+            return true;
-+        }
-+        return !lease || lease->revoked() || (cancelledCopy && cancelledCopy());
-     };
-+#ifdef __linux__
-+    // Background verification must not steal cycles from page rendering: the
-+    // device log shows a 25 s verify overlapping active reading.
-+    setpriority(PRIO_PROCESS, static_cast<id_t>(syscall(SYS_gettid)), 10);
-+#endif
-     QElapsedTimer timer;
-     timer.start();
-     // Own file handle: the engine thread keeps file_ for its reads, the
-diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
-index c3614d0..0e81af0 100644
---- a/src/publication/fb2_binary_document.h
-+++ b/src/publication/fb2_binary_document.h
-@@ -166,7 +166,7 @@ private:
-     // Spawns the verification thread after a fresh structure build; no-op on
-     // warm reuse (the loaded index already carries every checksum).
-     void beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled);
--    void verifyMain();
-+    void verifyMain(std::shared_ptr<SourceLease> lease);
-     BinaryIndex index_;
-     QFile file_;
-     QString path_;
-@@ -182,6 +182,10 @@ private:
-     std::thread verifyThread_;
-     QString verifyCacheFile_;
-     BinaryIndex::Cancelled verifyCancelled_;
-+    // Integrity probe for the verification thread: beginVerify() stamps it,
-+    // stopped() checks it before touching any other member (see
-+    // fb2-binary-document-integrity).
-+    quint32 verifyCanary_ = 0;
-     // Handoff for the provisional-fingerprint cache slot: persistIndexCache
-     // never waits on the decode, it drops the path here (under the mutex)
-     // and the verification thread saves it in its final section.
-diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
-index 63a5596..b76b64a 100644
---- a/src/publication/fb2_binary_index.cpp
-+++ b/src/publication/fb2_binary_index.cpp
-@@ -20,21 +20,6 @@ namespace {
- constexpr int blockSize = 64 * 1024;
- const QString fb2Namespace = QStringLiteral("http://www.gribuser.ru/xml/fictionbook/2.0");
- bool space(char ch) { return ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t'; }
--// Structure-scan classifier for one raw source byte: -3 whitespace, -2 '=',
--// 0..63 base64 sextet, -1 invalid. A single inline test replaces the
--// space()+value() call pair the structure phase paid ~8.7 s for across a
--// 203 MiB book (raw pointers keep QByteArray iterator overhead out too).
--inline qint8 base64Class(unsigned char c)
--{
--    if (c == ' ' || c == '\n' || c == '\r' || c == '\t') return -3;
--    if (c == '=') return -2;
--    if (c >= 'A' && c <= 'Z') return qint8(c - 'A');
--    if (c >= 'a' && c <= 'z') return qint8(c - 'a' + 26);
--    if (c >= '0' && c <= '9') return qint8(c - '0' + 52);
--    if (c == '+') return 62;
--    if (c == '/') return 63;
--    return -1;
--}
- void prefix(Crc32 &hash, qint64 length)
- {
-     const quint64 bytes = qToLittleEndian(quint64(length));
-@@ -282,19 +267,36 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
-     };
-     auto content = [&](qint64 offset, const QByteArray &bytes) {
-         binaryRawBytes += bytes.size();
--        // Structure phase: classify the base64 alphabet with one table-free
--        // inline test per raw byte (raw pointers, no iterator/call overhead)
--        // and count non-space characters without decoding; ranges and the
--        // exact decoded size are all the first frame needs. '=' may only
--        // trail the payload.
--        // Local timer: the shared subPhase is declared after this lambda.
-+        // Structure phase: classify the base64 alphabet with one table lookup
-+        // per raw byte (no branch chain) and count non-space characters
-+        // without decoding; ranges and the exact decoded size are all the
-+        // first frame needs. '=' may only trail the payload.
-+        // -3 whitespace, -2 '=', 0..63 sextet, -1 invalid.
-+        static const qint8 contentKind[256] = {
-+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -3, -3, -1, -1, -3, -1, -1,  // 0x00-0x0f
-+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0x10-0x1f
-+        -3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 62, -1, -1, -1, 63,  // 0x20-0x2f
-+        52, 53, 54, 55, 56, 57, 58, 59, 60, 61, -1, -1, -1, -2, -1, -1,  // 0x30-0x3f
-+        -1,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14,  // 0x40-0x4f
-+        15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, -1, -1, -1, -1, -1,  // 0x50-0x5f
-+        -1, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,  // 0x60-0x6f
-+        41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, -1, -1, -1, -1, -1,  // 0x70-0x7f
-+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0x80-0x8f
-+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0x90-0x9f
-+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xa0-0xaf
-+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xb0-0xbf
-+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xc0-0xcf
-+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xd0-0xdf
-+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xe0-0xef
-+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  // 0xf0-0xff
-+        };
-         QElapsedTimer contentTimer;
-         contentTimer.start();
-         bool invalid = false;
-         const char *at = bytes.constData();
-         const char *const stop = at + bytes.size();
-         for (; at != stop; ++at) {
--            const qint8 kind = base64Class(static_cast<unsigned char>(*at));
-+            const qint8 kind = contentKind[static_cast<unsigned char>(*at)];
-             if (kind == -3) continue;
-             ++binNonSpace;
-             if (kind == -2) {
-diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
-index f8d35db..2d11ba2 100644
---- a/tests/unit/publication/fb2_binary_index.cpp
-+++ b/tests/unit/publication/fb2_binary_index.cpp
-@@ -351,6 +351,98 @@ int main(int argc, char **argv)
-         }
-     }
- 
-+    {
-+        // Device crash 6ae3294: the background verify thread died mid-run
-+        // while the reader kept working around it. Hammer reads, unrelated
-+        // allocations and a second document's build/destroy against a live
-+        // verification; the document, its lease and every verified byte must
-+        // survive the churn.
-+        QTemporaryDir root;
-+        require(root.isValid(), "churn root");
-+        QTemporaryFile local;
-+        const auto payload = QByteArray(8 * 1024 * 1024, 'q').toBase64();
-+        const auto bytes = book(payload);
-+        require(local.open() && local.write(bytes) == bytes.size() && local.flush(),
-+                "churn fixture");
-+        const auto key = fingerprint(local);
-+        auto lease = std::make_shared<SourceLease>();
-+        auto doc = fb2::BinaryDocument::open(local.fileName(), local.size(), key, lease, {},
-+                                             root.filePath("churn.idx"));
-+        require(doc && !doc->reusedIndex(), "churn cold open");
-+        for (int i = 0; i < 200; ++i) {
-+            char byte = 0;
-+            doc->read("pic", i % payload.size(), &byte, 1);
-+            {
-+                QVector<QByteArray> churn;
-+                for (int k = 0; k < 64; ++k) churn.append(QByteArray(4096, char(k)));
-+            }
-+            if (i % 20 == 0) {
-+                auto otherLease = std::make_shared<SourceLease>();
-+                auto other = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
-+                                                       otherLease, {});
-+                require(other && !other->reusedIndex(), "churn second document");
-+                otherLease->revoke();
-+            }
-+        }
-+        doc->waitForVerify();
-+        require(doc->valid() && doc->canCheckpoint(), "document intact after churn");
-+        QByteArray out(payload.size(), 0);
-+        require(doc->read("pic", 0, out.data(), out.size()) == out.size() && out == payload,
-+                "verified bytes intact after churn");
-+    }
-+
-+    {
-+        // The provisional cache slot must hand off to a live verification
-+        // instead of blocking, and the verification thread must persist the
-+        // handed-off path so the next open reuses it.
-+        QTemporaryDir root;
-+        require(root.isValid(), "handoff root");
-+        QTemporaryFile local;
-+        const auto payload = QByteArray(2 * 1024 * 1024, 'h').toBase64();
-+        const auto bytes = book(payload);
-+        require(local.open() && local.write(bytes) == bytes.size() && local.flush(),
-+                "handoff fixture");
-+        const auto cacheFile = root.filePath("handoff.idx");
-+        // Empty fingerprint = provisional open: the build produces the key
-+        // and persistIndexCache becomes the only save trigger.
-+        auto doc = fb2::BinaryDocument::open(local.fileName(), local.size(), {},
-+                                             std::make_shared<SourceLease>(), {});
-+        require(doc && !doc->reusedIndex() && !doc->producedFingerprint().isEmpty(),
-+                "handoff provisional open");
-+        require(doc->persistIndexCache(cacheFile), "handoff rejected during verify");
-+        doc->waitForVerify();
-+        require(QFile::exists(cacheFile), "handed-off cache never saved");
-+        auto warm = fb2::BinaryDocument::open(local.fileName(), local.size(),
-+                                              doc->producedFingerprint(),
-+                                              std::make_shared<SourceLease>(), {}, cacheFile);
-+        require(warm && warm->reusedIndex(), "handoff cache not reusable");
-+        warm->waitForVerify();
-+    }
-+
-+    {
-+        // Closing must join a revoked verification promptly and leave the
-+        // cache slot clean for a fresh cold open.
-+        QTemporaryDir root;
-+        require(root.isValid(), "close root");
-+        QTemporaryFile local;
-+        const auto payload = QByteArray(4 * 1024 * 1024, 'd').toBase64();
-+        const auto bytes = book(payload);
-+        require(local.open() && local.write(bytes) == bytes.size() && local.flush(),
-+                "close fixture");
-+        const auto key = fingerprint(local);
-+        auto lease = std::make_shared<SourceLease>();
-+        {
-+            auto doc = fb2::BinaryDocument::open(local.fileName(), local.size(), key, lease, {});
-+            require(doc && !doc->reusedIndex(), "close cold open");
-+            lease->revoke();
-+        }
-+        auto fresh = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
-+                                               std::make_shared<SourceLease>(), {},
-+                                               root.filePath("close.idx"));
-+        require(fresh && !fresh->reusedIndex(), "reopen after joined close");
-+        fresh->waitForVerify();
-+    }
-+
-     // Explicit opt-in only: the original is not required for normal CI.
-     const auto original = qgetenv("KOBALT_LARGE_FB2");
-     if (!original.isEmpty()) {
-diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
-index f54f5a5..9f0ae99 100644
---- a/src/reading/opening_job.cpp
-+++ b/src/reading/opening_job.cpp
-@@ -119,8 +119,14 @@ void bindResources(OpeningJob &job, OpeningState &state)
-     // value. The cache is persisted under the produced-fingerprint path.
-     if (state.resources && !job.documentCachePath.isEmpty()) {
-         const auto probeSlot = fb2::binaryIndexSlot(job.documentCachePath, state.digest);
--        const auto binary = state.resources->binaryDocument([&job] { return job.cancelled(); },
--                                                            probeSlot);
-+        // The cancelled probe is copied into BinaryDocument::open and can be
-+        // invoked by the background verification thread long after this frame
-+        // is gone: capturing `job` by reference left that copy dangling (the
-+        // faulting reads were the dead OpeningJob's `lease_`). Capture the
-+        // lease by value instead — identical to job.cancelled(), and the
-+        // shared_ptr keeps the SourceLease alive for the verifier.
-+        const auto binary = state.resources->binaryDocument(
-+                [lease = job.lease] { return !lease || lease->revoked(); }, probeSlot);
-         if (binary && state.digest.isEmpty()) {
-             state.digest = binary->producedFingerprint();
-             if (!state.digest.isEmpty()) {
-diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
-index 2d11ba2..dab0a64 100644
---- a/tests/unit/publication/fb2_binary_index.cpp
-+++ b/tests/unit/publication/fb2_binary_index.cpp
-@@ -503,5 +503,38 @@ int main(int argc, char **argv)
-                     static_cast<long long>(index.metadataBytes()));
-         std::puts("PASS: original203MiB projection501999 bytes,188 binary resources, sampled lazy reads");
-     }
-+    {
-+        // A value-captured probe — the pattern bindResources now passes into
-+        // open()/beginVerify — must stay callable after its origin scope is
-+        // gone; the verifier invokes such copies at chunk boundaries long
-+        // after the opening frame has returned (device crashes 6ae3294,
-+        // 4a69e10 were a [&job] capture outliving its OpeningJob).
-+        QTemporaryDir root;
-+        QTemporaryFile local;
-+        const auto payload = QByteArray(4096, 'p').toBase64();
-+        const auto bytes = book(payload);
-+        require(local.open() && local.write(bytes) == bytes.size() && local.flush(),
-+                "probe fixture");
-+        const auto key = fingerprint(local);
-+        auto flag = std::make_shared<bool>(false);
-+        std::function<bool()> probe;
-+        std::unique_ptr<fb2::BinaryDocument> doc;
-+        {
-+            auto lease = std::make_shared<SourceLease>();
-+            probe = [flag] { return *flag; };
-+            doc = fb2::BinaryDocument::open(local.fileName(), local.size(), key, lease, {},
-+                                            root.filePath("probe.idx"));
-+            require(doc, "probe open");
-+        }
-+        *flag = true;  // origin scope is gone; the value-captured state still works
-+        QBuffer probeInput;
-+        probeInput.open(QBuffer::ReadOnly);
-+        const auto result = doc->readVerified(probeInput, "probe", probe);
-+        require(result.state == fb2::BinaryDocument::ReadResult::error
-+                        && result.error.code == fb2::BinaryDocument::Error::cancelled,
-+                "value-captured probe still cancels after its origin scope ended");
-+        std::puts("PASS: value-captured cancel probe outlives its origin scope");
-+    }
-+
-     std::puts("PASS: binary index, exact structure, CDATA/comment, bounds, cancellation, freshness, large input");
- }

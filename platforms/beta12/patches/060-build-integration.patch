@@ -185,10 +185,10 @@ index d3153cd..5869ba8 100644
  target_compile_features(kobalt-update-transaction PRIVATE cxx_std_17)
  option(KOBALT_UPDATE_TEST_SERVER "Use the loopback release fixture for device validation" OFF)
 diff --git a/src/hosts/kobo/update/download.cpp b/src/hosts/kobo/update/download.cpp
-index 0a700d4..221a1e7 100644
+index 0a700d4..a7451ac 100644
 --- a/src/hosts/kobo/update/download.cpp
 +++ b/src/hosts/kobo/update/download.cpp
-@@ -13,7 +13,11 @@ bool hasUpdateApi()
+@@ -13,7 +13,11 @@
  namespace kobalt::update {
  bool hasUpdateApi()
  {
@@ -200,8 +200,7 @@ index 0a700d4..221a1e7 100644
  }
  
  Download::Download(int major, std::function<bool()> permit)
-@@ -49,6 +53,14 @@ bool Download::get(QUrl url, QIODevice &sink, qint64 limit, QString &error,
- bool Download::get(QUrl url, QIODevice &sink, qint64 limit, QString &error,
+@@ -50,6 +54,14 @@ bool Download::get(QUrl url, QIODevice &sink, qint64 limit, QString &error,
                     const Progress &progress)
  {
      networkFailure = false;
@@ -215,7 +214,8 @@ index 0a700d4..221a1e7 100644
 +#endif
      // Keep redirect policy identical on Qt 5.2 and Qt 6. Never downgrade TLS.
      for (int hop = 0; hop <= 5; ++hop) {
-@@ -141,6 +153,11 @@ bool Download::check(const QString &installed, Package &release, QString &error,
+         if (url.scheme() != "https"
+@@ -141,6 +153,11 @@ bool Download::get(QUrl url, QIODevice &sink, qint64 limit, QString &error,
  bool Download::check(const QString &installed, Package &release, QString &error,
                       UpdateChannel channel, int installedBuild)
  {
@@ -227,7 +227,7 @@ index 0a700d4..221a1e7 100644
      release = {};
      verified = {};
      selectedAsset = QUrl();
-@@ -260,6 +272,11 @@ bool Download::check(const QString &installed, Package &release, QString &error,
+@@ -260,6 +277,11 @@ bool Download::check(const QString &installed, Package &release, QString &error,
  
  bool Download::fetch(QIODevice &destination, QString &error, const Progress &progress)
  {
@@ -240,10 +240,10 @@ index 0a700d4..221a1e7 100644
      if (verified.tag.isEmpty()) {
          error = QStringLiteral("No verified update selected");
 diff --git a/src/hosts/kobo/update/transaction.cpp b/src/hosts/kobo/update/transaction.cpp
-index be51200..6126f07 100644
+index be51200..c500bbb 100644
 --- a/src/hosts/kobo/update/transaction.cpp
 +++ b/src/hosts/kobo/update/transaction.cpp
-@@ -47,12 +47,12 @@ struct Transaction
+@@ -47,13 +47,13 @@ constexpr char legacyBackup[] = "backups/legacy-profile";
  struct Transaction
  {
      Transaction(const QByteArray &root, const Progress &progress)
@@ -259,6 +259,7 @@ index be51200..6126f07 100644
 +          data(root + "/userdata")
      {
      }
+ 
 @@ -485,6 +485,12 @@ Result transact(const QString &root, Operation operation, const QString &confirm
                  const std::function<bool()> &storageAvailable, const Progress &progress,
                  UpdateChannel channel)
@@ -273,10 +274,10 @@ index be51200..6126f07 100644
      Transaction tx(base, progress);
      if (kind(base) != Kind::Directory || kind(tx.releases) != Kind::Directory)
 diff --git a/src/hosts/kobo/update/transaction.h b/src/hosts/kobo/update/transaction.h
-index cbcf3bcf28ffa7b462bf77cadf6205fad8feb9e2..ac6751a0b6e918350ca41779b380de45f7106b67 100644
+index cbcf3bc..ac6751a 100644
 --- a/src/hosts/kobo/update/transaction.h
 +++ b/src/hosts/kobo/update/transaction.h
-@@ -13,6 +13,6 @@ struct Result
+@@ -13,7 +13,7 @@ struct Result
  {
      State state = State::Failed;
      QString detail;
@@ -284,8 +285,34 @@ index cbcf3bcf28ffa7b462bf77cadf6205fad8feb9e2..ac6751a0b6e918350ca41779b380de45
 +    QString releaseId = {};
      bool retryDownload = false;
  };
+ 
+diff --git a/src/publication/CMakeLists.txt b/src/publication/CMakeLists.txt
+index 6ece7a1..40af75d 100644
+--- a/src/publication/CMakeLists.txt
++++ b/src/publication/CMakeLists.txt
+@@ -2,6 +2,10 @@ add_library(kobalt_publication STATIC
+     image_policy.cpp
+     local_resources.cpp
+     native_resources.cpp
++    fb2_binary_document.cpp
++    fb2_binary_index.cpp
++    fb2_resources.cpp
++    publication_fb2.cpp
+     page_estimate.cpp
+     publication.cpp
+     resource_cache.cpp
+diff --git a/src/support/CMakeLists.txt b/src/support/CMakeLists.txt
+index b83a385..42cef9e 100644
+--- a/src/support/CMakeLists.txt
++++ b/src/support/CMakeLists.txt
+@@ -1,4 +1,4 @@
+-add_library(kobalt_support STATIC diagnostics.cpp main_thread.cpp page_labels.cpp)
++add_library(kobalt_support STATIC debug_language.cpp diagnostics.cpp locale.cpp main_thread.cpp page_labels.cpp)
+ set_target_properties(kobalt_support PROPERTIES AUTOMOC OFF POSITION_INDEPENDENT_CODE ON)
+ target_link_libraries(kobalt_support PUBLIC ${qt_core})
+ # diagnostics.cpp reads build_info.h and the public strings.h reads kobalt_strings.inc.
 diff --git a/tests/areas.cmake b/tests/areas.cmake
-index 10968df..ea9029f 100644
+index 10968df..46492b4 100644
 --- a/tests/areas.cmake
 +++ b/tests/areas.cmake
 @@ -6,6 +6,10 @@
@@ -299,7 +326,7 @@ index 10968df..ea9029f 100644
      "gallery:^(build\\.screenshotBooks|desktop\\.(gallery.*|phoneFrame|primaryViews))$"
      "evaluation:^(build\\.(loadLock|eval-device-outcomes)|desktop\\.(scenarioCacheRemoval|scenarioResultFile|timingEvents|fastLocateText|deviceChecks)|platform\\.scenario-sleep|lifecycle\\.(benchmarkNoticeAfterRun|benchmarkChapterNavigation))$"
      "kosync:^(platform[.](kindle|pocketbook)-network|lifecycle\\.(kosync.*|wifi.*)|desktop\\.(fastKosyncChoice|kosyncChoice|syncChoiceView)|model\\.(kosync|sync-coordinator)|component\\.kosync-ui|platform\\.native-sync-network)$"
-@@ -23,9 +27,9 @@ set(kobalt_test_areas
+@@ -23,12 +27,17 @@ set(kobalt_test_areas
      "fonts:^(desktop\\.(publisherFontDefault|fontPagingClearsCaptions|interfaceFontSizeLimit|kfFontVariants|opticalSize)|ui\\.fontSelectionDoesNotToggle|model\\.font-axes|platform\\.(font-sources|system-fonts)|resource\\.resource-provider)$"
      "progress:^(platform[.]pocketbook-home-progress|desktop\\.(graphMode|activity.*|mainTextHybridRanges|fastBookEnd|fastFirstNavigateJump|fastProgressSurfaces|hybridCountsPages|hybridColumnPairs|hybridSearchPages|hybridNavigateHandoff|hybridReopensCounted|hybridFooterAfterMarginReflow)|lifecycle\\.(activityCoverReplacement|progress.*|hybridTurnPreparationDuringExit|finish.*|developmentOptions|nativeProgressWaitsForSleep)|model\\.(reading-activity|reading-pace|reading-speed|reading-progress|chapter-progress|logical-word-counter)|engine\\.(document-word-count|large-toc|ncx-time-estimates)|platform\\.(native-progress|nickel-reading-pace-cache))$"
      "storage:^(model\\.(storage-assets|android-assets|profile-storage|legacy-profiles|record-writer|main-thread|save-wait|reading-history)|session\\.reading-book|lifecycle\\.(closeWaitsFor.*|closeWritesPositionBeforeNativeTime|closeWithoutWaitingForHost|slowCloseSave|sleepCancelsPendingExit|preSleepCloseAcknowledgedAfterWake|retryFailedSaveAfterWake|closeRetriesRequiredNativeSaves|closeRetriesBusyDatabase|closeWithUnusableSettings|sleepWritesPositionBeforeNativeTime|background.*|chargingCableReadingTime|standaloneReadingHistory|revokedNativeDrainRetainsLocalSave|quitAfterFailedLocalSaveRetry|appearanceRetryCooldown|automaticUpdateOnOpen|recoveryNoticeAfterFirstPage|activityBatchesAndLowBattery)|desktop\\.(settingsKeepIndependentMargins|sameProcessReadersDoNotRecoverEachOther|standaloneHistorySourceKeys|desktopProfileReset)|platform\\.nickel-(event|reading)-save)$"
@@ -311,15 +338,14 @@ index 10968df..ea9029f 100644
      "settings:^(platform[.]pocketbook-associations|desktop\\.(settings.*|backgroundStyleSamplesYieldToReader|lightDarkModeShortcut|themeChanges|themeApplyProgress|defaultIconTheme|androidColorSchemes|zenToolbarIconStyle|prototypeThemeKeys)|lifecycle\\.(settingsTeardownReleasesConfirmation|settingsStandaloneModeAsksBeforeRestart|settingsChoiceSheetReusesRows|settingsFontSheetReusesRows|interfaceFontSections|settingsChoiceFitsAfterResize|appearance.*|textPresetsWithoutOpeningWait|preparedSettings|settingsPageBindings|settingsBindingBuildsAnotherPage|uneditedPanelTransitions|overflowClosesCurrentPanel|turnSkipsHiddenControls)|model\\.(appearance-settings|text-presets|style-sample-cache|preview-store)|component\\.(ui|acknowledgments)|ui\\.(regularIconWeight|connectedModalFooter|modalFitsCompletedContentsOnShow|modalListDividers|modalClosesOnBackdropOnly|choiceSheetListFillsCard|paletteSwitchKeepsSheetColors|connectionsBusyState))$"
      "layout:^(engine\\..*|corpus\\..*|desktop\\.(columns|globalLayout|advancedText|verticalJustification|stylesheet)|model\\.layout-(cache|compatibility))$"
      "reading:^(desktop\\.(startup|reading|directOpeningWaitsForPaint|openingProgressStages|standaloneReopensParsedBook|standaloneInterruptedProgress|standaloneOpeningPassageFollowsRequest|standaloneReadingClock|errors|formattingWarning|memoryLimitWarning|features)|lifecycle\\.(preloadedBookOpensWithFreshHost|readerAsPageOfAnotherWindow)|ui\\.openingLogoLayout|session\\.reader-session|model\\.(local-resources|zip-resource|resource-cache|plain-archive))$"
-@@ -32,2 +36,7 @@
--    "build:^build\\..*$")
 +    "settings:^lifecycle[.]fb2ComicsPreviewRoundTrip$"
 +    "fonts:^lifecycle[.]publisherCapabilitiesAcrossFormats$"
 +    "links:^lifecycle[.]russianSearchScopeCopy$"
 +    "annotations:^lifecycle[.]fb2NotePopupRoundTrip$"
 +    "chrome:^lifecycle[.]readingMenuStatusToggle$"
-+    "build:^build\\..*$")
+     "build:^build\\..*$")
  get_property(registered_tests DIRECTORY PROPERTY TESTS)
+ foreach(test IN LISTS registered_tests)
 diff --git a/tests/build/strings-test.cmake b/tests/build/strings-test.cmake
 index 8cc1cbd..9e71775 100644
 --- a/tests/build/strings-test.cmake
@@ -334,18 +360,17 @@ index 8cc1cbd..9e71775 100644
      {"z.key", "Quotes: \"yes\"; path: C:\\books\nnext\tcolumn\rreturn"},
  ]=])
 diff --git a/tests/integration/lifecycle/annotations.cpp b/tests/integration/lifecycle/annotations.cpp
-index 84640c26040d447033c35af1a9e03fcc8068fc02..28051eedae53f29cbee7419fe0eccaefe5f386f8 100644
+index 84640c2..28051ee 100644
 --- a/tests/integration/lifecycle/annotations.cpp
 +++ b/tests/integration/lifecycle/annotations.cpp
-@@ -1,4 +1,5 @@
+@@ -1,5 +1,6 @@
  #include "suite.h"
  #include "fixture.h"
 +#include "ui/controls/paged_text.h"
  
  using namespace lifecycle;
-@@ -468,5 +468,122 @@
-             actual.append(highlightJson(highlight));
-         QCOMPARE(actual, persisted);
+ 
+@@ -470,3 +471,120 @@ void ReaderLifecycleTests::annotationFramesKeepFirstPaintComplete()
          QVERIFY(!panelVisible(host.window(), "annotationPopover"));
      }
  }
@@ -467,12 +492,10 @@ index 84640c26040d447033c35af1a9e03fcc8068fc02..28051eedae53f29cbee7419fe0eccaef
 +    QVERIFY(!popup->isVisible());
 +}
 diff --git a/tests/integration/lifecycle/appearance.cpp b/tests/integration/lifecycle/appearance.cpp
-index 8b5d6225e3fe9317304f726a3f405a90aa9e3f74..0af7b00575d20a120f764de3da3f3e9de9c4c273 100644
+index 8b5d622..0af7b00 100644
 --- a/tests/integration/lifecycle/appearance.cpp
 +++ b/tests/integration/lifecycle/appearance.cpp
-@@ -1173,5 +1173,87 @@
-     button->click();
-     QVERIFY(!host.session()->busy());
+@@ -1175,3 +1175,85 @@ void ReaderLifecycleTests::appearanceOpeningDoesNotRepaintToolbar()
      QCoreApplication::processEvents();
      QCOMPARE(paints.count, 0);
  }
@@ -559,18 +582,17 @@ index 8b5d6225e3fe9317304f726a3f405a90aa9e3f74..0af7b00575d20a120f764de3da3f3e9d
 +    }
 +}
 diff --git a/tests/integration/lifecycle/opening.cpp b/tests/integration/lifecycle/opening.cpp
-index 218847c8b6a41a46099622b82bc41c04805bb736..f1b74d8736a35ad46497f8c980875fdc2abd0614 100644
+index 218847c..e3f0453 100644
 --- a/tests/integration/lifecycle/opening.cpp
 +++ b/tests/integration/lifecycle/opening.cpp
-@@ -1,4 +1,5 @@
+@@ -1,5 +1,6 @@
  #include "suite.h"
  #include "fixture.h"
 +#include "support/publisher_capability_fixture.h"
  
  using namespace lifecycle;
-@@ -228,5 +228,73 @@
-     QVERIFY(report.contains("page"));
-     QCOMPARE(report.contains("links"), details);
+ 
+@@ -230,3 +231,71 @@ void ReaderLifecycleTests::developmentStateReports()
      QCOMPARE(report.contains("word_counts"), details);
      QCOMPARE(report.contains("reading_estimates"), details);
  }
@@ -643,7 +665,7 @@ index 218847c8b6a41a46099622b82bc41c04805bb736..f1b74d8736a35ad46497f8c980875fdc
 +    }
 +}
 diff --git a/tests/integration/lifecycle/search.cpp b/tests/integration/lifecycle/search.cpp
-index 5f9402d0e8151ddc9b3a1cdbb30dce11247b627a..fac5e3340f84f2f65112326d761c82d0b7136c17 100644
+index 5f9402d..fac5e33 100644
 --- a/tests/integration/lifecycle/search.cpp
 +++ b/tests/integration/lifecycle/search.cpp
 @@ -1,5 +1,6 @@
@@ -653,9 +675,7 @@ index 5f9402d0e8151ddc9b3a1cdbb30dce11247b627a..fac5e3340f84f2f65112326d761c82d0
  #include "app/reader/controllers/navigation_controller.h"
  
  using namespace lifecycle;
-@@ -691,5 +691,45 @@
-                      .arg(strings::get(expectedCount == 1 ? "search_panel.match"
-                                                           : "search_panel.matches")
+@@ -693,3 +694,43 @@ void ReaderLifecycleTests::searchSurvivesReflow()
                                    .arg(strings::count(expectedCount)),
                            strings::get("search_panel.whole_book")));
  }
@@ -722,12 +742,10 @@ index d7498ad..580d0c8 100644
      QFETCH(QString, mode);
      QFETCH(bool, dark);
 diff --git a/tests/integration/lifecycle/status.cpp b/tests/integration/lifecycle/status.cpp
-index d69e4e6a6d397e1f03f176a39395c7aa403508ba..4be7c141013b17ef425e88f8d95e5a799ae36d7d 100644
+index d69e4e6..787ce8f 100644
 --- a/tests/integration/lifecycle/status.cpp
 +++ b/tests/integration/lifecycle/status.cpp
-@@ -761,5 +761,78 @@
-         const auto output = child.readAll();
-         QVERIFY2(child.exitStatus() == QProcess::NormalExit && child.exitCode() == 0,
+@@ -763,3 +763,76 @@ void ReaderLifecycleTests::finishPromptPersistence()
                   output.constData());
      }
  }
@@ -805,7 +823,7 @@ index d69e4e6a6d397e1f03f176a39395c7aa403508ba..4be7c141013b17ef425e88f8d95e5a79
 +    }
 +}
 diff --git a/tests/integration/lifecycle/suite.h b/tests/integration/lifecycle/suite.h
-index 2186f6c..5ecba2a 100644
+index 2186f6c..ce99115 100644
 --- a/tests/integration/lifecycle/suite.h
 +++ b/tests/integration/lifecycle/suite.h
 @@ -98,8 +98,8 @@ private slots:
@@ -819,7 +837,7 @@ index 2186f6c..5ecba2a 100644
      void usbDoesNotSaveSleepScreen();
      void sleepScreenFollowsDecimalPercentages_data();
      void sleepScreenFollowsDecimalPercentages();
-@@ -298,4 +298,14 @@ private slots:
+@@ -298,6 +298,16 @@ private slots:
      void annotationFramesKeepFirstPaintComplete_data();
      void annotationFramesKeepFirstPaintComplete();
  
@@ -834,6 +852,8 @@ index 2186f6c..5ecba2a 100644
 +    void readingMenuStatusToggle();
 +
  private:
+     static bool showsSyncTime(QWidget *window);
+     void verifyKosyncManualHandoff(const QString &state);
 diff --git a/tests/integration/lifecycle/tests.cmake b/tests/integration/lifecycle/tests.cmake
 index 1ba3690..45b21d6 100644
 --- a/tests/integration/lifecycle/tests.cmake
@@ -864,7 +884,7 @@ index 1ba3690..45b21d6 100644
          progressChoiceKeepAndGo progressChoiceWaitsForSettings progressChoiceWaitsForBookmarks
          finishedSyncWithoutPositionKeepsLocalReading
 diff --git a/tests/regressions.cmake b/tests/regressions.cmake
-index 941059c..a6e9693 100644
+index 941059c..f5a6e0d 100644
 --- a/tests/regressions.cmake
 +++ b/tests/regressions.cmake
 @@ -122,6 +122,28 @@ function(kobalt_regressions group)
@@ -896,7 +916,7 @@ index 941059c..a6e9693 100644
          elseif(group STREQUAL "component" OR check STREQUAL "reader_orientation")
              target_link_libraries(kobalt-${name}-tests PRIVATE kobalt-desktop kobalt-core)
          else()
-@@ -251,7 +266,8 @@ kobalt_regressions(model
+@@ -251,7 +273,8 @@ kobalt_regressions(model
      reading/reading_activity)
  kobalt_regressions(model
      assets/font_axes
@@ -906,7 +926,7 @@ index 941059c..a6e9693 100644
  if(KOBALT_DESKTOP_SENSORS)
      kobalt_regressions(platform
      hosts/pocketbook/pocketbook_orientation)
-@@ -268,8 +284,10 @@ kobalt_regressions(platform
+@@ -268,8 +291,10 @@ kobalt_regressions(platform
      hosts/kobo/nickel_session_volume hosts/kobo/nickel_book_menu hosts/kobo/nickel_font_scale
      hosts/kobo/native_progress hosts/kobo/native_sync_network hosts/kobo/native_dialog_overlay
      hosts/kobo/native_lifecycle hosts/kobo/standby_input hosts/kobo/standby_diagnostics
@@ -918,7 +938,9 @@ index 941059c..a6e9693 100644
      engine/epub_compatibility engine/large_toc engine/ncx_time_estimates engine/vertical_spacing
      engine/source_index engine/location_round_trip engine/engine_contract engine/text_sample
      publication/page_estimate
-@@ -282,7 +300,9 @@ kobalt_regressions(engine
+@@ -280,9 +305,11 @@ kobalt_regressions(engine
+     engine/fallback_styles engine/svg_limits engine/svg_size engine/image_proportions engine/figure_layout
+     engine/whitespace engine/links engine/search engine/word_selection engine/reader engine/publisher_markup
      engine/local_reader engine/document_word_count engine/document_cache engine/large_book_storage
 -    engine/image_decode_cache engine/spine_item_rows engine/alternate_layout)
 +     engine/image_decode_cache engine/spine_item_rows engine/alternate_layout engine/font_checksum)
@@ -930,7 +952,7 @@ index 941059c..a6e9693 100644
  target_sources(kobalt-page-animation-tests PRIVATE "${KOBALT_ROOT}/src/hosts/kobo/display/page_animation.cpp")
  target_include_directories(kobalt-page-animation-tests PRIVATE "${KOBALT_ROOT}" "${source}")
  foreach(target kobalt-reader-ui-tests kobalt-reader-lifecycle-tests kobalt-ui-tests
-@@ -294,7 +314,8 @@ target_link_libraries(kobalt-kosync-ui-tests PRIVATE Qt6::Test)
+@@ -294,7 +321,8 @@ target_link_libraries(kobalt-kosync-ui-tests PRIVATE Qt6::Test)
  kobalt_regressions(session
      reading/reading_book reading/bookmark_session reading/highlight_session reading/reader_session)
  kobalt_regressions(resource
@@ -994,28 +1016,3 @@ index 0000000..fadacdf
 +    }
 +    return 0;
 +}
-diff --git a/src/publication/CMakeLists.txt b/src/publication/CMakeLists.txt
-index 0000000..0000000 100644
---- a/src/publication/CMakeLists.txt
-+++ b/src/publication/CMakeLists.txt
-@@ -2,6 +2,10 @@ add_library(kobalt_publication STATIC
-     image_policy.cpp
-     local_resources.cpp
-     native_resources.cpp
-+    fb2_binary_document.cpp
-+    fb2_binary_index.cpp
-+    fb2_resources.cpp
-+    publication_fb2.cpp
-     page_estimate.cpp
-     publication.cpp
-     resource_cache.cpp
-diff --git a/src/support/CMakeLists.txt b/src/support/CMakeLists.txt
-index 0000000..0000000 100644
---- a/src/support/CMakeLists.txt
-+++ b/src/support/CMakeLists.txt
-@@ -1,4 +1,4 @@
--add_library(kobalt_support STATIC diagnostics.cpp main_thread.cpp page_labels.cpp)
-+add_library(kobalt_support STATIC debug_language.cpp diagnostics.cpp locale.cpp main_thread.cpp page_labels.cpp)
- set_target_properties(kobalt_support PROPERTIES AUTOMOC OFF POSITION_INDEPENDENT_CODE ON)
- target_link_libraries(kobalt_support PUBLIC ${qt_core})
- # diagnostics.cpp reads build_info.h and the public strings.h reads kobalt_strings.inc.
