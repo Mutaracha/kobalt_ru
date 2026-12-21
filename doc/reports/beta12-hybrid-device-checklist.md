@@ -4,14 +4,13 @@
 диагностического журнала; отдельных замеров «по субъективной оценке» не
 требуется, кроме пометок в заметке. Сборка должна содержать патч 080 (события
 `hybrid-adoption` и `main-text-marks`), патч 090 (событие `search-deferred`) и
-патчи 091/092 (поворот комикса: `rotation-strand`, `reader-refresh-skip`,
-`reader-viewport-transition`, `reader-input-drop`, `wake-refresh`), 093
-(`full-document-none`, `full-document-pass`), 094 (снятие заглушки по
-таймауту, поиск после `search-deferred released=timeout`), 095 (`refine-entry`,
-`refine-exit`, `pagination-entry`), 096 (счёт страниц возвращается после
-потерянного прохода), 097 (стартовый срез FB2 больше не принимается за
-показанную целую книгу) и 098 (счёт не взводит сам себя после готовности) —
-номер сборки и артефакт указаны в сообщении к прогону.
+патчи `091-reader-rotation` (`rotation-strand`, `reader-refresh-skip`,
+`reader-viewport-transition`, `reader-input-drop`, `wake-refresh`),
+`092-whole-book-count` (`full-document-none`, `full-document-pass`, `refine-entry`,
+`refine-exit`, `pagination-request`, `pagination-entry`; стартовый срез FB2
+считается так же, как остальные книги) и `090-whole-book-search` (ожидание счёта
+и запасной запуск `search-deferred released=timeout`) — номер сборки и артефакт
+указаны в сообщении к прогону.
 
 Термины, которыми описываются результаты (других формулировок в отчётах не
 использовать):
