@@ -1059,7 +1059,7 @@ index b8ad09c..bc7f435 100644
      return result;
  }
  
-@@ -2368,6 +2118,26 @@ QImage EngineDocument::image(int pageNumber)
+@@ -2368,6 +2118,27 @@ QImage EngineDocument::image(int pageNumber)
          resources->setCurrentDecodedChapter(chapter);
      }
      const quint64 unready = resources ? resources->unreadyImageRequests() : 0;
@@ -1075,6 +1075,7 @@ index b8ad09c..bc7f435 100644
 +                     { "mode", QString::fromLatin1(comics == ComicPaint::Painted
 +                                                          ? "spread" : "failed") },
 +                     { "rotate", engine_->rotatedComicNode(pageNumber) != nullptr },
++                     { "visible", pageNumber == page() },
 +                     { "elapsed_ms", double(comicsClock.nsecsElapsed()) / 1e6 } },
 +                   false);
 +    }
