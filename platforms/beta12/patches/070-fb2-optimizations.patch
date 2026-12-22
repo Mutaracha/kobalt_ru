@@ -228,6 +228,76 @@ index 6eee098..fcf1766 100644
      }
      updateHeaderText(values.chapter);
  }
+diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
+index ed23921..96b2c0d 100644
+--- a/src/app/reader/window/reader_settings.cpp
++++ b/src/app/reader/window/reader_settings.cpp
+@@ -77,6 +77,54 @@ void logSettingChanges(const QJsonObject &previous, const QJsonObject &next, boo
+     }
+ }
+ 
++// Whether the page field prints «Расчёт…» is decided by inputs the log never
++// showed: a frame that is a window of the book (`book_fraction`) puts the
++// percent in place of the page, and a pending chapter count does the same.
++// Without them a rotation that keeps the estimate behind looks exactly like one
++// that keeps exact numbers, and the count that arms the estimate is invisible
++// too. Log the inputs when they change, not on every repaint.
++void logHeaderState(ReaderSession &session, const kobalt::headerfooter::Values &values)
++{
++    if (!kobalt::diagnosticsActive())
++        return;
++    const auto state = session.state();
++    const auto chapter = session.chapterPageCount();
++    const QString paging = [&chapter] {
++        switch (chapter.paging) {
++        case kobalt::ChapterProgress::Paging::Exact:
++            return QStringLiteral("exact");
++        case kobalt::ChapterProgress::Paging::Pending:
++            return QStringLiteral("pending");
++        case kobalt::ChapterProgress::Paging::SpineItem:
++            break;
++        }
++        return QStringLiteral("spine-item");
++    }();
++    QJsonObject fields{
++        { "page", values.page },
++        { "pages", values.pages },
++        { "percent_tenths", values.percentTenths },
++        { "estimated", values.pagesEstimated },
++        { "chapter_page", values.chapterPage },
++        { "chapter_pages", values.chapterPages },
++        { "chapter_pending", values.chapterPagesPending },
++        { "window", state.contains("book_fraction") },
++        { "book_fraction", state.value("book_fraction").toDouble(-1) },
++        { "rough_page", state.value("rough_page").toInt() },
++        { "rough_pages", state.value("rough_pages").toInt() },
++        { "rough_pages_estimated", state.value("rough_pages_estimated").toBool() },
++        { "main_text_first", state.value("main_text_first").toInt() },
++        { "main_text_last", state.value("main_text_last").toInt() },
++        { "whole_book_ready", state.value("whole_book_ready").toBool() },
++        { "chapter_paging", paging },
++    };
++    static QJsonObject seen;
++    if (fields == seen)
++        return;
++    seen = fields;
++    kobalt::diagnostic("header-state", fields, false);
++}
++
+ QStringList fallbackFontDefaults(const QStringList &families)
+ {
+     return { QString(localeDefaultFontFace()),
+@@ -185,6 +233,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+     if (values.wholeBook && statusWholeBookMilliseconds < 0 && !session->busy())
+         statusWholeBookMilliseconds = session->layoutMilliseconds();
+     values.wholeBookMilliseconds = values.wholeBook ? statusWholeBookMilliseconds : -1;
++    // The chooser previews fields that are not on the reading screen; only the
++    // strip the reader sees describes what the page number shows.
++    if (fields == ChromeFields::Reading)
++        logHeaderState(*session, values);
+     return values;
+ }
+ 
 diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
 index b67f494..1098a28 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp

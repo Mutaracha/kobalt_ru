@@ -1,7 +1,7 @@
 # Устройственный чеклист: поворот с целой книгой на экране (без переоткрытия)
 
-**Один прогон, одна сборка.** Серия 010→070, 070 — 27 файлов, 186 437 байт,
-sha256 `e3b0de10…`. Журнал пишет `source_commit` в `session-context.json`;
+**Один прогон, одна сборка.** Серия 010→070, 070 — 28 файлов, 189 728 байт,
+sha256 `26bf68d3…`. Журнал пишет `source_commit` в `session-context.json`;
 номер сборки — в сообщении к прогону.
 
 Что изменилось против `e06005df` (прогон `d290944`): на повороте FB2 в
@@ -44,6 +44,8 @@ sha256 `e3b0de10…`. Журнал пишет `source_commit` в `session-contex
 | `reader-resize-text` → `frame-ready` | — | первый поворот ≤ 2–4 с, повторные ≤ 1–2 с |
 | `appearance-resize-timings` | `session_ms` | единицы миллисекунд (работа в рендере, не в resize) |
 | `crengine-render-split` | — | **нет** |
+| `header-state` | `window` | `false` — на экране целая книга, «Расчёт…» печатать нечем |
+| `header-state` | `page`/`pages` | номер и всего страниц новой раскладки, `estimated:false` |
 | `fb2-startup-plan` | — | **нет** |
 | `fb2-startup-promote` | — | **нет** |
 | `reader-viewport-transition` | `reason` | `resize`/`prepared-rotation`, затем `settled`; **не** `timeout` |
