@@ -1799,7 +1799,7 @@ index 67ff47e..380f926 100644
                  if (!recordIdentity.isEmpty()) {
                      // Tail sample for the v3 record: the hash loop above
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index d289d85..2a47106 100644
+index d289d85..df49c74 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
 @@ -12,6 +12,7 @@
@@ -1852,7 +1852,46 @@ index d289d85..2a47106 100644
          return;
      // The initial estimate may already have finished and left the worker idle.
      resumeIdleWork(0, session.scheduler.revision());
-@@ -409,14 +433,43 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
+@@ -365,8 +389,16 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
+     // Two idle jobs can request pagination for the same frame. The newer
+     // request takes over from any queued retry of the older one.
+     const auto generation = ++background_->paginationGeneration;
++    // A comics page-size change holds a placeholder until the whole book of
++    // the new size is ready, and that build is the only work worth doing
++    // now. Neighbour pages of the new size are drawn for a screen nobody
++    // sees: run 6c1488a painted page 0 (765 ms), page 1 (799 ms) and page 8
++    // (678 ms) while the reader waited, and the build itself got 1 656 ms
++    // only after a menu press armed the count.
++    const bool redrawWait = session.redrawOnFullReady_
++            && !session.frame.state.value("whole_book_ready").toBool();
+     QPointer<ReaderSession> guard(&session);
+-    EngineScheduler::enqueue([engine, latest, direction, job, guard, lease, neighbours,
++    EngineScheduler::enqueue([engine, latest, direction, job, guard, lease, neighbours, redrawWait,
+                               background = background_, generation] {
+         EngineJob activity;
+         const bool timing = diagnosticsActive();
+@@ -376,10 +408,18 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
+         const std::function<bool()> current = [latest, job, lease] {
+             return latest->load() == job && !lease->revoked();
+         };
+-        prepareNeighbours(*engine, direction, current);
++        if (redrawWait) {
++            if (timing)
++                diagnostic("neighbours-skip",
++                           { { "reason", QString::fromLatin1("whole-book-redraw") } }, false);
++        } else {
++            prepareNeighbours(*engine, direction, current);
++        }
+         if (timing)
+             diagnostic("neighbours-end",
+-                       { { "elapsed_ms", double(timer.elapsed()) }, { "completed", current() } },
++                       { { "elapsed_ms", double(timer.elapsed()) },
++                         { "completed", current() },
++                         { "skipped", redrawWait } },
+                        false);
+         // Drawing a neighbour can discover deferred images. Publish them now
+         // so they load before that page is requested.
+@@ -409,14 +449,43 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
          // the reader closes. Only an active job should own the engine.
          const std::weak_ptr<Engine> weakEngine = engine;
          const quint64 queued = engineWorkRequests();
@@ -1901,7 +1940,7 @@ index d289d85..2a47106 100644
              EngineJob activity;
              // After the neighbour pages: the documents that
              // the last turn replaced.
-@@ -532,6 +585,24 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -532,6 +601,24 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
          QPointer<ReaderSession> guard, quint64 job, const std::shared_ptr<SourceLease> &lease,
          quint64 requests, const std::shared_ptr<BackgroundWork> &background)
  {
@@ -1926,7 +1965,7 @@ index d289d85..2a47106 100644
      const std::function<bool()> wanted = [current, requests] {
          return current() && engineWorkRequests() == requests;
      };
-@@ -556,10 +627,39 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -556,10 +643,39 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
              return Publish::Done;
          return current() ? Publish::Interrupted : Publish::Gone;
      };
@@ -1967,7 +2006,7 @@ index d289d85..2a47106 100644
          static constexpr int cacheStepMilliseconds = 20;
          while (wanted()) {
              engineActivity().checkpoint();
-@@ -592,10 +692,34 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -592,10 +708,34 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
      const bool cacheFirst =
              !reading && renderingMode::countsInBackground() && engine->progress->estimateComplete();
      bool more = cacheFirst ? false : measure();
@@ -2004,7 +2043,7 @@ index d289d85..2a47106 100644
          return;
      }
      // The start of a build reads and parses the package of the book before
-@@ -631,6 +755,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -631,6 +771,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
          const auto full = engine->prepareFullDocument(wanted, !reading);
          if (!current())
              return;
@@ -2177,10 +2216,10 @@ index 50c5e6f..4f7bbfe 100644
              openRetained(job, state);
          else if (outcome.ready())
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 90cb5b4..fb0c4c4 100644
+index 90cb5b4..8a4b947 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
-@@ -754,9 +754,26 @@ bool ReaderSession::paginationPending() const
+@@ -754,9 +754,28 @@ bool ReaderSession::paginationPending() const
      return openingPipeline.paginationPending();
  }
  
@@ -2196,6 +2235,8 @@ index 90cb5b4..fb0c4c4 100644
 +        return "search";
 +    case PaginationRequest::Retry:
 +        return "retry";
++    case PaginationRequest::Resize:
++        return "resize";
 +    case PaginationRequest::Other:
 +        break;
 +    }
@@ -2209,16 +2250,25 @@ index 90cb5b4..fb0c4c4 100644
  }
  
  void ReaderSession::cancelPendingTurn()
-@@ -1320,6 +1337,8 @@ void ReaderSession::resize(QSize size)
+@@ -1320,6 +1339,17 @@ void ReaderSession::resize(QSize size)
              // redraw once the whole book for this size is ready, so the
              // spread appears with the rotation and not at the next turn.
              redrawOnFullReady_ = true;
 +            diagnostic("whole-book-redraw-wait",
 +                       { { "width", size.width() }, { "height", size.height() } }, false);
++            // Ask for the count of this size now. Nothing else would: a
++            // size change ends the background count and the count only
++            // comes back from a menu, the header or a search, so the
++            // placeholder waited for a build nobody had requested. Run
++            // 6c1488a: the rotate landed at 295,50 s, the first pass of the
++            // new size answered `full-document-none reason=no-parsed-copy`
++            // in 1,87 ms because `count=false`, and the build started only
++            // at 305,21 s after a menu press armed it.
++            requestPagination(PaginationRequest::Resize);
          }
      }
      request(true, RenderReason::PageLayout);
-@@ -1451,6 +1470,16 @@ void ReaderSession::chapterBoundaryActions(
+@@ -1451,6 +1481,16 @@ void ReaderSession::chapterBoundaryActions(
  
  void ReaderSession::applyChapterMarks(const QJsonObject &marks)
  {
@@ -2236,10 +2286,10 @@ index 90cb5b4..fb0c4c4 100644
      const auto engine = scheduler.engine();
      const auto lease = scheduler.lease();
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
-index 5697e8d..f512a02 100644
+index 5697e8d..3daac84 100644
 --- a/src/reading/reader_session.h
 +++ b/src/reading/reader_session.h
-@@ -225,7 +225,12 @@ public:
+@@ -225,7 +225,15 @@ public:
      // Stop the page estimate and the whole-book build; the exit does not wait
      // for them and the next opening starts them again.
      void cancelBackgroundPagination() { openingPipeline.cancelBackgroundPagination(); }
@@ -2247,13 +2297,16 @@ index 5697e8d..f512a02 100644
 +    // Who asks for the page count. It names the caller in the log, because a
 +    // screen that asks on every paint and a reader who turns a page need
 +    // different answers.
-+    enum class PaginationRequest { Other, Header, Menu, Search, Retry };
++    // Who asks for the page count. A new page size asks for itself: the
++    // whole book of that size does not exist yet, and the reader holds a
++    // placeholder until it does.
++    enum class PaginationRequest { Other, Header, Menu, Search, Retry, Resize };
 +    static const char *paginationRequestName(PaginationRequest source);
 +    void requestPagination(PaginationRequest source = PaginationRequest::Other);
      bool paginationPending() const;
      bool go(int page);
      bool goTo(const QString &anchor, bool keepLayout = false);
-@@ -621,6 +626,21 @@ public:
+@@ -621,6 +629,21 @@ public:
  
      qint64 totalWords() const { return frame.totalWords; }
  
@@ -2275,7 +2328,7 @@ index 5697e8d..f512a02 100644
  private:
      friend struct ReaderLocationProbe;
      // Background pagination only offers a document. A foreground render
-@@ -736,7 +756,7 @@ private:
+@@ -736,7 +759,7 @@ private:
          void setBackgroundCounting(bool enabled) { background_->count.store(enabled); }
  
          bool paginationPending() const;
@@ -2284,7 +2337,7 @@ index 5697e8d..f512a02 100644
          void pauseHybridTurnPreparation(bool paused);
          // Stop the page estimate and the whole-book build without waiting.
          void cancelBackgroundPagination();
-@@ -748,6 +768,13 @@ private:
+@@ -748,6 +771,13 @@ private:
          {
              std::atomic_bool count{ false };
              std::atomic<quint64> paginationGeneration{ 0 };
