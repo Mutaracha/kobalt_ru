@@ -1,13 +1,13 @@
-From 2f86da2163ae7113fa545210fb3c50583d5a13ae Mon Sep 17 00:00:00 2001
+From b98c20263040ed9bd1496d5e6b74a40eb0655763 Mon Sep 17 00:00:00 2001
 From: dev <dev@example.com>
-Date: Tue, 22 Dec 2026 12:24:02 +0000
+Date: Tue, 22 Dec 2026 13:08:49 +0000
 Subject: [PATCH] 070-fb2-optimizations
 
 ---
  assets/en.strings                             |   1 +
  assets/ru.strings                             |   1 +
  src/app/reader/panels/search_panel.cpp        |  45 +-
- src/app/reader/window/reader_refresh.cpp      |  53 ++-
+ src/app/reader/window/reader_refresh.cpp      |  75 ++-
  src/engine/blaze/adapter/engine_document.cpp  |  77 ++-
  src/engine/blaze/adapter/reader_source.cpp    | 174 ++++++-
  .../kobo/nickel-qt5/reader_controller.cpp     |   3 +
@@ -26,7 +26,7 @@ Subject: [PATCH] 070-fb2-optimizations
  tests/unit/engine/fb2_engine.cpp              |  22 +
  tests/unit/publication/fb2_binary_index.cpp   | 241 +++++++++-
  tests/unit/publication/local_resources.cpp    |  79 +++-
- 22 files changed, 1794 insertions(+), 217 deletions(-)
+ 22 files changed, 1815 insertions(+), 218 deletions(-)
 
 diff --git a/assets/en.strings b/assets/en.strings
 index b73820b..0167a7c 100644
@@ -125,7 +125,7 @@ index 03a03ce..ae6144f 100644
                      diagnostic("search-visible-details",
                                 { { "elapsed_ms", elapsed.nsecsElapsed() / 1e6 },
 diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
-index 6eee098..8d2c0b1 100644
+index 6eee098..8368874 100644
 --- a/src/app/reader/window/reader_refresh.cpp
 +++ b/src/app/reader/window/reader_refresh.cpp
 @@ -74,13 +74,35 @@ void Reader::queueTextSizeRebuild()
@@ -166,24 +166,46 @@ index 6eee098..8d2c0b1 100644
          return;
      }
      // The window between the first frame and reader-resize-refresh-return
-@@ -179,9 +201,28 @@ void Reader::refresh()
+@@ -179,10 +201,49 @@ void Reader::refresh()
      refreshPhase("text");
      // Publish only the final viewport. A cancelled intermediate layout must
      // not replace the placeholder while the window is still being resized.
 -    if (resizePending && !resizeTimer.isActive() && !session->busy()
 -        && (!appearanceEdit.preview() || !appearanceEdit.preview()->busy()))
+-        page->setViewportTransition(false);
 +    // A comics page-size change waits for the whole book of the new size:
 +    // the chapter slice the resize renders is one image page without the
 +    // spread, so the placeholder stays until the ready build's redraw
 +    // arrives. The wait releases through the frame state when the build
 +    // fails, and the placeholder never replaces a settled viewport: the
 +    // redraw request marks the session busy in the same call.
-+    if (session->wholeBookRedrawPending()) {
-+        if (!page->viewportTransition() && kobalt::diagnosticsActive())
-+            kobalt::diagnostic("reader-viewport-transition",
-+                               { { "reason", QString::fromLatin1("whole-book-redraw") },
-+                                 { "main_busy", session->busy() } },
-+                               false);
+     const auto nextImage = session->image();
++    const auto viewport = bodySize();
++    // A frame laid out for the size the window had before the turn is not
++    // this size's page. During a rotation it is exactly the frame the host
++    // has just turned and put back on the panel, so it must not stay while
++    // the reflow runs: the placeholder draws estimated lines at the new
++    // geometry instead, and the real page replaces it the moment the build
++    // lands. Until now only a whole-book redraw asked for that placeholder,
++    // so a text book kept its turned frame for the seconds the reflow took.
++    const bool staleLayout = !nextImage.isNull() && nextImage.size() != viewport;
++    const bool redraw = session->wholeBookRedrawPending();
++    if (redraw || (staleLayout && (session->busy() || !rotationTarget.isEmpty()))) {
++        if (!page->viewportTransition()) {
++            if (kobalt::diagnosticsActive())
++                kobalt::diagnostic(
++                        "reader-viewport-transition",
++                        { { "reason", QString::fromLatin1(redraw ? "whole-book-redraw"
++                                                                 : "stale-layout") },
++                          { "main_busy", session->busy() },
++                          { "rotation_pending", !rotationTarget.isEmpty() },
++                          { "image_width", nextImage.width() },
++                          { "image_height", nextImage.height() },
++                          { "viewport_width", viewport.width() },
++                          { "viewport_height", viewport.height() } },
++                        false);
++            page->reflowLayout = reflowLayout();
++        }
 +        page->setViewportTransition(true);
 +    } else if (!resizeTimer.isActive() && !session->busy()
 +               && (!appearanceEdit.preview() || !appearanceEdit.preview()->busy())) {
@@ -192,12 +214,12 @@ index 6eee098..8d2c0b1 100644
 +                               { { "reason", QString::fromLatin1("settled") },
 +                                 { "main_busy", session->busy() } },
 +                               false);
-         page->setViewportTransition(false);
++        page->setViewportTransition(false);
 +    }
-     const auto nextImage = session->image();
      const auto previousPageImage = page->image.cacheKey();
      // Zen mode's reading stats count each turn that reaches the screen once,
-@@ -312,7 +353,7 @@ void Reader::syncFrameState()
+     // also a page button turn with the menu open. Taps buffered during a
+@@ -312,7 +373,7 @@ void Reader::syncFrameState()
      // Applying Text or Layout can start a new count while the menu stays open.
      if (topControls->isVisible() && !session->busy() && !closing
          && !services.lifecycle.suspended()) {
@@ -206,7 +228,7 @@ index 6eee098..8d2c0b1 100644
          updateMenuSession();
      }
      if (choices.shown() && !choosingTypography) {
-@@ -410,7 +451,7 @@ void Reader::showChapterText()
+@@ -410,7 +471,7 @@ void Reader::showChapterText()
          if (needsChapterCount && (footerSlot(slot) ? footerShown : headerShown)
              && (field == Field::ChapterPage || field == Field::ChapterPagesLeft
                  || field == Field::ChapterAndPage))

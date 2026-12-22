@@ -1,3 +1,42 @@
+From 1da24e4d12e2b71d7d976ddf66ab494f4fa45eaa Mon Sep 17 00:00:00 2001
+From: dev <dev@example.com>
+Date: Tue, 22 Dec 2026 13:08:49 +0000
+Subject: [PATCH] 050-fb2-gate-telemetry
+
+---
+ assets/ru.strings                             |   2 +-
+ src/app/reader/window/reader.cpp              | 122 ++++++-
+ src/engine/blaze/adapter/reader_source.cpp    |   4 +-
+ src/hosts/kobo/display/page_animation.cpp     |  10 +-
+ src/hosts/kobo/nickel-qt5/native_progress.cpp |  12 +-
+ src/hosts/kobo/nickel-qt6/native_progress.cpp |  12 +-
+ src/publication/fb2_binary_document.cpp       | 278 ++++++++++++++-
+ src/publication/fb2_binary_document.h         |  89 +++++
+ src/publication/fb2_binary_index.cpp          |   6 +
+ src/publication/fb2_binary_index.h            |   8 +
+ src/publication/local_resources.cpp           |  13 +-
+ src/publication/publication.cpp               |  13 +-
+ src/publication/publication.h                 |  39 +-
+ src/publication/publication_fb2.cpp           |  98 +++++
+ src/reading/opening_job.cpp                   |  25 +-
+ src/reading/opening_job.h                     |   4 +
+ src/reading/reader_session.cpp                |  34 +-
+ src/reading/reader_session.h                  |  23 +-
+ src/storage/reader_storage.h                  |   4 +-
+ src/support/diagnostics.cpp                   |  20 +-
+ tests/pewter/nickel.cpp                       |   2 +-
+ tests/pewter/nickel_qt5.cpp                   |   2 +
+ tests/pewter/nickel_qt6.cpp                   |   2 +
+ tests/pewter/pewter.h                         |   2 +
+ tests/pewter/progress.cpp                     |  55 +++
+ tests/unit/engine/fb2_engine.cpp              |  12 +
+ tests/unit/publication/fb2_binary_index.cpp   |  18 +
+ tests/unit/publication/fb2_cache_session.cpp  |  35 +-
+ tests/unit/publication/local_resources.cpp    | 335 ++++++++++++++++++
+ tests/unit/support/diagnostics.cpp            |   8 +
+ tests/unit/support/strings_locale.cpp         |  31 +-
+ 31 files changed, 1271 insertions(+), 47 deletions(-)
+
 diff --git a/assets/ru.strings b/assets/ru.strings
 index dfa0bd6..e100870 100644
 --- a/assets/ru.strings
@@ -12,7 +51,7 @@ index dfa0bd6..e100870 100644
  "about.channel_beta" = "Бета";
  "about.channel_beta_detail" = "Предварительные версии, достаточно стабильные для повседневного чтения.";
 diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
-index 1d12225..419df69 100644
+index 1d12225..842b524 100644
 --- a/src/app/reader/window/reader.cpp
 +++ b/src/app/reader/window/reader.cpp
 @@ -416,6 +416,16 @@ void Reader::wakeReader()
@@ -69,7 +108,7 @@ index 1d12225..419df69 100644
      // Applying the orientation normally delivers resizeEvent before returning.
      // A host can also decline the turn. Keep input usable at the actual size.
      QPointer<Reader> guard(this);
-@@ -1235,6 +1263,43 @@ void Reader::cancelRotation()
+@@ -1235,6 +1263,49 @@ void Reader::cancelRotation()
      rotationTarget = {};
  }
  
@@ -88,9 +127,15 @@ index 1d12225..419df69 100644
 +        settleFrameAttempts = 0;
 +        return;
 +    }
-+    const bool unsettled = !rotationTarget.isEmpty() || page->viewportTransition();
-+    if (!unsettled || settleFrameAttempts >= 20) {
-+        if (unsettled && page->viewportTransition()) {
++    // A pending turn has its own timer and its own release, and its reflow is
++    // the slowest case there is: the placeholder gets a longer budget while a
++    // turn is pending, or the turned page of the previous size comes back
++    // while the build is still running.
++    const bool rotationPending = !rotationTarget.isEmpty();
++    const int budget = rotationPending ? 40 : 20;
++    const bool unsettled = rotationPending || page->viewportTransition();
++    if (!unsettled || settleFrameAttempts >= budget) {
++        if (page->viewportTransition() && settleFrameAttempts >= budget) {
 +            // Nothing delivered the frame that releases the placeholder: the
 +            // whole book of this page size never arrived. Show what there is
 +            // instead of a page that ignores input.
@@ -113,17 +158,46 @@ index 1d12225..419df69 100644
  void Reader::paintEvent(QPaintEvent *event)
  {
      ReaderWindow::paintEvent(event);
-@@ -1322,12 +1387,19 @@ void Reader::resizeEvent(QResizeEvent *)
-         page->setViewportTransition(true);
-         if (!prepared)
-             resizeTimer.start();
+@@ -1315,19 +1386,46 @@ void Reader::resizeEvent(QResizeEvent *)
+         dismissLookup();
+     updateAppearanceHeader();
+     placeOverlays();
+-    if (isVisible() && !page->image.isNull() && bodySize() != page->image.size()
+-        && (!prepared || rotationControlsBlocked())) {
++    const bool bodyChanged = isVisible() && !page->image.isNull()
++            && bodySize() != page->image.size();
++    if (bodyChanged && (!prepared || rotationControlsBlocked())) {
+         resizePending = true;
+         page->reflowLayout = reflowLayout();
 +        if (!page->viewportTransition() && kobalt::diagnosticsActive())
 +            kobalt::diagnostic("reader-viewport-transition",
 +                               { { "reason", QString::fromLatin1("resize") },
 +                                 { "prepared", prepared },
 +                                 { "main_busy", session->busy() } },
 +                               false);
+         page->setViewportTransition(true);
+         if (!prepared)
+             resizeTimer.start();
          page->refreshContent();
++    } else if (bodyChanged) {
++        // A prepared rotation whose reflow is still running. The host has
++        // already turned the screen, and what it shows until the new frame
++        // arrives is the previous size's page, turned with it. Put the
++        // placeholder up now: the paint this resize already queued draws
++        // estimated lines at the new geometry instead of that page.
++        resizeTimer.stop();
++        resizeText();
++        if (session->busy() && !page->viewportTransition()) {
++            page->reflowLayout = reflowLayout();
++            if (kobalt::diagnosticsActive())
++                kobalt::diagnostic("reader-viewport-transition",
++                                   { { "reason", QString::fromLatin1("prepared-rotation") },
++                                     { "prepared", prepared },
++                                     { "main_busy", session->busy() },
++                                     { "rotation_pending", !rotationTarget.isEmpty() } },
++                                   false);
++            page->setViewportTransition(true);
++        }
      } else {
          resizeTimer.stop();
          resizeText();
@@ -133,7 +207,7 @@ index 1d12225..419df69 100644
  }
  
  void Reader::placeOverlays()
-@@ -1462,8 +1534,15 @@ void Reader::closeEvent(QCloseEvent *event)
+@@ -1462,8 +1560,15 @@ void Reader::closeEvent(QCloseEvent *event)
      if (cacheEviction) {
          // Debug mode: nothing is kept for a quick return, and the engine
          // worker removes the cache before the host releases the book.
@@ -150,7 +224,7 @@ index 1d12225..419df69 100644
          if (finished)
              finished(nullptr);
      } else if (finished) {
-@@ -2896,7 +2975,12 @@ void Reader::recordOpening()
+@@ -2896,7 +3001,12 @@ void Reader::recordOpening()
  
  void Reader::finishExit()
  {
@@ -2082,3 +2156,6 @@ index d3686eb..5649288 100644
      keyDisplayMode();
      russianPlurals();
      koboConfig();
+-- 
+2.39.5
+
