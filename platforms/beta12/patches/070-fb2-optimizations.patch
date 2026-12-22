@@ -1,32 +1,37 @@
-From b98c20263040ed9bd1496d5e6b74a40eb0655763 Mon Sep 17 00:00:00 2001
+From 365d236458f56faa5132a34c339e71e675148917 Mon Sep 17 00:00:00 2001
 From: dev <dev@example.com>
 Date: Tue, 22 Dec 2026 13:08:49 +0000
-Subject: [PATCH] 070-fb2-optimizations
+Subject: [PATCH 7/7] 070-fb2-optimizations
 
 ---
  assets/en.strings                             |   1 +
  assets/ru.strings                             |   1 +
  src/app/reader/panels/search_panel.cpp        |  45 +-
- src/app/reader/window/reader_refresh.cpp      |  75 ++-
+ src/app/reader/window/reader.cpp              |   5 +-
+ src/app/reader/window/reader_refresh.cpp      |  78 +++-
  src/engine/blaze/adapter/engine_document.cpp  |  77 ++-
+ src/engine/blaze/adapter/engine_document.h    |   1 +
  src/engine/blaze/adapter/reader_source.cpp    | 174 ++++++-
+ src/engine/engine.h                           |   4 +
+ src/hosts/kobo/common/reader_coordinator.cpp  |   6 +-
  .../kobo/nickel-qt5/reader_controller.cpp     |   3 +
- src/publication/fb2_binary_document.cpp       | 144 +++++-
- src/publication/fb2_binary_document.h         |  79 +++-
+ src/publication/fb2_binary_document.cpp       | 193 +++++++-
+ src/publication/fb2_binary_document.h         |  94 +++-
  src/publication/fb2_binary_index.cpp          | 438 ++++++++++++++++--
  src/publication/fb2_binary_index.h            |  84 +++-
- src/publication/local_resources.cpp           |  31 +-
+ src/publication/local_resources.cpp           |  41 +-
+ src/publication/local_resources.h             |   6 +-
  src/publication/publication.cpp               |   5 +-
  src/publication/publication.h                 |  10 +-
  src/publication/publication_fb2.cpp           | 103 ++--
  src/reading/book_opening_pipeline.cpp         | 227 ++++++++-
  src/reading/opening_job.cpp                   | 116 +++--
  src/reading/reader_session.cpp                |  44 +-
- src/reading/reader_session.h                  |  34 +-
+ src/reading/reader_session.h                  |  45 +-
  tests/unit/engine/fb2_engine.cpp              |  22 +
  tests/unit/publication/fb2_binary_index.cpp   | 241 +++++++++-
  tests/unit/publication/local_resources.cpp    |  79 +++-
- 22 files changed, 1815 insertions(+), 218 deletions(-)
+ 27 files changed, 1916 insertions(+), 227 deletions(-)
 
 diff --git a/assets/en.strings b/assets/en.strings
 index b73820b..0167a7c 100644
@@ -124,8 +129,26 @@ index 03a03ce..ae6144f 100644
                  if (elapsed.isValid())
                      diagnostic("search-visible-details",
                                 { { "elapsed_ms", elapsed.nsecsElapsed() / 1e6 },
+diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
+index 842b524..0c19360 100644
+--- a/src/app/reader/window/reader.cpp
++++ b/src/app/reader/window/reader.cpp
+@@ -1406,10 +1406,11 @@ void Reader::resizeEvent(QResizeEvent *)
+         // already turned the screen, and what it shows until the new frame
+         // arrives is the previous size's page, turned with it. Put the
+         // placeholder up now: the paint this resize already queued draws
+-        // estimated lines at the new geometry instead of that page.
++        // estimated lines at the new geometry instead of that page. FB2 and
++        // comics mode only; an EPUB keeps the fork's reader.
+         resizeTimer.stop();
+         resizeText();
+-        if (session->busy() && !page->viewportTransition()) {
++        if (session->busy() && !page->viewportTransition() && session->seriesFormats()) {
+             page->reflowLayout = reflowLayout();
+             if (kobalt::diagnosticsActive())
+                 kobalt::diagnostic("reader-viewport-transition",
 diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
-index 6eee098..8368874 100644
+index 6eee098..fcf1766 100644
 --- a/src/app/reader/window/reader_refresh.cpp
 +++ b/src/app/reader/window/reader_refresh.cpp
 @@ -74,13 +74,35 @@ void Reader::queueTextSizeRebuild()
@@ -166,7 +189,7 @@ index 6eee098..8368874 100644
          return;
      }
      // The window between the first frame and reader-resize-refresh-return
-@@ -179,10 +201,49 @@ void Reader::refresh()
+@@ -179,10 +201,52 @@ void Reader::refresh()
      refreshPhase("text");
      // Publish only the final viewport. A cancelled intermediate layout must
      // not replace the placeholder while the window is still being resized.
@@ -188,7 +211,10 @@ index 6eee098..8368874 100644
 +    // geometry instead, and the real page replaces it the moment the build
 +    // lands. Until now only a whole-book redraw asked for that placeholder,
 +    // so a text book kept its turned frame for the seconds the reflow took.
-+    const bool staleLayout = !nextImage.isNull() && nextImage.size() != viewport;
++    // FB2 and comics mode only: an EPUB keeps the fork's reader and shows its
++    // previous page until the reflow lands.
++    const bool staleLayout = session->seriesFormats() && !nextImage.isNull()
++            && nextImage.size() != viewport;
 +    const bool redraw = session->wholeBookRedrawPending();
 +    if (redraw || (staleLayout && (session->busy() || !rotationTarget.isEmpty()))) {
 +        if (!page->viewportTransition()) {
@@ -219,7 +245,7 @@ index 6eee098..8368874 100644
      const auto previousPageImage = page->image.cacheKey();
      // Zen mode's reading stats count each turn that reaches the screen once,
      // also a page button turn with the menu open. Taps buffered during a
-@@ -312,7 +373,7 @@ void Reader::syncFrameState()
+@@ -312,7 +376,7 @@ void Reader::syncFrameState()
      // Applying Text or Layout can start a new count while the menu stays open.
      if (topControls->isVisible() && !session->busy() && !closing
          && !services.lifecycle.suspended()) {
@@ -228,7 +254,7 @@ index 6eee098..8368874 100644
          updateMenuSession();
      }
      if (choices.shown() && !choosingTypography) {
-@@ -410,7 +471,7 @@ void Reader::showChapterText()
+@@ -410,7 +474,7 @@ void Reader::showChapterText()
          if (needsChapterCount && (footerSlot(slot) ? footerShown : headerShown)
              && (field == Field::ChapterPage || field == Field::ChapterPagesLeft
                  || field == Field::ChapterAndPage))
@@ -391,6 +417,18 @@ index b67f494..1098a28 100644
          damage_.clear();
      }
      // A load changes the pages that drew a placeholder. The other pages
+diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
+index 0f8d7ba..d394b77 100644
+--- a/src/engine/blaze/adapter/engine_document.h
++++ b/src/engine/blaze/adapter/engine_document.h
+@@ -91,6 +91,7 @@ public:
+     // The last opening restored the parsed book from the cache without
+     // reading its text from the publication.
+     bool openedFromCache() const override { return openedFromCache_; }
++    bool fb2Publication() const override { return fb2Document_; }
+ 
+     // Writes the parsed book and its pages to the cache, for the next opening.
+     bool saveDocumentCache() override;
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
 index 1717cf1..b777164 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
@@ -656,6 +694,38 @@ index 1717cf1..b777164 100644
                     false);
      if (externalChapters_)
          next->setChapters(contents_, graph_);
+diff --git a/src/engine/engine.h b/src/engine/engine.h
+index 8e11dd9..07a49a4 100644
+--- a/src/engine/engine.h
++++ b/src/engine/engine.h
+@@ -89,6 +89,10 @@ public:
+     // The last opening restored the parsed book from the cache without
+     // reading its text from the publication.
+     virtual bool openedFromCache() const = 0;
++    // True when the opened publication is an FB2 file: the format the fork
++    // changes. Every other format, EPUB included, keeps the fork's behaviour,
++    // so the reader asks before it takes an FB2-only path.
++    virtual bool fb2Publication() const { return false; }
+     // Writes the parsed book and its pages to the cache, for the next opening.
+     virtual bool saveDocumentCache() = 0;
+ 
+diff --git a/src/hosts/kobo/common/reader_coordinator.cpp b/src/hosts/kobo/common/reader_coordinator.cpp
+index 0c4ee5a..febadb6 100644
+--- a/src/hosts/kobo/common/reader_coordinator.cpp
++++ b/src/hosts/kobo/common/reader_coordinator.cpp
+@@ -954,7 +954,11 @@ void ReaderCoordinator::startPreload(const QString &identity, const QString &pat
+                     saved,
+                     QString(),
+                     preload.lease,
+-                    localResourceFactory(path, preload.lease),
++                    // A separated FB2 binary verifies its payload on the engine
++                    // worker only while the reader is quiet: see
++                    // BinaryDocument::waitForQuietReader().
++                    localResourceFactory(path, preload.lease, {},
++                                         [] { return !engineActivity().quiescent(); }),
+                     positionCodec(),
+                     environment_.paths.documentCache(),
+                     {},
 diff --git a/src/hosts/kobo/nickel-qt5/reader_controller.cpp b/src/hosts/kobo/nickel-qt5/reader_controller.cpp
 index 7b00bd0..e676f52 100644
 --- a/src/hosts/kobo/nickel-qt5/reader_controller.cpp
@@ -671,7 +741,7 @@ index 7b00bd0..e676f52 100644
          // Nickel has finished its startup. Get the book shown last ready, so
          // tapping it opens at once.
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 2b788fc..6697536 100644
+index 2b788fc..d68d32d 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
 @@ -1,4 +1,5 @@
@@ -680,7 +750,12 @@ index 2b788fc..6697536 100644
  #include <QCryptographicHash>
  #include <QDateTime>
  #include <QDir>
-@@ -12,6 +13,11 @@
+@@ -8,10 +9,16 @@
+ #include <QSaveFile>
+ #include <QtEndian>
+ #include <algorithm>
++#include <chrono>
+ #include <cstring>
  #ifdef Q_OS_UNIX
  #include <sys/stat.h>
  #endif
@@ -692,7 +767,16 @@ index 2b788fc..6697536 100644
  
  namespace kobalt::fb2 {
  namespace {
-@@ -322,6 +328,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+@@ -284,7 +291,7 @@ void writeFingerprintCache(const QString &path, const QVector<qint64> &identity,
+ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64 size,
+         const QByteArray &fingerprint, std::shared_ptr<SourceLease> lease,
+         const BinaryIndex::Cancelled &cancelled, const QString &cacheFile, QString *rejection,
+-        const QVector<qint64> &inspectedIdentity)
++        const QVector<qint64> &inspectedIdentity, const std::function<bool()> &busy)
+ {
+     if (rejection) rejection->clear();
+     const auto reject = [rejection](const QString &reason) -> std::shared_ptr<BinaryDocument> {
+@@ -322,6 +329,10 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
          } else {
              verified = result->index_.build(result->file_, fingerprint, stopped);
              result->indexBuildMs_ = phase.restart();
@@ -703,7 +787,7 @@ index 2b788fc..6697536 100644
          }
      }
      if (!verified)
-@@ -329,17 +339,133 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+@@ -329,17 +340,179 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
                                             : QStringLiteral("index-build-"))
                        + QString::number(int(result->index_.error())));
      if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-index"));
@@ -722,7 +806,7 @@ index 2b788fc..6697536 100644
 +    // to write the cache is not a reading failure; a fingerprint mismatch
 +    // during warm verification still fails closed in matchesSource().
 +    // `cancelled` is copied for the thread and must outlive this document.
-+    result->beginVerify(cacheFile, cancelled);
++    result->beginVerify(cacheFile, cancelled, busy);
      return result;
  }
 +
@@ -737,6 +821,9 @@ index 2b788fc..6697536 100644
 +
 +void BinaryDocument::waitForVerify()
 +{
++    // A verification waiting for a quiet reader runs now: the caller wants its
++    // checksums, not the polite order.
++    verifyForced_ = true;
 +    if (verifyThread_.joinable()) verifyThread_.join();
 +}
 +
@@ -746,13 +833,48 @@ index 2b788fc..6697536 100644
 +// read a garbage lease_ slot from the verify thread), the probe turns the
 +// run into a stopped verification with a diagnostic instead of a wild read.
 +constexpr quint32 verifyCanaryMagic = 0x4B314F42u;
++// The decode reads the whole book on the one core the reader draws with. A
++// pause this long means no page is being laid out or turned; a cap keeps the
++// index from waiting for ever on a reader who never stops.
++constexpr qint64 verifyIdleMilliseconds = 8000;
++constexpr qint64 verifyIdleStepMilliseconds = 250;
++constexpr qint64 verifyWaitLimitMilliseconds = 10 * 60 * 1000;
 +} // namespace
 +
-+void BinaryDocument::beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled)
++void BinaryDocument::waitForQuietReader(const std::function<bool()> &busy,
++                                        const std::function<bool()> &stopped, qint64 *waitedMs)
++{
++    QElapsedTimer timer;
++    timer.start();
++    const auto done = [&] { if (waitedMs) *waitedMs = timer.elapsed(); };
++    if (!busy) {
++        done();
++        return;
++    }
++    qint64 quietSince = -1;
++    for (;;) {
++        if (verifyForced_.load() || stopped()) break;
++        const qint64 now = timer.elapsed();
++        if (busy()) {
++            quietSince = -1;
++        } else if (quietSince < 0) {
++            quietSince = now;
++        } else if (now - quietSince >= verifyIdleMilliseconds) {
++            break;
++        }
++        if (now >= verifyWaitLimitMilliseconds) break;
++        std::this_thread::sleep_for(std::chrono::milliseconds(verifyIdleStepMilliseconds));
++    }
++    done();
++}
++
++void BinaryDocument::beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled,
++                                 const std::function<bool()> &busy)
 +{
 +    if (reusedIndex_ || verifyThread_.joinable()) return;
 +    verifyCacheFile_ = cacheFile;
 +    verifyCancelled_ = cancelled;
++    verifyBusy_ = busy;
 +    verifyCanary_ = verifyCanaryMagic;
 +    {
 +        std::lock_guard<std::mutex> guard(verifyMutex_);
@@ -783,13 +905,20 @@ index 2b788fc..6697536 100644
 +    // device log shows a 25 s verify overlapping active reading.
 +    setpriority(PRIO_PROCESS, static_cast<id_t>(syscall(SYS_gettid)), 10);
 +#endif
++    // Verification decodes every entry: the device log shows 34 s and 19 s of
++    // it beside a 22 s opening and a 17 s rotation. Hold it until the reader
++    // stands still, so a drawn page keeps the core. The checksums only have to
++    // exist before the index is written, and persistIndexCache() never waits
++    // for them.
++    qint64 waitedMs = 0;
++    waitForQuietReader(verifyBusy_, stopped, &waitedMs);
 +    QElapsedTimer timer;
 +    timer.start();
 +    // Own file handle: the engine thread keeps file_ for its reads, the
 +    // verification must not share a cursor with it.
 +    bool ok = false;
 +    QFile source(path_);
-+    if (source.open(QIODevice::ReadOnly) && source.size() == index_.sourceSize())
++    if (!stopped() && source.open(QIODevice::ReadOnly) && source.size() == index_.sourceSize())
 +        ok = index_.verifyAll(source, stopped);
 +    const qint64 verifyMs = timer.elapsed();
 +    bool saved = false;
@@ -817,6 +946,7 @@ index 2b788fc..6697536 100644
 +    if (saved) indexSaveMs_ = saveMs;
 +    diagnostic("fb2-binary-index-verify", {
 +            {"success", ok}, {"cancelled", stopped()},
++            {"waited_ms", double(waitedMs)},
 +            {"verify_ms", double(verifyMs)}, {"saved", saved},
 +            {"save_ms", double(saveMs)},
 +            {"verify_error", double(int(index_.verifyError()))}});
@@ -847,21 +977,22 @@ index 2b788fc..6697536 100644
  {
      if (failed_ || !lease_ || lease_->end() == SourceLease::End::Revoked
 diff --git a/src/publication/fb2_binary_document.h b/src/publication/fb2_binary_document.h
-index 745bd05..a33c6b3 100644
+index 745bd05..6562fbd 100644
 --- a/src/publication/fb2_binary_document.h
 +++ b/src/publication/fb2_binary_document.h
-@@ -5,7 +5,10 @@
+@@ -5,7 +5,11 @@
  #include <QFile>
  #include <QString>
  #include <QStringList>
 +#include <atomic>
++#include <functional>
  #include <memory>
 +#include <mutex>
 +#include <thread>
  
  namespace kobalt::fb2 {
  // File generation bound by a full content hash: device, inode, size, mtime and
-@@ -52,11 +55,11 @@ constexpr int fingerprintSampleBytes = 65536;
+@@ -52,11 +56,11 @@ constexpr int fingerprintSampleBytes = 65536;
  // Gate decision record, diagnostics only: what the slot below held and how
  // the live stamps compared. `record` is "v1" (current format, checksum ok),
  // "none" (slot missing or unreadable) or "invalid" (present but corrupt);
@@ -878,7 +1009,7 @@ index 745bd05..a33c6b3 100644
  struct FingerprintRead {
      bool healed = false;
      bool compared = false;
-@@ -86,8 +89,18 @@ void writeFingerprintCache(const QString &path, const QVector<qint64> &identity,
+@@ -86,8 +90,22 @@ void writeFingerprintCache(const QString &path, const QVector<qint64> &identity,
  class BinaryDocument
  {
  public:
@@ -887,17 +1018,22 @@ index 745bd05..a33c6b3 100644
 +    // background thread and persists the index cache only once that
 +    // verification completed. A revoked/cancelled lease stops the thread
 +    // promptly; destruction joins it.
++    // `busy` reports whether the reader is working right now. Payload
++    // verification decodes the whole book, so it waits for a quiet reader
++    // before it starts; an empty probe starts it at once.
      static std::shared_ptr<BinaryDocument> open(const QString &path, qint64 size,
-             const QByteArray &fingerprint, std::shared_ptr<SourceLease> lease, const BinaryIndex::Cancelled &cancelled = {}, const QString &cacheFile = {}, QString *rejection = nullptr, const QVector<qint64> &inspectedIdentity = {});
+-            const QByteArray &fingerprint, std::shared_ptr<SourceLease> lease, const BinaryIndex::Cancelled &cancelled = {}, const QString &cacheFile = {}, QString *rejection = nullptr, const QVector<qint64> &inspectedIdentity = {});
++            const QByteArray &fingerprint, std::shared_ptr<SourceLease> lease, const BinaryIndex::Cancelled &cancelled = {}, const QString &cacheFile = {}, QString *rejection = nullptr, const QVector<qint64> &inspectedIdentity = {}, const std::function<bool()> &busy = {});
 +    ~BinaryDocument();
 +    // Blocks until the background verification finished (it then holds every
-+    // checksum and, when a cache path was known, has attempted the save).
++    // checksum and, when a cache path was known, has attempted the save). A
++    // verification still waiting for a quiet reader runs now.
 +    // Diagnostics/tests only; normal reading never waits.
 +    void waitForVerify();
      bool valid();
      bool reusedIndex() const { return reusedIndex_; }
      // True when warm metadata reuse skipped its full source re-hash because the
-@@ -95,6 +108,16 @@ public:
+@@ -95,6 +113,16 @@ public:
      // generation. Any identity or fingerprint mismatch falls back to full
      // verification; a skipped re-hash never serves unchecked bytes.
      bool skippedReverification() const { return skippedReverification_; }
@@ -914,7 +1050,7 @@ index 745bd05..a33c6b3 100644
      // open() phase timings, diagnostics only: persistent-cache load, full
      // source verification (warm reuse without an inspected generation),
      // cold index build and cache write. Each is zero on paths that skip
-@@ -103,9 +126,27 @@ public:
+@@ -103,9 +131,27 @@ public:
      qint64 indexCacheMs() const { return indexCacheMs_; }
      qint64 indexVerifyMs() const { return indexVerifyMs_; }
      qint64 indexBuildMs() const { return indexBuildMs_; }
@@ -945,18 +1081,22 @@ index 745bd05..a33c6b3 100644
      // Lazy binary decode counters, diagnostics only: read() attempts that
      // reached the cache lookup, full-resource decodes served from bytes
      // (cache misses), their total time and decoded bytes. Counters only
-@@ -124,6 +165,10 @@ public:
+@@ -124,6 +170,14 @@ public:
      qint64 read(const QString &id, qint64 offset, void *out, qint64 count);
      int cachedBytes() const { return cache_.totalCost(); }
  private:
 +    // Spawns the verification thread after a fresh structure build; no-op on
 +    // warm reuse (the loaded index already carries every checksum).
-+    void beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled);
++    void beginVerify(const QString &cacheFile, const BinaryIndex::Cancelled &cancelled,
++                     const std::function<bool()> &busy);
 +    void verifyMain(std::shared_ptr<SourceLease> lease);
++    // Waits until the reader has stood still for verifyIdleMilliseconds.
++    void waitForQuietReader(const std::function<bool()> &busy,
++                            const std::function<bool()> &stopped, qint64 *waitedMs);
      BinaryIndex index_;
      QFile file_;
      QString path_;
-@@ -131,8 +176,24 @@ private:
+@@ -131,8 +185,28 @@ private:
      QVector<qint64> identity_;
      QCache<QString, QByteArray> cache_{16 * 1024 * 1024};
      bool failed_ = false, reusedIndex_ = false, skippedReverification_ = false;
@@ -969,6 +1109,10 @@ index 745bd05..a33c6b3 100644
 +    std::thread verifyThread_;
 +    QString verifyCacheFile_;
 +    BinaryIndex::Cancelled verifyCancelled_;
++    // Empty when the opening had no idle probe: verification then runs at once.
++    std::function<bool()> verifyBusy_;
++    // waitForVerify() releases a verification that is still waiting for quiet.
++    std::atomic<bool> verifyForced_{false};
 +    // Integrity probe for the verification thread: beginVerify() stamps it,
 +    // stopped() checks it before touching any other member (see
 +    // fb2-binary-document-integrity).
@@ -1763,14 +1907,15 @@ index 7c22cdd..87bfb18 100644
  };
  } // namespace kobalt::fb2
 diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
-index a2244b5..bf2b89a 100644
+index a2244b5..b44fcc4 100644
 --- a/src/publication/local_resources.cpp
 +++ b/src/publication/local_resources.cpp
-@@ -23,9 +23,19 @@ public:
+@@ -23,14 +23,25 @@ public:
      QByteArray fingerprint;
      QVector<qint64> inspectedIdentity;
      bool separateBinary = false;
 +    bool fingerprintBound = false;
++    std::function<bool()> readerBusy;
      std::shared_ptr<fb2::BinaryDocument> binary;
      std::shared_ptr<fb2::BinaryDocument> prepare(QString *error, const std::function<bool()> &cancelled = {}, const QString &cacheFile = {}) {
          if (!binary) {
@@ -1786,7 +1931,13 @@ index a2244b5..bf2b89a 100644
              QElapsedTimer timer;
              timer.start();
              QString rejection;
-@@ -39,6 +49,19 @@ public:
+             binary = fb2::BinaryDocument::open(path,
+-                sizes.value(QString::fromLatin1(Publication::singleFb2ResourceName)), fingerprint, lease, cancelled, cacheFile, &rejection, inspectedIdentity);
++                sizes.value(QString::fromLatin1(Publication::singleFb2ResourceName)), fingerprint, lease, cancelled, cacheFile, &rejection, inspectedIdentity, readerBusy);
+             diagnostic("fb2-binary-index", {{"success", bool(binary)},
+                 {"metadata_reused", binary && binary->reusedIndex()},
+                 {"verification_skipped", binary && binary->skippedReverification()},
+@@ -39,6 +50,19 @@ public:
                  {"index_build_ms", double(binary ? binary->indexBuildMs() : 0)},
                  {"index_build_scan_ms", double(binary ? binary->indexBuildScanMs() : 0)},
                  {"index_build_validate_ms", double(binary ? binary->indexBuildValidateMs() : 0)},
@@ -1806,7 +1957,27 @@ index a2244b5..bf2b89a 100644
                  {"index_save_ms", double(binary ? binary->indexSaveMs() : 0)},
                  {"elapsed_ms", double(timer.elapsed())}, {"rejection", rejection}});
          }
-@@ -271,10 +294,16 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
+@@ -229,14 +253,17 @@ private:
+ };
+ } // namespace
+ 
+-ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease> lease, QByteArray fingerprint)
++ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease> lease, QByteArray fingerprint,
++                                     std::function<bool()> readerBusy)
+ {
+     return [path = std::move(path),
+-            lease = std::move(lease), fingerprint = std::move(fingerprint)](const QMap<QString, qint64> &sizes, const QString &systemFont,
++            lease = std::move(lease), fingerprint = std::move(fingerprint),
++            readerBusy = std::move(readerBusy)](const QMap<QString, qint64> &sizes, const QString &systemFont,
+                                       std::shared_ptr<std::atomic_bool> contentRejected) {
+         auto access = std::make_shared<LocalResources>();
+         access->path = path;
+         access->fingerprint = fingerprint;
++        access->readerBusy = readerBusy;
+         access->separateBinary = sizes.size() == 1
+             && sizes.contains(QString::fromLatin1(Publication::singleFb2ResourceName))
+             && (sizes.first() > ResourceCache::budgetBytes || qgetenv("KOBALT_FB2_BINARY") == "1");
+@@ -271,10 +298,16 @@ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease>
                                         std::move(probe), std::move(binary),
                                         [access](const QByteArray &inspected) {
                                             if (!access->separateBinary) return true;
@@ -1824,6 +1995,28 @@ index a2244b5..bf2b89a 100644
                                             return true;
                                         },
                                         [access](const QVector<qint64> &inspected) {
+diff --git a/src/publication/local_resources.h b/src/publication/local_resources.h
+index c236c30..2cdc7e6 100644
+--- a/src/publication/local_resources.h
++++ b/src/publication/local_resources.h
+@@ -3,12 +3,16 @@
+ #include "publication_endpoint.h"
+ #include "resource_source.h"
+ #include "source_lease.h"
++#include <functional>
+ 
+ namespace kobalt {
+ // The factory owns values only. Each ZIP stream is opened, read and closed on
+ // the engine worker, with cancellation checked before every input block.
++// `readerBusy` reports whether the reader is working: payload verification of
++// a separated FB2 binary waits for it to go quiet. Empty means no waiting.
+ ResourceFactory localResourceFactory(QString path, std::shared_ptr<SourceLease> lease,
+-                                     QByteArray fingerprint = {});
++                                     QByteArray fingerprint = {},
++                                     std::function<bool()> readerBusy = {});
+ 
+ namespace native {
+ // Inspect the unencrypted archive before accepting the opening. The endpoint
 diff --git a/src/publication/publication.cpp b/src/publication/publication.cpp
 index 0cb761e..019da22 100644
 --- a/src/publication/publication.cpp
@@ -2579,7 +2772,7 @@ index 90cb5b4..8a4b947 100644
      const auto engine = scheduler.engine();
      const auto lease = scheduler.lease();
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
-index 5697e8d..3daac84 100644
+index 5697e8d..969223c 100644
 --- a/src/reading/reader_session.h
 +++ b/src/reading/reader_session.h
 @@ -225,7 +225,15 @@ public:
@@ -2599,7 +2792,25 @@ index 5697e8d..3daac84 100644
      bool paginationPending() const;
      bool go(int page);
      bool goTo(const QString &anchor, bool keepLayout = false);
-@@ -621,6 +629,21 @@ public:
+@@ -248,6 +256,17 @@ public:
+ 
+     quint64 layoutRevision() const { return scheduler.layouts()->load(); }
+ 
++    // FB2 and comics mode are the formats the fork changes. Any other format,
++    // EPUB included, keeps the fork's behaviour of its own reader: a rotation
++    // shows the previous page until the reflow lands, and no placeholder
++    // stands in for it.
++    bool seriesFormats() const
++    {
++        const auto engine = scheduler.engine();
++        return (engine && engine->fb2Publication())
++                || desired.value(appearance::comicsModeKey).toBool(false);
++    }
++
+     // Milliseconds since the opening or the last new layout, which is a new
+     // appearance or page size; -1 before the opening. The Book status field
+     // shows how long the whole book took from there.
+@@ -621,6 +640,21 @@ public:
  
      qint64 totalWords() const { return frame.totalWords; }
  
@@ -2621,7 +2832,7 @@ index 5697e8d..3daac84 100644
  private:
      friend struct ReaderLocationProbe;
      // Background pagination only offers a document. A foreground render
-@@ -736,7 +759,7 @@ private:
+@@ -736,7 +770,7 @@ private:
          void setBackgroundCounting(bool enabled) { background_->count.store(enabled); }
  
          bool paginationPending() const;
@@ -2630,7 +2841,7 @@ index 5697e8d..3daac84 100644
          void pauseHybridTurnPreparation(bool paused);
          // Stop the page estimate and the whole-book build without waiting.
          void cancelBackgroundPagination();
-@@ -748,6 +771,13 @@ private:
+@@ -748,6 +782,13 @@ private:
          {
              std::atomic_bool count{ false };
              std::atomic<quint64> paginationGeneration{ 0 };
