@@ -1,4 +1,4 @@
-From 751b904052382aa3a7ad0e2eec2eaa4c687f4a57 Mon Sep 17 00:00:00 2001
+From 2e2e9e1a3509c9e9621a0db78972ce223c7910f8 Mon Sep 17 00:00:00 2001
 From: a <a@b>
 Date: Tue, 22 Dec 2026 09:21:40 +0000
 Subject: [PATCH] 070-fb2-optimizations
@@ -6,27 +6,27 @@ Subject: [PATCH] 070-fb2-optimizations
 ---
  assets/en.strings                             |   1 +
  assets/ru.strings                             |   1 +
- src/app/reader/panels/search_panel.cpp        |  45 ++-
+ src/app/reader/panels/search_panel.cpp        |  45 +-
  src/app/reader/window/reader_refresh.cpp      |  53 ++-
  src/engine/blaze/adapter/engine_document.cpp  |  77 +++-
- src/engine/blaze/adapter/reader_source.cpp    | 174 ++++++++-
+ src/engine/blaze/adapter/reader_source.cpp    | 174 +++++++-
  .../kobo/nickel-qt5/reader_controller.cpp     |   3 +
- src/publication/fb2_binary_document.cpp       | 144 +++++++-
+ src/publication/fb2_binary_document.cpp       | 144 ++++++-
  src/publication/fb2_binary_document.h         |  79 +++-
- src/publication/fb2_binary_index.cpp          | 347 +++++++++++++++---
- src/publication/fb2_binary_index.h            |  84 ++++-
+ src/publication/fb2_binary_index.cpp          | 394 ++++++++++++++++--
+ src/publication/fb2_binary_index.h            |  84 +++-
  src/publication/local_resources.cpp           |  31 +-
  src/publication/publication.cpp               |   5 +-
  src/publication/publication.h                 |  10 +-
- src/publication/publication_fb2.cpp           | 103 ++++--
- src/reading/book_opening_pipeline.cpp         | 227 +++++++++++-
+ src/publication/publication_fb2.cpp           | 103 +++--
+ src/reading/book_opening_pipeline.cpp         | 227 +++++++++-
  src/reading/opening_job.cpp                   | 116 ++++--
- src/reading/reader_session.cpp                |  44 ++-
+ src/reading/reader_session.cpp                |  44 +-
  src/reading/reader_session.h                  |  34 +-
- tests/unit/engine/fb2_engine.cpp              |  22 ++
- tests/unit/publication/fb2_binary_index.cpp   | 179 ++++++++-
+ tests/unit/engine/fb2_engine.cpp              |  22 +
+ tests/unit/publication/fb2_binary_index.cpp   | 223 +++++++++-
  tests/unit/publication/local_resources.cpp    |  79 +++-
- 22 files changed, 1644 insertions(+), 214 deletions(-)
+ 22 files changed, 1735 insertions(+), 214 deletions(-)
 
 diff --git a/assets/en.strings b/assets/en.strings
 index b73820b..0167a7c 100644
@@ -961,10 +961,50 @@ index 745bd05..a33c6b3 100644
  };
  } // namespace kobalt::fb2
 diff --git a/src/publication/fb2_binary_index.cpp b/src/publication/fb2_binary_index.cpp
-index e903a14..f1a890f 100644
+index e903a14..d3c92c3 100644
 --- a/src/publication/fb2_binary_index.cpp
 +++ b/src/publication/fb2_binary_index.cpp
-@@ -38,31 +38,50 @@ public:
+@@ -14,12 +14,39 @@
+ #include <QBuffer>
+ #include <QSet>
+ #include <algorithm>
++#include <cstring>
+ 
+ namespace kobalt::fb2 {
+ namespace {
+ constexpr int blockSize = 64 * 1024;
+ const QString fb2Namespace = QStringLiteral("http://www.gribuser.ru/xml/fictionbook/2.0");
+ bool space(char ch) { return ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t'; }
++// Byte-wise range test of eight lanes at once, for the base64 payload scan.
++// Each lane is lifted above 0x80 before subtracting, so no subtraction can
++// borrow into the next lane; the high bit of a lane then answers "byte >= lo"
++// and "byte > hi" exactly, and their combination is the range. Input bytes
++// must be ASCII (the caller checks the high bits first); bytes with the high
++// bit set make the lift meaningless, so they are never sent here.
++constexpr quint64 laneBit = 0x8080808080808080ULL;
++constexpr quint64 laneOne = 0x0101010101010101ULL;
++quint64 byteRange(quint64 bytes, unsigned lo, unsigned hi)
++{
++    const quint64 lifted = bytes | laneBit;
++    const quint64 atLeastLo = lifted - laneOne * lo;
++    const quint64 aboveHi = lifted - laneOne * (hi + 1);
++    return atLeastLo & ~aboveHi & laneBit;
++}
++quint64 base64Lanes(quint64 bytes)
++{
++    return byteRange(bytes, '0', '9') | byteRange(bytes, 'A', 'Z')
++        | byteRange(bytes, 'a', 'z') | byteRange(bytes, '+', '+')
++        | byteRange(bytes, '/', '/');
++}
++quint64 payloadSpaceLanes(quint64 bytes)
++{
++    return byteRange(bytes, ' ', ' ') | byteRange(bytes, '\t', '\t')
++        | byteRange(bytes, '\n', '\n') | byteRange(bytes, '\r', '\r');
++}
+ void prefix(Crc32 &hash, qint64 length)
+ {
+     const quint64 bytes = qToLittleEndian(quint64(length));
+@@ -38,31 +65,50 @@ public:
      bool io = false;
      Input(QIODevice &device, const BinaryIndex::Cancelled &cancelled)
          : device(device), cancelled(cancelled) { prefix(hash, device.size()); }
@@ -1020,7 +1060,7 @@ index e903a14..f1a890f 100644
      }
      // Bounded XML token, with quote-aware tag ends and comment/CDATA/PI ends.
      QByteArray markup()
-@@ -97,7 +116,15 @@ public:
+@@ -97,7 +143,15 @@ public:
      int count = 0;
      char quartet[4]{};
      bool padded = false, overLimit = false;
@@ -1037,7 +1077,7 @@ index e903a14..f1a890f 100644
      void reset() { size = 0; count = 0; padded = overLimit = false; hash.reset(); }
      static int value(char c) {
          if (c >= 'A' && c <= 'Z') return c - 'A';
-@@ -109,17 +136,19 @@ public:
+@@ -109,17 +163,19 @@ public:
      }
      bool feed(const QByteArray &bytes, int limit, QByteArray *out = nullptr)
      {
@@ -1062,7 +1102,7 @@ index e903a14..f1a890f 100644
              const int a = value(quartet[0]), b = value(quartet[1]);
              const int d = value(quartet[2]), e = value(quartet[3]);
              if (a < 0 || b < 0 || (quartet[2] == '=' && quartet[3] != '=')) return false;
-@@ -132,9 +161,71 @@ public:
+@@ -132,9 +188,71 @@ public:
              size += n;
              count = 0;
              padded = n < 3;
@@ -1134,7 +1174,7 @@ index e903a14..f1a890f 100644
          if (out) out->append(decoded);
          return true;
      }
-@@ -154,7 +245,10 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -154,7 +272,10 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
  {
      // Publish atomically only after XML, resource syntax and fingerprint agree.
      structure_.clear(); entries_.clear(); fingerprint_.clear(); sourceSize_ = 0;
@@ -1146,7 +1186,7 @@ index e903a14..f1a890f 100644
      error_ = Error::None;
      if (cancelled && cancelled()) return fail(Error::Cancelled);
      if (limits.source < 0 || limits.structure < 0 || limits.resource < 0 || limits.resources < 0 || limits.ranges < 0)
-@@ -167,39 +261,92 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -167,39 +288,112 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
      Input input(source, cancelled);
      QByteArray structure, binaryName;
      QVector<Entry> pending;
@@ -1199,6 +1239,26 @@ index e903a14..f1a890f 100644
 +        bool invalid = false;
 +        const char *at = data;
 +        const char *const stop = at + bytesSize;
++        // Fast path, eight bytes per step: the run is classified by two range
++        // masks while it holds only base64 characters and their whitespace.
++        // It stops at the first byte it cannot vouch for — '=' (which needs
++        // the trailing-run rule), a line break in an odd place, an invalid
++        // byte, anything non-ASCII — and the table loop below finishes that
++        // and the rest of the run, so the decision stays the table's.
++        while (binTailEq == 0 && stop - at >= 8) {
++            quint64 bytes = 0;
++            std::memcpy(&bytes, at, sizeof(bytes));
++            if (bytes & laneBit) break;
++            const quint64 payload = base64Lanes(bytes);
++            if (payload == laneBit) {
++                binNonSpace += 8;
++                at += 8;
++                continue;
++            }
++            if ((payload | payloadSpaceLanes(bytes)) != laneBit) break;
++            binNonSpace += __builtin_popcountll(payload);
++            at += 8;
++        }
 +        for (; at != stop; ++at) {
 +            const qint8 kind = contentKind[static_cast<unsigned char>(*at)];
 +            if (kind == -3) continue;
@@ -1248,7 +1308,7 @@ index e903a14..f1a890f 100644
          if (token.isEmpty())
              return fail(input.interrupted ? Error::Cancelled : Error::Invalid);
          if (token.startsWith("<!--") || token.startsWith("<?")) {
-@@ -212,8 +359,11 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -212,8 +406,11 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
              continue;
          }
          if (token.startsWith("<![CDATA[")) {
@@ -1262,7 +1322,7 @@ index e903a14..f1a890f 100644
              if (!binary && !append(token)) return fail(Error::Limit);
              continue;
          }
-@@ -223,19 +373,25 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -223,19 +420,25 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
          const auto tagName = name(token, closing);
          const auto local = tagName.mid(tagName.lastIndexOf(':') + 1);
          if (binary) {
@@ -1293,7 +1353,7 @@ index e903a14..f1a890f 100644
                  pending.append(entry);
              }
          }
-@@ -243,11 +399,23 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -243,11 +446,23 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
          if (closing) --depth;
          else if (!empty) ++depth;
      }
@@ -1319,7 +1379,7 @@ index e903a14..f1a890f 100644
  
      QXmlStreamReader xml(structure);
      QMap<QString, Entry> entries;
-@@ -278,19 +446,14 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
+@@ -278,19 +493,14 @@ bool BinaryIndex::build(QIODevice &source, const QByteArray &expected,
          entries.insert(id, std::move(next));
      }
      if (xml.hasError() || !root || at != pending.size()) return fail(Error::Invalid);
@@ -1341,7 +1401,7 @@ index e903a14..f1a890f 100644
  bool fingerprintDigest(const QByteArray &bytes) {
      if (bytes.size() != 8) return false;
      for (char c : bytes) if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
-@@ -300,6 +463,11 @@ bool fingerprintDigest(const QByteArray &bytes) {
+@@ -300,6 +510,11 @@ bool fingerprintDigest(const QByteArray &bytes) {
  
  bool BinaryIndex::saveCache(const QString &path) const
  {
@@ -1353,7 +1413,7 @@ index e903a14..f1a890f 100644
      if (path.isEmpty() || !fingerprintDigest(fingerprint_) || metadataBytes() > 2 * 1024 * 1024)
          return false;
      QByteArray payload;
-@@ -307,7 +475,7 @@ bool BinaryIndex::saveCache(const QString &path) const
+@@ -307,7 +522,7 @@ bool BinaryIndex::saveCache(const QString &path) const
      out.setVersion(QDataStream::Qt_5_0);
      out << QByteArray("KFB2IDX1") << fingerprint_ << sourceSize_ << structure_ << quint32(entries_.size());
      for (auto it = entries_.cbegin(); it != entries_.cend(); ++it) {
@@ -1362,7 +1422,7 @@ index e903a14..f1a890f 100644
              << quint32(it->ranges.size());
          for (const auto &range : it->ranges) out << range.offset << range.length;
      }
-@@ -323,7 +491,7 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
+@@ -323,7 +538,7 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
  {
      // Read lengths ourselves, before allocation: QDataStream's QByteArray >>
      // may otherwise trust an arbitrarily large serialized length in a bad file.
@@ -1371,7 +1431,7 @@ index e903a14..f1a890f 100644
      QFile file(path);
      if (path.isEmpty() || !fingerprintDigest(fingerprint) || !file.open(QIODevice::ReadOnly)
          || file.size() < 32 || file.size() > cacheLimit) return false;
-@@ -368,12 +536,13 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
+@@ -368,12 +583,13 @@ bool BinaryIndex::loadCache(const QString &path, const QByteArray &fingerprint,
          Entry entry;
          entry.type = type;
          in >> entry.decodedSize;
@@ -1387,7 +1447,7 @@ index e903a14..f1a890f 100644
              || ranges > quint32(bounds.ranges - all.size())) return false;
          for (quint32 j = 0; j < ranges; ++j) {
              Range range;
-@@ -420,7 +589,7 @@ qint64 BinaryIndex::metadataBytes() const
+@@ -420,7 +636,7 @@ qint64 BinaryIndex::metadataBytes() const
  {
      qint64 bytes = structure_.size() + fingerprint_.size();
      for (auto it = entries_.cbegin(); it != entries_.cend(); ++it)
@@ -1396,7 +1456,7 @@ index e903a14..f1a890f 100644
              + qint64(it->ranges.capacity()) * sizeof(Range);
      return bytes;
  }
-@@ -456,12 +625,19 @@ QByteArray BinaryIndex::readVerified(QIODevice &source, const QString &id, const
+@@ -456,12 +672,19 @@ QByteArray BinaryIndex::readVerified(QIODevice &source, const QString &id, const
      error_ = Error::None;
      auto abort = [&](Error error) { fail(error); return QByteArray(); };
      if (cancelled && cancelled()) return abort(Error::Cancelled);
@@ -1419,7 +1479,7 @@ index e903a14..f1a890f 100644
      for (const auto &range : entry.ranges) {
          if (!source.seek(range.offset)) return abort(Error::Io);
          qint64 remaining = range.length;
-@@ -476,7 +652,86 @@ QByteArray BinaryIndex::readVerified(QIODevice &source, const QString &id, const
+@@ -476,7 +699,86 @@ QByteArray BinaryIndex::readVerified(QIODevice &source, const QString &id, const
      if (cancelled && cancelled()) return abort(Error::Cancelled);
      if (source.size() != sourceSize_) return abort(Error::Changed);
      if (!decoder.complete() || decoder.size != entry.decodedSize) return abort(Error::Invalid);
@@ -2569,7 +2629,7 @@ index b905c26..c9003f1 100644
      auto plain = fb2::BinaryDocument::open(path, bytes.size(), publication.fingerprint(),
                                             std::make_shared<SourceLease>(), {}, cacheFile);
 diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
-index 1c544d2..c0462e2 100644
+index 1c544d2..6716e99 100644
 --- a/tests/unit/publication/fb2_binary_index.cpp
 +++ b/tests/unit/publication/fb2_binary_index.cpp
 @@ -59,9 +59,41 @@ int main(int argc, char **argv)
@@ -2627,7 +2687,58 @@ index 1c544d2..c0462e2 100644
      require(!index.build(source, expected, [] { return true; })
                  && index.error() == Index::Error::Cancelled, "pre-index cancellation");
      int checks = 0;
-@@ -161,6 +197,12 @@ int main(int argc, char **argv)
+@@ -128,6 +164,50 @@ int main(int argc, char **argv)
+     require(!index.build(source, fingerprint(source), {}, small) && index.error() == Index::Error::Limit,
+             "total resource-range metadata budget");
+ 
++    // The eight-byte payload classifier stands in for the byte table, so it
++    // must not move a single decision: run lengths that leave a partial word,
++    // payload whitespace, every position of '=' and the bytes the table
++    // rejects are all checked against the same arithmetic.
++    {
++        const auto build = [](const QByteArray &payload, qint64 *decoded) {
++            QByteArray bytes = book(payload);
++            QBuffer source(&bytes);
++            if (!source.open(QIODevice::ReadOnly)) return false;
++            Index local;
++            if (!local.build(source, fingerprint(source))) return false;
++            if (decoded) *decoded = local.entries().value("pic").decodedSize;
++            return true;
++        };
++        const QByteArray alphabet = "QUJDREVGR0hJ";
++        qint64 decoded = -1;
++        for (int length = 4; length <= alphabet.size(); length += 4) {
++            const QByteArray plain = alphabet.left(length);
++            require(build(plain, &decoded) && decoded == length / 4 * 3,
++                    "plain base64 run keeps its decoded size");
++            QByteArray wrapped;
++            for (int i = 0; i < length; i += 4) wrapped += plain.mid(i, 4) + "\n";
++            require(build(wrapped, &decoded) && decoded == length / 4 * 3,
++                    "wrapped base64 run keeps its decoded size");
++            for (int position = 0; position <= length; ++position) {
++                QByteArray spaced = plain;
++                spaced.insert(position, ' ');
++                require(build(spaced, &decoded) && decoded == length / 4 * 3,
++                        "space inside base64 run is payload whitespace");
++                for (const char bad : {'=', '!', '\x7f'}) {
++                    QByteArray broken = plain;
++                    broken.insert(position, bad);
++                    require(!build(broken, nullptr), "invalid base64 byte must fail closed");
++                }
++            }
++            for (const char high : {'\x80', '\xff'}) {
++                QByteArray broken = plain;
++                broken.insert(length / 2, high);
++                require(!build(broken, nullptr), "non-ASCII base64 byte must fail closed");
++            }
++        }
++        require(build("A0a+/789", &decoded) && decoded == 6, "digit and symbol base64 alphabet");
++    }
++
+     // Generated >64MiB input; no huge repository fixture or whole-book QByteArray.
+     QTemporaryFile large;
+     require(large.open(), "temporary large FB2");
+@@ -161,6 +241,12 @@ int main(int argc, char **argv)
                      && document->indexVerifyMs() == 0 && document->indexBuildMs() >= 0
                      && document->indexBuildScanMs() + document->indexBuildValidateMs()
                              <= document->indexBuildMs()
@@ -2640,7 +2751,7 @@ index 1c544d2..c0462e2 100644
                      && document->indexSaveMs() == 0, "cold import phases");
          for (int i = 0; i < 11; ++i) {
              const auto id = "p" + QString::number(i);
-@@ -197,6 +239,8 @@ int main(int argc, char **argv)
+@@ -197,6 +283,8 @@ int main(int argc, char **argv)
          auto oldLease = std::make_shared<SourceLease>();
          auto old = fb2::BinaryDocument::open(local.fileName(), local.size(), key, oldLease, {}, cacheFile);
          require(old && !old->reusedIndex(), "memo cold build");
@@ -2649,7 +2760,7 @@ index 1c544d2..c0462e2 100644
          // A new executable instance has no shared static state or open access.
          require(QProcess::execute(app.applicationFilePath(), {"--persistent-probe", local.fileName(),
                      cacheFile, QString::fromLatin1(key), "warm"}) == 0, "fresh process warm index");
-@@ -230,7 +274,8 @@ int main(int argc, char **argv)
+@@ -230,7 +318,8 @@ int main(int argc, char **argv)
                      && fresh->read("pic", 0, &byte, 1) == 1 && byte == 'a', "memo warm reuse");
          require(fresh->indexCacheMs() >= 0 && fresh->indexVerifyMs() >= 0
                      && fresh->indexBuildMs() == 0 && fresh->indexBuildScanMs() == 0
@@ -2659,7 +2770,7 @@ index 1c544d2..c0462e2 100644
                  "warm import phases skip build");
          require(old->read("pic", 0, &byte, 1) < 0, "memo resurrected cancelled source");
          auto revoked = std::make_shared<SourceLease>();
-@@ -252,6 +297,9 @@ int main(int argc, char **argv)
+@@ -252,6 +341,9 @@ int main(int argc, char **argv)
          require(replacement && !replacement->reusedIndex()
                      && replacement->read("pic", 0, &byte, 1) == 1 && byte == 'e',
                  "memo did not rebuild changed generation");
@@ -2669,7 +2780,7 @@ index 1c544d2..c0462e2 100644
          require(local.seek(0) && local.write(original) == original.size() && local.flush(),
                  "restore memo fixture");
          auto evicted = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
-@@ -264,6 +312,7 @@ int main(int argc, char **argv)
+@@ -264,6 +356,7 @@ int main(int argc, char **argv)
          auto rebuilt = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
              std::make_shared<SourceLease>(), {}, cacheFile);
          require(rebuilt && !rebuilt->reusedIndex(), "corrupt cache did not rebuild");
@@ -2677,7 +2788,7 @@ index 1c544d2..c0462e2 100644
          require(QProcess::execute(app.applicationFilePath(), {"--persistent-probe", local.fileName(),
                      cacheFile, QString::fromLatin1(key), "warm"}) == 0, "rebuilt cache not reusable");
          auto noWrite = fb2::BinaryDocument::open(local.fileName(), local.size(), key,
-@@ -304,6 +353,98 @@ int main(int argc, char **argv)
+@@ -304,6 +397,98 @@ int main(int argc, char **argv)
          }
      }
  
@@ -2776,7 +2887,7 @@ index 1c544d2..c0462e2 100644
      // Explicit opt-in only: the original is not required for normal CI.
      const auto original = qgetenv("KOBALT_LARGE_FB2");
      if (!original.isEmpty()) {
-@@ -330,6 +471,7 @@ int main(int argc, char **argv)
+@@ -330,6 +515,7 @@ int main(int argc, char **argv)
          auto cold = fb2::BinaryDocument::open(file.fileName(), file.size(), key,
                                                 std::make_shared<SourceLease>(), {}, cacheFile);
          const auto coldMs = timer.elapsed();
@@ -2784,7 +2895,7 @@ index 1c544d2..c0462e2 100644
          timer.restart();
          auto warm = fb2::BinaryDocument::open(file.fileName(), file.size(), key,
                                                 std::make_shared<SourceLease>(), {}, cacheFile);
-@@ -363,5 +505,38 @@ int main(int argc, char **argv)
+@@ -363,5 +549,38 @@ int main(int argc, char **argv)
                      static_cast<long long>(index.metadataBytes()));
          std::puts("PASS: original203MiB projection501999 bytes,188 binary resources, sampled lazy reads");
      }
