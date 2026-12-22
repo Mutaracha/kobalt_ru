@@ -229,10 +229,10 @@ index 6eee098..fcf1766 100644
      updateHeaderText(values.chapter);
  }
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
-index ed23921..96b2c0d 100644
+index ed23921..222c378 100644
 --- a/src/app/reader/window/reader_settings.cpp
 +++ b/src/app/reader/window/reader_settings.cpp
-@@ -77,6 +77,54 @@ void logSettingChanges(const QJsonObject &previous, const QJsonObject &next, boo
+@@ -77,6 +77,53 @@ void logSettingChanges(const QJsonObject &previous, const QJsonObject &next, boo
      }
  }
  
@@ -259,24 +259,23 @@ index ed23921..96b2c0d 100644
 +        }
 +        return QStringLiteral("spine-item");
 +    }();
-+    QJsonObject fields{
-+        { "page", values.page },
-+        { "pages", values.pages },
-+        { "percent_tenths", values.percentTenths },
-+        { "estimated", values.pagesEstimated },
-+        { "chapter_page", values.chapterPage },
-+        { "chapter_pages", values.chapterPages },
-+        { "chapter_pending", values.chapterPagesPending },
-+        { "window", state.contains("book_fraction") },
-+        { "book_fraction", state.value("book_fraction").toDouble(-1) },
-+        { "rough_page", state.value("rough_page").toInt() },
-+        { "rough_pages", state.value("rough_pages").toInt() },
-+        { "rough_pages_estimated", state.value("rough_pages_estimated").toBool() },
-+        { "main_text_first", state.value("main_text_first").toInt() },
-+        { "main_text_last", state.value("main_text_last").toInt() },
-+        { "whole_book_ready", state.value("whole_book_ready").toBool() },
-+        { "chapter_paging", paging },
-+    };
++    QJsonObject fields;
++    fields["page"] = values.page;
++    fields["pages"] = values.pages;
++    fields["percent_tenths"] = values.percentTenths;
++    fields["estimated"] = values.pagesEstimated;
++    fields["chapter_page"] = values.chapterPage;
++    fields["chapter_pages"] = values.chapterPages;
++    fields["chapter_pending"] = values.chapterPagesPending;
++    fields["window"] = state.contains("book_fraction");
++    fields["book_fraction"] = state.value("book_fraction").toDouble(-1);
++    fields["rough_page"] = state.value("rough_page").toInt();
++    fields["rough_pages"] = state.value("rough_pages").toInt();
++    fields["rough_pages_estimated"] = state.value("rough_pages_estimated").toBool();
++    fields["main_text_first"] = state.value("main_text_first").toInt();
++    fields["main_text_last"] = state.value("main_text_last").toInt();
++    fields["whole_book_ready"] = state.value("whole_book_ready").toBool();
++    fields["chapter_paging"] = paging;
 +    static QJsonObject seen;
 +    if (fields == seen)
 +        return;
@@ -287,7 +286,7 @@ index ed23921..96b2c0d 100644
  QStringList fallbackFontDefaults(const QStringList &families)
  {
      return { QString(localeDefaultFontFace()),
-@@ -185,6 +233,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -185,6 +232,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
      if (values.wholeBook && statusWholeBookMilliseconds < 0 && !session->busy())
          statusWholeBookMilliseconds = session->layoutMilliseconds();
      values.wholeBookMilliseconds = values.wholeBook ? statusWholeBookMilliseconds : -1;
