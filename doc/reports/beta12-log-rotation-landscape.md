@@ -432,7 +432,8 @@ chapterSlicePages()` (`reader_source.cpp:1743`).
 4. `characters` считается до решения о срезе, поэтому `fb2-startup-plan`
    показывает настоящую длину текста и новое поле `place_window`.
 
-Ожидаемо на устройстве: `fb2-startup-plan slice=true, place_window=true`,
+Проверка — [чеклист устройства](beta12-device-check-rotation-slice.md), сцены
+1 и 2. Ожидаемо на устройстве: `fb2-startup-plan slice=true, place_window=true`,
 `crengine-render-split layout_ms` порядка 1–2 с (как у холостого открытия
 срезом) вместо 17 001 мс на 561 страницу, страница — новой геометрии, затем
 фоновая `Full document` и `hybrid-adoption` с сохранением места
