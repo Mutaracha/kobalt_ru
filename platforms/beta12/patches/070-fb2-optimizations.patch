@@ -1,38 +1,3 @@
-From 365d236458f56faa5132a34c339e71e675148917 Mon Sep 17 00:00:00 2001
-From: dev <dev@example.com>
-Date: Tue, 22 Dec 2026 13:08:49 +0000
-Subject: [PATCH 7/7] 070-fb2-optimizations
-
----
- assets/en.strings                             |   1 +
- assets/ru.strings                             |   1 +
- src/app/reader/panels/search_panel.cpp        |  45 +-
- src/app/reader/window/reader.cpp              |   5 +-
- src/app/reader/window/reader_refresh.cpp      |  78 +++-
- src/engine/blaze/adapter/engine_document.cpp  |  77 ++-
- src/engine/blaze/adapter/engine_document.h    |   1 +
- src/engine/blaze/adapter/reader_source.cpp    | 174 ++++++-
- src/engine/engine.h                           |   4 +
- src/hosts/kobo/common/reader_coordinator.cpp  |   6 +-
- .../kobo/nickel-qt5/reader_controller.cpp     |   3 +
- src/publication/fb2_binary_document.cpp       | 193 +++++++-
- src/publication/fb2_binary_document.h         |  94 +++-
- src/publication/fb2_binary_index.cpp          | 438 ++++++++++++++++--
- src/publication/fb2_binary_index.h            |  84 +++-
- src/publication/local_resources.cpp           |  41 +-
- src/publication/local_resources.h             |   6 +-
- src/publication/publication.cpp               |   5 +-
- src/publication/publication.h                 |  10 +-
- src/publication/publication_fb2.cpp           | 103 ++--
- src/reading/book_opening_pipeline.cpp         | 227 ++++++++-
- src/reading/opening_job.cpp                   | 116 +++--
- src/reading/reader_session.cpp                |  44 +-
- src/reading/reader_session.h                  |  45 +-
- tests/unit/engine/fb2_engine.cpp              |  22 +
- tests/unit/publication/fb2_binary_index.cpp   | 241 +++++++++-
- tests/unit/publication/local_resources.cpp    |  79 +++-
- 27 files changed, 1916 insertions(+), 227 deletions(-)
-
 diff --git a/assets/en.strings b/assets/en.strings
 index b73820b..0167a7c 100644
 --- a/assets/en.strings
@@ -430,7 +395,7 @@ index 0f8d7ba..d394b77 100644
      // Writes the parsed book and its pages to the cache, for the next opening.
      bool saveDocumentCache() override;
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index 1717cf1..b777164 100644
+index 1717cf1..a1f657e 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
 @@ -278,6 +278,28 @@ qint64 decodedMemoryLimit(const ResourceCache &resources)
@@ -508,7 +473,43 @@ index 1717cf1..b777164 100644
      // A separated document owns a descriptor and source-generation resolver.
      // Reopen it through fresh access rather than retaining a revoked endpoint.
      if (source_ && source_->fb2Binary) return false;
-@@ -1257,7 +1310,23 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+@@ -1231,13 +1284,25 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+     activateFastShaping();
+ #if __has_include(<koblaze.h>)
+     // Conservative first experiment: preserve warm cache and all saved-position
+-    // openings. Explicit runtime window keys also mean a full/background load.
++    // openings. Explicit runtime window keys also mean a full/background load,
++    // with one exception: a window of a single spine item is the reader asking
++    // for the page it shows. A page-size change re-opens the book that way, and
++    // without the slice that opening lays out the whole book at the new
++    // geometry before the first frame (17 s on the device log). Such an
++    // opening takes the startup slice like a cold one; the whole book follows
++    // in the background as it does after a cold opening.
+     if (loadingFb2) {
++        const int windowFirst = saved.value("koblaze_first_spine_item").toInt(-1);
++        const int windowLast = saved.value("koblaze_last_spine_item").toInt(windowFirst);
++        const bool placeWindow = windowFirst >= 0 && windowLast == windowFirst;
+         const bool candidate = chapterMode() && !openedFromCache_
+-                && !saved.contains("koblaze_first_spine_item")
+-                && saved.value("position").toString().isEmpty()
++                && (placeWindow
++                    || (!saved.contains("koblaze_first_spine_item")
++                        && saved.value("position").toString().isEmpty()))
+                 && qgetenv("KOBALT_FB2_HYBRID") != "0";
+-        auto *body = candidate ? fb2MainBody() : nullptr;
++        // Asked before the decision, so the plan reports the text the book
++        // holds even when the slice is refused.
++        auto *body = fb2MainBody();
+         const int characters = body ? document->koblazeTextLength(body) : 0;
+         slicePages_ = candidate ? qMax(1, chapterSlicePages()) : 0;
+         fb2StartupSlice_ = candidate && body && characters > sliceSize() * 2;
+@@ -1252,12 +1317,29 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+             { "chapter_mode", chapterMode() }, { "cache_hit", openedFromCache_ },
+             { "saved_position", !saved.value("position").toString().isEmpty() },
+             { "explicit_window", saved.contains("koblaze_first_spine_item") },
++            { "place_window", placeWindow },
+             { "characters", characters }, { "slice_budget", sliceSize() } }, false);
+     }
  #endif
      applySlice();
      document->koblazeResetRenderCheck();
@@ -532,7 +533,7 @@ index 1717cf1..b777164 100644
      const auto &renderCheck = document->koblazeRenderCheck();
      QJsonObject currentInputs, savedInputs;
      for (int i = 0; i < KoblazeStyleInputs::count; ++i) {
-@@ -1282,8 +1351,19 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+@@ -1282,8 +1364,19 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
          diagnostic("fb2-cache-layout-check", {
              { "cache_hit", openedFromCache_ }, { "layout", layoutCheck }
          }, false);
@@ -552,7 +553,7 @@ index 1717cf1..b777164 100644
      openingTimes_["model_paginate_ms"] = double(phase.restart());
      cutSlice();
  #if __has_include(<koblaze.h>)
-@@ -1427,10 +1507,24 @@ bool EngineDocument::hasPageAt(const QString &position) const
+@@ -1427,10 +1520,24 @@ bool EngineDocument::hasPageAt(const QString &position) const
  bool EngineDocument::adoptLayout(EngineDocument &next, const std::function<bool()> &current)
  {
      const auto place = position();
@@ -577,7 +578,39 @@ index 1717cf1..b777164 100644
      auto old = std::make_unique<EngineDocument>(fonts_);
      *old = std::move(*this);
      *this = std::move(next);
-@@ -2407,25 +2501,81 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -1532,9 +1639,12 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
+ #if __has_include(<koblaze.h>)
+     if (!source_ || !engine_ || (current && !current()))
+         return false;
+-    // An FB2 is always reopened as a full document, never an EPUB spine window.
+-    if (fb2Document_)
+-        fast = false;
++    // An FB2 has no EPUB spine window to reopen: the window keys that a fast
++    // request sets mean nothing there, and load() clears them. What an FB2 has
++    // instead is the startup slice: the chapter on screen is laid out first and
++    // the whole book follows in the background. So the fast request keeps its
++    // sense for an FB2 too — it asks for the slice, not for a spine window, and
++    // the open reports it as fb2-startup-plan place_window=true.
+     // Hybrid rendering prepared the whole book for this appearance: show
+     // that document. Nothing is loaded and nothing moves on the page. The
+     // appearance compares without the page estimate, which costs more to
+@@ -1566,9 +1676,12 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
+         retire(std::move(full));
+         return false;
+     }
+-    // Only the page size changes, and the whole book is shown.
+-    bool resizeOnly =
+-            fast && windowFirst_ < 0 && !source_->parent && size.isValid() && size != size_;
++    // Only the page size changes, and the whole book is shown. An FB2 does not
++    // take this path: its page-size change goes to the slice above, and the
++    // alternate-viewport layout this would swap to belongs to a whole-book
++    // document that the change does not open for it.
++    bool resizeOnly = fast && !fb2Document_ && windowFirst_ < 0 && !source_->parent
++            && size.isValid() && size != size_;
+     if (resizeOnly) {
+         const auto before = settingsState();
+         for (auto it = patch.fields().begin(); it != patch.fields().end() && resizeOnly; ++it)
+@@ -2407,25 +2520,81 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                                                           bool cachedOnly)
  {
  #if __has_include(<koblaze.h>) && defined(KOBLAZE_CANCEL_CHECK)
@@ -664,7 +697,7 @@ index 1717cf1..b777164 100644
          return FullDocument::None;
      }
      if (building_ && (building_->key != key || building_->size != size_))
-@@ -2516,10 +2666,16 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2516,10 +2685,16 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                  koblazeSetPausePoint(&FullBuild::pausePoint, state);
                  try {
                      const StopCheck check(wanted);
@@ -683,7 +716,7 @@ index 1717cf1..b777164 100644
                      };
                      if (resize) {
                          // The layout asks this check, as the layout of an
-@@ -2634,7 +2790,9 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2634,7 +2809,9 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
          diagnostic("full-document-ready",
                     { { "pages", next->pages() },
                       { "from_cache", next->openedFromCache() },
@@ -3363,6 +3396,3 @@ index 0135cc2..510f6b6 100644
              QBuffer source(&live);
              if (!source.open(QIODevice::ReadOnly))
                  return QByteArray{};
--- 
-2.39.5
-
