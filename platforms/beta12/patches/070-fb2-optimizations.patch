@@ -1799,7 +1799,7 @@ index 67ff47e..380f926 100644
                  if (!recordIdentity.isEmpty()) {
                      // Tail sample for the v3 record: the hash loop above
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index d289d85..7e3f99f 100644
+index d289d85..ef3cae8 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
 @@ -12,6 +12,7 @@
@@ -2046,7 +2046,7 @@ index d289d85..7e3f99f 100644
          static constexpr int cacheStepMilliseconds = 20;
          while (wanted()) {
              engineActivity().checkpoint();
-@@ -592,10 +730,34 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -592,18 +730,55 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
      const bool cacheFirst =
              !reading && renderingMode::countsInBackground() && engine->progress->estimateComplete();
      bool more = cacheFirst ? false : measure();
@@ -2083,7 +2083,29 @@ index d289d85..7e3f99f 100644
          return;
      }
      // The start of a build reads and parses the package of the book before
-@@ -631,6 +793,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+     // it reaches its first chapter. It waits for a quiet moment, so that it
+     // does not meet a page turn. A build that has started goes on in every
+     // idle moment: it pauses within milliseconds.
++    // A comics page-size change holds the screen until this build lands: the
++    // reader is not reading and a page turn cannot meet the build, so the
++    // quiet window below is pure delay. Run a3b6bf2 waited it in full —
++    // the count was armed at 24,927 s, the pass entered at 25,348 s, and the
++    // build started only at 27,666 s, while the placeholder covered the
++    // screen.
++    const bool redrawWait = guard && guard->redrawOnFullReady_;
+     const qint64 quiet = renderingMode::buildQuietMilliseconds() - engineWorkQuietMilliseconds();
+-    const bool wait = reading && quiet > 0 && !engine->fullDocumentStarted();
++    const bool wait = reading && quiet > 0 && !engine->fullDocumentStarted() && !redrawWait;
++    if (wait && diagnosticsActive())
++        kobalt::diagnostic("full-document-wait",
++                           { { "quiet_ms", double(quiet) },
++                             { "redraw_wait", redrawWait },
++                             { "started", engine->fullDocumentStarted() } },
++                           false);
+     // The round that finishes the count is shown before the build starts.
+     // So are the counts that an earlier session saved, before a build from
+     // the parsed-book cache. A started build returns before the publication
+@@ -631,6 +806,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
          const auto full = engine->prepareFullDocument(wanted, !reading);
          if (!current())
              return;
