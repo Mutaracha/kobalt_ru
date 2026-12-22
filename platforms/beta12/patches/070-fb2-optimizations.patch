@@ -1799,7 +1799,7 @@ index 67ff47e..380f926 100644
                  if (!recordIdentity.isEmpty()) {
                      // Tail sample for the v3 record: the hash loop above
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index d289d85..df49c74 100644
+index d289d85..7e3f99f 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
 @@ -12,6 +12,7 @@
@@ -1852,7 +1852,47 @@ index d289d85..df49c74 100644
          return;
      // The initial estimate may already have finished and left the worker idle.
      resumeIdleWork(0, session.scheduler.revision());
-@@ -365,8 +389,16 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
+@@ -352,12 +376,34 @@ void ReaderSession::BookOpeningPipeline::cancelBackgroundPagination()
+ 
+ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 job)
+ {
+-    if (session.running || session.navigator.hasPendingTurn() || session.retiring
+-        || !session.scheduler.current(job) || !session.frame.error.isEmpty())
+-        return;
++    // A request that ends here leaves the caller without the page estimate or
++    // the build it asked for, and the reader keeps its placeholder until the
++    // settle chain gives up. Run dcd8d08: the count of the new size was armed
++    // 64,217 s after the rotate and the pass started only at 66,957 s while
++    // the engine had nothing to do — the journal could not say where the two
++    // and a half seconds went. Name the exit instead of guessing next time.
++    const auto skip = [](const char *reason) {
++        if (diagnosticsActive())
++            kobalt::diagnostic("idle-skip", { { "reason", QString::fromLatin1(reason) } },
++                               false);
++    };
++    if (session.running)
++        return skip("running");
++    if (session.navigator.hasPendingTurn())
++        return skip("pending-turn");
++    if (session.retiring)
++        return skip("retiring");
++    if (!session.scheduler.current(job))
++        return skip("stale");
++    if (!session.frame.error.isEmpty())
++        return skip("frame-error");
+     session.loadImages();
+-    if (session.loadingImage || session.preview_ || !session.openingResult_.ready())
+-        return;
++    if (session.loadingImage)
++        return skip("loading-image");
++    if (session.preview_)
++        return skip("preview");
++    if (!session.openingResult_.ready())
++        return skip("not-ready");
+     const auto engine = session.scheduler.engine();
+     const auto latest = session.scheduler.frames();
+     const auto lease = session.scheduler.lease();
+@@ -365,8 +411,16 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
      // Two idle jobs can request pagination for the same frame. The newer
      // request takes over from any queued retry of the older one.
      const auto generation = ++background_->paginationGeneration;
@@ -1870,7 +1910,7 @@ index d289d85..df49c74 100644
                                background = background_, generation] {
          EngineJob activity;
          const bool timing = diagnosticsActive();
-@@ -376,10 +408,18 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
+@@ -376,10 +430,18 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
          const std::function<bool()> current = [latest, job, lease] {
              return latest->load() == job && !lease->revoked();
          };
@@ -1891,7 +1931,7 @@ index d289d85..df49c74 100644
                         false);
          // Drawing a neighbour can discover deferred images. Publish them now
          // so they load before that page is requested.
-@@ -409,14 +449,43 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
+@@ -409,14 +471,43 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
          // the reader closes. Only an active job should own the engine.
          const std::weak_ptr<Engine> weakEngine = engine;
          const quint64 queued = engineWorkRequests();
@@ -1940,7 +1980,7 @@ index d289d85..df49c74 100644
              EngineJob activity;
              // After the neighbour pages: the documents that
              // the last turn replaced.
-@@ -532,6 +601,24 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -532,6 +623,24 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
          QPointer<ReaderSession> guard, quint64 job, const std::shared_ptr<SourceLease> &lease,
          quint64 requests, const std::shared_ptr<BackgroundWork> &background)
  {
@@ -1965,7 +2005,7 @@ index d289d85..df49c74 100644
      const std::function<bool()> wanted = [current, requests] {
          return current() && engineWorkRequests() == requests;
      };
-@@ -556,10 +643,39 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -556,10 +665,39 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
              return Publish::Done;
          return current() ? Publish::Interrupted : Publish::Gone;
      };
@@ -2006,7 +2046,7 @@ index d289d85..df49c74 100644
          static constexpr int cacheStepMilliseconds = 20;
          while (wanted()) {
              engineActivity().checkpoint();
-@@ -592,10 +708,34 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -592,10 +730,34 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
      const bool cacheFirst =
              !reading && renderingMode::countsInBackground() && engine->progress->estimateComplete();
      bool more = cacheFirst ? false : measure();
@@ -2043,7 +2083,7 @@ index d289d85..df49c74 100644
          return;
      }
      // The start of a build reads and parses the package of the book before
-@@ -631,6 +771,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -631,6 +793,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
          const auto full = engine->prepareFullDocument(wanted, !reading);
          if (!current())
              return;

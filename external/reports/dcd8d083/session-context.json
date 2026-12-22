@@ -1,0 +1,337 @@
+{
+    "build": {
+        "available_kib": 389972,
+        "boot_ms": 19320,
+        "build": "Dec 22 2026 09:23:28",
+        "cpu_khz": 996000,
+        "data_kib": 64212,
+        "event": "startup",
+        "fd_count": 25,
+        "fd_hard_limit": 4096,
+        "fd_highest": 32,
+        "fd_soft_limit": 1024,
+        "firmware": "4.38.23852",
+        "font_preview_bitmap_bytes": 0,
+        "free_kib": 310412,
+        "hardware_uuid": "00000000-0000-0000-0000-000000000388",
+        "log_history_files": 5,
+        "log_limit_bytes": 16777216,
+        "main_thread": true,
+        "memory_pressure": false,
+        "monotonic_ms": 19320,
+        "native_fallback_font_bytes": 0,
+        "peak_rss_kib": 62224,
+        "pid": 215,
+        "private_font_bytes": 0,
+        "qt": "5.2.1",
+        "resource_sample_monotonic_ms": 19332,
+        "rss_kib": 62224,
+        "sample_monotonic_ms": 19330,
+        "severity": "activity",
+        "source_commit": "dcd8d083bd63af1f6fc4412144134a790da975db",
+        "source_modified": false,
+        "thread": "76f39000",
+        "threads": 6,
+        "utc": "2026-12-22T09:42:30.383Z",
+        "verbose": true,
+        "version": "v1.0-beta.12",
+        "virtual_kib": 198972
+    },
+    "input_devices": {
+        "event0": {
+            "boot_ms": 19346,
+            "capabilities_abs": {
+                "status": {
+                    "read_enter_boot_ms": 19345,
+                    "read_enter_monotonic_ms": 19345,
+                    "read_enter_realtime_ms": -1,
+                    "read_errno": 0,
+                    "read_exit_boot_ms": 19345,
+                    "read_exit_monotonic_ms": 19345,
+                    "read_exit_realtime_ms": -1,
+                    "truncated": false
+                },
+                "value": "0"
+            },
+            "capabilities_ev": {
+                "status": {
+                    "read_enter_boot_ms": 19345,
+                    "read_enter_monotonic_ms": 19345,
+                    "read_enter_realtime_ms": -1,
+                    "read_errno": 0,
+                    "read_exit_boot_ms": 19345,
+                    "read_exit_monotonic_ms": 19345,
+                    "read_exit_realtime_ms": -1,
+                    "truncated": false
+                },
+                "value": "100013"
+            },
+            "driver": "ntx_event0",
+            "driver_found": true,
+            "event": "standby-input-device",
+            "event_device": "event0",
+            "main_thread": false,
+            "monotonic_ms": 19346,
+            "name": {
+                "status": {
+                    "read_enter_boot_ms": 19345,
+                    "read_enter_monotonic_ms": 19345,
+                    "read_enter_realtime_ms": -1,
+                    "read_errno": 0,
+                    "read_exit_boot_ms": 19345,
+                    "read_exit_monotonic_ms": 19345,
+                    "read_exit_realtime_ms": -1,
+                    "truncated": false
+                },
+                "value": "gpio-keys"
+            },
+            "pid": 215,
+            "severity": "activity",
+            "thread": "6ce63450",
+            "utc": "2026-12-22T09:42:30.409Z"
+        },
+        "event1": {
+            "boot_ms": 19348,
+            "capabilities_abs": {
+                "status": {
+                    "read_enter_boot_ms": 19347,
+                    "read_enter_monotonic_ms": 19347,
+                    "read_enter_realtime_ms": -1,
+                    "read_errno": 0,
+                    "read_exit_boot_ms": 19347,
+                    "read_exit_monotonic_ms": 19347,
+                    "read_exit_realtime_ms": -1,
+                    "truncated": false
+                },
+                "value": "ee18000 1000003"
+            },
+            "capabilities_ev": {
+                "status": {
+                    "read_enter_boot_ms": 19347,
+                    "read_enter_monotonic_ms": 19347,
+                    "read_enter_realtime_ms": -1,
+                    "read_errno": 0,
+                    "read_exit_boot_ms": 19347,
+                    "read_exit_monotonic_ms": 19347,
+                    "read_exit_realtime_ms": -1,
+                    "truncated": false
+                },
+                "value": "b"
+            },
+            "driver": "elan_ktf",
+            "driver_found": true,
+            "event": "standby-input-device",
+            "event_device": "event1",
+            "main_thread": false,
+            "monotonic_ms": 19348,
+            "name": {
+                "status": {
+                    "read_enter_boot_ms": 19346,
+                    "read_enter_monotonic_ms": 19346,
+                    "read_enter_realtime_ms": -1,
+                    "read_errno": 0,
+                    "read_exit_boot_ms": 19347,
+                    "read_exit_monotonic_ms": 19347,
+                    "read_exit_realtime_ms": -1,
+                    "truncated": false
+                },
+                "value": "Elan Touchscreen"
+            },
+            "pid": 215,
+            "severity": "activity",
+            "thread": "6ce63450",
+            "utc": "2026-12-22T09:42:30.411Z"
+        },
+        "event2": {
+            "boot_ms": 19360,
+            "capabilities_abs": {
+                "status": {
+                    "read_enter_boot_ms": 19348,
+                    "read_enter_monotonic_ms": 19348,
+                    "read_enter_realtime_ms": -1,
+                    "read_errno": 0,
+                    "read_exit_boot_ms": 19349,
+                    "read_exit_monotonic_ms": 19349,
+                    "read_exit_realtime_ms": -1,
+                    "truncated": false
+                },
+                "value": "7"
+            },
+            "capabilities_ev": {
+                "status": {
+                    "read_enter_boot_ms": 19349,
+                    "read_enter_monotonic_ms": 19349,
+                    "read_enter_realtime_ms": -1,
+                    "read_errno": 0,
+                    "read_exit_boot_ms": 19349,
+                    "read_exit_monotonic_ms": 19349,
+                    "read_exit_realtime_ms": -1,
+                    "truncated": false
+                },
+                "value": "9"
+            },
+            "driver": "kx122",
+            "driver_found": true,
+            "event": "standby-input-device",
+            "event_device": "event2",
+            "main_thread": false,
+            "monotonic_ms": 19360,
+            "name": {
+                "status": {
+                    "read_enter_boot_ms": 19348,
+                    "read_enter_monotonic_ms": 19348,
+                    "read_enter_realtime_ms": -1,
+                    "read_errno": 0,
+                    "read_exit_boot_ms": 19348,
+                    "read_exit_monotonic_ms": 19348,
+                    "read_exit_realtime_ms": -1,
+                    "truncated": false
+                },
+                "value": "kx122-accel"
+            },
+            "pid": 215,
+            "severity": "activity",
+            "thread": "6ce63450",
+            "utc": "2026-12-22T09:42:30.423Z"
+        },
+        "event3": {
+            "boot_ms": 19361,
+            "capabilities_abs": {
+                "status": {
+                    "read_enter_boot_ms": 19361,
+                    "read_enter_monotonic_ms": 19361,
+                    "read_enter_realtime_ms": -1,
+                    "read_errno": 0,
+                    "read_exit_boot_ms": 19361,
+                    "read_exit_monotonic_ms": 19361,
+                    "read_exit_realtime_ms": -1,
+                    "truncated": false
+                },
+                "value": "0"
+            },
+            "capabilities_ev": {
+                "status": {
+                    "read_enter_boot_ms": 19361,
+                    "read_enter_monotonic_ms": 19361,
+                    "read_enter_realtime_ms": -1,
+                    "read_errno": 0,
+                    "read_exit_boot_ms": 19361,
+                    "read_exit_monotonic_ms": 19361,
+                    "read_exit_realtime_ms": -1,
+                    "truncated": false
+                },
+                "value": "21"
+            },
+            "driver_found": false,
+            "event": "standby-input-device",
+            "event_device": "event3",
+            "main_thread": false,
+            "monotonic_ms": 19361,
+            "name": {
+                "status": {
+                    "read_enter_boot_ms": 19360,
+                    "read_enter_monotonic_ms": 19360,
+                    "read_enter_realtime_ms": -1,
+                    "read_errno": 0,
+                    "read_exit_boot_ms": 19360,
+                    "read_exit_monotonic_ms": 19360,
+                    "read_exit_realtime_ms": -1,
+                    "truncated": false
+                },
+                "value": "P15USB30216C"
+            },
+            "pid": 215,
+            "severity": "activity",
+            "thread": "6ce63450",
+            "utc": "2026-12-22T09:42:30.424Z"
+        }
+    },
+    "power_observer": {
+        "alarm_suspend_call": true,
+        "boot_ms": 24003,
+        "event": "power-observer",
+        "kernel_input_guard": true,
+        "main_thread": true,
+        "monotonic_ms": 24003,
+        "pid": 215,
+        "severity": "activity",
+        "standby_request": true,
+        "standby_resume": true,
+        "suspend_call": true,
+        "thread": "76f39000",
+        "utc": "2026-12-22T09:42:35.066Z"
+    },
+    "standby_diagnostics": {
+        "boot_ms": 19320,
+        "event": "standby-diagnostic-capabilities",
+        "input_wakeup_bridge": true,
+        "input_wakeup_timeout_ms": 1000,
+        "main_thread": true,
+        "monotonic_ms": 19320,
+        "pid": 215,
+        "power_helper_hook": true,
+        "qtcore_write_hook": true,
+        "samples_asynchronous": true,
+        "severity": "activity",
+        "thread": "76f39000",
+        "touch_read_hook": true,
+        "utc": "2026-12-22T09:42:30.383Z"
+    },
+    "standby_kernel": {
+        "boot_clock": true,
+        "boot_ms": 19344,
+        "debugfs_mounted": false,
+        "event": "standby-kernel-capabilities",
+        "kernel_release": "4.1.15-00868-g58a2758be07",
+        "main_thread": false,
+        "monotonic_clock": true,
+        "monotonic_ms": 19344,
+        "mounts_read_errno": 0,
+        "mounts_truncated": false,
+        "pid": 215,
+        "realtime_fallback": false,
+        "release_read_errno": 0,
+        "release_truncated": false,
+        "severity": "activity",
+        "thread": "6ce63450",
+        "utc": "2026-12-22T09:42:30.407Z"
+    },
+    "startup": {
+        "available_kib": 389972,
+        "boot_ms": 19320,
+        "build": "Dec 22 2026 09:23:28",
+        "cpu_khz": 996000,
+        "data_kib": 64212,
+        "event": "startup",
+        "fd_count": 25,
+        "fd_hard_limit": 4096,
+        "fd_highest": 32,
+        "fd_soft_limit": 1024,
+        "firmware": "4.38.23852",
+        "font_preview_bitmap_bytes": 0,
+        "free_kib": 310412,
+        "hardware_uuid": "00000000-0000-0000-0000-000000000388",
+        "log_history_files": 5,
+        "log_limit_bytes": 16777216,
+        "main_thread": true,
+        "memory_pressure": false,
+        "monotonic_ms": 19320,
+        "native_fallback_font_bytes": 0,
+        "peak_rss_kib": 62224,
+        "pid": 215,
+        "private_font_bytes": 0,
+        "qt": "5.2.1",
+        "resource_sample_monotonic_ms": 19332,
+        "rss_kib": 62224,
+        "sample_monotonic_ms": 19330,
+        "severity": "activity",
+        "source_commit": "dcd8d083bd63af1f6fc4412144134a790da975db",
+        "source_modified": false,
+        "thread": "76f39000",
+        "threads": 6,
+        "utc": "2026-12-22T09:42:30.383Z",
+        "verbose": true,
+        "version": "v1.0-beta.12",
+        "virtual_kib": 198972
+    }
+}
