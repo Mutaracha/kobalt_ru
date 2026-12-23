@@ -547,7 +547,7 @@ index b67f494..eb098a3 100644
      }
      // A load changes the pages that drew a placeholder. The other pages
 diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
-index 0f8d7ba..958a235 100644
+index 0f8d7ba..d36153c 100644
 --- a/src/engine/blaze/adapter/engine_document.h
 +++ b/src/engine/blaze/adapter/engine_document.h
 @@ -91,6 +91,7 @@ public:
@@ -599,7 +599,7 @@ index 0f8d7ba..958a235 100644
      // The document of the whole book that was shown before a change of the
      // page size alone, with the appearance it was laid out for. The next
      // build lays out this document for the new page size and does not open
-@@ -627,6 +646,23 @@ private:
+@@ -627,6 +646,25 @@ private:
      bool opened_ = false;
      // Whether the parsed-book cache has a file for this book and appearance.
      bool hasParsedCopy() const;
@@ -615,7 +615,9 @@ index 0f8d7ba..958a235 100644
 +    // body is read as XHTML in idle steps, and the estimate goes next to the
 +    // one from the density of the slice.
 +    struct Fb2ModelEstimate;
-+    std::unique_ptr<Fb2ModelEstimate> fb2Model_;
++    // Opaque here: the state lives with the reader of the FB2 markup, and a
++    // shared pointer frees it without this header seeing the whole type.
++    std::shared_ptr<Fb2ModelEstimate> fb2Model_;
 +    // Reads more of the book into the model, and its pages into the map.
 +    // False when there is nothing left to read, or nothing to read it from.
 +    bool advanceMarkupEstimate(const std::function<bool()> &current);
@@ -623,7 +625,7 @@ index 0f8d7ba..958a235 100644
      // The page for which the parsed-book cache had no usable document.
      QString fullUncached_;
      // The appearance that wholeBookCached() last checked, and its answer.
-@@ -743,15 +779,18 @@ private:
+@@ -743,15 +781,18 @@ private:
      // A digest of everything that decides the pages, from settingsState().
      QString layoutFontDigest() const;
      QString estimateKey(const QJsonObject &settings) const;
