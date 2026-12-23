@@ -137,6 +137,22 @@
 (5 м 51 с), qt5 device package 51331616371 (5 м 0 с). Патч 070 на этом коммите:
 38 файлов, 253 171 байт, sha256 `aa0ea099…`.
 
+После этого — D3 пункт 2 (`97a35124`…`9ed6671d` несли только первую половину:
+`previousSize_` заполнялся уже после поворота, поэтому до первого поворота
+запас не готовился). В 070 добавлены: `Engine::setRotationPageSize()` (пустая
+виртуальная база, переопределение в `EngineDocument`), поле `otherSize_` рядом
+с `previousSize_` и перенос его в копирующем переносе состояния,
+`ReaderSession::setRotationPageSize()`/`rotationPageSize()` на
+`std::atomic<qint64>`, вызов из `Reader::resizeText()` с `bodySize` экрана с
+переставленными сторонами и вызов в конвейере открытия перед
+`prepareSpareWholeBook()`; сама ветка удержания в `prepareDocument()`
+переписана на обмен двух документов (`spareForTarget`: запас поднимается в
+`full_`, покинутый документ уходит в `spare_`), у покинутого документа без
+места теперь есть `full-document-dropped {reason:"memory-limit"|"settings"}`,
+новое событие — `rotation-page-size`. Патч 070: 38 файлов, 259 656 байт,
+sha256 `0cd2faa9…`; выгрузка `/tmp/export7` совпала с рабочим деревом до
+`series-provenance.json`/`source-info.json`.
+
 ## Замечания на будущее
 
 1. Патч = одна тема и один файловый кластер. Если две темы трогают один файл,
