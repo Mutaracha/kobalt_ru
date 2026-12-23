@@ -960,7 +960,7 @@ index 8e4d432..b41b414 100644
  {
      if (fb2StartupSlice_) {
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index 1717cf1..6d55fe7 100644
+index 1717cf1..f185a67 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
 @@ -278,6 +278,28 @@ qint64 decodedMemoryLimit(const ResourceCache &resources)
@@ -1490,7 +1490,7 @@ index 1717cf1..6d55fe7 100644
              {
                  // The first run of the build starts it.
                  QMutexLocker lock(&state->mutex);
-@@ -2516,10 +2835,17 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2516,10 +2835,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                  koblazeSetPausePoint(&FullBuild::pausePoint, state);
                  try {
                      const StopCheck check(wanted);
@@ -1498,8 +1498,9 @@ index 1717cf1..6d55fe7 100644
 -                                                                    int percent) {
 -                        bookProgress->setBuildProgress(engineProgressPercent(stage, percent) * 99
 -                                                       / 100);
-+                    const OpeningProgress progress = [bookProgress, seen = std::make_shared<int>(-1)](
-+                                                               OpeningStage stage, int percent) {
++                    const OpeningProgress progress = [bookProgress, quiet,
++                                                      seen = std::make_shared<int>(-1)](
++                                                              OpeningStage stage, int percent) {
 +                        if (!quiet)
 +                            bookProgress->setBuildProgress(
 +                                    engineProgressPercent(stage, percent) * 99 / 100);
@@ -1512,7 +1513,7 @@ index 1717cf1..6d55fe7 100644
                      };
                      if (resize) {
                          // The layout asks this check, as the layout of an
-@@ -2538,7 +2864,8 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2538,7 +2865,8 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                                  : document->open(source->bytes, size, saved, &error, progress);
                      }
                      if (opened && document->pages() > 0) {
@@ -1522,7 +1523,7 @@ index 1717cf1..6d55fe7 100644
                          document->wordCounts(wanted);
                          // The record for the next opening needs them. The
                          // page turn that shows this document must not.
-@@ -2621,6 +2948,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2621,6 +2949,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                  DiagnosticSeverity::Activity);
          return FullDocument::Stopped;
      }
@@ -1541,7 +1542,7 @@ index 1717cf1..6d55fe7 100644
      if (!next) {
          fullFailed_ = key;
          fullMemoryLimited_ = failure == QLatin1String("memory-limit");
-@@ -2630,14 +2969,27 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2630,14 +2970,27 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                     DiagnosticSeverity::Warning);
          return FullDocument::None;
      }
@@ -1570,7 +1571,7 @@ index 1717cf1..6d55fe7 100644
      full_ = std::move(next);
      fullKey_ = key;
      fullSize_ = size_;
-@@ -2652,10 +3004,14 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2652,10 +3005,14 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              pageMap().restore(whole.read, whole.wholeSpreads);
      }
      // Ready: the next turn shows it.
@@ -1586,7 +1587,7 @@ index 1717cf1..6d55fe7 100644
      return FullDocument::None;
  #endif
  }
-@@ -2731,6 +3087,10 @@ void EngineDocument::dropSideDocuments()
+@@ -2731,6 +3088,10 @@ void EngineDocument::dropSideDocuments()
      lookupUnit_ = {};
      building_.reset();
      full_.reset();
@@ -1597,7 +1598,7 @@ index 1717cf1..6d55fe7 100644
      resized_.reset();
      ahead_.reset();
      kept_.clear();
-@@ -2776,6 +3136,11 @@ bool EngineDocument::adoptAhead(int first, int last)
+@@ -2776,6 +3137,11 @@ bool EngineDocument::adoptAhead(int first, int last)
      cachedCopyKey_ = std::move(old->cachedCopyKey_);
      cachedCopy_ = old->cachedCopy_;
      fullSize_ = old->fullSize_;
