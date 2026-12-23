@@ -647,10 +647,10 @@ index 0f8d7ba..d36153c 100644
      // of the whole book, for the next opening in chapter mode.
      QJsonObject pageEstimateRecord(const QJsonObject &settings) const;
 diff --git a/src/engine/blaze/adapter/reader_fb2.cpp b/src/engine/blaze/adapter/reader_fb2.cpp
-index 24ba8ef..56e77c3 100644
+index 24ba8ef..bfaa26e 100644
 --- a/src/engine/blaze/adapter/reader_fb2.cpp
 +++ b/src/engine/blaze/adapter/reader_fb2.cpp
-@@ -6,9 +6,11 @@
+@@ -6,10 +6,14 @@
  #include "engine/engine_activity.h"
  #include <lvdocview.h>
  #include <fb2def.h>
@@ -660,9 +660,12 @@ index 24ba8ef..56e77c3 100644
  #include <functional>
 +#include <QHash>
  #include <QSet>
++#include <memory>
++#include <utility>
  
  namespace kobalt {
-@@ -446,3 +448,220 @@ ldomNode *EngineDocument::fb2MainBody() const
+ namespace {
+@@ -446,3 +450,213 @@ ldomNode *EngineDocument::fb2MainBody() const
      return result;
  }
  } // namespace kobalt
@@ -708,11 +711,6 @@ index 24ba8ef..56e77c3 100644
 +{
 +    const QByteArray tag = QByteArray(name);
 +    return closing ? "</" + tag + ">" : "<" + tag + ">";
-+}
-+
-+QByteArray emptyElement(const char *name)
-+{
-+    return "<" + QByteArray(name) + "/>";
 +}
 +} // namespace
 +
@@ -776,13 +774,10 @@ index 24ba8ef..56e77c3 100644
 +            ++state.skip;
 +            return;
 +        }
++        // An empty element comes as a start and an end, so it is written as
++        // a pair here as well: the model reads a line break or a picture from
++        // the start, and the end of it means nothing.
 +        const auto *xhtml = xhtmlName(name);
-+        const QByteArray written = QByteArray(xhtml);
-+        if (xml.selfClosing()) {
-+            if (written == "br" || written == "img")
-+                state.part += emptyElement(xhtml);
-+            return;
-+        }
 +        state.part += element(xhtml, false);
 +        state.open.append(xhtml);
 +        return;
@@ -879,7 +874,8 @@ index 24ba8ef..56e77c3 100644
 +        return {};
 +    ModelEstimate result;
 +    result.pages = qMax(1, qRound(state.map.total()));
-+    result.page = qBound(1, qFloor(state.map.pagesBefore(0, before, characters)) + 1, result.pages);
++    // Whole pages before the place, counted from one.
++    result.page = qBound(1, int(state.map.pagesBefore(0, before, characters)) + 1, result.pages);
 +    return result;
 +}
 +} // namespace kobalt
