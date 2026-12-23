@@ -18517,7 +18517,7 @@ index 0000000..dfa0bd6
 +"settings.dark_mode" = "Тёмный режим";
 +"settings.debug" = "Отладка";
 +"settings.debug_mode" = "Режим отладки";
-+"settings.debug_mode_description" = "Показать вкладку отладки, отладочные поля колонтитулов и движок Faster.";
++"settings.debug_mode_description" = "Показать вкладку отладки, отладочные поля колонтитулов и режим отрисовки «Быстрый».";
 +"settings.default_menu_view" = "Стиль меню по умолчанию";
 +"settings.default_menu_view_description" = "Выберите вид, который показывается при открытии меню чтения.";
 +"settings.defaults" = "Базовые";
@@ -18664,7 +18664,7 @@ index 0000000..dfa0bd6
 +"settings.rendering_accurate" = "Точный";
 +"settings.rendering_accurate_description" = "Сначала верстает всю книгу перед открытием. Большие книги открываются дольше.";
 +"settings.rendering_description" = "После закрытия настроек книга перезагрузится на текущем месте.";
-+"settings.rendering_fast" = "Быстро";
++"settings.rendering_fast" = "Быстрый";
 +"settings.rendering_fast_description" = "Верстает только текущую главу, поэтому общее число страниц оценивается приблизительно.";
 +"settings.rendering_hybrid" = "Гибридный";
 +"settings.rendering_hybrid_description" = "Быстро открывает книгу, а остальную часть верстает в фоне.";

@@ -11,9 +11,7 @@ index b73820b..0167a7c 100644
  /* These pages contain search results, not EPUB pages. */
  "search_panel.result_pages" = "Page %1 of %2";
 diff --git a/assets/ru.strings b/assets/ru.strings
-index e100870..7f1be80 100644
---- a/assets/ru.strings
-+++ b/assets/ru.strings
+index bac9303..bfb2846 100644
 @@ -1274,6 +1274,7 @@
  "search_panel.screen_detail" = "Экран %1: %2";
  "search_panel.search" = "Найти";
@@ -22,15 +20,6 @@ index e100870..7f1be80 100644
  "search_panel.search_hint" = "Нажмите «Найти» на клавиатуре, чтобы начать поиск.";
  "search_panel.search_stopped" = "Поиск остановлен";
  "search_panel.search_this_book" = "Искать в этой книге";
-@@ -1479,7 +1480,7 @@
- "settings.rendering_accurate" = "Точный";
- "settings.rendering_accurate_description" = "Сначала верстает всю книгу перед открытием. Большие книги открываются дольше.";
- "settings.rendering_description" = "После закрытия настроек книга перезагрузится на текущем месте.";
--"settings.rendering_fast" = "Быстро";
-+"settings.rendering_fast" = "Быстрый";
- "settings.rendering_fast_description" = "Верстает только текущую главу, поэтому общее число страниц оценивается приблизительно.";
- "settings.rendering_hybrid" = "Гибридный";
- "settings.rendering_hybrid_description" = "Быстро открывает книгу, а остальную часть верстает в фоне.";
 diff --git a/doc/engines/page-estimate.md b/doc/engines/page-estimate.md
 index efd04ab..3541438 100644
 --- a/doc/engines/page-estimate.md
