@@ -11,7 +11,7 @@ index b73820b..0167a7c 100644
  /* These pages contain search results, not EPUB pages. */
  "search_panel.result_pages" = "Page %1 of %2";
 diff --git a/assets/ru.strings b/assets/ru.strings
-index e100870..caeb518 100644
+index e100870..7f1be80 100644
 --- a/assets/ru.strings
 +++ b/assets/ru.strings
 @@ -1274,6 +1274,7 @@
@@ -22,8 +22,17 @@ index e100870..caeb518 100644
  "search_panel.search_hint" = "Нажмите «Найти» на клавиатуре, чтобы начать поиск.";
  "search_panel.search_stopped" = "Поиск остановлен";
  "search_panel.search_this_book" = "Искать в этой книге";
+@@ -1479,7 +1480,7 @@
+ "settings.rendering_accurate" = "Точный";
+ "settings.rendering_accurate_description" = "Сначала верстает всю книгу перед открытием. Большие книги открываются дольше.";
+ "settings.rendering_description" = "После закрытия настроек книга перезагрузится на текущем месте.";
+-"settings.rendering_fast" = "Быстро";
++"settings.rendering_fast" = "Быстрый";
+ "settings.rendering_fast_description" = "Верстает только текущую главу, поэтому общее число страниц оценивается приблизительно.";
+ "settings.rendering_hybrid" = "Гибридный";
+ "settings.rendering_hybrid_description" = "Быстро открывает книгу, а остальную часть верстает в фоне.";
 diff --git a/doc/engines/page-estimate.md b/doc/engines/page-estimate.md
-index efd04ab..9a5cf51 100644
+index efd04ab..3541438 100644
 --- a/doc/engines/page-estimate.md
 +++ b/doc/engines/page-estimate.md
 @@ -104,6 +104,12 @@ Errors in percent of the real total, as median / 90th percentile / worst. The po
@@ -34,13 +43,13 @@ index efd04ab..9a5cf51 100644
 +
 +An FB2 book that Kobalt opens as a startup slice has no spine items: one file holds the whole book. `PageMap` and the measurer are fed from the body of that file instead, read in 8 KiB steps of idle time. The markup of FB2 is translated to XHTML on the way: `section`, `poem` and `stanza` become `div`, `title` becomes `h2`, `subtitle` `h3`, `epigraph` and `cite` `blockquote`, a line of verse `v` a paragraph that ends with a line break, `empty-line` a `br`, `image` an `img`, and the table elements keep their names. The note bodies are not read. The book is one part, without the page breaks that the startup slice makes.
 +
-+The result is not shown: it goes to the diagnostic log as `model_estimate_page` and `model_estimate_pages`, next to the estimate from the density of the slice (`slice_estimate_*`), so that the two can be compared with the real pages of the whole book after the reader rotates. A book whose markup needs more than 640 steps keeps no such estimate. The estimate from the density of the slice is shown: it is the only page count a Fast book has and the first a Hybrid book has, so the header uses it, marked as approximate, until exact pages arrive.
++The result is not shown: it goes to the diagnostic log as `model_estimate_page` and `model_estimate_pages`, next to the estimate from the density of the slice (`slice_estimate_*`), so that the two can be compared with the real pages of the whole book after the reader rotates. A book whose markup needs more than 640 steps keeps no such estimate. The estimate from the density of the slice is shown: it is the only page count a Fast book has and the first a Hybrid book has, so the header uses it, marked as approximate, until exact pages arrive. The same density gives the pages of the chapter on screen (`chapter_estimate_page/pages`, from the characters of the chapter and of the text before the page), because a chapter has no exact count until the whole book is laid out. No page field of the header says «Расчёт…»: it shows the numbers it has, marked when their total is an estimate, the percentage of the book or of the chapter when it has no numbers, and nothing when it has neither.
 +
  ## Saved
  
  The measurement is kept for the open book only. Saving it would cost a storage write of up to about a megabyte for a large book, and measuring again after opening is short.
 diff --git a/doc/validation/diagnostics.md b/doc/validation/diagnostics.md
-index 98d4e78..f008c16 100644
+index 98d4e78..3eaaf2c 100644
 --- a/doc/validation/diagnostics.md
 +++ b/doc/validation/diagnostics.md
 @@ -233,7 +233,10 @@ The integrated Kobo reader skips the cover lookup for a book already prepared in
@@ -51,7 +60,7 @@ index 98d4e78..f008c16 100644
 +  - `full-document-ready` reports that Hybrid has prepared the whole book, with its page count, cache status and number of pauses. It does not mean that the reader has adopted it. `spare:true` says that the book was laid out for another page size, in idle time, and waits for the rotation back.
 +  - `full-document-kept` reports a whole book of the page size that the reader left, kept for the rotation back, and `full-document-returned` the rotation that took it without another layout. `full-document-dropped` gives the reason (`settings`, `memory-limit`, `replaced`) when the kept document goes. A rotation of a ready book otherwise lays the whole book out again, which takes 17-24 s on the device.
 +  - `rotation-page-size` reports the page size of the other screen orientation, with the live size and the size already kept, as told by the reader and applied before the idle layout of the spare document. The spare is built for the left size when the reader has already left one, otherwise for this size.
-+  - `header-state` names the inputs of the header fields whenever they change: `page`, `pages`, `percent_tenths`, `estimated`, `window`, `book_fraction`, `rough_page(s)`, `rough_pages_estimated`, `main_text_first/last`, `whole_book_ready`, `chapter_paging`, `slice_estimate_page/pages`, `model_estimate_page/pages`. `estimated:true` is what the header prints with `~`. `slice_estimate_*` comes from the density of the laid-out slice and is shown; `model_estimate_*` is log only.
++  - `header-state` names the inputs of the header fields whenever they change: `page`, `pages`, `percent_tenths`, `estimated`, `window`, `book_fraction`, `rough_page(s)`, `rough_pages_estimated`, `main_text_first/last`, `whole_book_ready`, `chapter_paging`, `slice_estimate_page/pages`, `model_estimate_page/pages`. `estimated:true` is what the header prints with `~`. `slice_estimate_*` and `chapter_estimate_*` come from the density of the laid-out slice and are shown; `model_estimate_*` is log only. A page field never prints «Расчёт…»: without numbers it shows the percentage, or nothing.
    - `full-document-refused` is a warning with the render ID when that document cannot restore the current position. The reader discards it, keeps chapter mode and continues the requested navigation. It does not retry the same build for the same appearance.
  
  Build `kobalt-desktop-tests` and run `ctest --preset mac -R '^desktop.engineMonitor'`. The focused checks cover event pairing, interruption labels, queue and paint timings, memory values, bounded history, pause/clear/close behavior, safe observer lifetime, timeline zoom, rendering slowdown, nested scopes and cancellation during the artificial wait. A Type Tester reading check verifies that real renderer and background events reach the window.
@@ -262,10 +271,10 @@ index 6eee098..fcf1766 100644
      updateHeaderText(values.chapter);
  }
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
-index ed23921..3b6b1a0 100644
+index ed23921..223bc69 100644
 --- a/src/app/reader/window/reader_settings.cpp
 +++ b/src/app/reader/window/reader_settings.cpp
-@@ -77,6 +77,62 @@ void logSettingChanges(const QJsonObject &previous, const QJsonObject &next, boo
+@@ -77,6 +77,66 @@ void logSettingChanges(const QJsonObject &previous, const QJsonObject &next, boo
      }
  }
  
@@ -318,6 +327,10 @@ index ed23921..3b6b1a0 100644
 +    // The same from the page-estimate model, which reads the markup.
 +    fields["model_estimate_page"] = state.value("model_estimate_page").toInt();
 +    fields["model_estimate_pages"] = state.value("model_estimate_pages").toInt();
++    // The chapter on screen, from the same density, while the book has no
++    // exact chapter count.
++    fields["chapter_estimate_page"] = state.value("chapter_estimate_page").toInt();
++    fields["chapter_estimate_pages"] = state.value("chapter_estimate_pages").toInt();
 +    static QJsonObject seen;
 +    if (fields == seen)
 +        return;
@@ -328,37 +341,61 @@ index ed23921..3b6b1a0 100644
  QStringList fallbackFontDefaults(const QStringList &families)
  {
      return { QString(localeDefaultFontFace()),
-@@ -123,13 +179,48 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -104,6 +164,25 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+     const bool chapterPending = chapter.paging == ChapterProgress::Paging::Pending
+             && renderingMode::countsInBackground();
+     values.chapterPagesPending = chapterPending && !state.value("whole_book_failed").toBool();
++    // The chapter has no exact count until the whole book is laid out. The
++    // numbers of the last layout stand in for it, marked as approximate, and
++    // then the estimate from the density of the slice does; a chapter field
++    // never says «Расчёт…».
++    const auto last = session->lastPageNumbers();
++    if (chapter.paging != ChapterProgress::Paging::Exact && values.chapterPages <= 0) {
++        if (last.chapterPages > 0) {
++            values.chapterPage = qBound(1, last.chapterPage, last.chapterPages);
++            values.chapterPages = last.chapterPages;
++            values.chapterPagesEstimated = true;
++            values.chapterPagesPending = false;
++        } else if (state.value("chapter_estimate_pages").toInt() > 0) {
++            const int estimate = state.value("chapter_estimate_pages").toInt();
++            values.chapterPages = estimate;
++            values.chapterPage = qBound(1, state.value("chapter_estimate_page").toInt(), estimate);
++            values.chapterPagesEstimated = true;
++            values.chapterPagesPending = false;
++        }
++    }
+     if (state.contains("book_fraction") && state.value("rough_pages").toInt() > 0
+         && state.value("rough_item_pages").toInt() > 0) {
+         values.page = state.value("rough_page").toInt();
+@@ -113,6 +192,8 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+             values.chapter = chapter.title;
+             values.chapterPage = chapter.page;
+             values.chapterPages = chapter.pages;
++        } else if (values.chapterPages > 0) {
++            // The estimate or the numbers of the last layout, above.
+         } else if (chapterPending) {
+             values.chapterPage = values.chapterPages = 0;
+         } else {
+@@ -121,15 +202,36 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+             values.chapterPagesEstimated = state.value("rough_item_pages_estimated").toBool();
+         }
      } else if (state.contains("book_fraction")) {
-         values.page = values.pages = values.chapterPage = values.chapterPages = 0;
+-        values.page = values.pages = values.chapterPage = values.chapterPages = 0;
++        values.page = values.pages = 0;
          values.percentTenths = int(session->progressFraction() * 1000);
 +        // A page-size change rebuilds the page map of the window, so the page
 +        // fields have no numbers until the new layout is ready (a rotation of a
-+        // ready book took up to half a minute on the device). «Расчёт…» says
-+        // nothing about the position: the numbers of the last layout stand in
-+        // for those being built, and header_footer marks the totals as
-+        // approximate. The percentage keeps its own value.
-+        // Only Hybrid counts the book in the background and therefore has a
-+        // layout worth standing in for; Accurate relayouts at once and Fast
-+        // never counts, so their fields keep what they showed.
-+        const bool hybrid = renderingMode::effective(renderingMode::fromPreferences(preferences))
-+                == renderingMode::Mode::Hybrid;
-+        const auto last = hybrid ? session->lastPageNumbers() : ReaderSession::PageNumbers{};
++        // ready book took up to half a minute on the device). The numbers of
++        // the last layout stand in for those being built, in every mode, and
++        // header_footer marks the total as approximate; the percentage keeps
++        // its own value. Nothing here says «Расчёт…»: a book that counts
++        // nothing (Fast) or not yet (a cold Hybrid) shows the estimate from
++        // the density of the slice instead.
 +        if (last.pages > 0) {
 +            values.page = qMin(last.page, last.pages);
 +            values.pages = last.pages;
 +            values.pagesEstimated = true;
-+            values.chapterPages = last.chapterPages;
-+            values.chapterPage = last.chapterPages > 0 ? last.chapterPage : 0;
-+            values.chapterPagesEstimated = last.chapterPages > 0;
-+            // A pending count is being rebuilt too; the stand-in is what the
-+            // reader sees, so the fields must not go back to «Расчёт…».
-+            values.chapterPagesPending = values.chapterPagesPending && last.chapterPages <= 0;
 +        }
-+        // A slice of the book that is already laid out gives the pages of the
-+        // whole book from its own density. It is the only number a book that
-+        // is never counted (Fast) or not counted yet (a cold Hybrid) has, and
-+        // it is closer to the truth than «Расчёт…» for minutes on end.
 +        const int slicePages = state.value("slice_estimate_pages").toInt();
 +        if (values.pages <= 0 && slicePages > 0) {
 +            values.pages = slicePages;
@@ -378,7 +415,7 @@ index ed23921..3b6b1a0 100644
          values.page = session->mainPage() + 1;
          values.pages = session->mainPages();
          values.pagesEstimated = session->mainPagesEstimated();
-@@ -185,6 +276,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -185,6 +287,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
      if (values.wholeBook && statusWholeBookMilliseconds < 0 && !session->busy())
          statusWholeBookMilliseconds = session->layoutMilliseconds();
      values.wholeBookMilliseconds = values.wholeBook ? statusWholeBookMilliseconds : -1;
@@ -389,7 +426,7 @@ index ed23921..3b6b1a0 100644
      return values;
  }
  
-@@ -1576,6 +1671,14 @@ void Reader::resizeText(QSize viewport)
+@@ -1576,6 +1682,14 @@ void Reader::resizeText(QSize viewport)
      page->comicsMode = draftComics;
      if (viewport.isEmpty())
          viewport = bodySize();
@@ -574,7 +611,7 @@ index b67f494..eb098a3 100644
      }
      // A load changes the pages that drew a placeholder. The other pages
 diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
-index 0f8d7ba..0de26be 100644
+index 0f8d7ba..c15b6ef 100644
 --- a/src/engine/blaze/adapter/engine_document.h
 +++ b/src/engine/blaze/adapter/engine_document.h
 @@ -91,6 +91,7 @@ public:
@@ -585,15 +622,16 @@ index 0f8d7ba..0de26be 100644
  
      // Writes the parsed book and its pages to the cache, for the next opening.
      bool saveDocumentCache() override;
-@@ -236,6 +237,7 @@ public:
+@@ -236,6 +237,8 @@ public:
      bool partOfBook() const override { return fb2StartupSlice_ || (windowFirst_ >= 0 && spineItemCount_ > 0); }
  
      RoughPages roughPages() const override;
 +    SliceDensity sliceDensity() const override;
++    ChapterProgress chapterEstimate() const override;
      QVector<int> wholeBookPages(const QStringList &positions,
                                  const std::function<bool()> &current = {},
                                  bool rangeEndpoints = false) const override;
-@@ -252,8 +254,13 @@ public:
+@@ -252,8 +255,13 @@ public:
      bool goToFraction(double fraction) override;
      qint64 chapterLoadMilliseconds() const override;
      bool refinePageEstimate(const std::function<bool()> &current = {}) override;
@@ -607,7 +645,7 @@ index 0f8d7ba..0de26be 100644
      // Both are for the settings and the page size in force. A document or
      // a build for other settings is dropped by the next prepareFullDocument()
      // and counts as nothing here.
-@@ -599,6 +606,23 @@ private:
+@@ -599,6 +607,23 @@ private:
      // the page it was built for. `fullFailed_` holds the page for which the
      // whole book did not open, so that it is not tried again.
      std::unique_ptr<EngineDocument> full_;
@@ -631,7 +669,7 @@ index 0f8d7ba..0de26be 100644
      // The document of the whole book that was shown before a change of the
      // page size alone, with the appearance it was laid out for. The next
      // build lays out this document for the new page size and does not open
-@@ -627,6 +651,25 @@ private:
+@@ -627,6 +652,25 @@ private:
      bool opened_ = false;
      // Whether the parsed-book cache has a file for this book and appearance.
      bool hasParsedCopy() const;
@@ -657,7 +695,7 @@ index 0f8d7ba..0de26be 100644
      // The page for which the parsed-book cache had no usable document.
      QString fullUncached_;
      // The appearance that wholeBookCached() last checked, and its answer.
-@@ -743,15 +786,18 @@ private:
+@@ -743,15 +787,18 @@ private:
      // A digest of everything that decides the pages, from settingsState().
      QString layoutFontDigest() const;
      QString estimateKey(const QJsonObject &settings) const;
@@ -912,7 +950,7 @@ index 24ba8ef..bfaa26e 100644
 +}
 +} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/reader_slices.cpp b/src/engine/blaze/adapter/reader_slices.cpp
-index 8e4d432..41e2eae 100644
+index 8e4d432..cffdb6d 100644
 --- a/src/engine/blaze/adapter/reader_slices.cpp
 +++ b/src/engine/blaze/adapter/reader_slices.cpp
 @@ -366,6 +366,12 @@ QString EngineDocument::estimateKey(const QJsonObject &settings) const
@@ -966,7 +1004,7 @@ index 8e4d432..41e2eae 100644
      if (windowFirst_ < 0 || spineItemCount_ <= 0 || !source_ || !engine_)
          return false;
      auto &map = pageMap();
-@@ -858,6 +873,29 @@ Engine::RoughPages EngineDocument::roughPages() const
+@@ -858,6 +873,62 @@ Engine::RoughPages EngineDocument::roughPages() const
      return rough;
  }
  
@@ -991,6 +1029,39 @@ index 8e4d432..41e2eae 100644
 +    if (first < 0 || last <= first)
 +        return {};
 +    return estimateFromSlice(textBefore(position()), total, last - first, pages() - 1, page() + 1);
++}
++
++// The chapter on screen has no exact page count until the whole book is laid
++// out: the slice knows how many characters a page holds, and the contents give
++// where the chapter starts and where the next one starts.
++ChapterProgress EngineDocument::chapterEstimate() const
++{
++    if (!fb2StartupSlice_ || !engine_ || fullDocumentReady())
++        return {};
++    const auto density = sliceDensity();
++    if (density.charactersPerPage <= 0)
++        return {};
++    const auto links = chapters();
++    if (links.isEmpty())
++        return {};
++    const auto selected = chapterAround(links, anchor_);
++    if (selected.current < 0 || links[selected.current].position.isEmpty())
++        return {};
++    const int start = textBefore(links[selected.current].position);
++    const int here = textBefore(anchor_);
++    if (start < 0 || here < start)
++        return {};
++    // The last chapter runs to the end of the body.
++    int end = selected.next >= 0 && !links[selected.next].position.isEmpty()
++            ? textBefore(links[selected.next].position)
++            : -1;
++    if (end <= start)
++        end = spineItemText();
++    const auto estimate =
++            estimateChapterFromCharacters(here - start, end - start, density.charactersPerPage);
++    if (estimate.pages <= 0)
++        return {};
++    return { {}, estimate.page, estimate.pages, ChapterProgress::Paging::Pending };
 +}
 +
  double EngineDocument::bookFraction() const
@@ -1703,7 +1774,7 @@ index 1717cf1..0722ea6 100644
      resizedKey_ = std::move(old->resizedKey_);
      // Idle cleanup runs on the displayed document after a chapter turn.
 diff --git a/src/engine/engine.h b/src/engine/engine.h
-index 8e11dd9..2eeddbc 100644
+index 8e11dd9..125748f 100644
 --- a/src/engine/engine.h
 +++ b/src/engine/engine.h
 @@ -8,6 +8,7 @@
@@ -1725,7 +1796,7 @@ index 8e11dd9..2eeddbc 100644
      // Writes the parsed book and its pages to the cache, for the next opening.
      virtual bool saveDocumentCache() = 0;
  
-@@ -284,6 +289,15 @@ public:
+@@ -284,6 +289,20 @@ public:
      virtual bool preparedDamage(qint64 fromKey, qint64 toKey, QRect *damage) const = 0;
      virtual int page() const = 0;
      virtual int pages() const = 0;
@@ -1733,6 +1804,11 @@ index 8e11dd9..2eeddbc 100644
 +    // document that has no page map of it (the FB2 startup slice). Empty when
 +    // the document covers the book or the slice says nothing.
 +    virtual SliceDensity sliceDensity() const { return {}; }
++    // The pages of the chapter on screen, from the same density, for the same
++    // slice: the reader has no exact chapter count until the whole book is
++    // laid out, and the estimate keeps «Расчёт…» out of the header. Paging
++    // stays Pending, so nothing that waits for the exact count takes this.
++    virtual ChapterProgress chapterEstimate() const { return {}; }
 +    // What the markup of the book says about the pages of the whole book,
 +    // from the page-estimate model of the XHTML spine items: the FB2 startup
 +    // slice has no spine items, so its body is read as one. Empty until the
@@ -1741,7 +1817,7 @@ index 8e11dd9..2eeddbc 100644
      // The page numbers of the reading position, each with its state. An
      // engine without a layout of the whole book reports the book values as
      // pending or estimated. Never starts a layout.
-@@ -443,6 +457,24 @@ public:
+@@ -443,6 +462,24 @@ public:
          return FullDocument::None;
      }
  
@@ -3075,7 +3151,7 @@ index c236c30..2cdc7e6 100644
  namespace native {
  // Inspect the unencrypted archive before accepting the opening. The endpoint
 diff --git a/src/publication/page_estimate.cpp b/src/publication/page_estimate.cpp
-index 4bed4d0..eb8a582 100644
+index 4bed4d0..eceb9ca 100644
 --- a/src/publication/page_estimate.cpp
 +++ b/src/publication/page_estimate.cpp
 @@ -1,6 +1,7 @@
@@ -3086,7 +3162,7 @@ index 4bed4d0..eb8a582 100644
  #include <algorithm>
  #include <climits>
  #include <cmath>
-@@ -36,6 +37,27 @@ PageEstimateFeatures &PageEstimateFeatures::operator+=(const PageEstimateFeature
+@@ -36,6 +37,42 @@ PageEstimateFeatures &PageEstimateFeatures::operator+=(const PageEstimateFeature
      return *this;
  }
  
@@ -3111,14 +3187,29 @@ index 4bed4d0..eb8a582 100644
 +    return density;
 +}
 +
++SliceDensity estimateChapterFromCharacters(int charactersBefore, int charactersInChapter,
++                                           double charactersPerPage)
++{
++    SliceDensity density;
++    if (charactersInChapter <= 0 || charactersPerPage <= 0)
++        return density;
++    density.charactersPerPage = charactersPerPage;
++    density.pages = qMax(1, qRound(charactersInChapter / charactersPerPage));
++    const int page = charactersBefore >= 0
++            ? qRound(charactersBefore / charactersPerPage) + 1
++            : 1;
++    density.page = qBound(1, page, density.pages);
++    return density;
++}
++
  PageEstimateFeatures pageEstimateFeatures(const PageEstimateItem &item,
                                            const PageEstimateLayout &layout, int first, int last)
  {
 diff --git a/src/publication/page_estimate.h b/src/publication/page_estimate.h
-index 6cf216d..6fafc33 100644
+index 6cf216d..880d8a6 100644
 --- a/src/publication/page_estimate.h
 +++ b/src/publication/page_estimate.h
-@@ -39,6 +39,33 @@ struct PageEstimateLayout
+@@ -39,6 +39,40 @@ struct PageEstimateLayout
      bool operator!=(const PageEstimateLayout &other) const { return !(*this == other); }
  };
  
@@ -3148,6 +3239,13 @@ index 6cf216d..6fafc33 100644
 +// the page after it. The estimate stays inside the book.
 +SliceDensity estimateFromSlice(int charactersBefore, int charactersTotal,
 +                               int charactersLaidOut, int pagesLaidOut, int pageInSlice);
++
++// The pages of one chapter, from its own characters and the characters of a
++// page of the slice: `charactersInChapter` counts the chapter, and
++// `charactersBefore` the text of it before the page on screen. Zero when the
++// numbers say nothing.
++SliceDensity estimateChapterFromCharacters(int charactersBefore, int charactersInChapter,
++                                           double charactersPerPage);
 +
  // The counts that the model weighs, for some blocks of one item. Line counts
  // are in lines of body text. The image and the start counts are multiplied
@@ -3358,10 +3456,10 @@ index 67ff47e..380f926 100644
                  if (!recordIdentity.isEmpty()) {
                      // Tail sample for the v3 record: the hash loop above
 diff --git a/src/reading/book_checkpoint.cpp b/src/reading/book_checkpoint.cpp
-index 8365921..20afca1 100644
+index 8365921..3cf4446 100644
 --- a/src/reading/book_checkpoint.cpp
 +++ b/src/reading/book_checkpoint.cpp
-@@ -133,6 +133,11 @@ QJsonObject ReadingBook::persistedCheckpoint(const QJsonObject &state) const
+@@ -133,6 +133,13 @@ QJsonObject ReadingBook::persistedCheckpoint(const QJsonObject &state) const
                               "rough_item_pages",
                               "rough_pages_estimated",
                               "rough_item_pages_estimated",
@@ -3370,6 +3468,8 @@ index 8365921..20afca1 100644
 +                             "slice_estimate_characters_per_page",
 +                             "model_estimate_page",
 +                             "model_estimate_pages",
++                             "chapter_estimate_page",
++                             "chapter_estimate_pages",
                               "chapter_load_ms" })
          checkpoint.remove(key);
      const auto fits = [&checkpoint] {
@@ -3735,38 +3835,66 @@ index d289d85..6d2c445 100644
              return;
          }
 diff --git a/src/reading/header_footer.cpp b/src/reading/header_footer.cpp
-index 8b68ada..8ebfb27 100644
+index 8b68ada..f887319 100644
 --- a/src/reading/header_footer.cpp
 +++ b/src/reading/header_footer.cpp
-@@ -138,48 +138,57 @@ Content content(Field field, const Values &values, bool uppercase)
+@@ -37,13 +37,6 @@ QString timeLeft(qint64 milliseconds, bool learningPace, bool approximate)
+     return learningPace ? strings::get("stats.approximate_time").arg(result) : result;
+ }
+ 
+-// What a page field shows while chapter mode has no page numbers yet. An
+-// estimate replaces it, and the count of the whole book replaces that.
+-QString calculating()
+-{
+-    return strings::get("header_footer.calculating");
+-}
+-
+ QString pagesLeft(int count, bool useScreens, bool estimated = false)
+ {
+     return strings::get("header_footer.pages_left")
+@@ -58,6 +51,17 @@ QString percent(qint64 tenths, bool decimal)
+     return decimal ? strings::percentage(tenths / 10.0, 1) : strings::percentage(tenths / 10);
+ }
+ 
++// A page field shows the numbers it has, marked when their total is an
++// estimate, and the percent it has when it has no numbers. «Расчёт…» is not
++// a page: the reader keeps a number in its place, or nothing at all.
++QString pageField(int page, int pages, bool estimated, bool useScreens, int percentTenths,
++                  bool decimal)
++{
++    if (pages > 0)
++        return pageFraction(page, pages, estimated, useScreens);
++    return percent(percentTenths, decimal);
++}
++
+ QString percentDone(int page, int pages, bool decimal)
+ {
+     if (pages <= 0)
+@@ -138,48 +142,48 @@ Content content(Field field, const Values &values, bool uppercase)
      case Field::Chapter:
          result.text = values.chapter;
          break;
 +    // A page field shows the numbers it has, marked when their total is an
-+    // estimate; «Расчёт…» is left for the case with no numbers at all. A
-+    // window of the book defines no page over its percentage, so it used to
-+    // keep the placeholder after every page-size change; the estimate of the
-+    // previous layout is closer to the truth than that.
++    // estimate, and the percent of the book when it has no numbers at all: a
++    // window of the book defines no page over its percentage. The reader
++    // always has something to put there, so no page field waits.
      case Field::ChapterPage:
 -        result.text = values.percentTenths >= 0 || values.chapterPagesPending
 -                ? calculating()
 -                : pageFraction(values.chapterPage, values.chapterPages,
 -                               values.chapterPagesEstimated, values.useScreens);
-+        if (values.chapterPages > 0 && !values.chapterPagesPending)
-+            result.text = pageFraction(values.chapterPage, values.chapterPages,
-+                                       values.chapterPagesEstimated, values.useScreens);
-+        else if (values.percentTenths >= 0 || values.chapterPagesPending)
-+            result.text = calculating();
++        result.text = values.chapterPages > 0 && !values.chapterPagesPending
++                ? pageFraction(values.chapterPage, values.chapterPages,
++                               values.chapterPagesEstimated, values.useScreens)
++                : percent(values.chapterPercentTenths, values.decimalPercentages);
          break;
      case Field::BookPage:
 -        result.text = values.percentTenths >= 0
 -                ? calculating()
 -                : pageFraction(values.page, values.pages, values.pagesEstimated, values.useScreens);
-+        if (values.pages > 0)
-+            result.text = pageFraction(values.page, values.pages, values.pagesEstimated,
-+                                       values.useScreens);
-+        else if (values.percentTenths >= 0)
-+            result.text = calculating();
++        result.text = pageField(values.page, values.pages, values.pagesEstimated,
++                                values.useScreens, values.percentTenths,
++                                values.decimalPercentages);
          break;
      case Field::ChapterPagesLeft:
 -        if (values.percentTenths >= 0 || values.chapterPagesPending) {
@@ -3777,8 +3905,6 @@ index 8b68ada..8ebfb27 100644
              const int left = qMax(1, values.chapterPages - values.chapterPage + 1);
 -            result.text = pagesLeft(left, values.useScreens);
 +            result.text = pagesLeft(left, values.useScreens, values.chapterPagesEstimated);
-+        } else if (values.percentTenths >= 0 || values.chapterPagesPending) {
-+            result.text = calculating();
          }
          break;
      case Field::BookPagesLeft:
@@ -3788,8 +3914,6 @@ index 8b68ada..8ebfb27 100644
 +        if (values.pages > 0) {
              const int left = qMax(0, values.pages - qMax(1, values.page) + 1);
              result.text = pagesLeft(left, values.useScreens, values.pagesEstimated);
-+        } else if (values.percentTenths >= 0) {
-+            result.text = calculating();
          }
          break;
      case Field::ChapterAndPage:
@@ -3798,11 +3922,10 @@ index 8b68ada..8ebfb27 100644
 -                ? calculating()
 -                : pageOf(values.chapterPage, values.chapterPages, values.chapterPagesEstimated,
 -                         values.useScreens);
-+        if (values.chapterPages > 0 && !values.chapterPagesPending)
-+            result.chapterPosition = pageOf(values.chapterPage, values.chapterPages,
-+                                            values.chapterPagesEstimated, values.useScreens);
-+        else if (values.percentTenths >= 0 || values.chapterPagesPending)
-+            result.chapterPosition = calculating();
++        result.chapterPosition = values.chapterPages > 0 && !values.chapterPagesPending
++                ? pageOf(values.chapterPage, values.chapterPages, values.chapterPagesEstimated,
++                         values.useScreens)
++                : percent(values.chapterPercentTenths, values.decimalPercentages);
          result.text = joined(result.chapterTitle, result.chapterPosition);
          break;
      case Field::TitleAndPage:
@@ -3814,7 +3937,7 @@ index 8b68ada..8ebfb27 100644
 +                             values.pages > 0
 +                                     ? pageOf(values.page, values.pages, values.pagesEstimated,
 +                                              values.useScreens)
-+                                     : (values.percentTenths >= 0 ? calculating() : QString()));
++                                     : percent(values.percentTenths, values.decimalPercentages));
          break;
      case Field::BatteryPercentOnly:
      case Field::BatteryPercent:
@@ -3970,10 +4093,10 @@ index 50c5e6f..4f7bbfe 100644
              openRetained(job, state);
          else if (outcome.ready())
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 90cb5b4..bfeaccb 100644
+index 90cb5b4..a80e007 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
-@@ -121,6 +121,22 @@ void captureBookCoordinates(QJsonObject &state, Engine &engine)
+@@ -121,6 +121,28 @@ void captureBookCoordinates(QJsonObject &state, Engine &engine)
          state["rough_item_pages"] = rough.itemPages;
          state["rough_pages_estimated"] = rough.pagesEstimated;
          state["rough_item_pages_estimated"] = rough.itemPagesEstimated;
@@ -3993,10 +4116,16 @@ index 90cb5b4..bfeaccb 100644
 +        const auto model = engine.markupEstimate();
 +        state["model_estimate_page"] = model.page;
 +        state["model_estimate_pages"] = model.pages;
++        // The chapter on screen, from the same density: the reader has no
++        // exact chapter count until the whole book is laid out, and the
++        // estimate keeps the header from saying «Расчёт…» until then.
++        const auto chapter = engine.chapterEstimate();
++        state["chapter_estimate_page"] = chapter.page;
++        state["chapter_estimate_pages"] = chapter.pages;
      }
  }
  
-@@ -483,6 +499,7 @@ void ReaderSession::openPreview(const ReaderSession &source, QSize size,
+@@ -483,6 +505,7 @@ void ReaderSession::openPreview(const ReaderSession &source, QSize size,
                          guard->openingPreview_.reset();
                          guard->running = false;
                          guard->frame = result;
@@ -4004,7 +4133,7 @@ index 90cb5b4..bfeaccb 100644
                          guard->layoutReady_ =
                                  !result.image.isNull() && result.state.value("pages").toInt() > 0;
                          guard->desired = result.state;
-@@ -524,6 +541,26 @@ void ReaderSession::editAppearance(const appearance::Patch &patch, QSize size)
+@@ -524,6 +547,26 @@ void ReaderSession::editAppearance(const appearance::Patch &patch, QSize size)
      requestAppearance(requestedAppearance().edited(patch), size);
  }
  
@@ -4031,7 +4160,7 @@ index 90cb5b4..bfeaccb 100644
  void ReaderSession::showFullDocument(quint64 job)
  {
      if (!scheduler.current(job))
-@@ -754,9 +791,28 @@ bool ReaderSession::paginationPending() const
+@@ -754,9 +797,28 @@ bool ReaderSession::paginationPending() const
      return openingPipeline.paginationPending();
  }
  
@@ -4062,7 +4191,7 @@ index 90cb5b4..bfeaccb 100644
  }
  
  void ReaderSession::cancelPendingTurn()
-@@ -1296,14 +1352,39 @@ void ReaderSession::rangeRectGroups(QVector<QPair<QString, QString>> ranges,
+@@ -1296,14 +1358,39 @@ void ReaderSession::rangeRectGroups(QVector<QPair<QString, QString>> ranges,
      markupQueries.rangeRectGroups(std::move(ranges), std::move(finished));
  }
  
@@ -4105,7 +4234,7 @@ index 90cb5b4..bfeaccb 100644
      if (!preview_ && renderingMode::countsInBackground()) {
          navigator.resetTurnCount();
          openingPipeline.setBackgroundCounting(false);
-@@ -1312,14 +1393,36 @@ void ReaderSession::resize(QSize size)
+@@ -1312,14 +1399,36 @@ void ReaderSession::resize(QSize size)
          // slice of an image-only book is a single page without spread
          // pairing, so rotation showed one page and the next turn skipped
          // its partner.
@@ -4145,7 +4274,7 @@ index 90cb5b4..bfeaccb 100644
          }
      }
      request(true, RenderReason::PageLayout);
-@@ -1451,6 +1554,16 @@ void ReaderSession::chapterBoundaryActions(
+@@ -1451,6 +1560,16 @@ void ReaderSession::chapterBoundaryActions(
  
  void ReaderSession::applyChapterMarks(const QJsonObject &marks)
  {
@@ -4162,7 +4291,7 @@ index 90cb5b4..bfeaccb 100644
      frame.state["main_text_marks"] = marks;
      const auto engine = scheduler.engine();
      const auto lease = scheduler.lease();
-@@ -1519,6 +1632,7 @@ void ReaderSession::loadImages()
+@@ -1519,6 +1638,7 @@ void ReaderSession::loadImages()
                              return;
                          if (loaded && !guard->running && job == guard->scheduler.revision()) {
                              guard->frame = result;
@@ -4170,7 +4299,7 @@ index 90cb5b4..bfeaccb 100644
                              if (guard->updated)
                                  guard->updated();
                          }
-@@ -1762,6 +1876,7 @@ void ReaderSession::dispatch(bool pageTurn, std::function<void()> afterFrame)
+@@ -1762,6 +1882,7 @@ void ReaderSession::dispatch(bool pageTurn, std::function<void()> afterFrame)
                              return;
                          }
                          guard->frame = result;
@@ -4314,6 +4443,34 @@ index 5697e8d..8c63717 100644
      bool running = false;
      bool turning = false;
      bool loadingImage = false;
+diff --git a/tests/integration/desktop/chapter_progress.cpp b/tests/integration/desktop/chapter_progress.cpp
+index b1ebd7f..0a58567 100644
+--- a/tests/integration/desktop/chapter_progress.cpp
++++ b/tests/integration/desktop/chapter_progress.cpp
+@@ -62,7 +62,7 @@ void DesktopTests::headerFooterChapterOpening()
+         QTRY_VERIFY(fixture.state().value("position") != before
+                     && !fixture.state().value("busy").toBool());
+         QCOMPARE(page->slotContents[0].text, QString("Chapter 3"));
+-        if (mode == 2 && page->slotContents[2].text == strings::get("header_footer.calculating")) {
++        if (mode == 2 && !fixture.state().value("whole_book_ready").toBool()) {
+             const auto position = fixture.state().value("position");
+             QVERIFY(fixture.press("readingPage"));
+             QTRY_VERIFY(fixture.visible("navigationLayout"));
+@@ -312,8 +312,13 @@ void DesktopTests::hybridFooterAfterMarginReflow()
+     QTRY_VERIFY(!fixture.state().value("busy").toBool()
+                 && fixture.state().value("margin_pixels") != before.value("margin_pixels"));
+     QCOMPARE(fixture.state().value("position"), before.value("position"));
++    // A chapter field never says «Расчёт…»: without page numbers it shows the
++    // percentage of the chapter or nothing at all.
++    QVERIFY2(chapterCount() != strings::get("header_footer.calculating"),
++             "A chapter field must not wait for the calculation");
+     if (!fixture.state().value("whole_book_ready").toBool())
+-        QCOMPARE(chapterCount(), strings::get("header_footer.calculating"));
++        QVERIFY2(chapterCount().isEmpty() || chapterCount().endsWith('%'),
++                 qPrintable(chapterCount()));
+ 
+     renderingMode::setBuildQuietMilliseconds(0);
+     QVERIFY(fixture.press("readingPage"));
 diff --git a/tests/unit/engine/fb2_engine.cpp b/tests/unit/engine/fb2_engine.cpp
 index b905c26..c9003f1 100644
 --- a/tests/unit/engine/fb2_engine.cpp
@@ -4823,10 +4980,10 @@ index 0135cc2..510f6b6 100644
              if (!source.open(QIODevice::ReadOnly))
                  return QByteArray{};
 diff --git a/tests/unit/publication/page_estimate.cpp b/tests/unit/publication/page_estimate.cpp
-index 8de5fef..c1725bb 100644
+index 8de5fef..d8f36a6 100644
 --- a/tests/unit/publication/page_estimate.cpp
 +++ b/tests/unit/publication/page_estimate.cpp
-@@ -312,6 +312,25 @@ void batchedTextFractions()
+@@ -312,6 +312,42 @@ void batchedTextFractions()
                  "A cancelled or empty chapter published a partial fraction");
  }
  
@@ -4849,25 +5006,71 @@ index 8de5fef..c1725bb 100644
 +            "Without the text before it the page of the slice stands");
 +}
 +
++void chapterDensity()
++{
++    // 12 000 characters of the chapter at 800 characters of a page.
++    const auto chapter = estimateChapterFromCharacters(1600, 12000, 800.0);
++    require(chapter.pages == 15 && chapter.page == 3,
++            "The characters of the chapter give its pages and the page on screen");
++    require(chapter.charactersPerPage == 800.0, "The density comes back with the estimate");
++    require(estimateChapterFromCharacters(0, 12000, 800.0).page == 1,
++            "Without the text before it the chapter starts at its first page");
++    require(estimateChapterFromCharacters(12000, 12000, 800.0).page == 15,
++            "The page past the end of the chapter is its last page");
++    require(estimateChapterFromCharacters(100, 0, 800.0).pages == 0,
++            "A chapter without text has no pages to estimate");
++    require(estimateChapterFromCharacters(100, 12000, 0).pages == 0,
++            "Without a density there is nothing to estimate");
++}
++
  void blocks()
  {
      const QByteArray xhtml =
-@@ -3914,6 +3933,7 @@ int main(int argc, char **argv)
+@@ -3914,6 +3950,8 @@ int main(int argc, char **argv)
      reopenAfterWholeBookPreparation();
      nestedSliceHonorsCancellation();
      blocks();
 +    sliceDensity();
++    chapterDensity();
      batchedTextFractions();
      QFile file(QStringLiteral(KOBALT_TEST_FIXTURES) + "/trevelyans-type-tester.kepub.epub");
      require(file.open(QIODevice::ReadOnly), "Cannot read the book fixture");
 diff --git a/tests/unit/reading/header_footer.cpp b/tests/unit/reading/header_footer.cpp
-index c5f22e4..d5770f5 100644
+index c5f22e4..6ecc699 100644
 --- a/tests/unit/reading/header_footer.cpp
 +++ b/tests/unit/reading/header_footer.cpp
-@@ -277,6 +277,52 @@ int main()
-     require(content(Field::BookPercent, noPages, false).text == QStringLiteral("42%")
-                     && content(Field::ChapterPercent, noPages, false).text == QStringLiteral("30%"),
-             "The percentage fields keep their percentage");
+@@ -263,26 +263,79 @@ int main()
+                             == strings::get("header_footer.page_of").arg(6).arg(20),
+             "An estimated total needs its mark");
+     estimated.chapter.clear();
+-    // Before the estimate there are no page numbers. The page fields say so
+-    // and show no percentage in their place; the percentage fields keep theirs.
++    // Before the estimate there are no page numbers. A page field then shows
++    // the percentage it knows, and nothing when it knows none: «Расчёт…» is
++    // not a page, and no mode keeps it in the header.
+     auto noPages = values;
+     noPages.page = noPages.pages = noPages.chapterPage = noPages.chapterPages = 0;
+     noPages.percentTenths = 427;
+     noPages.chapterPercentTenths = 309;
+     const auto calculating = strings::get("header_footer.calculating");
+-    for (const auto field :
+-         { Field::ChapterPage, Field::BookPage, Field::ChapterPagesLeft, Field::BookPagesLeft })
+-        require(content(field, noPages, false).text == calculating,
+-                "A page field without page numbers must show that they are being calculated");
+-    require(content(Field::BookPercent, noPages, false).text == QStringLiteral("42%")
+-                    && content(Field::ChapterPercent, noPages, false).text == QStringLiteral("30%"),
+-            "The percentage fields keep their percentage");
++    require(content(Field::BookPage, noPages, false).text == QStringLiteral("42%")
++                    && content(Field::ChapterPage, noPages, false).text == QStringLiteral("30%"),
++            "A page field without page numbers shows the percentage it knows");
++    require(content(Field::BookPagesLeft, noPages, false).text.isEmpty()
++                    && content(Field::ChapterPagesLeft, noPages, false).text.isEmpty(),
++            "A count of pages left says nothing without page numbers");
++    for (const auto field : { Field::BookPage, Field::ChapterPage, Field::TitleAndPage,
++                              Field::ChapterAndPage, Field::BookPagesLeft,
++                              Field::ChapterPagesLeft })
++        require(content(field, noPages, false).text != calculating,
++                "No page field says that pages are being calculated");
 +    // A window of the book has no page numbers over its percentage, and a
 +    // page-size change rebuilds the page map: the estimate of the last layout
 +    // stays in every page field, marked on its totals, while a page field with
@@ -4904,11 +5107,13 @@ index c5f22e4..d5770f5 100644
 +                            == QStringLiteral("30%"),
 +            "An estimate replaces the placeholder in every page field");
 +    // A pending chapter count is rebuilt with the page map; without a stand-in
-+    // number the chapter fields keep the placeholder.
++    // number the chapter field shows the percentage of the chapter instead of
++    // waiting, and the book estimate stays.
 +    auto pending = estimate;
 +    pending.chapterPagesPending = true;
 +    pending.chapterPages = pending.chapterPage = 0;
-+    require(content(Field::ChapterPage, pending, false).text == calculating
++    pending.chapterPercentTenths = 309;
++    require(content(Field::ChapterPage, pending, false).text == QStringLiteral("30%")
 +                    && content(Field::BookPage, pending, false).text
 +                            == strings::get("common.page_fraction")
 +                                       .arg(5)
@@ -4917,3 +5122,10 @@ index c5f22e4..d5770f5 100644
      auto printed = noPages;
      printed.useScreens = true;
      printed.printedPage = "xiv";
+     require(content(Field::BookPage, printed, true).text == "xiv"
+                     && content(Field::TitleAndPage, printed, true).text.endsWith("xiv")
+-                    && content(Field::ChapterPage, printed, false).text == calculating
++                    && content(Field::ChapterPage, printed, false).text == "30%"
+                     && content(Field::BookPercent, printed, false).text == "42%",
+             "Publisher labels must keep their case and leave layout progress alone");
+     auto screens = values;
