@@ -229,10 +229,10 @@ index 6eee098..fcf1766 100644
      updateHeaderText(values.chapter);
  }
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
-index ed23921..7ab6263 100644
+index ed23921..b4a95f5 100644
 --- a/src/app/reader/window/reader_settings.cpp
 +++ b/src/app/reader/window/reader_settings.cpp
-@@ -77,6 +77,53 @@ void logSettingChanges(const QJsonObject &previous, const QJsonObject &next, boo
+@@ -77,6 +77,59 @@ void logSettingChanges(const QJsonObject &previous, const QJsonObject &next, boo
      }
  }
  
@@ -276,6 +276,12 @@ index ed23921..7ab6263 100644
 +    fields["main_text_last"] = state.value("main_text_last").toInt();
 +    fields["whole_book_ready"] = state.value("whole_book_ready").toBool();
 +    fields["chapter_paging"] = paging;
++    // The estimate from the density of the slice, next to the pages the whole
++    // book gets later. A comparison of the two needs both in one place.
++    fields["slice_estimate_page"] = state.value("slice_estimate_page").toInt();
++    fields["slice_estimate_pages"] = state.value("slice_estimate_pages").toInt();
++    fields["slice_estimate_characters_per_page"] =
++            state.value("slice_estimate_characters_per_page").toDouble();
 +    static QJsonObject seen;
 +    if (fields == seen)
 +        return;
@@ -286,7 +292,7 @@ index ed23921..7ab6263 100644
  QStringList fallbackFontDefaults(const QStringList &families)
  {
      return { QString(localeDefaultFontFace()),
-@@ -123,13 +170,38 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -123,13 +176,38 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
      } else if (state.contains("book_fraction")) {
          values.page = values.pages = values.chapterPage = values.chapterPages = 0;
          values.percentTenths = int(session->progressFraction() * 1000);
@@ -326,7 +332,7 @@ index ed23921..7ab6263 100644
          values.page = session->mainPage() + 1;
          values.pages = session->mainPages();
          values.pagesEstimated = session->mainPagesEstimated();
-@@ -185,6 +257,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -185,6 +263,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
      if (values.wholeBook && statusWholeBookMilliseconds < 0 && !session->busy())
          statusWholeBookMilliseconds = session->layoutMilliseconds();
      values.wholeBookMilliseconds = values.wholeBook ? statusWholeBookMilliseconds : -1;
@@ -492,7 +498,7 @@ index b67f494..1098a28 100644
      }
      // A load changes the pages that drew a placeholder. The other pages
 diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
-index 0f8d7ba..d394b77 100644
+index 0f8d7ba..3693364 100644
 --- a/src/engine/blaze/adapter/engine_document.h
 +++ b/src/engine/blaze/adapter/engine_document.h
 @@ -91,6 +91,7 @@ public:
@@ -503,6 +509,43 @@ index 0f8d7ba..d394b77 100644
  
      // Writes the parsed book and its pages to the cache, for the next opening.
      bool saveDocumentCache() override;
+@@ -236,6 +237,7 @@ public:
+     bool partOfBook() const override { return fb2StartupSlice_ || (windowFirst_ >= 0 && spineItemCount_ > 0); }
+ 
+     RoughPages roughPages() const override;
++    SliceDensity sliceDensity() const override;
+     QVector<int> wholeBookPages(const QStringList &positions,
+                                 const std::function<bool()> &current = {},
+                                 bool rangeEndpoints = false) const override;
+diff --git a/src/engine/blaze/adapter/reader_slices.cpp b/src/engine/blaze/adapter/reader_slices.cpp
+index 8e4d432..687e2a5 100644
+--- a/src/engine/blaze/adapter/reader_slices.cpp
++++ b/src/engine/blaze/adapter/reader_slices.cpp
+@@ -858,6 +858,24 @@ Engine::RoughPages EngineDocument::roughPages() const
+     return rough;
+ }
+ 
++// A slice of the text has no page map of the book: its own pages give the
++// characters per page, and the characters of the whole body give the pages.
++// The estimate is for the log comparison with the pages the whole book gets;
++// nothing shows it.
++SliceDensity EngineDocument::sliceDensity() const
++{
++    if (!fb2StartupSlice_ || !engine_ || fullDocumentReady() || pages() < 3)
++        return {};
++    const int total = spineItemText();
++    if (total <= 0)
++        return {};
++    const int first = textBefore(pageStart(0));
++    const int last = textBefore(pageStart(pages() - 1));
++    if (first < 0 || last <= first)
++        return {};
++    return estimateFromSlice(textBefore(position()), total, last - first, pages() - 1, page() + 1);
++}
++
+ double EngineDocument::bookFraction() const
+ {
+     if (fb2StartupSlice_) {
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
 index 1717cf1..a1f657e 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
@@ -837,10 +880,18 @@ index 1717cf1..a1f657e 100644
      if (externalChapters_)
          next->setChapters(contents_, graph_);
 diff --git a/src/engine/engine.h b/src/engine/engine.h
-index 8e11dd9..07a49a4 100644
+index 8e11dd9..eae6657 100644
 --- a/src/engine/engine.h
 +++ b/src/engine/engine.h
-@@ -89,6 +89,10 @@ public:
+@@ -8,6 +8,7 @@
+ #include "platform/api/position_codec.h"
+ #include "publication/location.h"
+ #include "publication/opening_result.h"
++#include "publication/page_estimate.h"
+ #include "publication/resource_cache.h"
+ #include "model/appearance.h"
+ #include "model/chapter.h"
+@@ -89,6 +90,10 @@ public:
      // The last opening restored the parsed book from the cache without
      // reading its text from the publication.
      virtual bool openedFromCache() const = 0;
@@ -851,6 +902,17 @@ index 8e11dd9..07a49a4 100644
      // Writes the parsed book and its pages to the cache, for the next opening.
      virtual bool saveDocumentCache() = 0;
  
+@@ -284,6 +289,10 @@ public:
+     virtual bool preparedDamage(qint64 fromKey, qint64 toKey, QRect *damage) const = 0;
+     virtual int page() const = 0;
+     virtual int pages() const = 0;
++    // What the slice on screen says about the pages of the whole book, for a
++    // document that has no page map of it (the FB2 startup slice). Empty when
++    // the document covers the book or the slice says nothing.
++    virtual SliceDensity sliceDensity() const { return {}; }
+     // The page numbers of the reading position, each with its state. An
+     // engine without a layout of the whole book reports the book values as
+     // pending or estimated. Never starts a layout.
 diff --git a/src/hosts/kobo/common/reader_coordinator.cpp b/src/hosts/kobo/common/reader_coordinator.cpp
 index 0c4ee5a..febadb6 100644
 --- a/src/hosts/kobo/common/reader_coordinator.cpp
@@ -2159,6 +2221,76 @@ index c236c30..2cdc7e6 100644
  
  namespace native {
  // Inspect the unencrypted archive before accepting the opening. The endpoint
+diff --git a/src/publication/page_estimate.cpp b/src/publication/page_estimate.cpp
+index 4bed4d0..eb8a582 100644
+--- a/src/publication/page_estimate.cpp
++++ b/src/publication/page_estimate.cpp
+@@ -1,6 +1,7 @@
+ #include "page_estimate.h"
+ #include <QJsonArray>
+ #include <QSet>
++#include <QtGlobal>
+ #include <algorithm>
+ #include <climits>
+ #include <cmath>
+@@ -36,6 +37,27 @@ PageEstimateFeatures &PageEstimateFeatures::operator+=(const PageEstimateFeature
+     return *this;
+ }
+ 
++SliceDensity estimateFromSlice(int charactersBefore, int charactersTotal,
++                               int charactersLaidOut, int pagesLaidOut, int pageInSlice)
++{
++    SliceDensity density;
++    // One page of a slice is a partial page of the book at both ends, so the
++    // density needs at least two pages to stand on.
++    if (charactersTotal <= 0 || charactersLaidOut <= 0 || pagesLaidOut < 2)
++        return density;
++    density.charactersPerPage = double(charactersLaidOut) / pagesLaidOut;
++    if (density.charactersPerPage <= 0)
++        return density;
++    density.pages = qMax(1, qRound(charactersTotal / density.charactersPerPage));
++    // Without the characters before the page, the page of the slice is the
++    // best that is left: it is the page of the book up to the density.
++    const int page = charactersBefore >= 0
++            ? qRound(charactersBefore / density.charactersPerPage) + 1
++            : pageInSlice;
++    density.page = qBound(1, page, density.pages);
++    return density;
++}
++
+ PageEstimateFeatures pageEstimateFeatures(const PageEstimateItem &item,
+                                           const PageEstimateLayout &layout, int first, int last)
+ {
+diff --git a/src/publication/page_estimate.h b/src/publication/page_estimate.h
+index 6cf216d..a3c2101 100644
+--- a/src/publication/page_estimate.h
++++ b/src/publication/page_estimate.h
+@@ -39,6 +39,25 @@ struct PageEstimateLayout
+     bool operator!=(const PageEstimateLayout &other) const { return !(*this == other); }
+ };
+ 
++// What a slice that is laid out says about the whole book, for a document
++// that has no page map of the book: the characters of its pages give the
++// density, the density gives the pages. Pages of an FB2 startup slice are
++// unknown until the whole book is laid out, and this fills that gap.
++struct SliceDensity
++{
++    // The page on screen and the pages of the book, estimated. Zero when the
++    // slice says nothing.
++    int page = 0, pages = 0;
++    double charactersPerPage = 0;
++};
++
++// `charactersTotal` and `charactersBefore` count the text of the whole book
++// and of the text before the page; `charactersLaidOut` and `pagesLaidOut`
++// count the slice that is laid out, from its first page start to the start of
++// the page after it. The estimate stays inside the book.
++SliceDensity estimateFromSlice(int charactersBefore, int charactersTotal,
++                               int charactersLaidOut, int pagesLaidOut, int pageInSlice);
++
+ // The counts that the model weighs, for some blocks of one item. Line counts
+ // are in lines of body text. The image and the start counts are multiplied
+ // by the lines of one page, so that their weights are in pages.
 diff --git a/src/publication/publication.cpp b/src/publication/publication.cpp
 index 0cb761e..019da22 100644
 --- a/src/publication/publication.cpp
@@ -2928,10 +3060,28 @@ index 50c5e6f..4f7bbfe 100644
              openRetained(job, state);
          else if (outcome.ready())
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 90cb5b4..c30c5ea 100644
+index 90cb5b4..407a2a2 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
-@@ -483,6 +483,7 @@ void ReaderSession::openPreview(const ReaderSession &source, QSize size,
+@@ -121,6 +121,17 @@ void captureBookCoordinates(QJsonObject &state, Engine &engine)
+         state["rough_item_pages"] = rough.itemPages;
+         state["rough_pages_estimated"] = rough.pagesEstimated;
+         state["rough_item_pages_estimated"] = rough.itemPagesEstimated;
++        // A slice of the book has no page map, and the estimate from its own
++        // density is the only number there is until the whole book is laid
++        // out. It goes to the log for the comparison with those pages;
++        // nothing shows it yet.
++        if (rough.pages <= 0) {
++            const auto density = engine.sliceDensity();
++            state["slice_estimate_page"] = density.page;
++            state["slice_estimate_pages"] = density.pages;
++            state["slice_estimate_characters_per_page"] =
++                    qRound(density.charactersPerPage * 10) / 10.0;
++        }
+     }
+ }
+ 
+@@ -483,6 +494,7 @@ void ReaderSession::openPreview(const ReaderSession &source, QSize size,
                          guard->openingPreview_.reset();
                          guard->running = false;
                          guard->frame = result;
@@ -2939,7 +3089,7 @@ index 90cb5b4..c30c5ea 100644
                          guard->layoutReady_ =
                                  !result.image.isNull() && result.state.value("pages").toInt() > 0;
                          guard->desired = result.state;
-@@ -524,6 +525,26 @@ void ReaderSession::editAppearance(const appearance::Patch &patch, QSize size)
+@@ -524,6 +536,26 @@ void ReaderSession::editAppearance(const appearance::Patch &patch, QSize size)
      requestAppearance(requestedAppearance().edited(patch), size);
  }
  
@@ -2966,7 +3116,7 @@ index 90cb5b4..c30c5ea 100644
  void ReaderSession::showFullDocument(quint64 job)
  {
      if (!scheduler.current(job))
-@@ -754,9 +775,28 @@ bool ReaderSession::paginationPending() const
+@@ -754,9 +786,28 @@ bool ReaderSession::paginationPending() const
      return openingPipeline.paginationPending();
  }
  
@@ -2997,7 +3147,7 @@ index 90cb5b4..c30c5ea 100644
  }
  
  void ReaderSession::cancelPendingTurn()
-@@ -1301,9 +1341,18 @@ void ReaderSession::resize(QSize size)
+@@ -1301,9 +1352,18 @@ void ReaderSession::resize(QSize size)
      if (size == desiredSize || size.width() < 320 || size.height() < 240)
          return;
      desiredSize = size;
@@ -3019,7 +3169,7 @@ index 90cb5b4..c30c5ea 100644
      if (!preview_ && renderingMode::countsInBackground()) {
          navigator.resetTurnCount();
          openingPipeline.setBackgroundCounting(false);
-@@ -1312,14 +1361,36 @@ void ReaderSession::resize(QSize size)
+@@ -1312,14 +1372,36 @@ void ReaderSession::resize(QSize size)
          // slice of an image-only book is a single page without spread
          // pairing, so rotation showed one page and the next turn skipped
          // its partner.
@@ -3059,7 +3209,7 @@ index 90cb5b4..c30c5ea 100644
          }
      }
      request(true, RenderReason::PageLayout);
-@@ -1451,6 +1522,16 @@ void ReaderSession::chapterBoundaryActions(
+@@ -1451,6 +1533,16 @@ void ReaderSession::chapterBoundaryActions(
  
  void ReaderSession::applyChapterMarks(const QJsonObject &marks)
  {
@@ -3076,7 +3226,7 @@ index 90cb5b4..c30c5ea 100644
      frame.state["main_text_marks"] = marks;
      const auto engine = scheduler.engine();
      const auto lease = scheduler.lease();
-@@ -1519,6 +1600,7 @@ void ReaderSession::loadImages()
+@@ -1519,6 +1611,7 @@ void ReaderSession::loadImages()
                              return;
                          if (loaded && !guard->running && job == guard->scheduler.revision()) {
                              guard->frame = result;
@@ -3084,7 +3234,7 @@ index 90cb5b4..c30c5ea 100644
                              if (guard->updated)
                                  guard->updated();
                          }
-@@ -1762,6 +1844,7 @@ void ReaderSession::dispatch(bool pageTurn, std::function<void()> afterFrame)
+@@ -1762,6 +1855,7 @@ void ReaderSession::dispatch(bool pageTurn, std::function<void()> afterFrame)
                              return;
                          }
                          guard->frame = result;
@@ -3712,6 +3862,44 @@ index 0135cc2..510f6b6 100644
              QBuffer source(&live);
              if (!source.open(QIODevice::ReadOnly))
                  return QByteArray{};
+diff --git a/tests/unit/publication/page_estimate.cpp b/tests/unit/publication/page_estimate.cpp
+index 8de5fef..c1725bb 100644
+--- a/tests/unit/publication/page_estimate.cpp
++++ b/tests/unit/publication/page_estimate.cpp
+@@ -312,6 +312,25 @@ void batchedTextFractions()
+                 "A cancelled or empty chapter published a partial fraction");
+ }
+ 
++// The pages of a whole book, estimated from the density of the slice that is
++// laid out: the only number there is for an FB2 startup slice until the whole
++// book is laid out.
++void sliceDensity()
++{
++    const auto slice = estimateFromSlice(3000, 30000, 3000, 2, 3);
++    require(slice.charactersPerPage == 1500.0, "The slice gives the characters of a page");
++    require(slice.pages == 20 && slice.page == 3,
++            "The text of the book and the text before the page give its pages");
++    require(estimateFromSlice(0, 30000, 1500, 1, 1).pages == 0,
++            "One page of a slice is a partial page at both ends and says nothing");
++    require(estimateFromSlice(0, 0, 3000, 2, 1).pages == 0,
++            "A book without text has no pages to estimate");
++    const auto past = estimateFromSlice(60000, 30000, 3000, 2, 3);
++    require(past.pages == 20 && past.page == 20, "A page past the end is the last page");
++    require(estimateFromSlice(-1, 30000, 3000, 2, 7).page == 7,
++            "Without the text before it the page of the slice stands");
++}
++
+ void blocks()
+ {
+     const QByteArray xhtml =
+@@ -3914,6 +3933,7 @@ int main(int argc, char **argv)
+     reopenAfterWholeBookPreparation();
+     nestedSliceHonorsCancellation();
+     blocks();
++    sliceDensity();
+     batchedTextFractions();
+     QFile file(QStringLiteral(KOBALT_TEST_FIXTURES) + "/trevelyans-type-tester.kepub.epub");
+     require(file.open(QIODevice::ReadOnly), "Cannot read the book fixture");
 diff --git a/tests/unit/reading/header_footer.cpp b/tests/unit/reading/header_footer.cpp
 index c5f22e4..d5770f5 100644
 --- a/tests/unit/reading/header_footer.cpp

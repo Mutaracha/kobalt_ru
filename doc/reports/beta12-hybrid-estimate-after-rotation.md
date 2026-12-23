@@ -120,6 +120,40 @@ estimate replaces it, and the count of the whole book replaces that»).
   дайджесту типографики), а не готовить второй размер заранее: первое убирает
   17–24 с с каждого поворота после первого, второе — только с самого первого.
 
+## 3a. D6 шаг 1 (сделано): оценка из плотности среза, только в журнал
+
+Решено 23.12: сделать обе оценки и сравнить по журналу. Проверка кода до
+реализации показала, что «взять из Быстрого» нельзя буквально: `PageMap`
+весит блоки **spine item'ов**, а у FB2 карты нет — `refinePageEstimate()`
+выходит сразу (`if (windowFirst_ < 0 …) return false;`,
+`reader_slices.cpp:612`), измеритель читает XHTML по одному файлу spine item'а
+(`estimate.stream = container->OpenStream(spineItems()[item])`), а FB2 — один
+файл. Поэтому оценок две по данным, а не по модели:
+
+| Оценка | Что берёт | Где |
+| --- | --- | --- |
+| плотность среза | символы книги (`spineItemText()` = `koblazeTextLength(fb2MainBody())`) ÷ символы на страницу среза | `estimateFromSlice()` + `EngineDocument::sliceDensity()` |
+| модель по разметке | блоки FB2 (стихи, заголовки, картинки) — нужен измеритель для FB2-разметки | **не сделана**, отдельный шаг |
+
+Сделано (лог, поведение не меняется):
+
+- `SliceDensity`/`estimateFromSlice()` в `publication/page_estimate.h` — чистая
+  арифметика, юнит-тест `sliceDensity()` в `tests/unit/publication/page_estimate.cpp`
+  (20 страниц из 3 000 символов на 2 страницы, зажим в границы книги, одна
+  страница среза ничего не даёт);
+- `Engine::sliceDensity()` (по умолчанию пусто) и `EngineDocument::sliceDensity()`
+  для стартового среза FB2: начало первой и последней страницы среза через
+  `pageStart()`/`textBefore()`, `pages() >= 3`;
+- поля кадра `slice_estimate_page`, `slice_estimate_pages`,
+  `slice_estimate_characters_per_page` (`captureBookCoordinates()`, только когда
+  `rough_pages <= 0`) и те же три поля в событии `header-state`.
+
+Как считать точность по журналу: взять последний `header-state` перед
+`full-document-ready` (поля `slice_estimate_*`, `size`) и сравнить
+`slice_estimate_pages` с `pages` этого `full-document-ready`; ошибка =
+`|оценка − точно| / точно`. Оценка `page` сравнивается с `page` того же кадра.
+Серия поворотов в одном прогоне даёт пары для обеих ориентаций.
+
 ## 4. Как проверить на устройстве
 
 1. «Гибридный», большая книга (I126 или «Виртуальный свет»), дочитать до
