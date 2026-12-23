@@ -23,7 +23,7 @@ index e100870..caeb518 100644
  "search_panel.search_stopped" = "Поиск остановлен";
  "search_panel.search_this_book" = "Искать в этой книге";
 diff --git a/doc/engines/page-estimate.md b/doc/engines/page-estimate.md
-index efd04ab..16add39 100644
+index efd04ab..9a5cf51 100644
 --- a/doc/engines/page-estimate.md
 +++ b/doc/engines/page-estimate.md
 @@ -104,6 +104,12 @@ Errors in percent of the real total, as median / 90th percentile / worst. The po
@@ -34,16 +34,16 @@ index efd04ab..16add39 100644
 +
 +An FB2 book that Kobalt opens as a startup slice has no spine items: one file holds the whole book. `PageMap` and the measurer are fed from the body of that file instead, read in 8 KiB steps of idle time. The markup of FB2 is translated to XHTML on the way: `section`, `poem` and `stanza` become `div`, `title` becomes `h2`, `subtitle` `h3`, `epigraph` and `cite` `blockquote`, a line of verse `v` a paragraph that ends with a line break, `empty-line` a `br`, `image` an `img`, and the table elements keep their names. The note bodies are not read. The book is one part, without the page breaks that the startup slice makes.
 +
-+The result is not shown. It goes to the diagnostic log as `model_estimate_page` and `model_estimate_pages`, next to the estimate from the density of the slice (`slice_estimate_*`), so that the two can be compared with the real pages of the whole book after the reader rotates. A book whose markup needs more than 640 steps keeps no such estimate.
++The result is not shown: it goes to the diagnostic log as `model_estimate_page` and `model_estimate_pages`, next to the estimate from the density of the slice (`slice_estimate_*`), so that the two can be compared with the real pages of the whole book after the reader rotates. A book whose markup needs more than 640 steps keeps no such estimate. The estimate from the density of the slice is shown: it is the only page count a Fast book has and the first a Hybrid book has, so the header uses it, marked as approximate, until exact pages arrive.
 +
  ## Saved
  
  The measurement is kept for the open book only. Saving it would cost a storage write of up to about a megabyte for a large book, and measuring again after opening is short.
 diff --git a/doc/validation/diagnostics.md b/doc/validation/diagnostics.md
-index 98d4e78..20fe05e 100644
+index 98d4e78..f008c16 100644
 --- a/doc/validation/diagnostics.md
 +++ b/doc/validation/diagnostics.md
-@@ -233,7 +233,9 @@ The integrated Kobo reader skips the cover lookup for a book already prepared in
+@@ -233,7 +233,10 @@ The integrated Kobo reader skips the cover lookup for a book already prepared in
  ## Desktop engine monitor
  
  - Hybrid reports when a whole-book layout is ready or refused.
@@ -51,6 +51,7 @@ index 98d4e78..20fe05e 100644
 +  - `full-document-ready` reports that Hybrid has prepared the whole book, with its page count, cache status and number of pauses. It does not mean that the reader has adopted it. `spare:true` says that the book was laid out for another page size, in idle time, and waits for the rotation back.
 +  - `full-document-kept` reports a whole book of the page size that the reader left, kept for the rotation back, and `full-document-returned` the rotation that took it without another layout. `full-document-dropped` gives the reason (`settings`, `memory-limit`, `replaced`) when the kept document goes. A rotation of a ready book otherwise lays the whole book out again, which takes 17-24 s on the device.
 +  - `rotation-page-size` reports the page size of the other screen orientation, with the live size and the size already kept, as told by the reader and applied before the idle layout of the spare document. The spare is built for the left size when the reader has already left one, otherwise for this size.
++  - `header-state` names the inputs of the header fields whenever they change: `page`, `pages`, `percent_tenths`, `estimated`, `window`, `book_fraction`, `rough_page(s)`, `rough_pages_estimated`, `main_text_first/last`, `whole_book_ready`, `chapter_paging`, `slice_estimate_page/pages`, `model_estimate_page/pages`. `estimated:true` is what the header prints with `~`. `slice_estimate_*` comes from the density of the laid-out slice and is shown; `model_estimate_*` is log only.
    - `full-document-refused` is a warning with the render ID when that document cannot restore the current position. The reader discards it, keeps chapter mode and continues the requested navigation. It does not retry the same build for the same appearance.
  
  Build `kobalt-desktop-tests` and run `ctest --preset mac -R '^desktop.engineMonitor'`. The focused checks cover event pairing, interruption labels, queue and paint timings, memory values, bounded history, pause/clear/close behavior, safe observer lifetime, timeline zoom, rendering slowdown, nested scopes and cancellation during the artificial wait. A Type Tester reading check verifies that real renderer and background events reach the window.
@@ -261,7 +262,7 @@ index 6eee098..fcf1766 100644
      updateHeaderText(values.chapter);
  }
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
-index ed23921..70eac6f 100644
+index ed23921..3b6b1a0 100644
 --- a/src/app/reader/window/reader_settings.cpp
 +++ b/src/app/reader/window/reader_settings.cpp
 @@ -77,6 +77,62 @@ void logSettingChanges(const QJsonObject &previous, const QJsonObject &next, boo
@@ -327,7 +328,7 @@ index ed23921..70eac6f 100644
  QStringList fallbackFontDefaults(const QStringList &families)
  {
      return { QString(localeDefaultFontFace()),
-@@ -123,13 +179,38 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -123,13 +179,48 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
      } else if (state.contains("book_fraction")) {
          values.page = values.pages = values.chapterPage = values.chapterPages = 0;
          values.percentTenths = int(session->progressFraction() * 1000);
@@ -354,6 +355,16 @@ index ed23921..70eac6f 100644
 +            // reader sees, so the fields must not go back to «Расчёт…».
 +            values.chapterPagesPending = values.chapterPagesPending && last.chapterPages <= 0;
 +        }
++        // A slice of the book that is already laid out gives the pages of the
++        // whole book from its own density. It is the only number a book that
++        // is never counted (Fast) or not counted yet (a cold Hybrid) has, and
++        // it is closer to the truth than «Расчёт…» for minutes on end.
++        const int slicePages = state.value("slice_estimate_pages").toInt();
++        if (values.pages <= 0 && slicePages > 0) {
++            values.pages = slicePages;
++            values.page = qBound(1, state.value("slice_estimate_page").toInt(), slicePages);
++            values.pagesEstimated = true;
++        }
          const int itemPages = session->state().value("rough_item_pages").toInt();
          if (itemPages > 0 && !chapterPending)
              values.chapterPercentTenths =
@@ -367,7 +378,7 @@ index ed23921..70eac6f 100644
          values.page = session->mainPage() + 1;
          values.pages = session->mainPages();
          values.pagesEstimated = session->mainPagesEstimated();
-@@ -185,6 +266,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -185,6 +276,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
      if (values.wholeBook && statusWholeBookMilliseconds < 0 && !session->busy())
          statusWholeBookMilliseconds = session->layoutMilliseconds();
      values.wholeBookMilliseconds = values.wholeBook ? statusWholeBookMilliseconds : -1;
@@ -378,7 +389,7 @@ index ed23921..70eac6f 100644
      return values;
  }
  
-@@ -1576,6 +1661,14 @@ void Reader::resizeText(QSize viewport)
+@@ -1576,6 +1671,14 @@ void Reader::resizeText(QSize viewport)
      page->comicsMode = draftComics;
      if (viewport.isEmpty())
          viewport = bodySize();
@@ -901,7 +912,7 @@ index 24ba8ef..bfaa26e 100644
 +}
 +} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/reader_slices.cpp b/src/engine/blaze/adapter/reader_slices.cpp
-index 8e4d432..b41b414 100644
+index 8e4d432..41e2eae 100644
 --- a/src/engine/blaze/adapter/reader_slices.cpp
 +++ b/src/engine/blaze/adapter/reader_slices.cpp
 @@ -366,6 +366,12 @@ QString EngineDocument::estimateKey(const QJsonObject &settings) const
@@ -955,14 +966,14 @@ index 8e4d432..b41b414 100644
      if (windowFirst_ < 0 || spineItemCount_ <= 0 || !source_ || !engine_)
          return false;
      auto &map = pageMap();
-@@ -858,6 +873,24 @@ Engine::RoughPages EngineDocument::roughPages() const
+@@ -858,6 +873,29 @@ Engine::RoughPages EngineDocument::roughPages() const
      return rough;
  }
  
 +// A slice of the text has no page map of the book: its own pages give the
 +// characters per page, and the characters of the whole body give the pages.
-+// The estimate is for the log comparison with the pages the whole book gets;
-+// nothing shows it.
++// The reader shows the estimate until the whole book is ready, and the log
++// compares it with the pages the whole book gets.
 +SliceDensity EngineDocument::sliceDensity() const
 +{
 +    if (!fb2StartupSlice_ || !engine_ || fullDocumentReady() || pages() < 3)
@@ -970,7 +981,12 @@ index 8e4d432..b41b414 100644
 +    const int total = spineItemText();
 +    if (total <= 0)
 +        return {};
-+    const int first = textBefore(pageStart(0));
++    int first = textBefore(pageStart(0));
++    // A slice that begins at the head of the file begins before the body: its
++    // first page points at the XML declaration, which has no body text before
++    // it. The engine cannot count it, and the answer is zero, not «unknown».
++    if (first < 0 && sliceFirst_ <= 0)
++        first = 0;
 +    const int last = textBefore(pageStart(pages() - 1));
 +    if (first < 0 || last <= first)
 +        return {};
