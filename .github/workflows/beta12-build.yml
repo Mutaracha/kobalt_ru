@@ -38,7 +38,46 @@ concurrency:
   group: beta12-build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  changes:
+    name: Build inputs changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Compare the series with the commit before this push
+        id: decide
+        env:
+          BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # Without a base the decision cannot be made: build, never skip.
+          if [ -z "${BASE:-}" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Every allowed path but series.json is a build input on its own.
+          if ! git diff --quiet "$BASE" HEAD -- platforms/beta12/patches platforms/beta12/*.py platforms/patch-series scripts upstream.lock.json; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # series.json carries the patch order, paths, statuses and hashes
+          # next to the measurement prose. Only the first part is built.
+          before=$(python3 scripts/series_build_inputs.py --rev "$BASE")
+          after=$(python3 scripts/series_build_inputs.py --rev HEAD)
+          if [ "$before" = "$after" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "series.json changed in its prose only: no package build." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
   compile-candidate:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     name: Full beta12 fork (qt5)
     runs-on: ubuntu-24.04
     timeout-minutes: 60

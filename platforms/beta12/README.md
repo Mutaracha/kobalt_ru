@@ -14,7 +14,14 @@ no file of the series is patched twice —
 [`doc/reports/beta12-series-audit.md`](../../doc/reports/beta12-series-audit.md).
 
 CI is green on three lanes: audit gate, desktop fork tests and the qt5 device
-package.
+package. The package lanes decide by build input, not by path alone:
+[`series.json`](series.json) keeps the patch order, paths, statuses and hashes
+next to the measurement prose, so `beta12-build.yml` and `beta12-desktop.yml`
+compare its [build projection](../../scripts/series_build_inputs.py) — upstream,
+policy and `id path status sha256` per patch, in order — with the commit before
+the push and skip the compile when only the prose moved. Every other allowed
+path still builds on its own; the audit gate keeps running because it validates
+the series itself.
 
 Device status: gate 7 (return title), gate 8 (fonts after the font-identity
 change), the Hybrid checklist block 1 (including the search right after

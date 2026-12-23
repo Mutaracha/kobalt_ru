@@ -4,11 +4,18 @@ This reads only the intentionally simple trigger prefix, not arbitrary YAML.
 No extra dependency is added to application builds.
 """
 import fnmatch
+import importlib.util
+import json
 from pathlib import Path
 import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+
+spec = importlib.util.spec_from_file_location('series_build_inputs',
+                                              Path(__file__).with_name('series_build_inputs.py'))
+build_inputs = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(build_inputs)
 
 
 def automatic_paths(text):
@@ -82,6 +89,56 @@ class WorkflowTriggerTests(unittest.TestCase):
         text = (ROOT / '.github/workflows/beta12-desktop.yml').read_text()
         self.assertIn('kobalt-font-checksum-tests', text)
         self.assertIn(r'engine[.]font-checksum', text)
+
+
+    def test_beta12_build_lanes_skip_series_prose(self):
+        # f8f9597 touched series.json prose only and still started the Qt5
+        # build: the package lanes compare the series projection with the
+        # commit before the push and skip the compile when only prose moved.
+        for name in ('beta12-build.yml', 'beta12-desktop.yml'):
+            text = (ROOT / f'.github/workflows/{name}').read_text()
+            self.assertIn('scripts/series_build_inputs.py', text, name)
+            self.assertIn('needs: changes', text, name)
+            self.assertIn("if: needs.changes.outputs.build == 'true'", text, name)
+            self.assertIn('github.event.before', text, name)
+            # The gate's own inputs: every allowed path but series.json.
+            self.assertIn('git diff --quiet "$BASE" HEAD', text, name)
+
+
+class SeriesBuildInputTests(unittest.TestCase):
+    """The projection decides what a series.json edit means for the build."""
+
+    def series(self, **patch):
+        row = {'id': '070-fb2-optimizations', 'path': 'platforms/beta12/patches/070.patch',
+               'status': 'ready', 'sha256': 'a' * 64, 'scope': 'built', 'validation': 'ok'}
+        row.update(patch)
+        return {'upstream': 'b' * 40, 'policy': 'ordered-full-stack', 'patches': [row],
+                'note': 'series note'}
+
+    def test_prose_only_edit_keeps_the_projection(self):
+        before = build_inputs.projection(json.dumps(self.series()))
+        after = build_inputs.projection(json.dumps(self.series(
+            scope='built, plus a paragraph about a measurement',
+            validation='ok; CI on 09c1fd88 is green')))
+        self.assertEqual(before, after)
+
+    def test_build_inputs_change_the_projection(self):
+        base = build_inputs.projection(json.dumps(self.series()))
+        for change in ({'sha256': 'c' * 64}, {'status': 'draft'},
+                       {'path': 'platforms/beta12/patches/071.patch'},
+                       {'id': '071-other'}):
+            with self.subTest(change=change):
+                self.assertNotEqual(
+                    base, build_inputs.projection(json.dumps(self.series(**change))))
+
+    def test_order_and_missing_file(self):
+        rows = self.series()
+        rows['patches'].insert(0, dict(rows['patches'][0], id='060-build-integration'))
+        swapped = json.dumps(rows)
+        self.assertNotEqual(build_inputs.projection(json.dumps(self.series())),
+                            build_inputs.projection(swapped))
+        self.assertEqual(build_inputs.projection(None), 'missing')
+        self.assertNotEqual(build_inputs.projection('{}'), 'missing')
 
 
 if __name__ == '__main__':

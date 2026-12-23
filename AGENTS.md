@@ -82,6 +82,17 @@ started all three beta12 lanes. A docs-only push between code pushes does not
 cancel a run already created for the code commit (concurrency cancels only
 runs of the same ref created later).
 
+`platforms/beta12/series.json` is both: it lists the patch order, paths,
+statuses and hashes, and it carries the long `scope`/`validation` prose that
+grows with every measurement. A prose-only edit there started the Qt5 build
+once (`f8f9597`), so the package lanes now compare the build-relevant
+projection of the series (`scripts/series_build_inputs.py`: upstream, policy,
+and id/path/status/sha256 per patch, in order) with the commit before the
+push, and skip the compile when only the prose moved. Every other allowed
+path still builds by itself. Keep the prose in `series.json`; do not move it
+out to dodge the allowlist, and do not add `series.json` prose edits to a
+patch change in the same commit when the two need different verdicts.
+
 ## Environment and recovery
 
 Arena is Linux, not the Mac described in upstream build examples. Recheck
