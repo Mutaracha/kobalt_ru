@@ -133,7 +133,7 @@ estimate replaces it, and the count of the whole book replaces that»).
 | Оценка | Что берёт | Где |
 | --- | --- | --- |
 | плотность среза | символы книги (`spineItemText()` = `koblazeTextLength(fb2MainBody())`) ÷ символы на страницу среза | `estimateFromSlice()` + `EngineDocument::sliceDensity()` |
-| модель по разметке | блоки FB2 (стихи, заголовки, картинки) — нужен измеритель для FB2-разметки | **не сделана**, отдельный шаг |
+| модель по разметке | блоки FB2 (стихи, заголовки, картинки), переведённые в XHTML | `advanceMarkupEstimate()` + `markupEstimate()`, шаг 2 — §3c |
 
 Сделано (лог, поведение не меняется):
 
@@ -154,10 +154,91 @@ estimate replaces it, and the count of the whole book replaces that»).
 `|оценка − точно| / точно`. Оценка `page` сравнивается с `page` того же кадра.
 Серия поворотов в одном прогоне даёт пары для обеих ориентаций.
 
+## 3b. D3 (сделано): второй размер держится, а не пересчитывается
+
+Проверка кода до реализации подтвердила оба пункта D3:
+
+- `full_` — один слот под `fullKey_`/`fullSize_`. Смена размера даёт другой
+  ключ (`estimateKey()` вписывает `viewport`), поэтому `prepareFullDocument()`
+  сбрасывал документ (`reader_source.cpp`, блок `full-document-reset`), а новый
+  размер строил целую книгу с нуля — 17–24 с на повороте, три поворота в
+  журнале `09c1fd88` = три сборки;
+- `resized_` (раскладка старого размера внутри самого документа, `swapLayout`)
+  в том прогоне пуст: `has_resized:false` во всех `full-document-none`, то есть
+  быстрый путь для FB2 не срабатывал.
+
+Что сделано:
+
+1. **Два документа.** Готовый документ другого размера не выбрасывается, а
+   переезжает в `spare_` (`full-document-kept {reason:"other-size"}`), когда
+   типографика та же (`fullDocumentKey(settings, fullSize_) == fullKey_`) и
+   место есть (`spareFits()`: два раза spine-байты против
+   `wholeBookMemoryBudget()`). Поворот назад забирает его без сборки
+   (`full-document-returned`). Ключ теперь считается для конкретного размера:
+   `estimateKey(settings, slicePages, size)`, `fullDocumentKey(settings, size)`.
+   Смена шрифта или цвета выбрасывает `spare_` (`full-document-dropped`).
+2. **Второй размер в простое.** `Engine::prepareSpareWholeBook()`: если целая
+   книга текущего размера готова, в простом потоке раскладки (там же, где
+   `prepareFullDocumentTurn`) строится книга для размера, с которого пришёл
+   читатель (`previousSize_`, заполняется в `updateAppearance()` при смене
+   размера). Сборка «тихая» (`quiet`): не двигает прогресс счёта
+   (`progress->setBuildProgress`), не сбрасывает `fullFailed_`/`fullMemoryLimited_`,
+   не чистит `kept_`/`lookupUnit_`, не считается `fullDocumentStarted()` и при
+   неудаче записывает только `spareFailed_` — повторно не пытается.
+3. **Память.** Две книги сразу — это два раза spine-байты: проверка при старте
+   сборки удваивается, а если с `spare_` не влезает, первым уходит `spare_`
+   (`full-document-dropped {reason:"memory-limit"}`), чтобы счёт текущего
+   размера не пострадал. На время сборки (`GrowthPause`) кэш картинок не растёт
+   — как и у обычной сборки целой книги.
+4. **Сброс.** `dropSideDocuments()` чистит `spare_`/`spareKey_`/`spareSize_`/
+   `spareFailed_`, `adoptAhead()` переносит их вместе с книгой,
+   `releaseImages()` освобождает картинки и у `spare_`.
+
+Проверка: `tests/unit/engine/alternate_layout.cpp::hybridRoundTrip` проходит тот
+же путь (поворот → целая книга → поворот назад), в журнале `full-document-kept`
+/ `full-document-returned` вместо новой сборки.
+
+## 3c. D6 шаг 2 (сделано): модель по разметке FB2, тоже только в журнал
+
+Измеритель `PageEstimateMeasurer` читает **XHTML**, а у FB2 нет spine item'ов,
+поэтому тело книги читается из самого файла `source_->bytes` в простых шагах по
+8 КиБ (там же, где `measure()` в `book_opening_pipeline.cpp` → `refinePageEstimate()`),
+и по дороге переводится в XHTML:
+
+| FB2 | XHTML для модели | почему |
+| --- | --- | --- |
+| `section`, `poem`, `stanza`, `annotation` | `div` | обычный блок |
+| `title` | `h2` | заголовок (`<title>` у XHTML модель пропускает — это `<head>`) |
+| `subtitle` | `h3` | подзаголовок |
+| `epigraph`, `cite` | `blockquote` | отступ и `quotes` |
+| `v` | `p` + `<br/>` | строка стиха = `Line` |
+| `text-author`, `date`, `p` | `p` | абзац |
+| `image` | `img` | `Image` |
+| `empty-line` | `br` | разрыв строки |
+| `table`/`tr`/`td`/`th` | то же | `Cell`, `Rows` |
+| `emphasis`/`strong`/`sub`/`sup`/`code`/`a` | `em`/`strong`/… | текст без смены блока |
+| прочее | `span` | текст сохраняется |
+
+Тела заметок (`<body name="notes">`) не читаются: модель считает книгу в том
+порядке, в каком её читают. Результат — одна часть (`PageMap::reset()` на один
+элемент, `sliceCharacters = 0`, чтобы не вводить разрывов страницы, которых в
+целой книге нет), `setMeasured()`, и оттуда `total()` и
+`pagesBefore(0, textBefore(position()), spineItemText())`. Поля кадра и события
+`header-state`: `model_estimate_page`, `model_estimate_pages` — рядом со
+`slice_estimate_*`. Предел — 5 МиБ разметки (640 частей): дольше книга не
+занимает простой, оценка просто не появляется.
+
+Как считать точность: тот же последний `header-state` перед
+`full-document-ready` даёт теперь две пары — `slice_estimate_pages` и
+`model_estimate_pages` против `pages`. Ошибка = `|оценка − точно| / точно`.
+
 ## 4. Как проверить на устройстве
 
 1. «Гибридный», большая книга (I126 или «Виртуальный свет»), дочитать до
-   готовой целой книги (`full-document-ready`), повернуть.
+   готовой целой книги (`full-document-ready`), повернуть. Подождать 20–30 с
+   без листаний, чтобы простой успел собрать второй размер
+   (`full-document-ready {spare:true}`), и повернуть назад: в журнале должно
+   быть `full-document-returned` и готовность почти сразу, без новой сборки.
 2. Сразу после кадра в колонтитуле — числа с `~` у итога, **не** «Расчёт…».
    В журнале: `header-state` с `estimated:true`, `page>0`, `pages>0`,
    `percent_tenths>=0`, `window:true`, `rough_pages:0`.
@@ -170,6 +251,14 @@ estimate replaces it, and the count of the whole book replaces that»).
 Если после поворота видно «Расчёт…» **вместо** чисел при `percent_tenths>=0` в
 журнале — подстановка не сработала: смотреть `lastPageNumbers()` (обновился ли
 он вообще) и режим из настроек.
+
+5. Оценки: последний `header-state` перед `full-document-ready` даёт
+   `slice_estimate_pages` и `model_estimate_pages` — сравнить оба с `pages` из
+   `full-document-ready` (ошибка в процентах). Обе — только журнал, в UI их нет.
+6. Память: рядом с `full-document-ready {spare:true}` не должно быть
+   `full-document-dropped {reason:"memory-limit"}`; если есть — двум книгам не
+   хватило места, и работает только первый пункт D3 (запас готовится после
+   поворота, а не заранее).
 
 ## 5. Цена
 
