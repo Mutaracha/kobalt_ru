@@ -12,6 +12,8 @@ index b73820b..0167a7c 100644
  "search_panel.result_pages" = "Page %1 of %2";
 diff --git a/assets/ru.strings b/assets/ru.strings
 index bac9303..bfb2846 100644
+--- a/assets/ru.strings
++++ b/assets/ru.strings
 @@ -1274,6 +1274,7 @@
  "search_panel.screen_detail" = "Экран %1: %2";
  "search_panel.search" = "Найти";
@@ -144,7 +146,7 @@ index 842b524..0c19360 100644
              if (kobalt::diagnosticsActive())
                  kobalt::diagnostic("reader-viewport-transition",
 diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
-index 6eee098..fcf1766 100644
+index 6eee098..529b347 100644
 --- a/src/app/reader/window/reader_refresh.cpp
 +++ b/src/app/reader/window/reader_refresh.cpp
 @@ -74,13 +74,35 @@ void Reader::queueTextSizeRebuild()
@@ -259,11 +261,29 @@ index 6eee098..fcf1766 100644
      }
      updateHeaderText(values.chapter);
  }
+@@ -825,6 +889,9 @@ void Reader::syncReadingControls()
+         autoRotateOption->setEnabled(!locked);
+         autoRotateOption->setChecked(orientation->automatic());
+     }
++    // Only the sensor turns the page under the reader's eyes. The spare whole
++    // book of the other orientation waits for exactly that rotation.
++    session->setAutomaticRotation(!locked && orientation->automatic());
+     if (lockRotationOption) {
+         ui::buttonIcon(lockRotationOption,
+                        locked ? ui::ControlIcon::Lock : ui::ControlIcon::LockOpen);
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
-index ed23921..223bc69 100644
+index ed23921..28826f2 100644
 --- a/src/app/reader/window/reader_settings.cpp
 +++ b/src/app/reader/window/reader_settings.cpp
-@@ -77,6 +77,66 @@ void logSettingChanges(const QJsonObject &previous, const QJsonObject &next, boo
+@@ -1,6 +1,7 @@
+ #include <QScopedValueRollback>
+ #include <QKeyEvent>
+ #include "reading/remaining_time.h"
++#include "reading/header_footer.h"
+ #include "render/page_content.h"
+ #include "reading/rendering_mode.h"
+ #include "model/sleep_settings.h"
+@@ -77,6 +78,66 @@ void logSettingChanges(const QJsonObject &previous, const QJsonObject &next, boo
      }
  }
  
@@ -330,7 +350,7 @@ index ed23921..223bc69 100644
  QStringList fallbackFontDefaults(const QStringList &families)
  {
      return { QString(localeDefaultFontFace()),
-@@ -104,6 +164,25 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -104,6 +165,25 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
      const bool chapterPending = chapter.paging == ChapterProgress::Paging::Pending
              && renderingMode::countsInBackground();
      values.chapterPagesPending = chapterPending && !state.value("whole_book_failed").toBool();
@@ -356,7 +376,7 @@ index ed23921..223bc69 100644
      if (state.contains("book_fraction") && state.value("rough_pages").toInt() > 0
          && state.value("rough_item_pages").toInt() > 0) {
          values.page = state.value("rough_page").toInt();
-@@ -113,6 +192,8 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -113,6 +193,8 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
              values.chapter = chapter.title;
              values.chapterPage = chapter.page;
              values.chapterPages = chapter.pages;
@@ -365,7 +385,7 @@ index ed23921..223bc69 100644
          } else if (chapterPending) {
              values.chapterPage = values.chapterPages = 0;
          } else {
-@@ -121,15 +202,36 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -121,15 +203,36 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
              values.chapterPagesEstimated = state.value("rough_item_pages_estimated").toBool();
          }
      } else if (state.contains("book_fraction")) {
@@ -404,7 +424,24 @@ index ed23921..223bc69 100644
          values.page = session->mainPage() + 1;
          values.pages = session->mainPages();
          values.pagesEstimated = session->mainPagesEstimated();
-@@ -185,6 +287,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -137,6 +240,16 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+             values.matterPage =
+                     session->displayPageLabel(session->bookPage(), secondaryNumberStyle());
+     }
++    // A page laid out for the page size the screen had before the rotation is
++    // not the page of this size. Until the frame of the new size lands, the
++    // numbers on screen belong to the previous layout and show as
++    // approximate: a total that looks exact and then changes is worse than a
++    // marked estimate. The placeholder already draws estimated lines at the
++    // new geometry (reader-refresh, reason=stale-layout); the header follows.
++    if (headerfooter::frameOfAnotherLayout(session->image().size(), session->requestedSize())) {
++        values.pagesEstimated = values.pages > 0;
++        values.chapterPagesEstimated = values.chapterPages > 0;
++    }
+     values.useScreens = publisherPagesEnabled();
+     values.printedPage = currentPrintedPage();
+     values.deviceStatus = !hideNativeStatus();
+@@ -185,6 +298,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
      if (values.wholeBook && statusWholeBookMilliseconds < 0 && !session->busy())
          statusWholeBookMilliseconds = session->layoutMilliseconds();
      values.wholeBookMilliseconds = values.wholeBook ? statusWholeBookMilliseconds : -1;
@@ -415,7 +452,7 @@ index ed23921..223bc69 100644
      return values;
  }
  
-@@ -1576,6 +1682,14 @@ void Reader::resizeText(QSize viewport)
+@@ -1576,6 +1693,14 @@ void Reader::resizeText(QSize viewport)
      page->comicsMode = draftComics;
      if (viewport.isEmpty())
          viewport = bodySize();
@@ -1057,7 +1094,7 @@ index 8e4d432..cffdb6d 100644
  {
      if (fb2StartupSlice_) {
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index 1717cf1..0722ea6 100644
+index 1717cf1..da26378 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
 @@ -278,6 +278,28 @@ qint64 decodedMemoryLimit(const ResourceCache &resources)
@@ -1256,23 +1293,24 @@ index 1717cf1..0722ea6 100644
      // Hybrid rendering prepared the whole book for this appearance: show
      // that document. Nothing is loaded and nothing moves on the page. The
      // appearance compares without the page estimate, which costs more to
-@@ -1566,9 +1676,12 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
+@@ -1566,9 +1676,13 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
          retire(std::move(full));
          return false;
      }
 -    // Only the page size changes, and the whole book is shown.
 -    bool resizeOnly =
 -            fast && windowFirst_ < 0 && !source_->parent && size.isValid() && size != size_;
-+    // Only the page size changes, and the whole book is shown. An FB2 does not
-+    // take this path: its page-size change goes to the slice above, and the
-+    // alternate-viewport layout this would swap to belongs to a whole-book
-+    // document that the change does not open for it.
-+    bool resizeOnly = fast && !fb2Document_ && windowFirst_ < 0 && !source_->parent
++    // Only the page size changes, and the whole book is shown. A whole-book
++    // FB2 takes this path too: the layout it kept for the page size the
++    // reader came from swaps in at once (75 ms in the device log a689e1e)
++    // instead of laying the book out again. A slice has no such layout, and
++    // its page-size change goes to the slice below.
++    bool resizeOnly = fast && windowFirst_ < 0 && !fb2StartupSlice_ && !source_->parent
 +            && size.isValid() && size != size_;
      if (resizeOnly) {
          const auto before = settingsState();
          for (auto it = patch.fields().begin(); it != patch.fields().end() && resizeOnly; ++it)
-@@ -2111,6 +2224,10 @@ struct EngineDocument::FullBuild
+@@ -2111,6 +2225,10 @@ struct EngineDocument::FullBuild
      // The build lays out a whole book that was shown before, for another
      // page size.
      bool resize = false;
@@ -1283,7 +1321,7 @@ index 1717cf1..0722ea6 100644
      int parks = 0;
      QThread *thread = nullptr;
      QString failure;
-@@ -2363,7 +2480,7 @@ bool EngineDocument::fullDocumentStarted() const
+@@ -2363,7 +2481,7 @@ bool EngineDocument::fullDocumentStarted() const
      if (fullDocumentReady())
          return true;
  #if __has_include(<koblaze.h>) && defined(KOBLAZE_CANCEL_CHECK)
@@ -1292,7 +1330,7 @@ index 1717cf1..0722ea6 100644
              && building_->key == fullDocumentKey(settingsState());
  #else
      return false;
-@@ -2405,31 +2522,257 @@ bool EngineDocument::wholeBookCached()
+@@ -2405,31 +2523,257 @@ bool EngineDocument::wholeBookCached()
  
  Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<bool()> &current,
                                                           bool cachedOnly)
@@ -1558,7 +1596,7 @@ index 1717cf1..0722ea6 100644
      if (!building_) {
          // Every new build, also one for a changed appearance, checks first
          // that the whole book fits in memory. A kept layout is checked
-@@ -2439,9 +2782,31 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2439,9 +2783,31 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              for (const qint64 bytes : spineBytes())
                  totalSpineBytes += bytes;
              WholeBookMemoryBudget budget;
@@ -1593,7 +1631,7 @@ index 1717cf1..0722ea6 100644
                  diagnostic("whole-book-failed",
                             { { "step", "build" },
                               { "reason", QStringLiteral("memory-limit") },
-@@ -2452,9 +2817,12 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2452,9 +2818,12 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              }
          }
          // The whole book needs the room of the documents that only chapter
@@ -1609,7 +1647,7 @@ index 1717cf1..0722ea6 100644
          auto saved = state();
          // The page to show is resolved at adoption. The reader can turn
          // several pages while this layout is still being built.
-@@ -2474,10 +2842,13 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2474,10 +2843,13 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
          if (source_->resources)
              build->growthPause.reset(new ResourceCache::GrowthPause(*source_->resources));
          // A new appearance tries again after a failed build.
@@ -1627,7 +1665,7 @@ index 1717cf1..0722ea6 100644
          // What the build reads is copied here: this document goes on with
          // other work between the runs of the build.
          // The whole book of another page size is laid out again. It is
-@@ -2496,10 +2867,11 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2496,10 +2868,11 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              (*next)->cacheBytes_ = cacheBytes_;
          }
          const auto source = source_;
@@ -1641,7 +1679,7 @@ index 1717cf1..0722ea6 100644
              {
                  // The first run of the build starts it.
                  QMutexLocker lock(&state->mutex);
-@@ -2516,10 +2888,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2516,10 +2889,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                  koblazeSetPausePoint(&FullBuild::pausePoint, state);
                  try {
                      const StopCheck check(wanted);
@@ -1664,7 +1702,7 @@ index 1717cf1..0722ea6 100644
                      };
                      if (resize) {
                          // The layout asks this check, as the layout of an
-@@ -2538,7 +2918,8 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2538,7 +2919,8 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                                  : document->open(source->bytes, size, saved, &error, progress);
                      }
                      if (opened && document->pages() > 0) {
@@ -1674,7 +1712,7 @@ index 1717cf1..0722ea6 100644
                          document->wordCounts(wanted);
                          // The record for the next opening needs them. The
                          // page turn that shows this document must not.
-@@ -2621,6 +3002,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2621,6 +3003,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                  DiagnosticSeverity::Activity);
          return FullDocument::Stopped;
      }
@@ -1693,7 +1731,7 @@ index 1717cf1..0722ea6 100644
      if (!next) {
          fullFailed_ = key;
          fullMemoryLimited_ = failure == QLatin1String("memory-limit");
-@@ -2630,14 +3023,27 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2630,14 +3024,27 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                     DiagnosticSeverity::Warning);
          return FullDocument::None;
      }
@@ -1722,7 +1760,7 @@ index 1717cf1..0722ea6 100644
      full_ = std::move(next);
      fullKey_ = key;
      fullSize_ = size_;
-@@ -2652,10 +3058,14 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2652,10 +3059,14 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              pageMap().restore(whole.read, whole.wholeSpreads);
      }
      // Ready: the next turn shows it.
@@ -1738,7 +1776,7 @@ index 1717cf1..0722ea6 100644
      return FullDocument::None;
  #endif
  }
-@@ -2731,6 +3141,10 @@ void EngineDocument::dropSideDocuments()
+@@ -2731,6 +3142,10 @@ void EngineDocument::dropSideDocuments()
      lookupUnit_ = {};
      building_.reset();
      full_.reset();
@@ -1749,7 +1787,7 @@ index 1717cf1..0722ea6 100644
      resized_.reset();
      ahead_.reset();
      kept_.clear();
-@@ -2776,6 +3190,12 @@ bool EngineDocument::adoptAhead(int first, int last)
+@@ -2776,6 +3191,12 @@ bool EngineDocument::adoptAhead(int first, int last)
      cachedCopyKey_ = std::move(old->cachedCopyKey_);
      cachedCopy_ = old->cachedCopy_;
      fullSize_ = old->fullSize_;
@@ -3463,7 +3501,7 @@ index 8365921..3cf4446 100644
          checkpoint.remove(key);
      const auto fits = [&checkpoint] {
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index d289d85..6d2c445 100644
+index d289d85..21cacbd 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
 @@ -12,6 +12,7 @@
@@ -3790,7 +3828,7 @@ index d289d85..6d2c445 100644
          if (full == Engine::FullDocument::None
              && (engine->fullDocumentFailed() != hadFailed
                  || engine->fullDocumentMemoryLimited() != hadMemoryLimited))
-@@ -674,6 +863,23 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -674,6 +863,34 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
                  engineActivity().checkpoint();
                  engine->prepareFullDocumentTurn(prepareWanted);
              }
@@ -3800,21 +3838,32 @@ index d289d85..6d2c445 100644
 +            // (log 09c1fd88, three rotations, three builds). Nothing on the
 +            // screen changes, and the reader goes on reading meanwhile.
 +            bool spareParked = false;
-+            if (prepareWanted() && engine->fullDocumentReady()) {
++            // The second layout and its build belong to the rotation the
++            // device sensor makes by itself. While the page size is locked or
++            // chosen by hand, nothing turns under the reader's eyes: the
++            // spare would hold a whole book in memory for a rotation that
++            // only the reader asks for, and the reader asks before turning
++            // the device. See log a689e1e: the spare of 15 s of layout stayed
++            // unused through a run that never turned the sensor on.
++            const bool turnsByItself = guard && guard->automaticRotation();
++            if (prepareWanted() && !turnsByItself && engine->fullDocumentReady())
++                kobalt::diagnostic(
++                        "spare-skipped",
++                        { { "reason", QStringLiteral("rotation-not-automatic") } }, false);
++            if (prepareWanted() && turnsByItself && engine->fullDocumentReady()) {
 +                BackgroundDiagnostic diagnostic("Spare whole book", *engine, prepareWanted);
 +                engineActivity().checkpoint();
 +                // The reader knows the page size of the other orientation
 +                // before any rotation; the engine keeps it only here, on the
 +                // worker, and forgets it once a rotation leaves its own size.
-+                if (guard)
-+                    engine->setRotationPageSize(guard->rotationPageSize());
++                engine->setRotationPageSize(guard->rotationPageSize());
 +                spareParked = engine->prepareSpareWholeBook(prepareWanted)
 +                        == Engine::FullDocument::Stopped;
 +            }
              // A comics page-size change still shows the chapter slice it
              // had while this build ran. The next turn would adopt the whole
              // book; draw it now so the spread appears with the rotation
-@@ -682,7 +888,7 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -682,7 +899,7 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
                  && std::exchange(guard->redrawOnFullReady_, false)
                  && guard->frame.state.contains(QLatin1String("book_fraction")))
                  guard->request(false, RenderReason::PageLayout);
@@ -3824,10 +3873,22 @@ index d289d85..6d2c445 100644
              return;
          }
 diff --git a/src/reading/header_footer.cpp b/src/reading/header_footer.cpp
-index 8b68ada..f887319 100644
+index 8b68ada..6bf8b78 100644
 --- a/src/reading/header_footer.cpp
 +++ b/src/reading/header_footer.cpp
-@@ -37,13 +37,6 @@ QString timeLeft(qint64 milliseconds, bool learningPace, bool approximate)
+@@ -9,6 +9,11 @@ QString pageTotal(int pages, bool estimated)
+     return estimated ? strings::get("common.estimated_total").arg(pages) : QString::number(pages);
+ }
+ 
++bool frameOfAnotherLayout(QSize frame, QSize requested)
++{
++    return frame.isValid() && requested.isValid() && frame != requested;
++}
++
+ namespace {
+ QString pageFraction(int page, int pages, bool estimated, bool useScreens)
+ {
+@@ -37,13 +42,6 @@ QString timeLeft(qint64 milliseconds, bool learningPace, bool approximate)
      return learningPace ? strings::get("stats.approximate_time").arg(result) : result;
  }
  
@@ -3841,7 +3902,7 @@ index 8b68ada..f887319 100644
  QString pagesLeft(int count, bool useScreens, bool estimated = false)
  {
      return strings::get("header_footer.pages_left")
-@@ -58,6 +51,17 @@ QString percent(qint64 tenths, bool decimal)
+@@ -58,6 +56,17 @@ QString percent(qint64 tenths, bool decimal)
      return decimal ? strings::percentage(tenths / 10.0, 1) : strings::percentage(tenths / 10);
  }
  
@@ -3859,7 +3920,7 @@ index 8b68ada..f887319 100644
  QString percentDone(int page, int pages, bool decimal)
  {
      if (pages <= 0)
-@@ -138,48 +142,48 @@ Content content(Field field, const Values &values, bool uppercase)
+@@ -138,48 +147,48 @@ Content content(Field field, const Values &values, bool uppercase)
      case Field::Chapter:
          result.text = values.chapter;
          break;
@@ -3930,6 +3991,29 @@ index 8b68ada..f887319 100644
          break;
      case Field::BatteryPercentOnly:
      case Field::BatteryPercent:
+diff --git a/src/reading/header_footer.h b/src/reading/header_footer.h
+index f822898..8a9a43d 100644
+--- a/src/reading/header_footer.h
++++ b/src/reading/header_footer.h
+@@ -1,12 +1,18 @@
+ #pragma once
+ #include "model/header_footer_content.h"
+ #include "settings/header_footer_layout.h"
++#include <QSize>
+ 
+ namespace kobalt::headerfooter {
+ // The text of a page total. An estimated one shows with a mark, such as
+ // ~300.
+ QString pageTotal(int pages, bool estimated);
+ 
++// A frame laid out for one page size is not the page of another: after a
++// rotation, until the frame of the new size lands, the numbers it gives
++// belong to the layout the screen had before. They then show as estimates.
++bool frameOfAnotherLayout(QSize frame, QSize requested);
++
+ // What the reader knows about the book and the device. Pages count from 1.
+ // A negative estimate has no time to show. `learningPace` marks an estimate
+ // that still needs reading history, or the native fallback's learning delay.
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
 index 50c5e6f..4f7bbfe 100644
 --- a/src/reading/opening_job.cpp
@@ -4082,7 +4166,7 @@ index 50c5e6f..4f7bbfe 100644
              openRetained(job, state);
          else if (outcome.ready())
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 90cb5b4..a80e007 100644
+index 90cb5b4..779119b 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
 @@ -121,6 +121,28 @@ void captureBookCoordinates(QJsonObject &state, Engine &engine)
@@ -4180,10 +4264,30 @@ index 90cb5b4..a80e007 100644
  }
  
  void ReaderSession::cancelPendingTurn()
-@@ -1296,14 +1358,39 @@ void ReaderSession::rangeRectGroups(QVector<QPair<QString, QString>> ranges,
+@@ -1296,14 +1358,56 @@ void ReaderSession::rangeRectGroups(QVector<QPair<QString, QString>> ranges,
      markupQueries.rangeRectGroups(std::move(ranges), std::move(finished));
  }
  
++// The page size the session was last asked to render. A frame of another
++// size is the frame of the size the screen had before a rotation.
++QSize ReaderSession::requestedSize() const
++{
++    return desiredSize;
++}
++
++// The spare whole book and its build in idle time are worth their memory and
++// time only while the device may turn by itself. A locked page size or a
++// manual orientation never rotates, and the reader keeps both back.
++void ReaderSession::setAutomaticRotation(bool automatic)
++{
++    automaticRotation_.store(automatic, std::memory_order_relaxed);
++}
++
++bool ReaderSession::automaticRotation() const
++{
++    return automaticRotation_.load(std::memory_order_relaxed);
++}
++
 +void ReaderSession::setRotationPageSize(QSize size)
 +{
 +    if (!size.isValid())
@@ -4211,32 +4315,35 @@ index 90cb5b4..a80e007 100644
 +    // Hybrid rendering: another page size asks for a fresh layout of what is
 +    // on screen. A chapter slice goes back to the chapter, as another
 +    // appearance does in requestAppearance(); the whole book follows in the
-+    // background. A whole book that is already on screen is laid out where it
-+    // is: going back to the chapter would reopen the file for the startup
-+    // slice, and a position past the slice prefix promotes straight back to
-+    // the whole book, so one rotation paid the reopen, the promote and the
-+    // whole book in the foreground - 8,0-8,3 s six rotations in a row in the
-+    // device log d290944, against 1,7 s for the same book laid out in place
-+    // in Accurate mode. The live document is the one the reader is looking
-+    // at: `partOfBook()` answers that question the same way the opening
-+    // pipeline asks it.
++    // background. A whole book that is already on screen takes the same
++    // slice, because laying it out in place puts the frame behind the whole
++    // book: 15,5 s on the device log a689e1e against 2,2 s for the slice of
++    // the same book in the log of e06005d. The engine still shows the layout
++    // it kept for the page size the reader came from, at once, and only then
++    // opens the slice.
      if (!preview_ && renderingMode::countsInBackground()) {
          navigator.resetTurnCount();
          openingPipeline.setBackgroundCounting(false);
-@@ -1312,14 +1399,36 @@ void ReaderSession::resize(QSize size)
+@@ -1312,14 +1416,43 @@ void ReaderSession::resize(QSize size)
          // slice of an image-only book is a single page without spread
          // pairing, so rotation showed one page and the next turn skipped
          // its partner.
 -        if (!desired.value(appearance::comicsModeKey).toBool(false))
--            desiredChapterMode = 1;
--        else {
 +        if (!desired.value(appearance::comicsModeKey).toBool(false)) {
 +            // FB2 only: an EPUB keeps the fork's reader, which reopens the
 +            // window it shows on a page-size change.
 +            const auto engine = scheduler.engine();
 +            const bool wholeBookOnScreen =
 +                    engine && engine->fb2Publication() && !engine->partOfBook();
-+            desiredChapterMode = wholeBookOnScreen ? -1 : 1;
++            // The chapter is not only for a slice: a whole book on screen
++            // takes it too, because laying the whole book out in place puts
++            // the frame behind 15,5 s of layout (log a689e1e), while the
++            // slice of the same book came in 2,2 s (log e06005d). An engine
++            // that kept the layout of the page size the reader came from
++            // swaps it in at once (75 ms in the same log), and setChapterMode
++            // takes that path before it reopens anything.
+             desiredChapterMode = 1;
+-        else {
 +            diagnostic("reader-resize-reflow",
 +                       { { "whole_book", wholeBookOnScreen },
 +                         { "chapter_mode", desiredChapterMode },
@@ -4263,7 +4370,7 @@ index 90cb5b4..a80e007 100644
          }
      }
      request(true, RenderReason::PageLayout);
-@@ -1451,6 +1560,16 @@ void ReaderSession::chapterBoundaryActions(
+@@ -1451,6 +1584,16 @@ void ReaderSession::chapterBoundaryActions(
  
  void ReaderSession::applyChapterMarks(const QJsonObject &marks)
  {
@@ -4280,7 +4387,7 @@ index 90cb5b4..a80e007 100644
      frame.state["main_text_marks"] = marks;
      const auto engine = scheduler.engine();
      const auto lease = scheduler.lease();
-@@ -1519,6 +1638,7 @@ void ReaderSession::loadImages()
+@@ -1519,6 +1662,7 @@ void ReaderSession::loadImages()
                              return;
                          if (loaded && !guard->running && job == guard->scheduler.revision()) {
                              guard->frame = result;
@@ -4288,7 +4395,7 @@ index 90cb5b4..a80e007 100644
                              if (guard->updated)
                                  guard->updated();
                          }
-@@ -1762,6 +1882,7 @@ void ReaderSession::dispatch(bool pageTurn, std::function<void()> afterFrame)
+@@ -1762,6 +1906,7 @@ void ReaderSession::dispatch(bool pageTurn, std::function<void()> afterFrame)
                              return;
                          }
                          guard->frame = result;
@@ -4297,7 +4404,7 @@ index 90cb5b4..a80e007 100644
                          // switch can deliver one turn with unrelated page numbers.
                          if (result.turnDirection && guard->temporaryTypography()) {
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
-index 5697e8d..8c63717 100644
+index 5697e8d..2dd9de8 100644
 --- a/src/reading/reader_session.h
 +++ b/src/reading/reader_session.h
 @@ -225,7 +225,15 @@ public:
@@ -4335,7 +4442,7 @@ index 5697e8d..8c63717 100644
      // Milliseconds since the opening or the last new layout, which is a new
      // appearance or page size; -1 before the opening. The Book status field
      // shows how long the whole book took from there.
-@@ -351,6 +370,13 @@ public:
+@@ -351,6 +370,19 @@ public:
      void rangeRectGroups(QVector<QPair<QString, QString>> ranges,
                           std::function<void(QVector<QVector<QRect>>)> finished);
      void resize(QSize size);
@@ -4346,10 +4453,16 @@ index 5697e8d..8c63717 100644
 +    // on its worker, so it is a plain number that travels between threads.
 +    void setRotationPageSize(QSize size);
 +    QSize rotationPageSize() const;
++    // The page size the session was last asked to render.
++    QSize requestedSize() const;
++    // Whether the page size follows the device sensor: only then does a
++    // rotation the reader has not asked for happen.
++    void setAutomaticRotation(bool automatic);
++    bool automaticRotation() const;
  
      quint64 renderId() const { return frame.renderId; }
  
-@@ -433,6 +459,17 @@ public:
+@@ -433,6 +465,17 @@ public:
  
      int pages() const { return frame.state.value("pages").toInt(); }
  
@@ -4367,7 +4480,7 @@ index 5697e8d..8c63717 100644
      // Display pages cover the whole book. Local pages still drive navigation and geometry.
      int bookPage() const
      {
-@@ -621,6 +658,21 @@ public:
+@@ -621,6 +664,21 @@ public:
  
      qint64 totalWords() const { return frame.totalWords; }
  
@@ -4389,7 +4502,7 @@ index 5697e8d..8c63717 100644
  private:
      friend struct ReaderLocationProbe;
      // Background pagination only offers a document. A foreground render
-@@ -736,7 +788,7 @@ private:
+@@ -736,7 +794,7 @@ private:
          void setBackgroundCounting(bool enabled) { background_->count.store(enabled); }
  
          bool paginationPending() const;
@@ -4398,7 +4511,7 @@ index 5697e8d..8c63717 100644
          void pauseHybridTurnPreparation(bool paused);
          // Stop the page estimate and the whole-book build without waiting.
          void cancelBackgroundPagination();
-@@ -748,6 +800,13 @@ private:
+@@ -748,6 +806,13 @@ private:
          {
              std::atomic_bool count{ false };
              std::atomic<quint64> paginationGeneration{ 0 };
@@ -4412,7 +4525,7 @@ index 5697e8d..8c63717 100644
              std::atomic<HybridTurnPreparation> hybridTurn{ HybridTurnPreparation::Allowed };
          };
  
-@@ -777,6 +836,9 @@ private:
+@@ -777,6 +842,9 @@ private:
      QString placeholderFamily_;
      EngineScheduler scheduler;
      ReaderFrame frame;
@@ -4422,13 +4535,14 @@ index 5697e8d..8c63717 100644
      int benchmarkForwardTurns_ = 0, benchmarkBackwardTurns_ = 0;
      void completeFrameMarkup(ReaderFrame result, quint64 job,
                               const std::shared_ptr<SourceLease> &lease,
-@@ -873,6 +935,9 @@ private:
+@@ -873,6 +941,10 @@ private:
      QJsonObject temporaryAppearance;
      appearance::SavedInput originalAppearance;
      QSize desiredSize;
 +    // The same, for the other orientation, until a rotation leaves a size of
 +    // its own behind. Written on the GUI thread, read on the engine worker.
 +    std::atomic<qint64> rotationPageSize_{ 0 };
++    std::atomic<bool> automaticRotation_{ false };
      bool running = false;
      bool turning = false;
      bool loadingImage = false;
@@ -5025,7 +5139,7 @@ index 8de5fef..d8f36a6 100644
      QFile file(QStringLiteral(KOBALT_TEST_FIXTURES) + "/trevelyans-type-tester.kepub.epub");
      require(file.open(QIODevice::ReadOnly), "Cannot read the book fixture");
 diff --git a/tests/unit/reading/header_footer.cpp b/tests/unit/reading/header_footer.cpp
-index c5f22e4..6ecc699 100644
+index c5f22e4..8f82673 100644
 --- a/tests/unit/reading/header_footer.cpp
 +++ b/tests/unit/reading/header_footer.cpp
 @@ -263,26 +263,79 @@ int main()
@@ -5118,3 +5232,18 @@ index c5f22e4..6ecc699 100644
                      && content(Field::BookPercent, printed, false).text == "42%",
              "Publisher labels must keep their case and leave layout progress alone");
      auto screens = values;
+@@ -689,5 +742,14 @@ int main()
+     for (const auto value : presets)
+         require(!presetLabel(value).startsWith(QStringLiteral("header_footer.")),
+                 "A preset has no label");
++    // After a rotation the screen still shows the page of the page size it
++    // had: its numbers belong to the previous layout and show as estimates.
++    require(frameOfAnotherLayout(QSize(600, 800), QSize(800, 600)),
++            "The frame of the previous page size was taken for this one");
++    require(!frameOfAnotherLayout(QSize(600, 800), QSize(600, 800)),
++            "A frame of this page size was called rough");
++    require(!frameOfAnotherLayout({}, QSize(600, 800))
++                    && !frameOfAnotherLayout(QSize(600, 800), {}),
++            "A frame without a page size was called rough");
+     return 0;
+ }
