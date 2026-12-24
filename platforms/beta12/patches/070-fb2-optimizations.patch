@@ -3719,7 +3719,7 @@ index 8365921..3cf4446 100644
          checkpoint.remove(key);
      const auto fits = [&checkpoint] {
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index d289d85..1706d9e 100644
+index d289d85..3fa0512 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
 @@ -12,6 +12,7 @@
@@ -3941,7 +3941,7 @@ index d289d85..1706d9e 100644
      const std::function<bool()> wanted = [current, requests] {
          return current() && engineWorkRequests() == requests;
      };
-@@ -556,10 +681,57 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -556,10 +681,60 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
              return Publish::Done;
          return current() ? Publish::Interrupted : Publish::Gone;
      };
@@ -3963,11 +3963,14 @@ index d289d85..1706d9e 100644
 +                         { "whole_book_ready", engine->fullDocumentReady() } },
 +                       false);
 +        // The whole book can arrive with the open, not through the background
-+        // build. Then the Ready branch further down never runs, and the log
-+        // could not say why no second layout was built: dump e of run 88825b6
-+        // has a ready whole book, a fixed rotation and no `spare-skipped` at
-+        // all. Decide the spare here too, once per page size.
-+        if (guard && engine->fullDocumentReady()) {
++        // build: this branch is the whole book on screen, and its
++        // `whole_book_ready` stays false because that flag describes the
++        // background build, not the document. The Ready branch further down
++        // never runs then, and the log could not say why no second layout was
++        // built: dump e of run 88825b6 (fixed rotation, automatic off) has a
++        // complete whole book of 2 507 pages and no `spare-skipped` at all.
++        // Decide the spare here too, once per page size.
++        if (guard && engine->pages() > 0) {
 +            const QSize viewport = engine->viewport();
 +            const qint64 key = (qint64(viewport.width()) << 32) | quint32(viewport.height());
 +            if (background->spareSize.exchange(key, std::memory_order_relaxed) != key
@@ -4000,7 +4003,7 @@ index d289d85..1706d9e 100644
          static constexpr int cacheStepMilliseconds = 20;
          while (wanted()) {
              engineActivity().checkpoint();
-@@ -592,18 +764,55 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -592,18 +767,55 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
      const bool cacheFirst =
              !reading && renderingMode::countsInBackground() && engine->progress->estimateComplete();
      bool more = cacheFirst ? false : measure();
@@ -4059,7 +4062,7 @@ index d289d85..1706d9e 100644
      // The round that finishes the count is shown before the build starts.
      // So are the counts that an earlier session saved, before a build from
      // the parsed-book cache. A started build returns before the publication
-@@ -631,6 +840,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -631,6 +843,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
          const auto full = engine->prepareFullDocument(wanted, !reading);
          if (!current())
              return;
@@ -4080,7 +4083,7 @@ index d289d85..1706d9e 100644
          if (full == Engine::FullDocument::None
              && (engine->fullDocumentFailed() != hadFailed
                  || engine->fullDocumentMemoryLimited() != hadMemoryLimited))
-@@ -674,6 +897,44 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -674,6 +900,44 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
                  engineActivity().checkpoint();
                  engine->prepareFullDocumentTurn(prepareWanted);
              }
@@ -4125,7 +4128,7 @@ index d289d85..1706d9e 100644
              // A comics page-size change still shows the chapter slice it
              // had while this build ran. The next turn would adopt the whole
              // book; draw it now so the spread appears with the rotation
-@@ -682,7 +943,7 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -682,7 +946,7 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
                  && std::exchange(guard->redrawOnFullReady_, false)
                  && guard->frame.state.contains(QLatin1String("book_fraction")))
                  guard->request(false, RenderReason::PageLayout);
