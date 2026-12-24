@@ -3452,7 +3452,7 @@ index c236c30..2cdc7e6 100644
  namespace native {
  // Inspect the unencrypted archive before accepting the opening. The endpoint
 diff --git a/src/publication/page_estimate.cpp b/src/publication/page_estimate.cpp
-index 4bed4d0..cd79dc5 100644
+index 4bed4d0..39f6c2a 100644
 --- a/src/publication/page_estimate.cpp
 +++ b/src/publication/page_estimate.cpp
 @@ -1,6 +1,7 @@
@@ -3506,19 +3506,24 @@ index 4bed4d0..cd79dc5 100644
  PageEstimateFeatures pageEstimateFeatures(const PageEstimateItem &item,
                                            const PageEstimateLayout &layout, int first, int last)
  {
-@@ -854,4 +891,19 @@ int PageAnchor::place(int estimate, Step step, bool itemStart)
+@@ -854,4 +891,24 @@ int PageAnchor::place(int estimate, Step step, bool itemStart)
      }
      return shown_;
  }
 +QJsonObject ModelEstimate::toJson() const
 +{
-+    QJsonObject object{
-+        { "page", page },     { "pages", pages },     { "parts", parts },
-+        { "bytes", double(bytes) }, { "characters", characters },
-+        { "before", charactersBefore }, { "finished", finished },
-+        { "stopped", stopped }, { "broken", broken }, { "mapped", mapped },
-+        { "layout_match", layoutMatch },
-+    };
++    QJsonObject object;
++    object["page"] = page;
++    object["pages"] = pages;
++    object["parts"] = parts;
++    object["bytes"] = double(bytes);
++    object["characters"] = characters;
++    object["before"] = charactersBefore;
++    object["finished"] = finished;
++    object["stopped"] = stopped;
++    object["broken"] = broken;
++    object["mapped"] = mapped;
++    object["layout_match"] = layoutMatch;
 +    if (!viewport.isEmpty())
 +        object["viewport"] = viewport;
 +    if (!reason.isEmpty())
@@ -3852,7 +3857,7 @@ index 8365921..9594560 100644
          checkpoint.remove(key);
      const auto fits = [&checkpoint] {
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index d289d85..bf57c5b 100644
+index d289d85..470df65 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
 @@ -12,6 +12,7 @@
@@ -4146,10 +4151,10 @@ index d289d85..bf57c5b 100644
 +                if (model.mapped || model.stopped || model.broken
 +                    || model.reason == QLatin1String("no-book")) {
 +                    background->modelMeasured.store(true, std::memory_order_relaxed);
-+                    kobalt::diagnostic("markup-estimate",
-+                                       { { "pages", engine->pages() },
-+                                         { "model", model.toJson() } },
-+                                       false);
++                    QJsonObject fields;
++                    fields["pages"] = engine->pages();
++                    fields["model"] = model.toJson();
++                    kobalt::diagnostic("markup-estimate", fields, false);
 +                }
 +            }
 +        }
