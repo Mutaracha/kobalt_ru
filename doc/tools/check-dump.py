@@ -228,6 +228,62 @@ def print_header(events) -> None:
         )
 
 
+def print_estimates(events) -> None:
+    """Две предварительные оценки страниц против настоящих (патч 070)."""
+    origin = events[0]["monotonic_ms"]
+    states = [event for event in events if event.get("event") == "header-state"]
+    measured = [event for event in events if event.get("event") == "markup-estimate"]
+    rows = [
+        event
+        for event in states
+        if (event.get("slice_estimate_pages") or 0)
+        or (event.get("model_estimate_pages") or 0)
+    ]
+    print("Оценки страниц — плотность среза и модель разметки")
+    if not rows and not measured:
+        print("  ни одной: у этих сборок обе оценки молчат")
+        last = states[-1] if states else {}
+        if last:
+            print(
+                "  модель: pages={} page={} reason={} parts={} bytes={} mapped={}".format(
+                    last.get("model_estimate_pages"),
+                    last.get("model_estimate_page"),
+                    last.get("model_estimate_reason") or "нет поля",
+                    last.get("model_estimate_parts"),
+                    last.get("model_estimate_bytes"),
+                    last.get("model_estimate_mapped"),
+                )
+            )
+        return
+    for event in rows:
+        print(
+            "  {}: плотность={} модель={} | страницы={} estimated={} viewport={}".format(
+                at(events, (event["monotonic_ms"] - origin) / SECONDS),
+                event.get("slice_estimate_pages"),
+                event.get("model_estimate_pages"),
+                event.get("pages"),
+                event.get("estimated"),
+                event.get("model_estimate_viewport") or "-",
+            )
+        )
+    for event in measured:
+        model = event.get("model") or {}
+        print(
+            "  {}: markup-estimate pages={} model={} parts={} bytes={} characters={} "
+            "mapped={} layout_match={} reason={}".format(
+                at(events, (event["monotonic_ms"] - origin) / SECONDS),
+                event.get("pages"),
+                model.get("pages"),
+                model.get("parts"),
+                model.get("bytes"),
+                model.get("characters"),
+                model.get("mapped"),
+                model.get("layout_match"),
+                model.get("reason") or "-",
+            )
+        )
+
+
 def print_long_renders(events) -> None:
     origin = events[0]["monotonic_ms"]
     long_renders = [
@@ -315,6 +371,7 @@ def main() -> None:
         (print_plans, (events, mode)),
         (print_rotations, (events,)),
         (print_header, (events,)),
+        (print_estimates, (events,)),
         (print_long_renders, (events,)),
         (print_gate, (events,)),
         (print_formats, (events,)),
