@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""Сверка журнала Kobalt с текущим чеклистом beta12.
+
+Читает `diagnostics/events.jsonl` из распакованного dump.zip (или одиночный
+файл вида events-9.json — по одному JSON-объекту в строке) и печатает
+короткий вердикт по пунктам, которые проверяются сейчас:
+
+  B5б / S1  spare-skipped: сколько, с каким source и на какой размер;
+            есть ли рядом full-document-ready и каким он пришёл;
+  B9        поворот в режиме без фоновой сборки: срез или целая книга,
+            и стали ли числа точными после кадра;
+  B8        закрытие настроек без изменений: перерисовки дольше секунды и
+            что к ним привело;
+  S5        граница форматов: есть ли fb2-* события (EPUB их не даёт);
+  S3        регресс: гейт трёх перелистываний, запас второй раскладки,
+            полные раскладки и возвращённые кадры.
+
+Запуск:
+    python3 doc/tools/check-dump.py <путь к events.jsonl или events-N.json>
+    python3 doc/tools/check-dump.py <распакованная папка dump>
+
+Код возврата 0 всегда: это отчёт для человека, а не гейт сборки.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+SECONDS = 1000
+
+
+def find_events(path: Path) -> Path:
+    if path.is_dir():
+        candidate = path / "diagnostics" / "events.jsonl"
+        if candidate.exists():
+            return candidate
+        for found in path.rglob("events*.json*"):
+            return found
+        raise SystemExit(f"в {path} нет events.jsonl")
+    return path
+
+
+def load(path: Path) -> list[dict]:
+    events = []
+    with path.open(encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                events.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    events.sort(key=lambda event: event.get("monotonic_ms", 0))
+    return events
+
+
+def at(events, second: float) -> str:
+    return f"{second:8.1f} с"
+
+
+def detect_mode(events, path: Path) -> str:
+    """Режим рендеринга: из настроек, если они рядом, иначе по событиям."""
+    candidates = []
+    if path.is_dir():
+        candidates = [path / "userdata" / "settings.json"]
+    else:
+        candidates = sorted(path.parent.glob("state*.json"))
+    for candidate in candidates:
+        try:
+            mode = json.loads(candidate.read_text(encoding="utf-8")).get("rendering_mode")
+        except (OSError, json.JSONDecodeError):
+            continue
+        if mode:
+            return str(mode)
+    if any(event.get("event") == "spare-skipped" for event in events):
+        return "не hybrid (по spare-skipped)"
+    if any(event.get("event") == "full-document-ready" and event.get("spare") for event in events):
+        return "hybrid (по spare:true)"
+    return "неизвестен"
+
+
+def field(event: dict, *names, default=None):
+    for name in names:
+        if event.get(name) is not None:
+            return event[name]
+    return default
+
+
+def print_spare(events) -> None:
+    print("B5б / S1 — решение о запасе второй раскладки")
+    spares = [event for event in events if event.get("event") == "spare-skipped"]
+    ready = [event for event in events if event.get("event") == "full-document-ready"]
+    pages = [event for event in events if event.get("event") == "rotation-page-size"]
+    if not spares and not ready:
+        print("  нет ни spare-skipped, ни full-document-ready")
+        return
+    for event in spares:
+        print(
+            "  spare-skipped {}: source={} {}x{} pages={}".format(
+                at(events, (event["monotonic_ms"] - events[0]["monotonic_ms"]) / SECONDS),
+                event.get("source"),
+                event.get("width"),
+                event.get("height"),
+                event.get("pages"),
+            )
+        )
+    for event in ready:
+        print(
+            "  full-document-ready {}: pages={} size={} spare={}".format(
+                at(events, (event["monotonic_ms"] - events[0]["monotonic_ms"]) / SECONDS),
+                event.get("pages"),
+                event.get("size"),
+                event.get("spare"),
+            )
+        )
+    for event in pages:
+        print(
+            "  rotation-page-size {}: {}".format(
+                at(events, (event["monotonic_ms"] - events[0]["monotonic_ms"]) / SECONDS),
+                event.get("size"),
+            )
+        )
+    automatic = any(event.get("spare") for event in ready)
+    if spares and automatic:
+        print("  ВНИМАНИЕ: spare-skipped рядом с spare:true — проверьте, что режим не менялся")
+    if spares and not ready:
+        print("  вердикт: решение записано, второй раскладки нет — как и ожидается")
+    if automatic and not spares:
+        print("  вердикт: запас строится, событий о пропуске нет — как и ожидается")
+
+
+def print_plans(events, mode: str) -> None:
+    plans = [event for event in events if event.get("event") == "fb2-startup-plan"]
+    if not plans:
+        print("B9 — fb2-startup-plan нет вовсе (не FB2 или не тот режим)")
+        return
+    print("B9 — какая книга открывалась и по какому пути")
+    for event in plans:
+        print(
+            "  {}: slice={} chapter_mode={} place_window={} saved_position={} cache_hit={}".format(
+                at(events, (event["monotonic_ms"] - events[0]["monotonic_ms"]) / SECONDS),
+                event.get("slice"),
+                event.get("chapter_mode"),
+                event.get("place_window"),
+                event.get("saved_position"),
+                event.get("cache_hit"),
+            )
+        )
+    slices = [event for event in plans if event.get("slice")]
+    if not slices:
+        print("  вердикт: срез не открывался")
+    elif "hybrid" in mode:
+        print("  вердикт: срез открывался, режим hybrid — это норма")
+    else:
+        print("  вердикт: срез открывался в режиме {}, а заменять его некому — дефект B9".format(mode))
+
+
+def print_rotations(events) -> None:
+    origin = events[0]["monotonic_ms"]
+    # reader-resize-reflow пишет режим с фоновой сборкой, reader-resize-text —
+    # остальные; одного набора достаточно, иначе поворот считается дважды.
+    starts = [event for event in events if event.get("event") == "reader-resize-reflow"]
+    if not starts:
+        starts = [event for event in events if event.get("event") == "reader-resize-text"]
+    if not starts:
+        print("Повороты — событий reader-resize-* нет")
+        return
+    print("Повороты — время до кадра и что было на экране")
+    frames = [event for event in events if event.get("event") == "frame-ready"]
+    transitions = [
+        event for event in events if event.get("event") == "reader-viewport-transition"
+    ]
+    for start in starts:
+        moment = start["monotonic_ms"]
+        frame = next(
+            (
+                event
+                for event in frames
+                if moment < event["monotonic_ms"] <= moment + 60000
+            ),
+            None,
+        )
+        if frame is None:
+            continue
+        waiting = [
+            event
+            for event in transitions
+            if moment < event["monotonic_ms"] <= frame["monotonic_ms"]
+        ]
+        reasons = ", ".join(
+            "{} +{:.1f}".format(
+                event.get("reason"), (event["monotonic_ms"] - moment) / SECONDS
+            )
+            for event in waiting
+        )
+        print(
+            "  {}: кадр +{:.1f} с, страница {}; переходы: {}".format(
+                at(events, (moment - origin) / SECONDS),
+                (frame["monotonic_ms"] - moment) / SECONDS,
+                frame.get("page"),
+                reasons or "нет",
+            )
+        )
+
+
+def print_header(events) -> None:
+    states = [event for event in events if event.get("event") == "header-state"]
+    if not states:
+        print("B9 — header-state нет")
+        return
+    print("B9 — числа в колонтитуле")
+    origin = events[0]["monotonic_ms"]
+    for event in states:
+        print(
+            "  {}: pages={} estimated={} whole_book_ready={}".format(
+                at(events, (event["monotonic_ms"] - origin) / SECONDS),
+                event.get("pages"),
+                event.get("estimated"),
+                event.get("whole_book_ready"),
+            )
+        )
+
+
+def print_long_renders(events) -> None:
+    origin = events[0]["monotonic_ms"]
+    long_renders = [
+        event
+        for event in events
+        if event.get("event") == "render-end" and (event.get("elapsed_ms") or 0) > 1000
+    ]
+    if not long_renders:
+        print("B8 — перерисовок дольше секунды нет")
+        return
+    print("B8 — перерисовки дольше секунды (диалог показывается на них)")
+    for event in long_renders:
+        moment = event["monotonic_ms"]
+        trigger = [
+            other
+            for other in events
+            if moment - 6000 < other["monotonic_ms"] <= moment
+            and other.get("event")
+            in (
+                "setting-changed",
+                "reader-resize-text",
+                "fb2-startup-plan",
+                "opening-phases",
+                "session",
+            )
+        ]
+        names = ", ".join(
+            "{} {}".format(
+                other.get("event"),
+                other.get("value") or other.get("status") or other.get("slice") or "",
+            ).strip()
+            for other in trigger[-3:]
+        )
+        print(
+            "  {}: {:.0f} мс, страница {}; перед этим: {}".format(
+                at(events, (moment - origin) / SECONDS),
+                event.get("elapsed_ms"),
+                event.get("page"),
+                names or "—",
+            )
+        )
+
+
+def print_gate(events) -> None:
+    origin = events[0]["monotonic_ms"]
+    entries = [event for event in events if event.get("event") == "pagination-entry"]
+    armed = [event for event in entries if event.get("count")]
+    if not entries:
+        print("S3 — pagination-entry нет")
+        return
+    print(
+        "S3 — входов в счёт {} , из них со счётом {}; первый со счётом {}".format(
+            len(entries),
+            len(armed),
+            at(events, (armed[0]["monotonic_ms"] - origin) / SECONDS) if armed else "нет",
+        )
+    )
+
+
+def print_formats(events) -> None:
+    fb2 = [event for event in events if str(event.get("event", "")).startswith("fb2-")]
+    print("S5 — событий fb2-* в журнале: {}".format(len(fb2)))
+    if not fb2:
+        print("  вердикт: журнал без FB2 — для EPUB это и нужно")
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        raise SystemExit(__doc__)
+    path = find_events(Path(sys.argv[1]))
+    events = load(path)
+    if not events:
+        raise SystemExit(f"{path}: пусто")
+    origin = events[0]["monotonic_ms"]
+    print(f"Журнал: {path} ({len(events)} строк)")
+    print(
+        "Длительность: {:.1f} с\n".format(
+            (events[-1]["monotonic_ms"] - origin) / SECONDS
+        )
+    )
+    mode = detect_mode(events, Path(sys.argv[1]))
+    print(f"Режим рендеринга: {mode}\n")
+    for report, arguments in (
+        (print_spare, (events,)),
+        (print_plans, (events, mode)),
+        (print_rotations, (events,)),
+        (print_header, (events,)),
+        (print_long_renders, (events,)),
+        (print_gate, (events,)),
+        (print_formats, (events,)),
+    ):
+        report(*arguments)
+        print()
+
+
+if __name__ == "__main__":
+    main()
