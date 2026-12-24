@@ -195,6 +195,11 @@ sha256 `961c8031…`.
 появился `spare-skipped`. Патч 070 — 40 файлов, 279 009 байт,
 sha256 `931003bc…` (добавлен `src/reading/header_footer.h`).
 
+Зелёный — `acf8d52d` (поворот, `~`, запас по датчику): audit 159478025965
+(13 с), desktop fork tests 159478181170 (8 м 6 с), qt5 device package
+159478168164 (5 м 35 с). Патч 070: 40 файлов, 279 259 байт, sha256 `f89e674d…`;
+кандидат `…-candidate-qt5-UNVERIFIED-acf8d52d…` (50 490 017 байт).
+
 Локализация (§3f отчёта, `a689e1ef`): строки `settings.rendering_fast` и
 `settings.debug_mode_description` переехали в 010 — латиницы на экране настроек
 не осталось. Зелёные: audit 158726423897 (12 с), desktop fork tests 158726659232
