@@ -192,13 +192,13 @@ grep -o '"event":"session"[^}]*"status":"[a-z]*"' diagnostics/events.jsonl | tai
 '"spare-skipped"'` даёт 1, а `grep -c '"full-document-ready"'` даёт 0 — сцена
 уже читается правильно, дамп можно слать.
 
-Всё это одной командой печатает `doc/tools/check-dump.py`: он читает
+Всё это одной командой печатает `scripts/check-dump.py`: он читает
 `diagnostics/events.jsonl` (или одиночный `events-N.json`), сам определяет
 режим рендеринга и выдаёт вердикты по B5б/S1, B8, B9, S3 и S5:
 
 ```bash
-python3 doc/tools/check-dump.py dump-s1/            # распакованный дамп
-python3 doc/tools/check-dump.py events-9.json       # одиночный журнал
+python3 scripts/check-dump.py dump-s1/            # распакованный дамп
+python3 scripts/check-dump.py events-9.json       # одиночный журнал
 ```
 
 ## 6. Критерии приёмки

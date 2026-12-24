@@ -16,8 +16,8 @@
             полные раскладки и возвращённые кадры.
 
 Запуск:
-    python3 doc/tools/check-dump.py <путь к events.jsonl или events-N.json>
-    python3 doc/tools/check-dump.py <распакованная папка dump>
+    python3 scripts/check-dump.py <путь к events.jsonl или events-N.json>
+    python3 scripts/check-dump.py <распакованная папка dump>
 
 Код возврата 0 всегда: это отчёт для человека, а не гейт сборки.
 """
@@ -60,7 +60,21 @@ def at(events, second: float) -> str:
 
 
 def detect_mode(events, path: Path) -> str:
-    """Режим рендеринга: из настроек, если они рядом, иначе по событиям."""
+    """Режим рендеринга: применённая настройка, файл состояния, затем события.
+
+    `spare-skipped` говорит, почему запасная раскладка не строилась, и выключенный
+    датчик поворота (`rotation-not-automatic`) о режиме не говорит ничего: этот
+    журнал не Hybrid по нему не определяется.
+    """
+    applied = [
+        str(event.get("value"))
+        for event in events
+        if event.get("event") == "setting-changed"
+        and event.get("setting") == "rendering_mode"
+        and event.get("value")
+    ]
+    if applied:
+        return f"{applied[-1]} (по setting-changed)"
     candidates = []
     if path.is_dir():
         candidates = [path / "userdata" / "settings.json"]
@@ -73,7 +87,13 @@ def detect_mode(events, path: Path) -> str:
             continue
         if mode:
             return str(mode)
-    if any(event.get("event") == "spare-skipped" for event in events):
+    skipped = [
+        event
+        for event in events
+        if event.get("event") == "spare-skipped"
+        and event.get("reason") != "rotation-not-automatic"
+    ]
+    if skipped:
         return "не hybrid (по spare-skipped)"
     if any(event.get("event") == "full-document-ready" and event.get("spare") for event in events):
         return "hybrid (по spare:true)"

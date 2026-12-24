@@ -23,7 +23,7 @@ index bac9303..bfb2846 100644
  "search_panel.search_stopped" = "Поиск остановлен";
  "search_panel.search_this_book" = "Искать в этой книге";
 diff --git a/doc/engines/page-estimate.md b/doc/engines/page-estimate.md
-index efd04ab..54fa3b4 100644
+index efd04ab..e7f9956 100644
 --- a/doc/engines/page-estimate.md
 +++ b/doc/engines/page-estimate.md
 @@ -104,6 +104,12 @@ Errors in percent of the real total, as median / 90th percentile / worst. The po
@@ -34,13 +34,13 @@ index efd04ab..54fa3b4 100644
 +
 +An FB2 book that Kobalt opens as a startup slice has no spine items: one file holds the whole book. `PageMap` and the measurer are fed from the body of that file instead, read in 8 KiB steps of idle time. The markup of FB2 is translated to XHTML on the way: `section`, `poem` and `stanza` become `div`, `title` becomes `h2`, `subtitle` `h3`, `epigraph` and `cite` `blockquote`, a line of verse `v` a paragraph that ends with a line break, `empty-line` a `br`, `image` an `img`, and the table elements keep their names. The note bodies are not read. The book is one part, without the page breaks that the startup slice makes.
 +
-+The result is not shown: it goes to the diagnostic log as `model_estimate_page` and `model_estimate_pages`, next to the estimate from the density of the slice (`slice_estimate_*`), so that the two can be compared with the real pages of the whole book after the reader rotates. A book whose markup needs more than 640 steps keeps no such estimate. In Hybrid the model is measured once more when the whole book is ready, in the idle turn that writes the parsed-book cache, and `markup-estimate` gives its pages next to the real ones; the log then says which of the two estimates is worth showing. That run reads a few milliseconds at a time, because a book of pictures is far more markup than text. A model that has no numbers says why: `model_estimate_reason` is `reading`, `stopped`, `broken`, `no-map`, `other-layout` or `no-book`, with `model_estimate_parts`, `model_estimate_bytes` and `model_estimate_mapped` beside it. The estimate from the density of the slice is shown: it is the only page count a Fast book has and the first a Hybrid book has, so the header uses it, marked as approximate, until exact pages arrive. The same density gives the pages of the chapter on screen (`chapter_estimate_page/pages`, from the characters of the chapter and of the text before the page), because a chapter has no exact count until the whole book is laid out. No page field of the header says «Расчёт…»: it shows the numbers it has, marked when their total is an estimate, the percentage of the book or of the chapter when it has no numbers, and nothing when it has neither.
++The result is not shown: it goes to the diagnostic log as `model_estimate_page` and `model_estimate_pages`, next to the estimate from the density of the slice (`slice_estimate_*`), so that the two can be compared with the real pages of the whole book after the reader rotates. A book whose markup needs more than 640 steps keeps no such estimate. In Hybrid the model is measured once more when the whole book is ready, in the idle turn that writes the parsed-book cache, and `markup-estimate` gives its pages next to the real ones; the log then says which of the two estimates is worth showing. That run reads a few milliseconds at a time, because a book of pictures is far more markup than text. A model that has no numbers says why: `model_estimate_reason` is `reading`, `stopped`, `broken`, `no-map`, `other-layout`, `never-called`, `not-a-slice`, `whole-book`, `no-bytes`, `not-markup` or `no-book`, with `model_estimate_parts`, `model_estimate_bytes` and `model_estimate_mapped` beside it. The `engine-work-end` of a `Page estimates` turn carries the same object as `markup_estimate`: that is the document which actually refines, and the frame can hold another one. The estimate from the density of the slice is shown: it is the only page count a Fast book has and the first a Hybrid book has, so the header uses it, marked as approximate, until exact pages arrive. The same density gives the pages of the chapter on screen (`chapter_estimate_page/pages`, from the characters of the chapter and of the text before the page), because a chapter has no exact count until the whole book is laid out. No page field of the header says «Расчёт…»: it shows the numbers it has, marked when their total is an estimate, the percentage of the book or of the chapter when it has no numbers, and nothing when it has neither.
 +
  ## Saved
  
  The measurement is kept for the open book only. Saving it would cost a storage write of up to about a megabyte for a large book, and measuring again after opening is short.
 diff --git a/doc/validation/diagnostics.md b/doc/validation/diagnostics.md
-index 98d4e78..f5c0d86 100644
+index 98d4e78..0e7a2c3 100644
 --- a/doc/validation/diagnostics.md
 +++ b/doc/validation/diagnostics.md
 @@ -233,7 +233,10 @@ The integrated Kobo reader skips the cover lookup for a book already prepared in
@@ -51,7 +51,7 @@ index 98d4e78..f5c0d86 100644
 +  - `full-document-ready` reports that Hybrid has prepared the whole book, with its page count, cache status and number of pauses. It does not mean that the reader has adopted it. `spare:true` says that the book was laid out for another page size, in idle time, and waits for the rotation back.
 +  - `full-document-kept` reports a whole book of the page size that the reader left, kept for the rotation back, and `full-document-returned` the rotation that took it without another layout. `full-document-dropped` gives the reason (`settings`, `memory-limit`, `replaced`) when the kept document goes. A rotation of a ready book otherwise lays the whole book out again, which takes 17-24 s on the device.
 +  - `rotation-page-size` reports the page size of the other screen orientation, with the live size and the size already kept, as told by the reader and applied before the idle layout of the spare document. The spare is built for the left size when the reader has already left one, otherwise for this size.
-+  - `header-state` names the inputs of the header fields whenever they change: `page`, `pages`, `percent_tenths`, `estimated`, `window`, `book_fraction`, `rough_page(s)`, `rough_pages_estimated`, `main_text_first/last`, `whole_book_ready`, `chapter_paging`, `slice_estimate_page/pages`, `model_estimate_page/pages`, `model_estimate_viewport`, `model_estimate_parts`, `model_estimate_bytes`, `model_estimate_characters`, `model_estimate_before`, `model_estimate_finished`, `model_estimate_stopped`, `model_estimate_broken`, `model_estimate_mapped`, `model_estimate_layout_match`, `model_estimate_reason`. `estimated:true` is what the header prints with `~`. `slice_estimate_*` and `chapter_estimate_*` come from the density of the laid-out slice and are shown; `model_estimate_*` is log only, and the last number it gave stays when the document that replaced the startup slice has no model. `markup-estimate` gives the model of a Hybrid book once the whole book is ready: its `model` object has the same fields as those, next to the `pages` the whole book has. A page field never prints «Расчёт…»: without numbers it shows the percentage, or nothing.
++  - `header-state` names the inputs of the header fields whenever they change: `page`, `pages`, `percent_tenths`, `estimated`, `window`, `book_fraction`, `rough_page(s)`, `rough_pages_estimated`, `main_text_first/last`, `whole_book_ready`, `chapter_paging`, `slice_estimate_page/pages`, `model_estimate_page/pages`, `model_estimate_viewport`, `model_estimate_parts`, `model_estimate_bytes`, `model_estimate_characters`, `model_estimate_before`, `model_estimate_finished`, `model_estimate_stopped`, `model_estimate_broken`, `model_estimate_mapped`, `model_estimate_layout_match`, `model_estimate_reason`. `estimated:true` is what the header prints with `~`. `slice_estimate_*` and `chapter_estimate_*` come from the density of the laid-out slice and are shown; `model_estimate_*` is log only, and the last number it gave stays when the document that replaced the startup slice has no model. `markup-estimate` gives the model of a Hybrid book once the whole book is ready: its `model` object has the same fields as those, next to the `pages` the whole book has. `engine-work-end` of a `Page estimates` turn carries the same object as `markup_estimate`, from the document that refines. A page field never prints «Расчёт…»: without numbers it shows the percentage, or nothing.
    - `full-document-refused` is a warning with the render ID when that document cannot restore the current position. The reader discards it, keeps chapter mode and continues the requested navigation. It does not retry the same build for the same appearance.
  
  Build `kobalt-desktop-tests` and run `ctest --preset mac -R '^desktop.engineMonitor'`. The focused checks cover event pairing, interruption labels, queue and paint timings, memory values, bounded history, pause/clear/close behavior, safe observer lifetime, timeline zoom, rendering slowdown, nested scopes and cancellation during the artificial wait. A Type Tester reading check verifies that real renderer and background events reach the window.
@@ -650,7 +650,7 @@ index b67f494..eb098a3 100644
      }
      // A load changes the pages that drew a placeholder. The other pages
 diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
-index 0f8d7ba..f6563c4 100644
+index 0f8d7ba..d0811be 100644
 --- a/src/engine/blaze/adapter/engine_document.h
 +++ b/src/engine/blaze/adapter/engine_document.h
 @@ -91,6 +91,7 @@ public:
@@ -709,7 +709,7 @@ index 0f8d7ba..f6563c4 100644
      // The document of the whole book that was shown before a change of the
      // page size alone, with the appearance it was laid out for. The next
      // build lays out this document for the new page size and does not open
-@@ -627,6 +653,28 @@ private:
+@@ -627,6 +653,31 @@ private:
      bool opened_ = false;
      // Whether the parsed-book cache has a file for this book and appearance.
      bool hasParsedCopy() const;
@@ -728,6 +728,9 @@ index 0f8d7ba..f6563c4 100644
 +    // Opaque here: the state lives with the reader of the FB2 markup, and a
 +    // shared pointer frees it without this header seeing the whole type.
 +    std::shared_ptr<Fb2ModelEstimate> fb2Model_;
++    // The gate that kept the model from reading, for the log: a document that
++    // never calls it, one without the markup, one that is not an FB2 book.
++    QString markupWhy_ = QStringLiteral("never-called");
 +    // Reads more of the book into the model, and its pages into the map.
 +    // False when there is nothing left to read, or nothing to read it from.
 +    // `logOnly` measures a book that already has its real pages: it gives the
@@ -738,7 +741,7 @@ index 0f8d7ba..f6563c4 100644
      // The page for which the parsed-book cache had no usable document.
      QString fullUncached_;
      // The appearance that wholeBookCached() last checked, and its answer.
-@@ -743,15 +791,18 @@ private:
+@@ -743,15 +794,18 @@ private:
      // A digest of everything that decides the pages, from settingsState().
      QString layoutFontDigest() const;
      QString estimateKey(const QJsonObject &settings) const;
@@ -760,7 +763,7 @@ index 0f8d7ba..f6563c4 100644
      // of the whole book, for the next opening in chapter mode.
      QJsonObject pageEstimateRecord(const QJsonObject &settings) const;
 diff --git a/src/engine/blaze/adapter/reader_fb2.cpp b/src/engine/blaze/adapter/reader_fb2.cpp
-index 24ba8ef..00cedb2 100644
+index 24ba8ef..fb5571e 100644
 --- a/src/engine/blaze/adapter/reader_fb2.cpp
 +++ b/src/engine/blaze/adapter/reader_fb2.cpp
 @@ -6,10 +6,15 @@
@@ -779,7 +782,7 @@ index 24ba8ef..00cedb2 100644
  
  namespace kobalt {
  namespace {
-@@ -446,3 +451,274 @@ ldomNode *EngineDocument::fb2MainBody() const
+@@ -446,3 +451,289 @@ ldomNode *EngineDocument::fb2MainBody() const
      return result;
  }
  } // namespace kobalt
@@ -935,12 +938,26 @@ index 24ba8ef..00cedb2 100644
 +    // The model reads the markup of an FB2 book: the startup slice for the
 +    // estimate that the reader shows, the whole book for the log of a reader
 +    // that has its real pages already.
-+    if (!fb2Document_ || !source_ || (!logOnly && !fb2StartupSlice_))
++    if (!(fb2Document_ || fb2StartupSlice_) || !source_) {
++        markupWhy_ = QStringLiteral("no-book");
 +        return false;
-+    if (!logOnly && fullDocumentReady())
++    }
++    if (!logOnly && !fb2StartupSlice_) {
++        markupWhy_ = QStringLiteral("not-a-slice");
 +        return false;
-+    if (!fb2Model_ && !fb2Xml(source_->bytes))
++    }
++    if (!logOnly && fullDocumentReady()) {
++        markupWhy_ = QStringLiteral("whole-book");
 +        return false;
++    }
++    if (!fb2Model_ && (source_->bytes.isEmpty() || !fb2Xml(source_->bytes))) {
++        // A book that opened from the parsed-book cache has no markup in
++        // memory: the model has nothing to read there.
++        markupWhy_ = source_->bytes.isEmpty() ? QStringLiteral("no-bytes")
++                                              : QStringLiteral("not-markup");
++        return false;
++    }
++    markupWhy_.clear();
 +    const auto key = estimateKey(settingsState());
 +    if (fb2Model_ && fb2Model_->layout != key) {
 +        // Another page counts the same blocks differently: read the book again.
@@ -1004,13 +1021,14 @@ index 24ba8ef..00cedb2 100644
 +    // The pages come from the map alone: a place that cannot be counted gives
 +    // no page number, and still gives the pages of the book.
 +    ModelEstimate result;
-+    if (!fb2Document_ || !source_) {
++    if (!(fb2Document_ || fb2StartupSlice_) || !source_) {
 +        result.reason = QStringLiteral("no-book");
 +        return result;
 +    }
 +    result.viewport = QStringLiteral("%1x%2").arg(size_.width()).arg(size_.height());
 +    if (!fb2Model_) {
-+        result.reason = QStringLiteral("reading");
++        // Nothing was read yet, and the gate that stopped it says why.
++        result.reason = markupWhy_.isEmpty() ? QStringLiteral("reading") : markupWhy_;
 +        return result;
 +    }
 +    const auto &state = *fb2Model_;
@@ -3452,7 +3470,7 @@ index c236c30..2cdc7e6 100644
  namespace native {
  // Inspect the unencrypted archive before accepting the opening. The endpoint
 diff --git a/src/publication/page_estimate.cpp b/src/publication/page_estimate.cpp
-index 4bed4d0..39f6c2a 100644
+index 4bed4d0..6f70b5f 100644
 --- a/src/publication/page_estimate.cpp
 +++ b/src/publication/page_estimate.cpp
 @@ -1,6 +1,7 @@
@@ -3463,7 +3481,7 @@ index 4bed4d0..39f6c2a 100644
  #include <algorithm>
  #include <climits>
  #include <cmath>
-@@ -36,6 +37,42 @@ PageEstimateFeatures &PageEstimateFeatures::operator+=(const PageEstimateFeature
+@@ -36,6 +37,45 @@ PageEstimateFeatures &PageEstimateFeatures::operator+=(const PageEstimateFeature
      return *this;
  }
  
@@ -3479,12 +3497,15 @@ index 4bed4d0..39f6c2a 100644
 +    if (density.charactersPerPage <= 0)
 +        return density;
 +    density.pages = qMax(1, qRound(charactersTotal / density.charactersPerPage));
-+    // Without the characters before the page, the page of the slice is the
-+    // best that is left: it is the page of the book up to the density.
-+    const int page = charactersBefore >= 0
++    // The characters give the page of the book. The page inside the slice is
++    // its floor: a slice that starts at the head of the file has no characters
++    // before its first page, and the page of the slice is then the page of the
++    // book — a window placed at the reading position used to show page one of
++    // the whole book for that reason (run 47e5644b, 220.9 s).
++    const int fromCharacters = charactersBefore >= 0
 +            ? qRound(charactersBefore / density.charactersPerPage) + 1
-+            : pageInSlice;
-+    density.page = qBound(1, page, density.pages);
++            : 0;
++    density.page = qBound(1, qMax(fromCharacters, pageInSlice), density.pages);
 +    return density;
 +}
 +
@@ -3506,7 +3527,7 @@ index 4bed4d0..39f6c2a 100644
  PageEstimateFeatures pageEstimateFeatures(const PageEstimateItem &item,
                                            const PageEstimateLayout &layout, int first, int last)
  {
-@@ -854,4 +891,24 @@ int PageAnchor::place(int estimate, Step step, bool itemStart)
+@@ -854,4 +894,24 @@ int PageAnchor::place(int estimate, Step step, bool itemStart)
      }
      return shown_;
  }
@@ -3827,6 +3848,51 @@ index 67ff47e..380f926 100644
                  const auto recordIdentity = fb2::stableIdentity(inspectedIdentity_);
                  if (!recordIdentity.isEmpty()) {
                      // Tail sample for the v3 record: the hash loop above
+diff --git a/src/reading/background_diagnostic.h b/src/reading/background_diagnostic.h
+index c50ece0..1fbc63b 100644
+--- a/src/reading/background_diagnostic.h
++++ b/src/reading/background_diagnostic.h
+@@ -2,6 +2,7 @@
+ #include "engine/engine.h"
+ #include "support/diagnostics.h"
+ #include <QElapsedTimer>
++#include <QJsonObject>
+ #include <atomic>
+ #include <functional>
+ 
+@@ -27,16 +28,22 @@ public:
+     {
+         if (!id)
+             return;
+-        diagnostic("engine-work-end",
+-                   { { "work", QString::fromLatin1(work) },
+-                     { "work_id", double(id) },
+-                     { "elapsed_ms", timer.nsecsElapsed() / 1e6 },
+-                     { "completed", !current || current() },
+-                     { "cached_pages", engine.cachedPages() },
+-                     { "book_fraction", engine.bookFraction() },
+-                     { "loaded_pages", engine.pages() },
+-                     { "resources", engine.resourceStats() } },
+-                   false);
++        QJsonObject fields;
++        fields["work"] = QString::fromLatin1(work);
++        fields["work_id"] = double(id);
++        fields["elapsed_ms"] = timer.nsecsElapsed() / 1e6;
++        fields["completed"] = !current || current();
++        fields["cached_pages"] = engine.cachedPages();
++        fields["book_fraction"] = engine.bookFraction();
++        fields["loaded_pages"] = engine.pages();
++        fields["resources"] = engine.resourceStats();
++        // The document that refines is the one whose model is worth asking:
++        // the frame can hold another document, and the page-estimate model
++        // then says nothing about the work that ran (run 47e5644b: twenty
++        // `Page estimates` turns and `model_estimate_parts` zero everywhere).
++        if (qstrcmp(work, "Page estimates") == 0)
++            fields["markup_estimate"] = engine.markupEstimate().toJson();
++        diagnostic("engine-work-end", fields, false);
+     }
+ 
+ private:
 diff --git a/src/reading/book_checkpoint.cpp b/src/reading/book_checkpoint.cpp
 index 8365921..9594560 100644
 --- a/src/reading/book_checkpoint.cpp
@@ -3857,7 +3923,7 @@ index 8365921..9594560 100644
          checkpoint.remove(key);
      const auto fits = [&checkpoint] {
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index d289d85..470df65 100644
+index d289d85..b4a351e 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
 @@ -12,6 +12,7 @@
@@ -4079,7 +4145,7 @@ index d289d85..470df65 100644
      const std::function<bool()> wanted = [current, requests] {
          return current() && engineWorkRequests() == requests;
      };
-@@ -556,10 +681,80 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -556,10 +681,79 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
              return Publish::Done;
          return current() ? Publish::Interrupted : Publish::Gone;
      };
@@ -4147,21 +4213,20 @@ index d289d85..470df65 100644
 +        if (diagnosticsActive() && renderingMode::countsInBackground() && guard
 +            && !background->modelMeasured.load(std::memory_order_relaxed)) {
 +            if (!engine->advanceMarkupEstimateStep(wanted)) {
-+                const auto model = engine->markupEstimate();
-+                if (model.mapped || model.stopped || model.broken
-+                    || model.reason == QLatin1String("no-book")) {
-+                    background->modelMeasured.store(true, std::memory_order_relaxed);
-+                    QJsonObject fields;
-+                    fields["pages"] = engine->pages();
-+                    fields["model"] = model.toJson();
-+                    kobalt::diagnostic("markup-estimate", fields, false);
-+                }
++                // The step has nothing left to read, or nothing to read from:
++                // either way its document says once what the model is worth,
++                // and the reason names the gate that stopped it.
++                background->modelMeasured.store(true, std::memory_order_relaxed);
++                QJsonObject fields;
++                fields["pages"] = engine->pages();
++                fields["model"] = engine->markupEstimate().toJson();
++                kobalt::diagnostic("markup-estimate", fields, false);
 +            }
 +        }
          static constexpr int cacheStepMilliseconds = 20;
          while (wanted()) {
              engineActivity().checkpoint();
-@@ -592,18 +787,55 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -592,18 +786,55 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
      const bool cacheFirst =
              !reading && renderingMode::countsInBackground() && engine->progress->estimateComplete();
      bool more = cacheFirst ? false : measure();
@@ -4220,7 +4285,7 @@ index d289d85..470df65 100644
      // The round that finishes the count is shown before the build starts.
      // So are the counts that an earlier session saved, before a build from
      // the parsed-book cache. A started build returns before the publication
-@@ -631,6 +863,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -631,6 +862,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
          const auto full = engine->prepareFullDocument(wanted, !reading);
          if (!current())
              return;
@@ -4241,7 +4306,7 @@ index d289d85..470df65 100644
          if (full == Engine::FullDocument::None
              && (engine->fullDocumentFailed() != hadFailed
                  || engine->fullDocumentMemoryLimited() != hadMemoryLimited))
-@@ -674,6 +920,44 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -674,6 +919,44 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
                  engineActivity().checkpoint();
                  engine->prepareFullDocumentTurn(prepareWanted);
              }
@@ -4286,7 +4351,7 @@ index d289d85..470df65 100644
              // A comics page-size change still shows the chapter slice it
              // had while this build ran. The next turn would adopt the whole
              // book; draw it now so the spread appears with the rotation
-@@ -682,7 +966,7 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -682,7 +965,7 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
                  && std::exchange(guard->redrawOnFullReady_, false)
                  && guard->frame.state.contains(QLatin1String("book_fraction")))
                  guard->request(false, RenderReason::PageLayout);
