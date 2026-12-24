@@ -93,6 +93,26 @@ path still builds by itself. Keep the prose in `series.json`; do not move it
 out to dodge the allowlist, and do not add `series.json` prose edits to a
 patch change in the same commit when the two need different verdicts.
 
+## Device journals and the dump checker
+
+A device run arrives as `events-N.json` (JSON lines) with `session-N.json`,
+`state-N.json` and `session-context-N.json` beside it. **Start every analysis
+with `python3 scripts/check-dump.py <journal or unpacked dump folder>`**, and
+quote its numbers instead of re-deriving them by hand: the mode (from
+`setting-changed`, not from `spare-skipped`), the spare decision, the opening
+plans with cache/layout verdicts, rotations with what the screen showed, the
+header numbers, the two page estimates, long renders and the formats in the run.
+A folder it does not know yet is read as a directory of journals.
+
+When the journal raises a question the checker cannot answer, **extend the
+checker in the same change** with a named `print_*` section and a call from
+`main`, rather than leaving a one-off `grep`/`python` behind: the next analysis
+of the next run starts from the new section. Sections print in Russian and say
+nothing the run does not contain — a missing event is reported as missing, never
+as a pass. Put the numbers the checker printed into the report under
+`doc/reports/`, with the build (`session-context` `source_commit`), the confirmed
+mechanism and what stayed unexplained.
+
 ## Environment and recovery
 
 Arena is Linux, not the Mac described in upstream build examples. Recheck

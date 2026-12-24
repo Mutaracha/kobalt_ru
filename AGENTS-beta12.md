@@ -64,6 +64,9 @@ duplicate durable rules here.
   APIs: avoid newer overloads such as the two-argument `QScopedValueRollback`
   constructor.
 - Read the affected validation guide under `doc/validation/`.
+- Device journals: analyze them with `python3 scripts/check-dump.py` first and
+  extend that script when a question needs a new section (see `AGENTS.md`,
+  "Device journals and the dump checker").
 - Local SDK build: `KOBALT_FORK_NAME=kobalt_ru bash platforms/kobo/build.sh qt5`.
   CI builds the package in the SDK container, not from the root `platforms/kobo`.
 - `gh run list/view/watch` and check annotations identify results;

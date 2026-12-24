@@ -167,3 +167,33 @@ CI: audit зелёный, desktop fork tests зелёные, qt5 device package 
 По этому прогону остаётся одна из двух оценок: плотность среза или модель
 разметки.
 
+## Прогон `47e5644b`: модель не измерила, и почему журнал молчал
+
+Книга та же, «Гибридный» включён на 94,5 с. Итог: 20 работ `Page estimates`
+(`engine-work-start/end`, все с `fb2_startup_slice:true`), и в 20 `header-state`
+`model_estimate_parts: 0`, `mapped: false`, `reason:"reading"`; события
+`markup-estimate` нет ни одного.
+
+`reason:"reading"` здесь был ложным следом: это значение стояло заглушкой и в
+случае, когда шаг не вызывался ни разу, и в случае, когда он выходил по
+условию. Отдельно важно, что `markupEstimate()` спрашивали у документа кадра,
+а работу `Page estimates` ведёт документ слайса — в журнале эти два могут быть
+разными (`full-document-none {reason:"cached-slice"}` на 221,1 с как раз про
+документ из кэша, у которого в памяти нет разметки).
+
+Что изменено (патч 070, сборка `a9ca6b6e`):
+
+* `ModelEstimate.reason` называет условие выхода: `never-called`,
+  `not-a-slice`, `whole-book`, `no-bytes`, `not-markup` (прежние `no-book`,
+  `reading`, `stopped`, `broken`, `no-map`, `other-layout` остались);
+* `markup-estimate` пишется, как только шаг вернул «дальше некуда», — с
+  `pages` и полным `model`, в том числе с причиной;
+* `engine-work-end` работы `Page estimates` несёт `markup_estimate` — модель
+  того документа, который размечает, а не того, что стоит в кадре.
+
+Первое, что смотреть в следующем журнале: `markup-estimate.reason`. Если там
+`no-bytes` — модель обязана мерить на слайсе (пока разметка в памяти), а не
+после готовности целой книги; если `never-called` — шаг не зовут из
+`book_opening_pipeline`. Разбор поворота и счётчика страниц в том же прогоне —
+[итог прогона](beta12-run-47e5644b-verdict.md).
+
