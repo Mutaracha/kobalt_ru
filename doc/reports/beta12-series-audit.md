@@ -255,3 +255,17 @@ desktop fork tests 51602675398, qt5 device package 51602675383. Патч 070 —
 46 файлов, 287 459 байт, sha256 `7dd4e657…`; кандидат
 `…-candidate-qt5-UNVERIFIED-43b1ce87…` (50 493 115 байт, artifact 17774264649),
 библиотека читалки 7 678 878 байт (artifact 17775935360).
+
+Диагностика отложенных кандидатов (24.12): `model_prepare_ms` разложен на
+`fonts` / `configure` / `props` / `source` и печатается в `opening-phases`
+четырьмя полями; `crengine-render-split` получил `rss_kib`, `avail_kib`,
+`markup_bytes`, `slice_first`, `slice_reach`; `pagination-request` —
+`revision`, `page`, `pages`, `fraction`, `cached_pages`; `neighbours-end` —
+`direction`, `cached_pages`. Ни одна из правок не меняет поведение книги: они
+только называют числа. Патч 070 — 47 файлов, 295 072 байта,
+sha256 `0e47c138…` (`opening_job.h` в патче впервые).
+
+Зелёный — `88825b64`: audit 51611583900, desktop fork tests 51611582666, qt5
+device package 51611582527. Кандидат
+`…-candidate-qt5-UNVERIFIED-88825b64…` (50 493 727 байт, artifact 17779181131),
+библиотека читалки 7 679 645 байт (artifact 17779680019).
