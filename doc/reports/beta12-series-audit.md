@@ -233,3 +233,19 @@ sha256 `961c8031…`; кандидат `…-candidate-qt5-UNVERIFIED-a689e1ef…
 `local_resources.*`, `reader.cpp`, `reader_session.h`), поэтому серия
 остаётся в том же порядке и с тем же правилом: файл доходит до последнего
 патча, который его меняет.
+
+B2 (проба «читалка занята» в native-путь открытия) легла в тот же 070 и по тому же
+правилу: проба идёт от `ReaderCoordinator::load()` через
+`NativePublication::resources()` и `PublicationEndpoint::resources()` в
+`localResourceFactory()`/`LocalResources::prepare()` и дальше в
+`BinaryDocument::open()`; файлы `reader_opening.cpp` и `standalone/reader.cpp`
+пришли из 030, `nickel-qt5|qt6/native_publication.cpp` — из 020, а
+`publication_endpoint.h` и `common/native_publication.h` до этой правки в серию
+не входили вовсе. Диагностика в том же патче: `fb2-binary-index-verify` теперь
+печатает `armed` — иначе `waited_ms: 0` одинаково выглядят у «ждали, читалка не
+засыпала» и у «ожидание не взведено». Тест — в `tests/unit/publication/local_resources.cpp`:
+эндпоинт, получивший пробу, обязан отдать непустую фабрику и её ресурсы.
+Патч 070 — 46 файлов, 287 459 байт, sha256 `7dd4e657…`; выгрузка
+`prepare_source.py --version beta12` совпала с рабочим деревом по всем
+затронутым файлам, `diff -r` — только `series-provenance.json` и
+`source-info.json`, как всегда.

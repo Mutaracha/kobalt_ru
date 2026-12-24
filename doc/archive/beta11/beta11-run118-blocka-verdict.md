@@ -80,6 +80,10 @@ startup-slice) + 065 («Идёт поиск, дождитесь результа
 copies, full document cache + stable reopen. Условие возврата — подтверждённый
 ресурсный/DOM пик при импорте; не обещанная реализация.
 
+> Пометка 24.12: ленивый binary и bounded image decode сняты с задач — не
+> делаем. Архив оставлен как есть, см. `FB2_FORK_PLAN.md`, «Отложенные
+> расширения».
+
 ## Bottom line
 
 B11-LARGE-FB2 device-приёмка оригинала **закрыта**: A1–A6 PASS, turns/TOC/position/

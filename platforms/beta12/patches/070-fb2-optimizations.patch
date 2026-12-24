@@ -1869,6 +1869,28 @@ index 8e11dd9..125748f 100644
      // True while a document from prepareFullDocument() waits to be shown.
      virtual bool fullDocumentReady() const { return false; }
  
+diff --git a/src/hosts/kobo/common/native_publication.h b/src/hosts/kobo/common/native_publication.h
+index 6e94afd..de250ae 100644
+--- a/src/hosts/kobo/common/native_publication.h
++++ b/src/hosts/kobo/common/native_publication.h
+@@ -3,6 +3,7 @@
+ #include "publication/source_lease.h"
+ #include <QPointer>
+ #include <QString>
++#include <functional>
+ #include <memory>
+ 
+ namespace kobalt {
+@@ -57,7 +58,8 @@ public:
+     int port() const { return port_; }
+ 
+     bool active() const;
+-    ResourceFactory resources(std::shared_ptr<SourceLease> lease) const;
++    ResourceFactory resources(std::shared_ptr<SourceLease> lease,
++                             std::function<bool()> readerBusy) const;
+ 
+ private:
+     std::unique_ptr<native::PublicationEndpoint> source_;
 diff --git a/src/hosts/kobo/common/reader_coordinator.cpp b/src/hosts/kobo/common/reader_coordinator.cpp
 index 0c4ee5a..febadb6 100644
 --- a/src/hosts/kobo/common/reader_coordinator.cpp
@@ -1886,6 +1908,53 @@ index 0c4ee5a..febadb6 100644
                      positionCodec(),
                      environment_.paths.documentCache(),
                      {},
+diff --git a/src/hosts/kobo/common/reader_opening.cpp b/src/hosts/kobo/common/reader_opening.cpp
+index 2618323..800cb96 100644
+--- a/src/hosts/kobo/common/reader_opening.cpp
++++ b/src/hosts/kobo/common/reader_opening.cpp
+@@ -15,6 +15,7 @@
+ #include "reader_environment.h"
+ #include "reader_host_services.h"
+ #include "app/messages/opening_message.h"
++#include "engine/engine_activity.h"
+ #include "app/messages/recovery_message.h"
+ #include "hosts/kobo/display/screen_density.h"
+ #include "platform/api/reader_orientation.h"
+@@ -537,7 +538,13 @@ void ReaderCoordinator::load(const QJsonObject &globalPreferences)
+               saved,
+               nativeLocation,
+               run.sourceLease,
+-              run.nativePublication->resources(run.sourceLease),
++              // Payload verification of a separated FB2 binary waits for the
++              // reader to stand still; this opening runs no preload, so the
++              // probe travels here. Without it the verification started in the
++              // busiest second of the opening and the journal said
++              // `waited_ms: 0` for four fresh indexes (log d290944).
++              run.nativePublication->resources(
++                      run.sourceLease, [] { return !kobalt::engineActivity().quiescent(); }),
+               positionCodec(run.nativeProgress->isKoboCloud()
+                             || nativeCfiStart(run.baseline.location) >= 0),
+               environment_.paths.documentCache(),
+diff --git a/src/hosts/kobo/nickel-qt5/native_publication.cpp b/src/hosts/kobo/nickel-qt5/native_publication.cpp
+index 25a38d2..8cac41d 100644
+--- a/src/hosts/kobo/nickel-qt5/native_publication.cpp
++++ b/src/hosts/kobo/nickel-qt5/native_publication.cpp
+@@ -45,12 +45,13 @@ bool NativePublication::active() const
+     return source_ && source_->active();
+ }
+ 
+-ResourceFactory NativePublication::resources(std::shared_ptr<SourceLease> lease) const
++ResourceFactory NativePublication::resources(std::shared_ptr<SourceLease> lease,
++                                              std::function<bool()> readerBusy) const
+ {
+     if (!source_) {
+         return {};
+     }
+-    auto direct = source_->resources(lease);
++    auto direct = source_->resources(lease, std::move(readerBusy));
+     return direct ? direct : nativeResourceFactory(path_, port_, std::move(lease));
+ }
+ 
 diff --git a/src/hosts/kobo/nickel-qt5/reader_controller.cpp b/src/hosts/kobo/nickel-qt5/reader_controller.cpp
 index 7b00bd0..e676f52 100644
 --- a/src/hosts/kobo/nickel-qt5/reader_controller.cpp
@@ -1900,8 +1969,50 @@ index 7b00bd0..e676f52 100644
          candidate->finishStartup();
          // Nickel has finished its startup. Get the book shown last ready, so
          // tapping it opens at once.
+diff --git a/src/hosts/kobo/nickel-qt6/native_publication.cpp b/src/hosts/kobo/nickel-qt6/native_publication.cpp
+index 8c041c0..e4eb17f 100644
+--- a/src/hosts/kobo/nickel-qt6/native_publication.cpp
++++ b/src/hosts/kobo/nickel-qt6/native_publication.cpp
+@@ -67,12 +67,13 @@ bool NativePublication::active() const
+     return source_ && source_->active();
+ }
+ 
+-ResourceFactory NativePublication::resources(std::shared_ptr<SourceLease> lease) const
++ResourceFactory NativePublication::resources(std::shared_ptr<SourceLease> lease,
++                                              std::function<bool()> readerBusy) const
+ {
+     if (!source_) {
+         return {};
+     }
+-    auto direct = source_->resources(lease);
++    auto direct = source_->resources(lease, std::move(readerBusy));
+     return direct ? direct : nativeResourceFactory(path_, port_, std::move(lease));
+ }
+ 
+diff --git a/src/hosts/standalone/reader.cpp b/src/hosts/standalone/reader.cpp
+index 4a32075..8ced6f7 100644
+--- a/src/hosts/standalone/reader.cpp
++++ b/src/hosts/standalone/reader.cpp
+@@ -1,5 +1,6 @@
+ #include "reading/appearance_settings.h"
+ #include "support/reading_density.h"
++#include "engine/engine_activity.h"
+ #include "reading/rendering_mode.h"
+ #include "support/strings.h"
+ #include "support/main_thread.h"
+@@ -251,7 +252,9 @@ void ReaderController::begin(BookOpen book)
+     kept.reset();
+     keptPath.clear();
+     QPointer<ReaderController> guard(this);
+-    OpenRequest request{ identity, path, viewport, saved, {}, lease, source->resources(lease) };
++    OpenRequest request{ identity, path, viewport, saved, {}, lease,
++                         source->resources(lease,
++                                           [] { return !kobalt::engineActivity().quiescent(); }) };
+     request.dictionariesPath = userDictionaryDirectory;
+     request.documentCachePath = documentCacheDirectory;
+     request.positions = hostPositions;
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
-index 2b788fc..d68d32d 100644
+index 2b788fc..2638631 100644
 --- a/src/publication/fb2_binary_document.cpp
 +++ b/src/publication/fb2_binary_document.cpp
 @@ -1,4 +1,5 @@
@@ -1947,7 +2058,7 @@ index 2b788fc..d68d32d 100644
          }
      }
      if (!verified)
-@@ -329,17 +340,179 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
+@@ -329,17 +340,183 @@ std::shared_ptr<BinaryDocument> BinaryDocument::open(const QString &path, qint64
                                             : QStringLiteral("index-build-"))
                        + QString::number(int(result->index_.error())));
      if (stopped() || !result->valid()) return reject(QStringLiteral("generation-after-index"));
@@ -2071,6 +2182,10 @@ index 2b788fc..d68d32d 100644
 +    // exist before the index is written, and persistIndexCache() never waits
 +    // for them.
 +    qint64 waitedMs = 0;
++    // `armed` tells a wait for a reader that never stopped from a wait that was
++    // never set up: both give `waited_ms: 0`, and only the second is a bug in
++    // the opening path that dropped the probe (log d290944, scene 5).
++    const bool armed = bool(verifyBusy_);
 +    waitForQuietReader(verifyBusy_, stopped, &waitedMs);
 +    QElapsedTimer timer;
 +    timer.start();
@@ -2105,7 +2220,7 @@ index 2b788fc..d68d32d 100644
 +    }
 +    if (saved) indexSaveMs_ = saveMs;
 +    diagnostic("fb2-binary-index-verify", {
-+            {"success", ok}, {"cancelled", stopped()},
++            {"success", ok}, {"cancelled", stopped()}, {"armed", armed},
 +            {"waited_ms", double(waitedMs)},
 +            {"verify_ms", double(verifyMs)}, {"saved", saved},
 +            {"save_ms", double(saveMs)},
@@ -3067,7 +3182,7 @@ index 7c22cdd..87bfb18 100644
  };
  } // namespace kobalt::fb2
 diff --git a/src/publication/local_resources.cpp b/src/publication/local_resources.cpp
-index a2244b5..b44fcc4 100644
+index a2244b5..6a79897 100644
 --- a/src/publication/local_resources.cpp
 +++ b/src/publication/local_resources.cpp
 @@ -23,14 +23,25 @@ public:
@@ -3155,6 +3270,19 @@ index a2244b5..b44fcc4 100644
                                             return true;
                                         },
                                         [access](const QVector<qint64> &inspected) {
+@@ -300,9 +333,10 @@ public:
+ 
+     bool active() const override { return true; }
+ 
+-    ResourceFactory resources(std::shared_ptr<SourceLease> lease) const override
++    ResourceFactory resources(std::shared_ptr<SourceLease> lease,
++                              std::function<bool()> readerBusy) const override
+     {
+-        return localResourceFactory(path_, std::move(lease), fingerprint_);
++        return localResourceFactory(path_, std::move(lease), fingerprint_, std::move(readerBusy));
+     }
+ 
+ private:
 diff --git a/src/publication/local_resources.h b/src/publication/local_resources.h
 index c236c30..2cdc7e6 100644
 --- a/src/publication/local_resources.h
@@ -3336,6 +3464,34 @@ index 0af7899..48b75cf 100644
      PublicationFormat format_ = PublicationFormat::Epub;
      bool protected_ = false, zip64_ = false;
      QStringList names_;
+diff --git a/src/publication/publication_endpoint.h b/src/publication/publication_endpoint.h
+index 36c23ae..de39eee 100644
+--- a/src/publication/publication_endpoint.h
++++ b/src/publication/publication_endpoint.h
+@@ -2,6 +2,7 @@
+ 
+ #include "resource_source.h"
+ #include "source_lease.h"
++#include <functional>
+ 
+ namespace kobalt::native {
+ // Owned on the GUI thread. The host keeps this endpoint alive until engine
+@@ -15,6 +16,14 @@ public:
+ 
+     // A direct backend supplies worker-side resources. Other adapters retain
+     // their existing network transport when this factory is empty.
+-    virtual ResourceFactory resources(std::shared_ptr<SourceLease>) const { return {}; }
++    // `readerBusy` reports whether the reader is working. A separated FB2
++    // binary verifies its payload only while the reader is quiet
++    // (BinaryDocument::waitForQuietReader()); empty means never waiting, which
++    // the device log then shows as `waited_ms: 0, armed: false`.
++    virtual ResourceFactory resources(std::shared_ptr<SourceLease>,
++                                     std::function<bool()> /* readerBusy */ = {}) const
++    {
++        return {};
++    }
+ };
+ } // namespace kobalt::native
 diff --git a/src/publication/publication_fb2.cpp b/src/publication/publication_fb2.cpp
 index 67ff47e..380f926 100644
 --- a/src/publication/publication_fb2.cpp
@@ -4946,7 +5102,7 @@ index 1c544d2..371fc6b 100644
      std::puts("PASS: binary index, exact structure, CDATA/comment, bounds, cancellation, freshness, large input");
  }
 diff --git a/tests/unit/publication/local_resources.cpp b/tests/unit/publication/local_resources.cpp
-index 0135cc2..510f6b6 100644
+index 0135cc2..c1ce1da 100644
 --- a/tests/unit/publication/local_resources.cpp
 +++ b/tests/unit/publication/local_resources.cpp
 @@ -133,6 +133,8 @@ int main(int argc, char **argv)
@@ -5082,6 +5238,28 @@ index 0135cc2..510f6b6 100644
              QBuffer source(&live);
              if (!source.open(QIODevice::ReadOnly))
                  return QByteArray{};
+@@ -518,6 +567,21 @@ int main(int argc, char **argv)
+         worker.join();
+     }
+     write();
++    {
++        // An opening without a preload hands its own probe to the endpoint:
++        // payload verification of a separated FB2 binary waits for the reader
++        // to stand still, and the endpoint must carry that probe to the
++        // factory it gives out. Without it the journal says `waited_ms: 0`
++        // and the verification starts in the busiest second of the opening.
++        auto source = native::openLocalPublication(path);
++        require(source && source->active(), "Cannot reopen the local publication");
++        auto lease = std::make_shared<SourceLease>();
++        auto factory = source->resources(lease, [] { return false; });
++        require(bool(factory), "A local endpoint dropped the reader-busy probe");
++        auto cache = factory(sizes(), {}, rejected);
++        require(cache->readBounded("data.bin", ResourceCache::budgetBytes) == files["data.bin"],
++                "A probe-armed factory lost its resources");
++    }
+     {
+         auto lease = std::make_shared<SourceLease>();
+         lease->cancel();
 diff --git a/tests/unit/publication/page_estimate.cpp b/tests/unit/publication/page_estimate.cpp
 index 8de5fef..d8f36a6 100644
 --- a/tests/unit/publication/page_estimate.cpp
