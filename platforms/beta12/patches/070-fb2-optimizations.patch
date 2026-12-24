@@ -4470,7 +4470,7 @@ index 94c7a78..ff6a302 100644
  
  // The stages, in the order runOpening calls them. Each one leaves a failure in
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 90cb5b4..779119b 100644
+index 90cb5b4..0c775ce 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
 @@ -121,6 +121,28 @@ void captureBookCoordinates(QJsonObject &state, Engine &engine)
@@ -4502,7 +4502,23 @@ index 90cb5b4..779119b 100644
      }
  }
  
-@@ -483,6 +505,7 @@ void ReaderSession::openPreview(const ReaderSession &source, QSize size,
+@@ -256,6 +278,7 @@ ReaderSession::ReaderSession(EngineFontInputs fonts, QString placeholderFamily)
+       placeholderFamily_(std::move(placeholderFamily)),
+       scheduler(*this, fonts_)
+ {
++    appliedMode = renderingMode::current();
+ }
+ 
+ ReaderSession::ReaderSession(std::shared_ptr<Engine> retainedEngine, QString placeholderFamily)
+@@ -263,6 +286,7 @@ ReaderSession::ReaderSession(std::shared_ptr<Engine> retainedEngine, QString pla
+       placeholderFamily_(std::move(placeholderFamily)),
+       scheduler(*this, std::move(retainedEngine))
+ {
++    appliedMode = renderingMode::current();
+ }
+ 
+ std::unique_ptr<ReaderSession> ReaderSession::retained()
+@@ -483,6 +507,7 @@ void ReaderSession::openPreview(const ReaderSession &source, QSize size,
                          guard->openingPreview_.reset();
                          guard->running = false;
                          guard->frame = result;
@@ -4510,7 +4526,7 @@ index 90cb5b4..779119b 100644
                          guard->layoutReady_ =
                                  !result.image.isNull() && result.state.value("pages").toInt() > 0;
                          guard->desired = result.state;
-@@ -524,6 +547,26 @@ void ReaderSession::editAppearance(const appearance::Patch &patch, QSize size)
+@@ -524,6 +549,26 @@ void ReaderSession::editAppearance(const appearance::Patch &patch, QSize size)
      requestAppearance(requestedAppearance().edited(patch), size);
  }
  
@@ -4537,7 +4553,34 @@ index 90cb5b4..779119b 100644
  void ReaderSession::showFullDocument(quint64 job)
  {
      if (!scheduler.current(job))
-@@ -754,9 +797,28 @@ bool ReaderSession::paginationPending() const
+@@ -591,9 +636,15 @@ void ReaderSession::requestAppearance(const appearance::Requested &settings, QSi
+     const bool resized = size.isValid() && size != desiredSize;
+     if (resized)
+         desiredSize = size;
+-    const int previousMode = desiredChapterMode >= 0
+-            ? desiredChapterMode
+-            : (frame.state.contains("book_fraction") ? 1 : 0);
++    // The mode the host applied before this call decides whether the chapter
++    // mode asked for now is a change. The frame is not a witness: a whole book
++    // on screen with desiredChapterMode -1 looked like Accurate, so every
++    // settings apply in Fast asked for a chapter again and the whole book was
++    // sliced anew (dump s4 of 2e33438e: 2,19 s of render and the appearance
++    // notice for a close that changed nothing).
++    const auto mode = renderingMode::current();
++    const bool modeChanged = mode != appliedMode;
++    appliedMode = mode;
+     // Hybrid rendering: another appearance or page size goes back to the
+     // chapter, which is quick, and the whole book follows in the background.
+     // The same appearance keeps what is shown. An automatic Hybrid edit
+@@ -612,7 +663,6 @@ void ReaderSession::requestAppearance(const appearance::Requested &settings, QSi
+         chapterMode = -1;
+     if (chapterMode >= 0)
+         fullDocumentPending_ = false;
+-    const bool modeChanged = chapterMode >= 0 && chapterMode != previousMode;
+     if (next != desired || resized || modeChanged) {
+         if (chapterMode >= 0)
+             desiredChapterMode = chapterMode;
+@@ -754,9 +804,28 @@ bool ReaderSession::paginationPending() const
      return openingPipeline.paginationPending();
  }
  
@@ -4568,7 +4611,7 @@ index 90cb5b4..779119b 100644
  }
  
  void ReaderSession::cancelPendingTurn()
-@@ -1296,14 +1358,56 @@ void ReaderSession::rangeRectGroups(QVector<QPair<QString, QString>> ranges,
+@@ -1296,14 +1365,56 @@ void ReaderSession::rangeRectGroups(QVector<QPair<QString, QString>> ranges,
      markupQueries.rangeRectGroups(std::move(ranges), std::move(finished));
  }
  
@@ -4628,7 +4671,7 @@ index 90cb5b4..779119b 100644
      if (!preview_ && renderingMode::countsInBackground()) {
          navigator.resetTurnCount();
          openingPipeline.setBackgroundCounting(false);
-@@ -1312,14 +1416,43 @@ void ReaderSession::resize(QSize size)
+@@ -1312,15 +1423,54 @@ void ReaderSession::resize(QSize size)
          // slice of an image-only book is a single page without spread
          // pairing, so rotation showed one page and the next turn skipped
          // its partner.
@@ -4672,9 +4715,20 @@ index 90cb5b4..779119b 100644
 +            // at 305,21 s after a menu press armed it.
 +            requestPagination(PaginationRequest::Resize);
          }
++    } else if (!preview_) {
++        // A mode without the background build has no second layout to replace
++        // a chapter: an FB2 that reopens as a slice stays a slice, and its
++        // numbers stay approximate until the book is opened again (dump s4 of
++        // 2e33438e: «из ~443» after the first rotation in Fast, exact only
++        // after a restart). A page-size change keeps the whole book, as
++        // Accurate already does.
++        const auto engine = scheduler.engine();
++        if (engine && engine->fb2Publication())
++            desiredChapterMode = 0;
      }
      request(true, RenderReason::PageLayout);
-@@ -1451,6 +1584,16 @@ void ReaderSession::chapterBoundaryActions(
+ }
+@@ -1451,6 +1601,16 @@ void ReaderSession::chapterBoundaryActions(
  
  void ReaderSession::applyChapterMarks(const QJsonObject &marks)
  {
@@ -4691,7 +4745,7 @@ index 90cb5b4..779119b 100644
      frame.state["main_text_marks"] = marks;
      const auto engine = scheduler.engine();
      const auto lease = scheduler.lease();
-@@ -1519,6 +1662,7 @@ void ReaderSession::loadImages()
+@@ -1519,6 +1679,7 @@ void ReaderSession::loadImages()
                              return;
                          if (loaded && !guard->running && job == guard->scheduler.revision()) {
                              guard->frame = result;
@@ -4699,7 +4753,7 @@ index 90cb5b4..779119b 100644
                              if (guard->updated)
                                  guard->updated();
                          }
-@@ -1762,6 +1906,7 @@ void ReaderSession::dispatch(bool pageTurn, std::function<void()> afterFrame)
+@@ -1762,6 +1923,7 @@ void ReaderSession::dispatch(bool pageTurn, std::function<void()> afterFrame)
                              return;
                          }
                          guard->frame = result;
@@ -4708,10 +4762,18 @@ index 90cb5b4..779119b 100644
                          // switch can deliver one turn with unrelated page numbers.
                          if (result.turnDirection && guard->temporaryTypography()) {
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
-index 5697e8d..cad0d0c 100644
+index 5697e8d..0fcdcb1 100644
 --- a/src/reading/reader_session.h
 +++ b/src/reading/reader_session.h
-@@ -225,7 +225,15 @@ public:
+@@ -6,6 +6,7 @@
+ #include "open_request.h"
+ #include "navigation_target.h"
+ #include "reading_progress.h"
++#include "rendering_mode.h"
+ #include "highlight_geometry.h"
+ #include "storage/custom_pins.h"
+ #include <QElapsedTimer>
+@@ -225,7 +226,15 @@ public:
      // Stop the page estimate and the whole-book build; the exit does not wait
      // for them and the next opening starts them again.
      void cancelBackgroundPagination() { openingPipeline.cancelBackgroundPagination(); }
@@ -4728,7 +4790,7 @@ index 5697e8d..cad0d0c 100644
      bool paginationPending() const;
      bool go(int page);
      bool goTo(const QString &anchor, bool keepLayout = false);
-@@ -248,6 +256,17 @@ public:
+@@ -248,6 +257,17 @@ public:
  
      quint64 layoutRevision() const { return scheduler.layouts()->load(); }
  
@@ -4746,7 +4808,7 @@ index 5697e8d..cad0d0c 100644
      // Milliseconds since the opening or the last new layout, which is a new
      // appearance or page size; -1 before the opening. The Book status field
      // shows how long the whole book took from there.
-@@ -351,6 +370,19 @@ public:
+@@ -351,6 +371,19 @@ public:
      void rangeRectGroups(QVector<QPair<QString, QString>> ranges,
                           std::function<void(QVector<QVector<QRect>>)> finished);
      void resize(QSize size);
@@ -4766,7 +4828,7 @@ index 5697e8d..cad0d0c 100644
  
      quint64 renderId() const { return frame.renderId; }
  
-@@ -433,6 +465,17 @@ public:
+@@ -433,6 +466,17 @@ public:
  
      int pages() const { return frame.state.value("pages").toInt(); }
  
@@ -4784,7 +4846,7 @@ index 5697e8d..cad0d0c 100644
      // Display pages cover the whole book. Local pages still drive navigation and geometry.
      int bookPage() const
      {
-@@ -621,6 +664,21 @@ public:
+@@ -621,6 +665,21 @@ public:
  
      qint64 totalWords() const { return frame.totalWords; }
  
@@ -4806,7 +4868,7 @@ index 5697e8d..cad0d0c 100644
  private:
      friend struct ReaderLocationProbe;
      // Background pagination only offers a document. A foreground render
-@@ -736,7 +794,7 @@ private:
+@@ -736,7 +795,7 @@ private:
          void setBackgroundCounting(bool enabled) { background_->count.store(enabled); }
  
          bool paginationPending() const;
@@ -4815,7 +4877,7 @@ index 5697e8d..cad0d0c 100644
          void pauseHybridTurnPreparation(bool paused);
          // Stop the page estimate and the whole-book build without waiting.
          void cancelBackgroundPagination();
-@@ -748,6 +806,17 @@ private:
+@@ -748,6 +807,17 @@ private:
          {
              std::atomic_bool count{ false };
              std::atomic<quint64> paginationGeneration{ 0 };
@@ -4833,7 +4895,7 @@ index 5697e8d..cad0d0c 100644
              std::atomic<HybridTurnPreparation> hybridTurn{ HybridTurnPreparation::Allowed };
          };
  
-@@ -777,6 +846,9 @@ private:
+@@ -777,6 +847,9 @@ private:
      QString placeholderFamily_;
      EngineScheduler scheduler;
      ReaderFrame frame;
@@ -4843,7 +4905,20 @@ index 5697e8d..cad0d0c 100644
      int benchmarkForwardTurns_ = 0, benchmarkBackwardTurns_ = 0;
      void completeFrameMarkup(ReaderFrame result, quint64 job,
                               const std::shared_ptr<SourceLease> &lease,
-@@ -873,6 +945,10 @@ private:
+@@ -864,6 +937,12 @@ private:
+     PositionCodec positions_;
+     QJsonObject desired;
+     int desiredChapterMode = -1;
++    // The rendering mode this session last saw from the host. A settings
++    // apply that keeps the mode must not count as a mode change: the frame
++    // cannot tell Fast from Accurate (dump s4 of 2e33438e: a close without
++    // changes reopened the Fast book as a chapter and showed the appearance
++    // notice for 2,19 s).
++    renderingMode::Mode appliedMode = renderingMode::Mode::Hybrid;
+     bool fullDocumentPending_ = false;
+     // A comics page-size change leaves the chapter-slice frame on screen
+     // while the whole book for the new size builds in the background.
+@@ -873,6 +952,10 @@ private:
      QJsonObject temporaryAppearance;
      appearance::SavedInput originalAppearance;
      QSize desiredSize;
@@ -4854,6 +4929,38 @@ index 5697e8d..cad0d0c 100644
      bool running = false;
      bool turning = false;
      bool loadingImage = false;
+diff --git a/src/reading/rendering_mode.cpp b/src/reading/rendering_mode.cpp
+index f566fb9..1b82f4d 100644
+--- a/src/reading/rendering_mode.cpp
++++ b/src/reading/rendering_mode.cpp
+@@ -49,6 +49,11 @@ bool countsInBackground()
+     return effective(Mode(preferred_.load())) == Mode::Hybrid;
+ }
+ 
++Mode current()
++{
++    return effective(Mode(preferred_.load()));
++}
++
+ void apply(const QJsonObject &preferences)
+ {
+     preferred_.store(int(fromPreferences(preferences)));
+diff --git a/src/reading/rendering_mode.h b/src/reading/rendering_mode.h
+index 1763911..930f0d7 100644
+--- a/src/reading/rendering_mode.h
++++ b/src/reading/rendering_mode.h
+@@ -11,6 +11,11 @@ Mode effective(Mode preferred);
+ // time.
+ bool countsInBackground();
+ 
++// The mode the host applied last. A session reads it to tell a rendering-mode
++// change from a repeated apply of the same mode: only the first one goes to
++// the engine.
++Mode current();
++
+ // Hybrid starts the build of the whole book only after this long without
+ // input, so that its start does not meet a page turn. Tests set a short
+ // time.
 diff --git a/tests/integration/desktop/chapter_progress.cpp b/tests/integration/desktop/chapter_progress.cpp
 index b1ebd7f..0a58567 100644
 --- a/tests/integration/desktop/chapter_progress.cpp
