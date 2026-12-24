@@ -199,7 +199,7 @@ grep -o '"event":"session"[^}]*"status":"[a-z]*"' diagnostics/events.jsonl | tai
 | S1 | ровно 1 `spare-skipped`, `source:"whole-book"`, 0 `full-document-ready`, кадр на экране |
 | S2 | по 1 событию на каждое решение (A, B, и A снова после возврата), 0 `full-document-ready`, нет «Расчёт…» |
 | S3 | 0 `spare-skipped`, есть `full-document-ready {spare:true}`, поворот 0,3–1,5 с |
-| S4 | нет `full-document-ready {spare:true}`, поле страниц без «Расчёт…», время диалога записано |
+| S4 | нет `full-document-ready {spare:true}`, поле страниц без «Расчёт…», время диалога записано; после правки `e534f44c` добавьте B8 (закрытие настроек без изменений — без диалога) и B9 (после поворота числа точные) из [чеклиста](beta12-device-check-remaining.md) |
 | S5 | ни одного `fb2-*` на EPUB, комикс получает `whole-book-redraw` → `settled` |
 | S6 | нет событий после закрытия, нет падений |
 
