@@ -249,3 +249,9 @@ B2 (проба «читалка занята» в native-путь открыти
 `prepare_source.py --version beta12` совпала с рабочим деревом по всем
 затронутым файлам, `diff -r` — только `series-provenance.json` и
 `source-info.json`, как всегда.
+
+Зелёный — `43b1ce87` (B2, проба в native-путь): audit 51602675355 (10 с),
+desktop fork tests 51602675398, qt5 device package 51602675383. Патч 070 —
+46 файлов, 287 459 байт, sha256 `7dd4e657…`; кандидат
+`…-candidate-qt5-UNVERIFIED-43b1ce87…` (50 493 115 байт, artifact 17774264649),
+библиотека читалки 7 678 878 байт (artifact 17775935360).
