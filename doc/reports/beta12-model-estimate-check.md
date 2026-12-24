@@ -143,6 +143,10 @@
 ## Сборка и что делать на устройстве
 
 Доработка в патче 070 (312 791 б, sha256 `d9fc332e…`), сборка **`47e5644b`**.
+Причины выхода и `markup_estimate` в работе — в патче 316 876 б, сборка
+**`a9ca6b6e`**: audit, desktop fork tests и qt5 device package зелёные,
+артефакты `Kobalt-ru-beta12-candidate-qt5-UNVERIFIED-a9ca6b6e…` (50 494 530 б) и
+`Kobalt-ru-beta12-reader-library-qt5-a9ca6b6e…` (7 680 174 б).
 CI: audit зелёный, desktop fork tests зелёные, qt5 device package зелёный
 (артефакты `Kobalt-ru-beta12-candidate-qt5-UNVERIFIED-47e5644b…`, 50 503 021 б,
 и `Kobalt-ru-beta12-reader-library-qt5-47e5644b…`, 7 688 676 б).
