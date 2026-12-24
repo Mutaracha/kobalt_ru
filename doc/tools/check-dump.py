@@ -171,13 +171,19 @@ def print_rotations(events) -> None:
     transitions = [
         event for event in events if event.get("event") == "reader-viewport-transition"
     ]
+    # Поворот даёт два-три resize-события подряд: отчёт считаем один раз.
+    unique = []
+    for event in starts:
+        if not unique or event["monotonic_ms"] - unique[-1]["monotonic_ms"] > 1500:
+            unique.append(event)
+    starts = unique
     for start in starts:
         moment = start["monotonic_ms"]
         frame = next(
             (
                 event
                 for event in frames
-                if moment < event["monotonic_ms"] <= moment + 60000
+                if moment < event["monotonic_ms"] <= moment + 25000
             ),
             None,
         )
