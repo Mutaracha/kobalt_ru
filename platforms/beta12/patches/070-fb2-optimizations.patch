@@ -1073,7 +1073,7 @@ index 24ba8ef..fb5571e 100644
 +}
 +} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/reader_slices.cpp b/src/engine/blaze/adapter/reader_slices.cpp
-index 8e4d432..cffdb6d 100644
+index 8e4d432..0e96e2f 100644
 --- a/src/engine/blaze/adapter/reader_slices.cpp
 +++ b/src/engine/blaze/adapter/reader_slices.cpp
 @@ -366,6 +366,12 @@ QString EngineDocument::estimateKey(const QJsonObject &settings) const
@@ -1127,7 +1127,7 @@ index 8e4d432..cffdb6d 100644
      if (windowFirst_ < 0 || spineItemCount_ <= 0 || !source_ || !engine_)
          return false;
      auto &map = pageMap();
-@@ -858,6 +873,62 @@ Engine::RoughPages EngineDocument::roughPages() const
+@@ -858,6 +873,65 @@ Engine::RoughPages EngineDocument::roughPages() const
      return rough;
  }
  
@@ -1151,7 +1151,10 @@ index 8e4d432..cffdb6d 100644
 +    const int last = textBefore(pageStart(pages() - 1));
 +    if (first < 0 || last <= first)
 +        return {};
-+    return estimateFromSlice(textBefore(position()), total, last - first, pages() - 1, page() + 1);
++    // The estimate wants the characters before the first page of the slice and
++    // the page inside it: the place of the page itself is what a window that
++    // starts where the reader is cannot count.
++    return estimateFromSlice(first, total, last - first, pages() - 1, page() + 1);
 +}
 +
 +// The chapter on screen has no exact page count until the whole book is laid
@@ -3470,7 +3473,7 @@ index c236c30..2cdc7e6 100644
  namespace native {
  // Inspect the unencrypted archive before accepting the opening. The endpoint
 diff --git a/src/publication/page_estimate.cpp b/src/publication/page_estimate.cpp
-index 4bed4d0..6f70b5f 100644
+index 4bed4d0..57f6548 100644
 --- a/src/publication/page_estimate.cpp
 +++ b/src/publication/page_estimate.cpp
 @@ -1,6 +1,7 @@
@@ -3481,7 +3484,7 @@ index 4bed4d0..6f70b5f 100644
  #include <algorithm>
  #include <climits>
  #include <cmath>
-@@ -36,6 +37,45 @@ PageEstimateFeatures &PageEstimateFeatures::operator+=(const PageEstimateFeature
+@@ -36,6 +37,46 @@ PageEstimateFeatures &PageEstimateFeatures::operator+=(const PageEstimateFeature
      return *this;
  }
  
@@ -3497,15 +3500,16 @@ index 4bed4d0..6f70b5f 100644
 +    if (density.charactersPerPage <= 0)
 +        return density;
 +    density.pages = qMax(1, qRound(charactersTotal / density.charactersPerPage));
-+    // The characters give the page of the book. The page inside the slice is
-+    // its floor: a slice that starts at the head of the file has no characters
-+    // before its first page, and the page of the slice is then the page of the
-+    // book — a window placed at the reading position used to show page one of
-+    // the whole book for that reason (run 47e5644b, 220.9 s).
-+    const int fromCharacters = charactersBefore >= 0
-+            ? qRound(charactersBefore / density.charactersPerPage) + 1
++    // The characters before the slice give its first page, and the page inside
++    // it follows: a window placed in the middle of a book starts on its page
++    // there, and one that starts at the head of the file adds nothing. A page
++    // inside the slice alone used to be the answer, which showed page one for a
++    // window placed at the reading position (run 47e5644b, 220.9 s: 4 of 561
++    // before the rotation, 1 of ~489 after it).
++    const int beforePages = charactersBefore > 0
++            ? qRound(charactersBefore / density.charactersPerPage)
 +            : 0;
-+    density.page = qBound(1, qMax(fromCharacters, pageInSlice), density.pages);
++    density.page = qBound(1, beforePages + qMax(1, pageInSlice), density.pages);
 +    return density;
 +}
 +
@@ -3527,7 +3531,7 @@ index 4bed4d0..6f70b5f 100644
  PageEstimateFeatures pageEstimateFeatures(const PageEstimateItem &item,
                                            const PageEstimateLayout &layout, int first, int last)
  {
-@@ -854,4 +894,24 @@ int PageAnchor::place(int estimate, Step step, bool itemStart)
+@@ -854,4 +895,24 @@ int PageAnchor::place(int estimate, Step step, bool itemStart)
      }
      return shown_;
  }
@@ -3553,10 +3557,10 @@ index 4bed4d0..6f70b5f 100644
 +}
  } // namespace kobalt
 diff --git a/src/publication/page_estimate.h b/src/publication/page_estimate.h
-index 6cf216d..1c0929a 100644
+index 6cf216d..211ad62 100644
 --- a/src/publication/page_estimate.h
 +++ b/src/publication/page_estimate.h
-@@ -39,6 +39,58 @@ struct PageEstimateLayout
+@@ -39,6 +39,61 @@ struct PageEstimateLayout
      bool operator!=(const PageEstimateLayout &other) const { return !(*this == other); }
  };
  
@@ -3598,10 +3602,13 @@ index 6cf216d..1c0929a 100644
 +    QJsonObject toJson() const;
 +};
 +
-+// `charactersTotal` and `charactersBefore` count the text of the whole book
-+// and of the text before the page; `charactersLaidOut` and `pagesLaidOut`
-+// count the slice that is laid out, from its first page start to the start of
-+// the page after it. The estimate stays inside the book.
++// `charactersTotal` counts the text of the whole book and `charactersBefore`
++// the text before the first page of the slice; `charactersLaidOut` and
++// `pagesLaidOut` count the slice that is laid out, from its first page start
++// to the start of the page after it, and `pageInSlice` is the page on screen
++// inside it. The place of the book is the place of the slice plus the page
++// inside it, so a window placed in the middle of a book starts on its page
++// there and not on page one. The estimate stays inside the book.
 +SliceDensity estimateFromSlice(int charactersBefore, int charactersTotal,
 +                               int charactersLaidOut, int pagesLaidOut, int pageInSlice);
 +
@@ -5771,10 +5778,10 @@ index 0135cc2..c1ce1da 100644
          auto lease = std::make_shared<SourceLease>();
          lease->cancel();
 diff --git a/tests/unit/publication/page_estimate.cpp b/tests/unit/publication/page_estimate.cpp
-index 8de5fef..d8f36a6 100644
+index 8de5fef..c52fb22 100644
 --- a/tests/unit/publication/page_estimate.cpp
 +++ b/tests/unit/publication/page_estimate.cpp
-@@ -312,6 +312,42 @@ void batchedTextFractions()
+@@ -312,6 +312,43 @@ void batchedTextFractions()
                  "A cancelled or empty chapter published a partial fraction");
  }
  
@@ -5785,8 +5792,9 @@ index 8de5fef..d8f36a6 100644
 +{
 +    const auto slice = estimateFromSlice(3000, 30000, 3000, 2, 3);
 +    require(slice.charactersPerPage == 1500.0, "The slice gives the characters of a page");
-+    require(slice.pages == 20 && slice.page == 3,
-+            "The text of the book and the text before the page give its pages");
++    require(slice.pages == 20 && slice.page == 5,
++            "The text of the book gives its pages, and the slice starts on page 3 with"
++            " the page inside it on top");
 +    require(estimateFromSlice(0, 30000, 1500, 1, 1).pages == 0,
 +            "One page of a slice is a partial page at both ends and says nothing");
 +    require(estimateFromSlice(0, 0, 3000, 2, 1).pages == 0,
@@ -5817,7 +5825,7 @@ index 8de5fef..d8f36a6 100644
  void blocks()
  {
      const QByteArray xhtml =
-@@ -3914,6 +3950,8 @@ int main(int argc, char **argv)
+@@ -3914,6 +3951,8 @@ int main(int argc, char **argv)
      reopenAfterWholeBookPreparation();
      nestedSliceHonorsCancellation();
      blocks();
