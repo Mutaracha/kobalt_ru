@@ -1094,7 +1094,7 @@ index 8e4d432..cffdb6d 100644
  {
      if (fb2StartupSlice_) {
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index 1717cf1..da26378 100644
+index 1717cf1..4610011 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
 @@ -278,6 +278,28 @@ qint64 decodedMemoryLimit(const ResourceCache &resources)
@@ -1172,7 +1172,58 @@ index 1717cf1..da26378 100644
      // A separated document owns a descriptor and source-generation resolver.
      // Reopen it through fresh access rather than retaining a revoked endpoint.
      if (source_ && source_->fb2Binary) return false;
-@@ -1231,13 +1284,25 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+@@ -907,6 +960,12 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+     shapingOverride_ = shaping == "0" ? 0 : shaping == "1" ? 1 : -1;
+     QElapsedTimer phase;
+     phase.start();
++    // `model_prepare_ms` is one number for four different things: fonts, the
++    // document configuration, the cache key and properties of this source, and
++    // the container wrapping. A reboot made it 2 249 ms (item 11 of the plan)
++    // and a single number cannot say which of the four it was.
++    QElapsedTimer prepareSplit;
++    prepareSplit.start();
+     // Supplying a container skips format detection in the engine. Keep the
+     // EPUB media-type check at this boundary for every resource provider.
+     const bool loadingFb2 = source->isFb2;
+@@ -928,6 +987,7 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+     if (!initializeFonts())
+         return fail(OpeningFailureKind::HostUnavailable,
+                     strings::key("error.the_reading_font_is_unavailable"));
++    const qint64 prepareFontsMs = prepareSplit.elapsed();
+     setUnpackedStorageLimit();
+     if (source_ && source_ != source) {
+         dropSideDocuments();
+@@ -939,6 +999,7 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+     fb2Document_ = loadingFb2;
+     fb2StartupSlice_ = false;
+     configure(size, saved);
++    const qint64 prepareConfigureMs = prepareSplit.elapsed();
+     layoutInterrupted_ = false;
+     openedFromCache_ = false;
+     // Stream loading does not set a filename. CREngine uses its presence to
+@@ -1008,6 +1069,7 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+                                                                                   : cacheBytes_)));
+     } else
+         properties->setString(DOC_PROP_FILE_NAME, lString32(loadingFb2 ? U"publication.fb2" : U"publication.epub"));
++    const qint64 preparePropsMs = prepareSplit.elapsed();
+     // Once for a source: showSpineItems() opens the same source again.
+     if (!loadingFb2 && !source->parent && !source->contentContainer) {
+         source->container =
+@@ -1019,6 +1081,13 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+         source->fontIdentity = std::exchange(openingFontSource_, 0);
+     source_ = std::move(source);
+     openingTimes_["model_prepare_ms"] = double(phase.restart());
++    // The three marks and the remainder add up to model_prepare_ms, so a phase
++    // that costs seconds names itself instead of hiding in a total.
++    const qint64 prepareDoneMs = prepareSplit.elapsed();
++    openingTimes_["model_prepare_fonts_ms"] = double(prepareFontsMs);
++    openingTimes_["model_prepare_configure_ms"] = double(prepareConfigureMs - prepareFontsMs);
++    openingTimes_["model_prepare_props_ms"] = double(preparePropsMs - prepareConfigureMs);
++    openingTimes_["model_prepare_source_ms"] = double(prepareDoneMs - preparePropsMs);
+     bool loaded;
+     {
+         DocumentCacheScope cache(keyed && !bypassDocumentCache_ ? cacheDirectory_ : QString());
+@@ -1231,13 +1300,25 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
      activateFastShaping();
  #if __has_include(<koblaze.h>)
      // Conservative first experiment: preserve warm cache and all saved-position
@@ -1202,7 +1253,7 @@ index 1717cf1..da26378 100644
          const int characters = body ? document->koblazeTextLength(body) : 0;
          slicePages_ = candidate ? qMax(1, chapterSlicePages()) : 0;
          fb2StartupSlice_ = candidate && body && characters > sliceSize() * 2;
-@@ -1252,12 +1317,29 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+@@ -1252,12 +1333,40 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
              { "chapter_mode", chapterMode() }, { "cache_hit", openedFromCache_ },
              { "saved_position", !saved.value("position").toString().isEmpty() },
              { "explicit_window", saved.contains("koblaze_first_spine_item") },
@@ -1218,6 +1269,7 @@ index 1717cf1..da26378 100644
 +    const double renderMs = double(renderTimer.elapsed());
 +    {
 +        const auto &split = ldomRenderSplit();
++        const auto layoutMemory = currentMemorySample();
 +        diagnostic("crengine-render-split",
 +                   { { "render_ms", renderMs },
 +                     { "total_ms", double(split.totalMs) },
@@ -1226,13 +1278,23 @@ index 1717cf1..da26378 100644
 +                     { "layout_ms", double(split.layoutMs) },
 +                     { "finalize_ms", double(split.finalizeMs) },
 +                     { "view_post_ms", double(split.viewPostMs) },
-+                     { "pages", double(split.pages) } },
++                     { "pages", double(split.pages) },
++                     // The section model (B6.4) needs a DOM/layout peak, not a
++                     // resource peak: the memory this render left behind, the
++                     // markup it worked on, and how much of the text it laid
++                     // out (a prefix tuning candidate, B6.5, moves exactly
++                     // this number).
++                     { "rss_kib", double(layoutMemory.rssKib) },
++                     { "avail_kib", double(layoutMemory.availableKib) },
++                     { "markup_bytes", double(markupBytes) },
++                     { "slice_first", double(sliceFirst_) },
++                     { "slice_reach", double(sliceReach()) } },
 +                   false);
 +    }
      const auto &renderCheck = document->koblazeRenderCheck();
      QJsonObject currentInputs, savedInputs;
      for (int i = 0; i < KoblazeStyleInputs::count; ++i) {
-@@ -1282,8 +1364,19 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+@@ -1282,8 +1391,19 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
          diagnostic("fb2-cache-layout-check", {
              { "cache_hit", openedFromCache_ }, { "layout", layoutCheck }
          }, false);
@@ -1252,7 +1314,7 @@ index 1717cf1..da26378 100644
      openingTimes_["model_paginate_ms"] = double(phase.restart());
      cutSlice();
  #if __has_include(<koblaze.h>)
-@@ -1427,10 +1520,24 @@ bool EngineDocument::hasPageAt(const QString &position) const
+@@ -1427,10 +1547,24 @@ bool EngineDocument::hasPageAt(const QString &position) const
  bool EngineDocument::adoptLayout(EngineDocument &next, const std::function<bool()> &current)
  {
      const auto place = position();
@@ -1277,7 +1339,7 @@ index 1717cf1..da26378 100644
      auto old = std::make_unique<EngineDocument>(fonts_);
      *old = std::move(*this);
      *this = std::move(next);
-@@ -1532,9 +1639,12 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
+@@ -1532,9 +1666,12 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
  #if __has_include(<koblaze.h>)
      if (!source_ || !engine_ || (current && !current()))
          return false;
@@ -1293,7 +1355,7 @@ index 1717cf1..da26378 100644
      // Hybrid rendering prepared the whole book for this appearance: show
      // that document. Nothing is loaded and nothing moves on the page. The
      // appearance compares without the page estimate, which costs more to
-@@ -1566,9 +1676,13 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
+@@ -1566,9 +1703,13 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
          retire(std::move(full));
          return false;
      }
@@ -1310,7 +1372,7 @@ index 1717cf1..da26378 100644
      if (resizeOnly) {
          const auto before = settingsState();
          for (auto it = patch.fields().begin(); it != patch.fields().end() && resizeOnly; ++it)
-@@ -2111,6 +2225,10 @@ struct EngineDocument::FullBuild
+@@ -2111,6 +2252,10 @@ struct EngineDocument::FullBuild
      // The build lays out a whole book that was shown before, for another
      // page size.
      bool resize = false;
@@ -1321,7 +1383,7 @@ index 1717cf1..da26378 100644
      int parks = 0;
      QThread *thread = nullptr;
      QString failure;
-@@ -2363,7 +2481,7 @@ bool EngineDocument::fullDocumentStarted() const
+@@ -2363,7 +2508,7 @@ bool EngineDocument::fullDocumentStarted() const
      if (fullDocumentReady())
          return true;
  #if __has_include(<koblaze.h>) && defined(KOBLAZE_CANCEL_CHECK)
@@ -1330,7 +1392,7 @@ index 1717cf1..da26378 100644
              && building_->key == fullDocumentKey(settingsState());
  #else
      return false;
-@@ -2405,31 +2523,257 @@ bool EngineDocument::wholeBookCached()
+@@ -2405,31 +2550,257 @@ bool EngineDocument::wholeBookCached()
  
  Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<bool()> &current,
                                                           bool cachedOnly)
@@ -1596,7 +1658,7 @@ index 1717cf1..da26378 100644
      if (!building_) {
          // Every new build, also one for a changed appearance, checks first
          // that the whole book fits in memory. A kept layout is checked
-@@ -2439,9 +2783,31 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2439,9 +2810,31 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              for (const qint64 bytes : spineBytes())
                  totalSpineBytes += bytes;
              WholeBookMemoryBudget budget;
@@ -1631,7 +1693,7 @@ index 1717cf1..da26378 100644
                  diagnostic("whole-book-failed",
                             { { "step", "build" },
                               { "reason", QStringLiteral("memory-limit") },
-@@ -2452,9 +2818,12 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2452,9 +2845,12 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              }
          }
          // The whole book needs the room of the documents that only chapter
@@ -1647,7 +1709,7 @@ index 1717cf1..da26378 100644
          auto saved = state();
          // The page to show is resolved at adoption. The reader can turn
          // several pages while this layout is still being built.
-@@ -2474,10 +2843,13 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2474,10 +2870,13 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
          if (source_->resources)
              build->growthPause.reset(new ResourceCache::GrowthPause(*source_->resources));
          // A new appearance tries again after a failed build.
@@ -1665,7 +1727,7 @@ index 1717cf1..da26378 100644
          // What the build reads is copied here: this document goes on with
          // other work between the runs of the build.
          // The whole book of another page size is laid out again. It is
-@@ -2496,10 +2868,11 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2496,10 +2895,11 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              (*next)->cacheBytes_ = cacheBytes_;
          }
          const auto source = source_;
@@ -1679,7 +1741,7 @@ index 1717cf1..da26378 100644
              {
                  // The first run of the build starts it.
                  QMutexLocker lock(&state->mutex);
-@@ -2516,10 +2889,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2516,10 +2916,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                  koblazeSetPausePoint(&FullBuild::pausePoint, state);
                  try {
                      const StopCheck check(wanted);
@@ -1702,7 +1764,7 @@ index 1717cf1..da26378 100644
                      };
                      if (resize) {
                          // The layout asks this check, as the layout of an
-@@ -2538,7 +2919,8 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2538,7 +2946,8 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                                  : document->open(source->bytes, size, saved, &error, progress);
                      }
                      if (opened && document->pages() > 0) {
@@ -1712,7 +1774,7 @@ index 1717cf1..da26378 100644
                          document->wordCounts(wanted);
                          // The record for the next opening needs them. The
                          // page turn that shows this document must not.
-@@ -2621,6 +3003,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2621,6 +3030,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                  DiagnosticSeverity::Activity);
          return FullDocument::Stopped;
      }
@@ -1731,7 +1793,7 @@ index 1717cf1..da26378 100644
      if (!next) {
          fullFailed_ = key;
          fullMemoryLimited_ = failure == QLatin1String("memory-limit");
-@@ -2630,14 +3024,27 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2630,14 +3051,27 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                     DiagnosticSeverity::Warning);
          return FullDocument::None;
      }
@@ -1760,7 +1822,7 @@ index 1717cf1..da26378 100644
      full_ = std::move(next);
      fullKey_ = key;
      fullSize_ = size_;
-@@ -2652,10 +3059,14 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2652,10 +3086,14 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              pageMap().restore(whole.read, whole.wholeSpreads);
      }
      // Ready: the next turn shows it.
@@ -1776,7 +1838,7 @@ index 1717cf1..da26378 100644
      return FullDocument::None;
  #endif
  }
-@@ -2731,6 +3142,10 @@ void EngineDocument::dropSideDocuments()
+@@ -2731,6 +3169,10 @@ void EngineDocument::dropSideDocuments()
      lookupUnit_ = {};
      building_.reset();
      full_.reset();
@@ -1787,7 +1849,7 @@ index 1717cf1..da26378 100644
      resized_.reset();
      ahead_.reset();
      kept_.clear();
-@@ -2776,6 +3191,12 @@ bool EngineDocument::adoptAhead(int first, int last)
+@@ -2776,6 +3218,12 @@ bool EngineDocument::adoptAhead(int first, int last)
      cachedCopyKey_ = std::move(old->cachedCopyKey_);
      cachedCopy_ = old->cachedCopy_;
      fullSize_ = old->fullSize_;
@@ -3657,7 +3719,7 @@ index 8365921..3cf4446 100644
          checkpoint.remove(key);
      const auto fits = [&checkpoint] {
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index d289d85..21cacbd 100644
+index d289d85..f9f71d8 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
 @@ -12,6 +12,7 @@
@@ -3676,7 +3738,7 @@ index d289d85..21cacbd 100644
      session.fullDocumentPending_ = false;
      session.redrawOnFullReady_ = false;
      session.syncDigest_.clear();
-@@ -320,9 +322,31 @@ bool ReaderSession::BookOpeningPipeline::paginationPending() const
+@@ -320,9 +322,41 @@ bool ReaderSession::BookOpeningPipeline::paginationPending() const
              && !session.frame.state.value("whole_book_failed").toBool();
  }
  
@@ -3700,7 +3762,17 @@ index d289d85..21cacbd 100644
 +                             { "whole_book_ready",
 +                               session.frame.state.value("whole_book_ready").toBool() },
 +                             { "retries", background_->paginationRetries.load() },
-+                             { "in_flight", inFlight } },
++                             { "in_flight", inFlight },
++                             // Candidate B6.1 (a request that changes nothing):
++                             // the fields a key would compare. Without them the
++                             // next journal cannot say how many of these requests
++                             // were the same screen asking again.
++                             { "revision", double(session.scheduler.revision()) },
++                             { "page", session.frame.state.value("page").toInt(-1) },
++                             { "pages", session.frame.state.value("pages").toInt(-1) },
++                             { "fraction", session.frame.state.value("book_fraction").toDouble(-1) },
++                             { "cached_pages",
++                               session.frame.state.value("cached_pages").toInt(-1) } },
 +                           false);
 +    // Asking again while a pass runs must not queue idle work: the generation
 +    // would move and the engine would park the build that is already counting.
@@ -3710,7 +3782,7 @@ index d289d85..21cacbd 100644
          return;
      // The initial estimate may already have finished and left the worker idle.
      resumeIdleWork(0, session.scheduler.revision());
-@@ -352,12 +376,34 @@ void ReaderSession::BookOpeningPipeline::cancelBackgroundPagination()
+@@ -352,12 +386,34 @@ void ReaderSession::BookOpeningPipeline::cancelBackgroundPagination()
  
  void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 job)
  {
@@ -3750,7 +3822,7 @@ index d289d85..21cacbd 100644
      const auto engine = session.scheduler.engine();
      const auto latest = session.scheduler.frames();
      const auto lease = session.scheduler.lease();
-@@ -365,8 +411,16 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
+@@ -365,8 +421,16 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
      // Two idle jobs can request pagination for the same frame. The newer
      // request takes over from any queued retry of the older one.
      const auto generation = ++background_->paginationGeneration;
@@ -3768,7 +3840,7 @@ index d289d85..21cacbd 100644
                                background = background_, generation] {
          EngineJob activity;
          const bool timing = diagnosticsActive();
-@@ -376,10 +430,18 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
+@@ -376,10 +440,24 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
          const std::function<bool()> current = [latest, job, lease] {
              return latest->load() == job && !lease->revoked();
          };
@@ -3785,11 +3857,17 @@ index d289d85..21cacbd 100644
 -                       { { "elapsed_ms", double(timer.elapsed()) }, { "completed", current() } },
 +                       { { "elapsed_ms", double(timer.elapsed()) },
 +                         { "completed", current() },
-+                         { "skipped", redrawWait } },
++                         { "skipped", redrawWait },
++                         // Candidate B6.2 (a prefetch of the spread): the
++                         // turn waits for a spread only when this count is
++                         // behind the screen, so the count says whether more
++                         // screens ahead would help at all.
++                         { "direction", direction },
++                         { "cached_pages", engine->cachedPages() } },
                         false);
          // Drawing a neighbour can discover deferred images. Publish them now
          // so they load before that page is requested.
-@@ -409,14 +471,43 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
+@@ -409,14 +487,43 @@ void ReaderSession::BookOpeningPipeline::resumeIdleWork(int direction, quint64 j
          // the reader closes. Only an active job should own the engine.
          const std::weak_ptr<Engine> weakEngine = engine;
          const quint64 queued = engineWorkRequests();
@@ -3838,7 +3916,7 @@ index d289d85..21cacbd 100644
              EngineJob activity;
              // After the neighbour pages: the documents that
              // the last turn replaced.
-@@ -532,6 +623,24 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -532,6 +639,24 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
          QPointer<ReaderSession> guard, quint64 job, const std::shared_ptr<SourceLease> &lease,
          quint64 requests, const std::shared_ptr<BackgroundWork> &background)
  {
@@ -3863,7 +3941,7 @@ index d289d85..21cacbd 100644
      const std::function<bool()> wanted = [current, requests] {
          return current() && engineWorkRequests() == requests;
      };
-@@ -556,10 +665,39 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -556,10 +681,39 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
              return Publish::Done;
          return current() ? Publish::Interrupted : Publish::Gone;
      };
@@ -3904,7 +3982,7 @@ index d289d85..21cacbd 100644
          static constexpr int cacheStepMilliseconds = 20;
          while (wanted()) {
              engineActivity().checkpoint();
-@@ -592,18 +730,55 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -592,18 +746,55 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
      const bool cacheFirst =
              !reading && renderingMode::countsInBackground() && engine->progress->estimateComplete();
      bool more = cacheFirst ? false : measure();
@@ -3963,7 +4041,7 @@ index d289d85..21cacbd 100644
      // The round that finishes the count is shown before the build starts.
      // So are the counts that an earlier session saved, before a build from
      // the parsed-book cache. A started build returns before the publication
-@@ -631,6 +806,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -631,6 +822,20 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
          const auto full = engine->prepareFullDocument(wanted, !reading);
          if (!current())
              return;
@@ -3984,7 +4062,7 @@ index d289d85..21cacbd 100644
          if (full == Engine::FullDocument::None
              && (engine->fullDocumentFailed() != hadFailed
                  || engine->fullDocumentMemoryLimited() != hadMemoryLimited))
-@@ -674,6 +863,34 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -674,6 +879,34 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
                  engineActivity().checkpoint();
                  engine->prepareFullDocumentTurn(prepareWanted);
              }
@@ -4019,7 +4097,7 @@ index d289d85..21cacbd 100644
              // A comics page-size change still shows the chapter slice it
              // had while this build ran. The next turn would adopt the whole
              // book; draw it now so the spread appears with the rotation
-@@ -682,7 +899,7 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
+@@ -682,7 +915,7 @@ void ReaderSession::BookOpeningPipeline::refinePageEstimate(
                  && std::exchange(guard->redrawOnFullReady_, false)
                  && guard->frame.state.contains(QLatin1String("book_fraction")))
                  guard->request(false, RenderReason::PageLayout);
@@ -4171,7 +4249,7 @@ index f822898..8a9a43d 100644
  // A negative estimate has no time to show. `learningPace` marks an estimate
  // that still needs reading history, or the native fallback's learning delay.
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
-index 50c5e6f..4f7bbfe 100644
+index 50c5e6f..7b1a57d 100644
 --- a/src/reading/opening_job.cpp
 +++ b/src/reading/opening_job.cpp
 @@ -113,9 +113,46 @@ void bindResources(OpeningJob &job, OpeningState &state)
@@ -4277,7 +4355,30 @@ index 50c5e6f..4f7bbfe 100644
          }
          job.report(OpeningStage::Content, 100);
          state.hashMs = state.timer.elapsed() - state.directoryMs;
-@@ -392,14 +408,38 @@ OpeningOutput runOpening(OpeningJob &job)
+@@ -336,6 +352,11 @@ void openCold(OpeningJob &job, OpeningState &state)
+         state.modelPrepareMs = modelStats.value("model_prepare_ms").toDouble(-1.0);
+         state.modelParseMs = modelStats.value("model_parse_ms").toDouble(-1.0);
+         state.modelPaginateMs = modelStats.value("model_paginate_ms").toDouble(-1.0);
++        // Item 11 of the plan: model_prepare_ms was one number for four phases.
++        state.prepareFontsMs = modelStats.value("model_prepare_fonts_ms").toDouble(-1.0);
++        state.prepareConfigureMs = modelStats.value("model_prepare_configure_ms").toDouble(-1.0);
++        state.preparePropsMs = modelStats.value("model_prepare_props_ms").toDouble(-1.0);
++        state.prepareSourceMs = modelStats.value("model_prepare_source_ms").toDouble(-1.0);
+         if (state.restart)
+             restartBook(job, state);
+         else if (!state.initial.isEmpty())
+@@ -371,6 +392,10 @@ void logOpeningPhases(const OpeningJob &job, const OpeningState &state)
+                  { "hash_ms", double(state.hashMs) },
+                  { "model_load_ms", double(state.modelMs) },
+                  { "model_prepare_ms", state.modelPrepareMs },
++                 { "model_prepare_fonts_ms", state.prepareFontsMs },
++                 { "model_prepare_configure_ms", state.prepareConfigureMs },
++                 { "model_prepare_props_ms", state.preparePropsMs },
++                 { "model_prepare_source_ms", state.prepareSourceMs },
+                  { "model_parse_ms", state.modelParseMs },
+                  { "model_paginate_ms", state.modelPaginateMs },
+                  { "retained_book_hit", state.retainedHit },
+@@ -392,14 +417,38 @@ OpeningOutput runOpening(OpeningJob &job)
      diagnostic("open-start");
      inspectSource(job, state);
      if (outcome.ready()) {
@@ -4321,6 +4422,22 @@ index 50c5e6f..4f7bbfe 100644
          if (state.retainedHit && outcome.ready())
              openRetained(job, state);
          else if (outcome.ready())
+diff --git a/src/reading/opening_job.h b/src/reading/opening_job.h
+index 94c7a78..ff6a302 100644
+--- a/src/reading/opening_job.h
++++ b/src/reading/opening_job.h
+@@ -88,6 +88,11 @@ struct OpeningState
+     // container/props setup, document parse and paged render. -1 when this
+     // opening never ran the engine open (retained layout) or it failed.
+     double modelPrepareMs = -1.0, modelParseMs = -1.0, modelPaginateMs = -1.0;
++    // What model_prepare_ms was spent on: fonts, document configuration, the
++    // cache key and properties of the source, and the container wrapping. The
++    // four add up to modelPrepareMs. -1 when the engine open never ran.
++    double prepareFontsMs = -1.0, prepareConfigureMs = -1.0, preparePropsMs = -1.0,
++           prepareSourceMs = -1.0;
+ };
+ 
+ // The stages, in the order runOpening calls them. Each one leaves a failure in
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
 index 90cb5b4..779119b 100644
 --- a/src/reading/reader_session.cpp
