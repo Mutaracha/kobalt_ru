@@ -317,7 +317,7 @@ index 6eee098..378e45d 100644
          ui::buttonIcon(lockRotationOption,
                         locked ? ui::ControlIcon::Lock : ui::ControlIcon::LockOpen);
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
-index ed23921..63ddfec 100644
+index ed23921..761242f 100644
 --- a/src/app/reader/window/reader_settings.cpp
 +++ b/src/app/reader/window/reader_settings.cpp
 @@ -1,6 +1,7 @@
@@ -328,7 +328,7 @@ index ed23921..63ddfec 100644
  #include "render/page_content.h"
  #include "reading/rendering_mode.h"
  #include "model/sleep_settings.h"
-@@ -77,6 +78,79 @@ void logSettingChanges(const QJsonObject &previous, const QJsonObject &next, boo
+@@ -77,6 +78,84 @@ void logSettingChanges(const QJsonObject &previous, const QJsonObject &next, boo
      }
  }
  
@@ -338,7 +338,8 @@ index ed23921..63ddfec 100644
 +// Without them a rotation that keeps the estimate behind looks exactly like one
 +// that keeps exact numbers, and the count that arms the estimate is invisible
 +// too. Log the inputs when they change, not on every repaint.
-+void logHeaderState(ReaderSession &session, const kobalt::headerfooter::Values &values)
++void logHeaderState(ReaderSession &session, const kobalt::headerfooter::Values &values,
++                    const QString &chapterSource)
 +{
 +    if (!kobalt::diagnosticsActive())
 +        return;
@@ -372,6 +373,10 @@ index ed23921..63ddfec 100644
 +    fields["main_text_last"] = state.value("main_text_last").toInt();
 +    fields["whole_book_ready"] = state.value("whole_book_ready").toBool();
 +    fields["chapter_paging"] = paging;
++    // Which source produced the pair on screen. A page from one layout and a
++    // total from another cannot be told from one that agrees without it (run
++    // c980659c: 1/3 and 2/3 for one page, 1/1 for a chapter of four pages).
++    fields["chapter_source"] = chapterSource;
 +    // The estimate from the density of the slice, next to the pages the whole
 +    // book gets later. A comparison of the two needs both in one place.
 +    fields["slice_estimate_page"] = state.value("slice_estimate_page").toInt();
@@ -408,7 +413,17 @@ index ed23921..63ddfec 100644
  QStringList fallbackFontDefaults(const QStringList &families)
  {
      return { QString(localeDefaultFontFace()),
-@@ -104,6 +178,25 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -95,6 +174,9 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+                                                        : session->chapterTitle();
+     values.chapterPage = session->chapterPage();
+     values.chapterPages = session->chapterPages();
++    // The pair is taken from one source for the frame; chapter_source in
++    // header-state names it.
++    QString chapterSource = QStringLiteral("frame");
+     values.page = session->page() + 1;
+     values.pages = session->pages();
+     // Until the whole layout is ready, a spine item gives the chapter count
+@@ -104,6 +186,27 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
      const bool chapterPending = chapter.paging == ChapterProgress::Paging::Pending
              && renderingMode::countsInBackground();
      values.chapterPagesPending = chapterPending && !state.value("whole_book_failed").toBool();
@@ -423,28 +438,34 @@ index ed23921..63ddfec 100644
 +            values.chapterPages = last.chapterPages;
 +            values.chapterPagesEstimated = true;
 +            values.chapterPagesPending = false;
++            chapterSource = QStringLiteral("last");
 +        } else if (state.value("chapter_estimate_pages").toInt() > 0) {
 +            const int estimate = state.value("chapter_estimate_pages").toInt();
 +            values.chapterPages = estimate;
 +            values.chapterPage = qBound(1, state.value("chapter_estimate_page").toInt(), estimate);
 +            values.chapterPagesEstimated = true;
 +            values.chapterPagesPending = false;
++            chapterSource = QStringLiteral("estimate");
 +        }
 +    }
      if (state.contains("book_fraction") && state.value("rough_pages").toInt() > 0
          && state.value("rough_item_pages").toInt() > 0) {
          values.page = state.value("rough_page").toInt();
-@@ -113,6 +206,8 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -113,23 +216,57 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
              values.chapter = chapter.title;
              values.chapterPage = chapter.page;
              values.chapterPages = chapter.pages;
++            chapterSource = QStringLiteral("exact");
 +        } else if (values.chapterPages > 0) {
 +            // The estimate or the numbers of the last layout, above.
          } else if (chapterPending) {
              values.chapterPage = values.chapterPages = 0;
++            chapterSource = QStringLiteral("pending");
          } else {
-@@ -121,15 +216,44 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+             values.chapterPage = state.value("rough_item_page").toInt();
+             values.chapterPages = state.value("rough_item_pages").toInt();
              values.chapterPagesEstimated = state.value("rough_item_pages_estimated").toBool();
++            chapterSource = QStringLiteral("rough-item");
          }
      } else if (state.contains("book_fraction")) {
 -        values.page = values.pages = values.chapterPage = values.chapterPages = 0;
@@ -490,7 +511,7 @@ index ed23921..63ddfec 100644
          values.page = session->mainPage() + 1;
          values.pages = session->mainPages();
          values.pagesEstimated = session->mainPagesEstimated();
-@@ -137,6 +261,16 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -137,6 +274,16 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
              values.matterPage =
                      session->displayPageLabel(session->bookPage(), secondaryNumberStyle());
      }
@@ -507,18 +528,18 @@ index ed23921..63ddfec 100644
      values.useScreens = publisherPagesEnabled();
      values.printedPage = currentPrintedPage();
      values.deviceStatus = !hideNativeStatus();
-@@ -185,6 +319,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -185,6 +332,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
      if (values.wholeBook && statusWholeBookMilliseconds < 0 && !session->busy())
          statusWholeBookMilliseconds = session->layoutMilliseconds();
      values.wholeBookMilliseconds = values.wholeBook ? statusWholeBookMilliseconds : -1;
 +    // The chooser previews fields that are not on the reading screen; only the
 +    // strip the reader sees describes what the page number shows.
 +    if (fields == ChromeFields::Reading)
-+        logHeaderState(*session, values);
++        logHeaderState(*session, values, chapterSource);
      return values;
  }
  
-@@ -1568,6 +1706,16 @@ void Reader::resizeText(QSize viewport)
+@@ -1568,6 +1719,16 @@ void Reader::resizeText(QSize viewport)
  {
      if (!isVisible() || closing)
          return;
@@ -535,7 +556,7 @@ index ed23921..63ddfec 100644
      const auto *draft =
              appearanceEdit.edited() && appearanceEdit.ready() ? appearanceEdit.preview() : session;
      const bool draftComics =
-@@ -1576,6 +1724,21 @@ void Reader::resizeText(QSize viewport)
+@@ -1576,6 +1737,21 @@ void Reader::resizeText(QSize viewport)
      page->comicsMode = draftComics;
      if (viewport.isEmpty())
          viewport = bodySize();
@@ -557,7 +578,7 @@ index ed23921..63ddfec 100644
      kobalt::diagnostic(
              "reader-resize-text",
              { { "viewport_width", viewport.width() },
-@@ -1584,7 +1747,10 @@ void Reader::resizeText(QSize viewport)
+@@ -1584,7 +1760,10 @@ void Reader::resizeText(QSize viewport)
                { "main_busy", session->busy() },
                { "preview_busy", appearanceEdit.preview() && appearanceEdit.preview()->busy() },
                { "updates_enabled", updatesEnabled() },
@@ -2575,6 +2596,51 @@ index 2618323..800cb96 100644
                positionCodec(run.nativeProgress->isKoboCloud()
                              || nativeCfiStart(run.baseline.location) >= 0),
                environment_.paths.documentCache(),
+diff --git a/src/hosts/kobo/display/page_animation.cpp b/src/hosts/kobo/display/page_animation.cpp
+index 25746b4..b28ee79 100644
+--- a/src/hosts/kobo/display/page_animation.cpp
++++ b/src/hosts/kobo/display/page_animation.cpp
+@@ -238,9 +238,9 @@ int PageAnimation::submit(Ioctl next, int fd, unsigned long request, void *argum
+ int submitPageAnimation(int fd, unsigned long request, void *argument)
+ {
+     // libkobo sends the empty framebuffer directly during a rotation, before
+-    // Qt can paint it. That full automatic update is passed through: the
+-    // screen clears as soon as the geometry changes, so the old
+-    // orientation's single page never stays on while the new one is drawn.
++    // Qt can paint it. The reader holds that frame and keeps the page it had
++    // until its own flush of the new size lands: the empty full update is what
++    // the panel showed as a black screen while the new size was laid out.
+     if (request == PageAnimation::sendImx && argument && !pendingRotationSize.isEmpty()) {
+         const auto size = pendingRotationSize;
+         pendingRotationSize = {};
+@@ -249,8 +249,25 @@ int submitPageAnimation(int fd, unsigned long request, void *argument)
+         constexpr uint32_t automatic = 257, full = 1;
+         if (!update[0] && !update[1] && update[2] == uint32_t(size.width())
+             && update[3] == uint32_t(size.height()) && update[4] == automatic
+-            && update[5] == full)
+-            diagnostic("rotation-blank-submitted", {}, false);
++            && update[5] == full) {
++            // The empty frame only ever arrives for a turn the reader asked
++            // for with the screen in its hands: turnReaderScreen() sets
++            // pendingRotationSize after readerOwnsScreen() and the handoff
++            // checks pass, and the window paints the placeholder of the
++            // turned page within its settle chain. Passing the frame through
++            // cleared the panel to black for as long as the new size took to
++            // lay out — four times in twelve seconds when the layout kind was
++            // switched in the settings (run c980659c, dump D:
++            // reader-orientation-request 20:31:11.994, rotation-blank-submitted
++            // 20:31:12.391). The frame is held instead: the old page stays
++            // until the reader's own flush replaces it.
++            diagnostic("rotation-blank-submitted",
++                       { { "held", true },
++                         { "width", int(size.width()) },
++                         { "height", int(size.height()) } },
++                       false);
++            return 0;
++        }
+     }
+     return animation.submit(nextAnimationIoctl, fd, request, argument);
+ }
 diff --git a/src/hosts/kobo/nickel-qt5/native_publication.cpp b/src/hosts/kobo/nickel-qt5/native_publication.cpp
 index 25a38d2..8cac41d 100644
 --- a/src/hosts/kobo/nickel-qt5/native_publication.cpp
