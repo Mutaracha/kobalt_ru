@@ -6144,8 +6144,115 @@ index 5db769c..ff277d0 100644
          updates.clear();
      }
      nativeFlush = flush<FlushFlags>;
+diff --git a/tests/regressions.cmake b/tests/regressions.cmake
+index f5a6e0d..db0e3a1 100644
+--- a/tests/regressions.cmake
++++ b/tests/regressions.cmake
+@@ -294,7 +294,7 @@ kobalt_regressions(platform
+     hosts/kobo/usb_removal hosts/kobo/page_transition_native hosts/kobo/page_animation
+     hosts/kobo/fork_update_guard)
+ kobalt_regressions(engine
+-    engine/fb2_engine engine/comics_layout engine/comics engine/format_semantics
++    engine/fb2_engine engine/fb2_chapters engine/comics_layout engine/comics engine/format_semantics
+     engine/epub_compatibility engine/large_toc engine/ncx_time_estimates engine/vertical_spacing
+     engine/source_index engine/location_round_trip engine/engine_contract engine/text_sample
+     publication/page_estimate
+diff --git a/tests/unit/engine/fb2_chapters.cpp b/tests/unit/engine/fb2_chapters.cpp
+new file mode 100644
+index 0000000..8b0f4df
+--- /dev/null
++++ b/tests/unit/engine/fb2_chapters.cpp
+@@ -0,0 +1,88 @@
++#include "check.h"
++#include "reader_inputs.h"
++#include "engine/blaze/adapter/engine_document.h"
++#include <QGuiApplication>
++#include <QStringList>
++#include <cstdio>
++
++using namespace kobalt;
++
++namespace {
++
++const QJsonObject settings{ { "font_pixels", 28 }, { "line_spacing_version", 1 } };
++
++// «Сорокин - Норма 8», the book of the acd40ccf run, in miniature: a work whose
++// first child has no title and whose other children are parts, then a work
++// without children. Kobalt used to read this as chapters of one page each.
++QByteArray nestedSectionsFictionBook()
++{
++    QByteArray book;
++    const auto paragraph = [](const char *lead, int index) {
++        return QByteArray("<p>") + lead + QByteArray::number(index)
++                + " with enough words to fill a screen and turn a page or two.</p>";
++    };
++    book += "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
++    book += "<FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\">";
++    book += "<description><title-info><book-title>Nested</book-title>";
++    book += "<author><last-name>Author</last-name></author><lang>ru</lang></title-info></description>";
++    book += "<body><title><p>Collected Works</p></title>";
++    book += "<section id=\"work\"><title><p>Work</p></title>";
++    // The untitled opening block: the continuation of the work, not a chapter.
++    book += "<section id=\"intro\">";
++    for (int i = 0; i < 40; ++i)
++        book += paragraph("Introduction paragraph ", i);
++    book += "</section>";
++    for (int part = 1; part <= 2; ++part) {
++        book += "<section id=\"part" + QByteArray::number(part)
++                + "\"><title><p>Part " + QByteArray::number(part) + "</p></title>";
++        for (int i = 0; i < 30; ++i)
++            book += paragraph("Part paragraph ", i);
++        book += "</section>";
++    }
++    book += "</section>";
++    book += "<section id=\"after\"><title><p>After</p></title><p>Short.</p></section>";
++    book += "</body></FictionBook>";
++    return book;
++}
++
++void nestedSectionChapters()
++{
++    EngineDocument document(test::readerFonts());
++    QString error;
++    require(document.open(nestedSectionsFictionBook(), { 600, 800 }, settings, &error),
++            qPrintable(error));
++    const auto entries = document.chapters();
++    QStringList titles;
++    for (const auto &entry : entries)
++        titles.append(entry.title);
++    // A braced list carries commas of its own: name it before the check.
++    const QStringList expected{ QStringLiteral("Work"), QStringLiteral("Part 1"),
++                                QStringLiteral("Part 2"), QStringLiteral("After") };
++    require(titles == expected,
++            qPrintable(QStringLiteral("contents: ") + titles.join(QLatin1Char(','))));
++    // The first entry of the book keeps its place: a work is not the body of the
++    // book, and removing it took «Норма» out of the contents of a4f224ef.
++    require(document.goTo(entries[0].position), "cannot go to the work");
++    require(document.chapterTitle(entries[0].position) == QStringLiteral("Work"),
++            qPrintable(document.chapterTitle(entries[0].position)));
++    const auto work = document.chapterSelection(entries);
++    require(work.page == 1, qPrintable(QString::number(work.page)));
++    require(work.pages > 1, "the work is a chapter of one page again");
++    require(document.goTo(entries[1].position), "cannot go to the first part");
++    require(document.chapterTitle(entries[1].position) == QStringLiteral("Part 1"),
++            qPrintable(document.chapterTitle(entries[1].position)));
++    const auto part = document.chapterSelection(entries);
++    require(part.page == 1, qPrintable(QString::number(part.page)));
++    require(part.pages < work.pages, qPrintable(QString::number(part.pages) + " of "
++                                               + QString::number(work.pages)));
++    std::puts("PASS: a work covers its parts and an untitled section is not a chapter");
++}
++
++} // namespace
++
++int main(int argc, char **argv)
++{
++    QGuiApplication app(argc, argv);
++    nestedSectionChapters();
++    return 0;
++}
 diff --git a/tests/unit/engine/fb2_engine.cpp b/tests/unit/engine/fb2_engine.cpp
-index b905c26..f396c66 100644
+index b905c26..c9003f1 100644
 --- a/tests/unit/engine/fb2_engine.cpp
 +++ b/tests/unit/engine/fb2_engine.cpp
 @@ -739,6 +739,9 @@ void separatedGenerationAndCache()
@@ -6191,97 +6298,6 @@ index b905c26..f396c66 100644
      // Warm reuse without a generation still fully re-verifies.
      auto plain = fb2::BinaryDocument::open(path, bytes.size(), publication.fingerprint(),
                                             std::make_shared<SourceLease>(), {}, cacheFile);
-@@ -1430,6 +1452,77 @@ void authorizedGenerationSkipsReverification()
-     std::puts("PASS: inspected file generation skips duplicate binary re-hash with verified fallback");
- }
- 
-+// A work that holds parts is one chapter of the whole work, and a section
-+// without a title belongs to its parent. The contents of «Норма» (run
-+// acd40ccf) listed «Норма» and its untitled opening block as two chapters on
-+// page 4, gave the work 1/1 and the next chapter 2/10 while the work's parts
-+// ran to page 187: the range of a chapter ended where its first child began.
-+QByteArray nestedSectionsFictionBook()
-+{
-+    QByteArray book;
-+    const auto paragraph = [](const char *lead, int index) {
-+        return QByteArray("<p>") + lead + QByteArray::number(index)
-+                + " with enough words to fill a screen and turn a page or two.</p>";
-+    };
-+    book += "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
-+    book += "<FictionBook xmlns=\"" + QByteArray(fb2Namespace) + "\">";
-+    book += "<description><title-info><book-title>Nested</book-title>";
-+    book += "<author><last-name>Author</last-name></author><lang>ru</lang></title-info></description>";
-+    book += "<body><title><p>Collected Works</p></title>";
-+    book += "<section id=\"work\"><title><p>Work</p></title>";
-+    book += "<section id=\"intro\">";
-+    for (int i = 0; i < 40; ++i)
-+        book += paragraph("Introduction paragraph ", i);
-+    book += "</section>";
-+    for (int part = 1; part <= 2; ++part) {
-+        book += "<section id=\"part" + QByteArray::number(part)
-+                + "\"><title><p>Part " + QByteArray::number(part) + "</p></title>";
-+        for (int i = 0; i < 30; ++i)
-+            book += paragraph("Part paragraph ", i);
-+        book += "</section>";
-+    }
-+    book += "</section>";
-+    book += "<section id=\"after\"><title><p>After</p></title><p>Short.</p></section>";
-+    book += "</body></FictionBook>";
-+    return book;
-+}
-+
-+void nestedSectionChapters()
-+{
-+    // The shape of «Сорокин - Норма 8»: a work whose first child has no title
-+    // and whose other children are parts. The contents must open with the work
-+    // (run of a4f224ef lost it: the first record was taken for the body).
-+    EngineDocument document(test::readerFonts());
-+    QString error;
-+    require(document.open(nestedSectionsFictionBook(), { 600, 800 },
-+                          { { "font_pixels", 28 }, { "line_spacing_version", 1 } }, &error),
-+            qPrintable(error));
-+    const auto entries = document.chapters();
-+    QStringList titles;
-+    for (const auto &entry : entries)
-+        titles.append(entry.title);
-+    // A braced list carries commas of its own: name it before the check, so the
-+    // macro sees one condition and one message.
-+    const QStringList expected{ QStringLiteral("Work"), QStringLiteral("Part 1"),
-+                                QStringLiteral("Part 2"), QStringLiteral("After") };
-+    require(titles == expected,
-+            qPrintable(QStringLiteral("contents: ") + titles.join(QLatin1Char(','))));
-+    require(document.goTo(entries[0].position), "cannot go to the work");
-+    require(document.chapterTitle(entries[0].position) == QStringLiteral("Work"),
-+            qPrintable(document.chapterTitle(entries[0].position)));
-+    const auto work = document.chapterSelection(entries);
-+    require(work.page == 1, qPrintable(QString::number(work.page)));
-+    require(work.pages > 1, "the work is a chapter of one page again");
-+    require(document.goTo(entries[1].position), "cannot go to the first part");
-+    require(document.chapterTitle(entries[1].position) == QStringLiteral("Part 1"),
-+            qPrintable(document.chapterTitle(entries[1].position)));
-+    const auto part = document.chapterSelection(entries);
-+    require(part.page == 1, qPrintable(QString::number(part.page)));
-+    require(part.pages < work.pages, qPrintable(QString::number(part.pages) + " of "
-+                                               + QString::number(work.pages)));
-+    std::puts("PASS: a container chapter covers its parts and an untitled section is not one");
-+}
-+
- }
- int main(int argc, char **argv)
- {
-@@ -1446,6 +1539,12 @@ int main(int argc, char **argv)
-         tocChapterBoundaryRegression();
-         return 0;
-     }
-+    // One case in a few seconds: the desktop channel runs it on every patch.
-+    if (qEnvironmentVariableIsSet("KOBALT_FB2_CHAPTERS_ONLY")) {
-+        nestedSectionChapters();
-+        return 0;
-+    }
-+    nestedSectionChapters();
-     setChapterModeOverride(1);
-     noteNavigationRoundTrip();
-     hiddenNoteBodyPages();
 diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
 index 1c544d2..371fc6b 100644
 --- a/tests/unit/publication/fb2_binary_index.cpp
