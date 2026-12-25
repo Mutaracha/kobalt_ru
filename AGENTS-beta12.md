@@ -52,7 +52,9 @@ duplicate durable rules here.
   green); `doc/**`, `*.md` and `external/**` start nothing, so those commits
   carry `[skip ci]`. Do not dispatch: the agent's token gets HTTP 403, and a
   follow-up code commit is the normal way to get a run.
-- Device handoff: give build number, runtime source, artifact and test scope;
+- Device handoff: give build number, runtime source, artifact and a test
+  scenario **by actions** (see `AGENTS.md`, "Handing a build to the device"),
+  not a list of changed items;
   physical validation remains separate. Follow the full-profile backup/schema
   contract before installing or rolling back a migrated profile. Do not restore
   an old binary over a migrated profile and call it a safe rollback.

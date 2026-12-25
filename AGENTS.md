@@ -113,6 +113,17 @@ as a pass. Put the numbers the checker printed into the report under
 `doc/reports/`, with the build (`session-context` `source_commit`), the confirmed
 mechanism and what stayed unexplained.
 
+## Handing a build to the device
+
+A finished behaviour change is not handed over as a list of fixes. Write a
+**scenario by actions**: numbered steps of what the user does on the device
+(open this book there, rotate, close, reopen), what they should see at each step
+and how long it should take, what the journal must contain at that step, and
+which file to send back. Group steps that need the same actions into one scene;
+say which scene is expected to fail on a given book and why. Keep it in
+`doc/reports/beta12-device-check-remaining.md` (or the report of the run), not in
+the chat only, so it survives the conversation.
+
 ## Environment and recovery
 
 Arena is Linux, not the Mac described in upstream build examples. Recheck
