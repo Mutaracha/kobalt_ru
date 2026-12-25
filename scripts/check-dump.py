@@ -13,7 +13,13 @@
             что к ним привело;
   S5        граница форматов: есть ли fb2-* события (EPUB их не даёт);
   S3        регресс: гейт трёх перелистываний, запас второй раскладки,
-            полные раскладки и возвращённые кадры.
+            полные раскладки и возвращённые кадры;
+  раскладка на повороте: удержана ли раскладка прежнего размера
+            (layout-retained), почему документ открылся целой книгой
+            (chapter-mode), сколько шёл полный расчёт;
+  числа из среза: где колонтитул остался без чисел (pages=0 при
+            book_fraction) и что сказала плотность среза (slice-density,
+            slice-density-skipped).
 
 Запуск:
     python3 scripts/check-dump.py <путь к events.jsonl или events-N.json>
@@ -117,8 +123,9 @@ def print_spare(events) -> None:
         return
     for event in spares:
         print(
-            "  spare-skipped {}: source={} {}x{} pages={}".format(
+            "  spare-skipped {}: reason={} source={} {}x{} pages={}".format(
                 at(events, (event["monotonic_ms"] - events[0]["monotonic_ms"]) / SECONDS),
+                event.get("reason") or "-",
                 event.get("source"),
                 event.get("width"),
                 event.get("height"),
@@ -347,6 +354,132 @@ def print_long_renders(events) -> None:
         )
 
 
+def print_layout_decisions(events) -> None:
+    """Что решил движок на повороте: удержанная раскладка, окно или целая книга."""
+    origin = events[0]["monotonic_ms"]
+    sections = (
+        ("rotation-page-size", "цель поворота"),
+        ("layout-retained", "удержана ли раскладка прежнего размера"),
+        ("chapter-mode", "открытие документа под новый размер"),
+        ("spare-skipped", "запас второй раскладки отклонён"),
+        ("full-document-ready", "целая книга готова"),
+        ("full-document-returned", "целая книга возвращена"),
+        ("crengine-render-split", "полный расчёт"),
+        ("hybrid-adoption", "принятие целой книги"),
+    )
+    present = {
+        name: [event for event in events if event.get("event") == name]
+        for name, _ in sections
+    }
+    if not any(present.values()):
+        print("Раскладка на повороте — событий нет")
+        return
+    print("Раскладка на повороте — решение и цена")
+    for name, title in sections:
+        for event in present[name]:
+            fields = []
+            for key in (
+                "size",
+                "live_size",
+                "spare_size",
+                "kept",
+                "width",
+                "height",
+                "pages",
+                "max_kib",
+                "fast",
+                "size_changed",
+                "startup_slice",
+                "kept_width",
+                "kept_height",
+                "spine_item",
+                "slice_pages",
+                "window_first",
+                "total_ms",
+                "page_before",
+                "page_after",
+                "place_kept",
+                "reason",
+                "source",
+            ):
+                if event.get(key) is not None:
+                    fields.append("{}={}".format(key, event[key]))
+            print(
+                "  {}: {} — {}".format(
+                    at(events, (event["monotonic_ms"] - origin) / SECONDS),
+                    title,
+                    " ".join(fields) or "-",
+                )
+            )
+    slow = [event for event in present["crengine-render-split"] if (event.get("total_ms") or 0) > 5000]
+    kept = [event for event in present["layout-retained"] if event.get("kept")]
+    dropped = [event for event in present["layout-retained"] if event.get("kept") is False]
+    if slow:
+        print(
+            "  вердикт: полных расчётов дольше 5 с — {}; удержанных раскладок {}, "
+            "отклонённых {}".format(len(slow), len(kept), len(dropped))
+        )
+    elif present["crengine-render-split"]:
+        print("  вердикт: полных расчётов дольше 5 с нет")
+
+
+def print_missing_numbers(events) -> None:
+    """Где читатель остался без чисел: проценты и часы вместо страниц."""
+    origin = events[0]["monotonic_ms"]
+    states = [event for event in events if event.get("event") == "header-state"]
+    densities = [event for event in events if event.get("event") == "slice-density"]
+    skips = [event for event in events if event.get("event") == "slice-density-skipped"]
+    blank = [
+        event
+        for event in states
+        if not (event.get("pages") or 0) and event.get("book_fraction") is not None
+    ]
+    print("Числа из среза — когда колонтитул остался без страниц")
+    if not blank:
+        print("  ни одного кадра без чисел: страницы были на экране всё время")
+        return
+    runs = []
+    for event in blank:
+        if not runs or event["monotonic_ms"] - runs[-1][-1]["monotonic_ms"] > 2000:
+            runs.append([event])
+        else:
+            runs[-1].append(event)
+    for run in runs:
+        start = (run[0]["monotonic_ms"] - origin) / SECONDS
+        length = (run[-1]["monotonic_ms"] - run[0]["monotonic_ms"]) / SECONDS
+        nearest_density = next(
+            (
+                event
+                for event in reversed(densities)
+                if event["monotonic_ms"] <= run[0]["monotonic_ms"] + 1000
+            ),
+            None,
+        )
+        reason = "нет строки slice-density"
+        if nearest_density is not None:
+            reason = "плотность: {} из {} страниц, начало {} символов".format(
+                nearest_density.get("pages"),
+                nearest_density.get("total"),
+                nearest_density.get("first"),
+            )
+        print(
+            "  {}: {} строк header-state без чисел, {:.1f} с между первой и последней; {}".format(
+                at(events, start), len(run), length, reason
+            )
+        )
+    for event in skips:
+        print(
+            "  {}: плотность среза не посчитана — {}".format(
+                at(events, (event["monotonic_ms"] - origin) / SECONDS),
+                event.get("reason") or "-",
+            )
+        )
+    if not skips and not densities:
+        print("  вердикт: в сборке нет строк о плотности среза — что решил срез, журнал не говорит")
+    elif densities and not skips:
+        print("  вердикт: плотность среза считалась; её числа выше")
+
+
 def print_gate(events) -> None:
     origin = events[0]["monotonic_ms"]
     entries = [event for event in events if event.get("event") == "pagination-entry"]
@@ -392,6 +525,8 @@ def main() -> None:
         (print_rotations, (events,)),
         (print_header, (events,)),
         (print_estimates, (events,)),
+        (print_layout_decisions, (events,)),
+        (print_missing_numbers, (events,)),
         (print_long_renders, (events,)),
         (print_gate, (events,)),
         (print_formats, (events,)),
