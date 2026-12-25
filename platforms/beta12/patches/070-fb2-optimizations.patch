@@ -591,7 +591,7 @@ index ed23921..761242f 100644
      appearanceEdit.resize(viewport);
      kobalt::diagnostic(
 diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
-index b67f494..1e27c8d 100644
+index b67f494..cf8c91b 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp
 +++ b/src/engine/blaze/adapter/engine_document.cpp
 @@ -517,9 +517,17 @@ QString EngineDocument::layoutFontDigest() const
@@ -830,8 +830,90 @@ index b67f494..1e27c8d 100644
          damage_.clear();
      }
      // A load changes the pages that drew a placeholder. The other pages
+@@ -2661,17 +2771,32 @@ QVector<ChapterLink> EngineDocument::tocChapters(ChapterPositions *positions) co
+             auto image = qstring(child->getLabelImage());
+             if (image.isEmpty() && source_ && !pointer.isNull() && !child->getChildCount())
+                 image = chapterImage(*source_, pointer.getNode());
+-            result.append({ qstring(child->getName()),
+-                            pointer.isNull() ? QString() : qstring(child->getPath()), start, depth,
+-                            0, image });
+-            if (positions)
+-                positions->append(ldomXPointerEx(pointer));
++            // A section without a title is the continuation of its parent's
++            // text, not a chapter of its own: the FB2 «Норма» opens with an
++            // untitled block, and the contents listed it as «Глава без
++            // названия» next to «Норма» on the same page (run acd40ccf).
++            const auto title = qstring(child->getName()).trimmed();
++            if (!title.isEmpty()) {
++                result.append({ title, pointer.isNull() ? QString() : qstring(child->getPath()),
++                                start, depth, 0, image });
++                if (positions)
++                    positions->append(ldomXPointerEx(pointer));
++            }
+             visit(child, depth + 1);
+         }
+     };
+     // The entries get their pages above. LVDocView::getToc() would first compute
+     // the page of every entry itself, which nothing here reads.
+     visit(engine_->getDocument()->getToc(), 0);
++    // The body of an FB2 book is a container for the whole book: its title is
++    // the book, and its children are the chapters. Left in, it answered for
++    // every page of the book as a chapter of its own (1/3 on pages 1-3 of the
++    // book in the same run, and 1/2507 once the range follows the level).
++    if (result.size() > 1 && result[0].depth == 0 && result[1].depth == 1) {
++        result.removeFirst();
++        if (positions && !positions->isEmpty())
++            positions->removeFirst();
++    }
+     return result;
+ }
+ 
+@@ -2759,6 +2884,33 @@ int EngineDocument::chapterEndPage(const QVector<ChapterLink> &links, int next)
+     return screen + shared;
+ }
+ 
++int EngineDocument::chapterRangeEndIndex(const QVector<ChapterLink> &links, int current) const
++{
++    // A chapter ends where the next entry of the same or a shallower level
++    // begins, not where its first child begins. A work that holds parts is
++    // one chapter of the whole work: with the child as the end, «Норма» was a
++    // chapter of one page while its parts ran to page 187 (run acd40ccf,
++    // 1/1 on page 4, then 2/10 on page 5).
++    if (current < 0 || current >= links.size())
++        return -1;
++    const int depth = links[current].depth;
++    for (int i = current + 1; i < links.size(); ++i)
++        if (links[i].depth <= depth)
++            return i;
++    return -1;
++}
++
++int EngineDocument::chapterRangeEndPage(const QVector<ChapterLink> &links, int current) const
++{
++    if (current < 0 || current >= links.size())
++        return -1;
++    const int next = chapterRangeEndIndex(links, current);
++    const int first = qMax(0, links[current].page);
++    if (next < 0)
++        return pages() - 1;
++    return qMax(first, chapterEndPage(links, next) - 1);
++}
++
+ ChapterSelection EngineDocument::chapterSelection(const QVector<ChapterLink> &links) const
+ {
+     return chapterSelectionAt(links, anchor_, page());
+@@ -2771,8 +2923,7 @@ ChapterSelection EngineDocument::chapterSelectionAt(const QVector<ChapterLink> &
+     if (result.current >= 0) {
+         // An entry before the window has no page. The chapter starts with the window.
+         const int first = qMax(0, links[result.current].page);
+-        const int last =
+-                result.next < 0 ? pages() - 1 : qMax(first, chapterEndPage(links, result.next) - 1);
++        const int last = qMax(first, chapterRangeEndPage(links, result.current));
+         result.page = qBound(1, page - first + 1, last - first + 1);
+         result.pages = last - first + 1;
+         estimateChapterPages(links, result);
 diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
-index 0f8d7ba..1398a70 100644
+index 0f8d7ba..974935f 100644
 --- a/src/engine/blaze/adapter/engine_document.h
 +++ b/src/engine/blaze/adapter/engine_document.h
 @@ -91,6 +91,7 @@ public:
@@ -866,7 +948,16 @@ index 0f8d7ba..1398a70 100644
      // Both are for the settings and the page size in force. A document or
      // a build for other settings is dropped by the next prepareFullDocument()
      // and counts as nothing here.
-@@ -599,6 +608,23 @@ private:
+@@ -421,6 +430,8 @@ private:
+     ChapterSelection chapterAround(const QVector<ChapterLink> &links,
+                                    const QString &position) const;
+     int chapterEndPage(const QVector<ChapterLink> &links, int next) const;
++    int chapterRangeEndIndex(const QVector<ChapterLink> &links, int current) const;
++    int chapterRangeEndPage(const QVector<ChapterLink> &links, int current) const;
+     ChapterSelection chapterSelectionAt(const QVector<ChapterLink> &links, const QString &position,
+                                         int page) const;
+     ChapterProgress chapterProgressAt(const QString &position, int page) const;
+@@ -599,6 +610,23 @@ private:
      // the page it was built for. `fullFailed_` holds the page for which the
      // whole book did not open, so that it is not tried again.
      std::unique_ptr<EngineDocument> full_;
@@ -890,7 +981,7 @@ index 0f8d7ba..1398a70 100644
      // The document of the whole book that was shown before a change of the
      // page size alone, with the appearance it was laid out for. The next
      // build lays out this document for the new page size and does not open
-@@ -627,6 +653,31 @@ private:
+@@ -627,6 +655,31 @@ private:
      bool opened_ = false;
      // Whether the parsed-book cache has a file for this book and appearance.
      bool hasParsedCopy() const;
@@ -922,7 +1013,7 @@ index 0f8d7ba..1398a70 100644
      // The page for which the parsed-book cache had no usable document.
      QString fullUncached_;
      // The appearance that wholeBookCached() last checked, and its answer.
-@@ -743,15 +794,18 @@ private:
+@@ -743,15 +796,18 @@ private:
      // A digest of everything that decides the pages, from settingsState().
      QString layoutFontDigest() const;
      QString estimateKey(const QJsonObject &settings) const;
@@ -943,7 +1034,7 @@ index 0f8d7ba..1398a70 100644
      // The saved page estimate. Outside chapter mode, the pages of a layout
      // of the whole book, for the next opening in chapter mode.
      QJsonObject pageEstimateRecord(const QJsonObject &settings) const;
-@@ -963,6 +1017,13 @@ private:
+@@ -963,6 +1019,13 @@ private:
      mutable QJsonObject estimateKeyInput_;
      mutable QString estimateKeyValue_;
  
@@ -1268,7 +1359,7 @@ index 24ba8ef..fb5571e 100644
 +}
 +} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/reader_slices.cpp b/src/engine/blaze/adapter/reader_slices.cpp
-index 8e4d432..a350c77 100644
+index 8e4d432..022896c 100644
 --- a/src/engine/blaze/adapter/reader_slices.cpp
 +++ b/src/engine/blaze/adapter/reader_slices.cpp
 @@ -366,6 +366,12 @@ QString EngineDocument::estimateKey(const QJsonObject &settings) const
@@ -1479,6 +1570,35 @@ index 8e4d432..a350c77 100644
          return setChapterMode(false, appearance::Patch(), size_);
      }
      const int before = textBefore(position);
+@@ -1914,9 +2067,13 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
+     // Until the estimate has a total, the pages of the layout stay.
+     if (windowFirst_ < 0 || result.current < 0)
+         return;
++    // The end of the range follows the level of the entry, as the exact
++    // numbers do: a child that starts on the first page of its parent does not
++    // end the parent's chapter.
++    const int end = chapterRangeEndIndex(links, result.current);
+     QStringList positions{ anchor_, links[result.current].position };
+-    if (result.next >= 0)
+-        positions.append(links[result.next].position);
++    if (end >= 0)
++        positions.append(links[end].position);
+     // Chapter progress counts the spreads of the chapter on screen, even
+     // when a prepared whole book pairs those columns differently.
+     const auto pages = chapterBookPages(positions);
+@@ -1924,9 +2081,9 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
+         return;
+     const int first = qMin(pages[0], pages[1]);
+     int last = qRound(pageMap().total());
+-    if (result.next >= 0) {
+-        const auto &next = links[result.next];
+-        const bool shared = next.page >= 0 && chapterEndPage(links, result.next) > next.page;
++    if (end >= 0) {
++        const auto &next = links[end];
++        const bool shared = next.page >= 0 && chapterEndPage(links, end) > next.page;
+         last = pages[2] > 0 ? pages[2] - (shared ? 0 : 1) : pages[0];
+     }
+     last = qMax(first, last);
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
 index 1717cf1..290610b 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
@@ -5941,7 +6061,7 @@ index 5db769c..ff277d0 100644
      }
      nativeFlush = flush<FlushFlags>;
 diff --git a/tests/unit/engine/fb2_engine.cpp b/tests/unit/engine/fb2_engine.cpp
-index b905c26..c9003f1 100644
+index b905c26..6b68af8 100644
 --- a/tests/unit/engine/fb2_engine.cpp
 +++ b/tests/unit/engine/fb2_engine.cpp
 @@ -739,6 +739,9 @@ void separatedGenerationAndCache()
@@ -5987,6 +6107,86 @@ index b905c26..c9003f1 100644
      // Warm reuse without a generation still fully re-verifies.
      auto plain = fb2::BinaryDocument::open(path, bytes.size(), publication.fingerprint(),
                                             std::make_shared<SourceLease>(), {}, cacheFile);
+@@ -1430,6 +1452,71 @@ void authorizedGenerationSkipsReverification()
+     std::puts("PASS: inspected file generation skips duplicate binary re-hash with verified fallback");
+ }
+ 
++// A work that holds parts is one chapter of the whole work, and a section
++// without a title belongs to its parent. The contents of «Норма» (run
++// acd40ccf) listed «Норма» and its untitled opening block as two chapters on
++// page 4, gave the work 1/1 and the next chapter 2/10 while the work's parts
++// ran to page 187: the range of a chapter ended where its first child began.
++QByteArray nestedSectionsFictionBook()
++{
++    QByteArray book;
++    const auto paragraph = [](const char *lead, int index) {
++        return QByteArray("<p>") + lead + QByteArray::number(index)
++                + " with enough words to fill a screen and turn a page or two.</p>";
++    };
++    book += "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
++    book += "<FictionBook xmlns=\"" + QByteArray(fb2Namespace) + "\">";
++    book += "<description><title-info><book-title>Nested</book-title>";
++    book += "<author><last-name>Author</last-name></author><lang>ru</lang></title-info></description>";
++    book += "<body><title><p>Collected Works</p></title>";
++    book += "<section id=\"work\"><title><p>Work</p></title>";
++    book += "<section id=\"intro\">";
++    for (int i = 0; i < 40; ++i)
++        book += paragraph("Introduction paragraph ", i);
++    book += "</section>";
++    for (int part = 1; part <= 2; ++part) {
++        book += "<section id=\"part" + QByteArray::number(part)
++                + "\"><title><p>Part " + QByteArray::number(part) + "</p></title>";
++        for (int i = 0; i < 30; ++i)
++            book += paragraph("Part paragraph ", i);
++        book += "</section>";
++    }
++    book += "</section>";
++    book += "<section id=\"after\"><title><p>After</p></title><p>Short.</p></section>";
++    book += "</body></FictionBook>";
++    return book;
++}
++
++void nestedSectionChapters()
++{
++    EngineDocument document(test::readerFonts());
++    QString error;
++    require(document.open(nestedSectionsFictionBook(), { 600, 800 },
++                          { { "font_pixels", 28 }, { "line_spacing_version", 1 } }, &error),
++            qPrintable(error));
++    const auto entries = document.chapters();
++    QStringList titles;
++    for (const auto &entry : entries)
++        titles.append(entry.title);
++    require(titles == QStringList{ QStringLiteral("Work"), QStringLiteral("Part 1"),
++                                   QStringLiteral("Part 2"), QStringLiteral("After") },
++            qPrintable(QStringLiteral("contents: ") + titles.join(QLatin1Char(','))));
++    require(document.goTo(entries[0].position), "cannot go to the work");
++    require(document.chapterTitle(entries[0].position) == QStringLiteral("Work"),
++            qPrintable(document.chapterTitle(entries[0].position)));
++    const auto work = document.chapterSelection(entries);
++    require(work.page == 1, qPrintable(QString::number(work.page)));
++    require(work.pages > 1, "the work is a chapter of one page again");
++    require(document.goTo(entries[1].position), "cannot go to the first part");
++    require(document.chapterTitle(entries[1].position) == QStringLiteral("Part 1"),
++            qPrintable(document.chapterTitle(entries[1].position)));
++    const auto part = document.chapterSelection(entries);
++    require(part.page == 1, qPrintable(QString::number(part.page)));
++    require(part.pages < work.pages, qPrintable(QString::number(part.pages) + " of "
++                                               + QString::number(work.pages)));
++    std::puts("PASS: a container chapter covers its parts and an untitled section is not one");
++}
++
+ }
+ int main(int argc, char **argv)
+ {
+@@ -1446,6 +1533,7 @@ int main(int argc, char **argv)
+         tocChapterBoundaryRegression();
+         return 0;
+     }
++    nestedSectionChapters();
+     setChapterModeOverride(1);
+     noteNavigationRoundTrip();
+     hiddenNoteBodyPages();
 diff --git a/tests/unit/publication/fb2_binary_index.cpp b/tests/unit/publication/fb2_binary_index.cpp
 index 1c544d2..371fc6b 100644
 --- a/tests/unit/publication/fb2_binary_index.cpp
