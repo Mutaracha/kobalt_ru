@@ -525,7 +525,7 @@ index ed23921..fbb1579 100644
      appearanceEdit.resize(viewport);
      kobalt::diagnostic(
 diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
-index b67f494..5f42b25 100644
+index b67f494..e634319 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp
 +++ b/src/engine/blaze/adapter/engine_document.cpp
 @@ -517,9 +517,17 @@ QString EngineDocument::layoutFontDigest() const
@@ -594,7 +594,7 @@ index b67f494..5f42b25 100644
              || normalizeLightWeights != normalizeLightWeights_
              || normalizeBlankPages != normalizeBlankPages_
              || normalizeBodyFontSize != normalizeBodyFontSize_
-@@ -1440,7 +1458,21 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1440,7 +1458,28 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
      const auto previousSize = size_;
      const int previousColumns = columns_, previousSpacing = columnSpacing_;
      if (resized && !reuseLayout && !layoutInputsChanged) {
@@ -602,22 +602,29 @@ index b67f494..5f42b25 100644
 +        // The layout kept for the page size the reader came from is what makes
 +        // a rotation back instant (8 ms in run 67e20b05). A book too big for
 +        // the cap keeps nothing, and both rotations lay the whole book out
-+        // (25,7 s in the same run, 2 507 pages): the decision belongs in the
-+        // log, where nothing said it.
-+        const bool kept = document->retainLayout(maxAlternateLayoutBytes);
++        // (25,7 s in the same run, 2 507 pages). The cap follows the room the
++        // device has, and both numbers are in the log, so the next run says
++        // whether the snapshot fits.
++        const qint64 availableKib = currentMemorySample().availableKib;
++        const qint64 capKib = qBound<qint64>(
++                qint64(maxAlternateLayoutBytes) / 1024, availableKib / 8, 32 * 1024);
++        size_t needed = 0;
++        const bool kept = document->retainLayout(size_t(capKib) * 1024, &needed);
 +        if (diagnosticsActive())
 +            diagnostic("layout-retained",
 +                       { { "kept", kept },
 +                         { "width", size_.width() },
 +                         { "height", size_.height() },
 +                         { "pages", engine_->getPageCount() },
-+                         { "max_kib", qint64(maxAlternateLayoutBytes) / 1024 } },
++                         { "max_kib", capKib },
++                         { "needed_kib", qint64(needed) / 1024 },
++                         { "avail_kib", availableKib } },
 +                       false);
 +        if (kept) {
              alternateViewport_ = size_;
              alternateColumns_ = columns_;
              alternateColumnSpacing_ = columnSpacing_;
-@@ -1531,11 +1563,39 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1531,11 +1570,39 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
          engine_->setColumnSpacing(columnSpacing_);
          size_ = size;
          engine_->Resize(size.width(), size.height());
@@ -661,7 +668,7 @@ index b67f494..5f42b25 100644
      if (thicknessChanged) {
          engine_->clearImageCache();
          // Rebuild drawn paragraphs without repaginating or changing anchors.
-@@ -1574,6 +1634,18 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1574,6 +1641,18 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
                  engine_->setColumnSpacing(columnSpacing_);
                  size_ = previousSize;
                  engine_->Resize(size_.width(), size_.height());
@@ -680,7 +687,7 @@ index b67f494..5f42b25 100644
                  return false;
              }
          }
-@@ -1610,6 +1682,8 @@ bool EngineDocument::renderLayout()
+@@ -1610,6 +1689,8 @@ bool EngineDocument::renderLayout()
          // The reading position stays in anchor_ for resumeLayout().
          layoutInterrupted_ = true;
          cache_.clear();
@@ -689,7 +696,7 @@ index b67f494..5f42b25 100644
          damage_.clear();
          return false;
      }
-@@ -1965,6 +2039,8 @@ void EngineDocument::releaseImages()
+@@ -1965,6 +2046,8 @@ void EngineDocument::releaseImages()
      alternateViewport_ = {};
      comicImageRequests_.clear();
      cache_.clear();
@@ -698,7 +705,7 @@ index b67f494..5f42b25 100644
      spareImage_ = {};
      damage_.clear();
      if (engine_)
-@@ -1977,7 +2053,7 @@ void EngineDocument::releaseImages()
+@@ -1977,7 +2060,7 @@ void EngineDocument::releaseImages()
      }
      // The whole book that is prepared or kept for another page size reads
      // the book through resources of its own.
@@ -707,7 +714,7 @@ index b67f494..5f42b25 100644
          if (kept && kept->source_ && kept->source_->resources
              && (!source_ || kept->source_->resources != source_->resources))
              kept->source_->resources->clearDecoded();
-@@ -1998,6 +2074,8 @@ bool EngineDocument::refreshImages()
+@@ -1998,6 +2081,8 @@ bool EngineDocument::refreshImages()
          imageInversion_.clear();
          // Every loaded image is a placeholder again.
          cache_.clear();
@@ -1326,7 +1333,7 @@ index 8e4d432..bfe47f0 100644
  {
      if (fb2StartupSlice_) {
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index 1717cf1..45239b3 100644
+index 1717cf1..67024ae 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
 @@ -278,6 +278,28 @@ qint64 decodedMemoryLimit(const ResourceCache &resources)
@@ -1643,7 +1650,7 @@ index 1717cf1..45239b3 100644
      if (resizeOnly) {
          const auto before = settingsState();
          for (auto it = patch.fields().begin(); it != patch.fields().end() && resizeOnly; ++it)
-@@ -1624,11 +1796,29 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
+@@ -1624,11 +1796,41 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
              return false;
          }
      }
@@ -1656,6 +1663,18 @@ index 1717cf1..45239b3 100644
          saved[it.key()] = it.value();
      saved.remove("page_estimate");
      const int item = fast ? qMax(0, spineItemIndex(position())) : -1;
++    if (fast && source_->isFb2) {
++        // An FB2 has no spine window to reopen: the keys below ask for the
++        // whole book, and the startup slice — the only thing that gives a
++        // rotation its frame — refuses to run for a request that names a
++        // window (run 67e20b05, 15:42:09: explicit_window true,
++        // place_window false, slice false, and 25,7 s of the whole book before
++        // the frame). Without them the slice places itself at the saved
++        // position, exactly as a cold open does, and the frame is the page the
++        // reader is on.
++        saved.remove("koblaze_first_spine_item");
++        saved.remove("koblaze_last_spine_item");
++    }
 +    if (diagnosticsActive())
 +        diagnostic("chapter-mode",
 +                   { { "fast", fast },
@@ -1673,7 +1692,7 @@ index 1717cf1..45239b3 100644
      saved["koblaze_first_spine_item"] = item;
      saved["koblaze_last_spine_item"] = item;
      EngineDocument next(fonts_);
-@@ -2111,6 +2301,10 @@ struct EngineDocument::FullBuild
+@@ -2111,6 +2313,10 @@ struct EngineDocument::FullBuild
      // The build lays out a whole book that was shown before, for another
      // page size.
      bool resize = false;
@@ -1684,7 +1703,7 @@ index 1717cf1..45239b3 100644
      int parks = 0;
      QThread *thread = nullptr;
      QString failure;
-@@ -2363,7 +2557,7 @@ bool EngineDocument::fullDocumentStarted() const
+@@ -2363,7 +2569,7 @@ bool EngineDocument::fullDocumentStarted() const
      if (fullDocumentReady())
          return true;
  #if __has_include(<koblaze.h>) && defined(KOBLAZE_CANCEL_CHECK)
@@ -1693,7 +1712,7 @@ index 1717cf1..45239b3 100644
              && building_->key == fullDocumentKey(settingsState());
  #else
      return false;
-@@ -2405,31 +2599,257 @@ bool EngineDocument::wholeBookCached()
+@@ -2405,31 +2611,257 @@ bool EngineDocument::wholeBookCached()
  
  Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<bool()> &current,
                                                           bool cachedOnly)
@@ -1959,7 +1978,7 @@ index 1717cf1..45239b3 100644
      if (!building_) {
          // Every new build, also one for a changed appearance, checks first
          // that the whole book fits in memory. A kept layout is checked
-@@ -2439,9 +2859,31 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2439,9 +2871,31 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              for (const qint64 bytes : spineBytes())
                  totalSpineBytes += bytes;
              WholeBookMemoryBudget budget;
@@ -1994,7 +2013,7 @@ index 1717cf1..45239b3 100644
                  diagnostic("whole-book-failed",
                             { { "step", "build" },
                               { "reason", QStringLiteral("memory-limit") },
-@@ -2452,9 +2894,12 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2452,9 +2906,12 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              }
          }
          // The whole book needs the room of the documents that only chapter
@@ -2010,7 +2029,7 @@ index 1717cf1..45239b3 100644
          auto saved = state();
          // The page to show is resolved at adoption. The reader can turn
          // several pages while this layout is still being built.
-@@ -2474,10 +2919,13 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2474,10 +2931,13 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
          if (source_->resources)
              build->growthPause.reset(new ResourceCache::GrowthPause(*source_->resources));
          // A new appearance tries again after a failed build.
@@ -2028,7 +2047,7 @@ index 1717cf1..45239b3 100644
          // What the build reads is copied here: this document goes on with
          // other work between the runs of the build.
          // The whole book of another page size is laid out again. It is
-@@ -2496,10 +2944,11 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2496,10 +2956,11 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              (*next)->cacheBytes_ = cacheBytes_;
          }
          const auto source = source_;
@@ -2042,7 +2061,7 @@ index 1717cf1..45239b3 100644
              {
                  // The first run of the build starts it.
                  QMutexLocker lock(&state->mutex);
-@@ -2516,10 +2965,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2516,10 +2977,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                  koblazeSetPausePoint(&FullBuild::pausePoint, state);
                  try {
                      const StopCheck check(wanted);
@@ -2065,7 +2084,7 @@ index 1717cf1..45239b3 100644
                      };
                      if (resize) {
                          // The layout asks this check, as the layout of an
-@@ -2538,7 +2995,8 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2538,7 +3007,8 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                                  : document->open(source->bytes, size, saved, &error, progress);
                      }
                      if (opened && document->pages() > 0) {
@@ -2075,7 +2094,7 @@ index 1717cf1..45239b3 100644
                          document->wordCounts(wanted);
                          // The record for the next opening needs them. The
                          // page turn that shows this document must not.
-@@ -2621,6 +3079,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2621,6 +3091,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                  DiagnosticSeverity::Activity);
          return FullDocument::Stopped;
      }
@@ -2094,7 +2113,7 @@ index 1717cf1..45239b3 100644
      if (!next) {
          fullFailed_ = key;
          fullMemoryLimited_ = failure == QLatin1String("memory-limit");
-@@ -2630,14 +3100,27 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2630,14 +3112,27 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                     DiagnosticSeverity::Warning);
          return FullDocument::None;
      }
@@ -2123,7 +2142,7 @@ index 1717cf1..45239b3 100644
      full_ = std::move(next);
      fullKey_ = key;
      fullSize_ = size_;
-@@ -2652,10 +3135,14 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2652,10 +3147,14 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              pageMap().restore(whole.read, whole.wholeSpreads);
      }
      // Ready: the next turn shows it.
@@ -2139,7 +2158,7 @@ index 1717cf1..45239b3 100644
      return FullDocument::None;
  #endif
  }
-@@ -2731,6 +3218,10 @@ void EngineDocument::dropSideDocuments()
+@@ -2731,6 +3230,10 @@ void EngineDocument::dropSideDocuments()
      lookupUnit_ = {};
      building_.reset();
      full_.reset();
@@ -2150,7 +2169,7 @@ index 1717cf1..45239b3 100644
      resized_.reset();
      ahead_.reset();
      kept_.clear();
-@@ -2776,6 +3267,12 @@ bool EngineDocument::adoptAhead(int first, int last)
+@@ -2776,6 +3279,12 @@ bool EngineDocument::adoptAhead(int first, int last)
      cachedCopyKey_ = std::move(old->cachedCopyKey_);
      cachedCopy_ = old->cachedCopy_;
      fullSize_ = old->fullSize_;
@@ -2164,7 +2183,7 @@ index 1717cf1..45239b3 100644
      resizedKey_ = std::move(old->resizedKey_);
      // Idle cleanup runs on the displayed document after a chapter turn.
 diff --git a/src/engine/blaze/crengine/include/lvtinydom.h b/src/engine/blaze/crengine/include/lvtinydom.h
-index 12d4723..4068f43 100644
+index 12d4723..b97090f 100644
 --- a/src/engine/blaze/crengine/include/lvtinydom.h
 +++ b/src/engine/blaze/crengine/include/lvtinydom.h
 @@ -3186,6 +3186,15 @@ public:
@@ -2183,6 +2202,70 @@ index 12d4723..4068f43 100644
  
  #endif
  
+@@ -3281,7 +3290,7 @@ public:
+     bool isRendered() { return _rendered; }
+     // Blaze: retain and swap only fully rendered layouts. The caller invalidates on changes
+     // other than viewport geometry. Structural changes reject the snapshot.
+-    bool retainLayout(size_t maxBytes);
++    bool retainLayout(size_t maxBytes, size_t *bytes = nullptr);
+     bool swapLayout(LVRendPageList *pages);
+     void clearAlternateLayout() { _alternateLayout.reset(); }
+     size_t alternateLayoutBytes() const { return _alternateLayout ? _alternateLayout->bytes : 0; }
+diff --git a/src/engine/blaze/extensions/chapter_layout.cpp b/src/engine/blaze/extensions/chapter_layout.cpp
+index b947a76..5aaa8d7 100644
+--- a/src/engine/blaze/extensions/chapter_layout.cpp
++++ b/src/engine/blaze/extensions/chapter_layout.cpp
+@@ -315,9 +315,16 @@ bool ldomDocument::koblazeEnterBlock( ldomNode * node, bool spineItem, bool cont
+ // Layout snapshots live only as long as their document. They retain immutable
+ // styles and node geometry; text, resources and the DOM are shared. Fonts are
+ // resolved through the normal cache-loading path when restoring a layout.
+-bool ldomDocument::retainLayout(size_t maxBytes)
++bool ldomDocument::retainLayout(size_t maxBytes, size_t *bytes)
+ {
+     clearAlternateLayout();
++    // What an accepted snapshot would weigh, for the log: the pages, one entry
++    // per element and the styles they share. A 2 507-page book asked for more
++    // than the old 4 MiB cap and kept nothing, and both of its rotations laid
++    // the whole book out again (run 67e20b05).
++    if (bytes)
++        *bytes = sizeof(LayoutSnapshot) + _pagesData.size()
++                + size_t(_elemCount + 1) * sizeof(LayoutNode);
+     if (!_rendered || _partial_rerendering_enabled || _pagesData.error())
+         return false;
+     const size_t base = sizeof(LayoutSnapshot) + _pagesData.size();
+@@ -325,6 +332,8 @@ bool ldomDocument::retainLayout(size_t maxBytes)
+         return false;
+     std::unique_ptr<LayoutSnapshot> snapshot(new LayoutSnapshot(_pagesData.size()));
+     snapshot->nodes.reserve(_elemCount + 1);
++    if (bytes)
++        *bytes = 0;
+     snapshot->bytes = base + size_t(_elemCount + 1) * sizeof(LayoutNode);
+     std::set<css_style_rec_t *> styles;
+     for (int i = 0; i <= _elemCount; ++i) {
+@@ -345,8 +354,13 @@ bool ldomDocument::retainLayout(size_t maxBytes)
+             SerialBuf style(1024, false);
+             entry.style->serialize(style);
+             snapshot->bytes += sizeof(css_style_rec_t) + style.size();
+-            if (style.error() || snapshot->bytes > maxBytes)
++            if (style.error())
+                 return false;
++            if (snapshot->bytes > maxBytes) {
++                if (bytes)
++                    *bytes = snapshot->bytes;
++                return false;
++            }
+         }
+         snapshot->nodes.push_back(entry);
+     }
+@@ -357,6 +371,8 @@ bool ldomDocument::retainLayout(size_t maxBytes)
+     snapshot->maxBytes = maxBytes;
+     snapshot->elements = _elemCount;
+     snapshot->texts = _textCount;
++    if (bytes)
++        *bytes = snapshot->bytes;
+     _alternateLayout = std::move(snapshot);
+     return true;
+ }
 diff --git a/src/engine/engine.h b/src/engine/engine.h
 index 8e11dd9..871d64c 100644
 --- a/src/engine/engine.h
