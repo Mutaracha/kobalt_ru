@@ -90,6 +90,13 @@ duplicate durable rules here.
   series `platforms/beta12/series.json`. Always export pristine pinned upstream
   and apply the complete active series; the retained dirty root source tree is
   not that export.
+- **Behaviour of opening and rotation is decided in one place:**
+  [doc/reports/beta12-rotation-model.md](doc/reports/beta12-rotation-model.md)
+  (invariants A1–A6, schemes for opening and rotation, the rule that a ready
+  layout is never recounted, and that page numbers are shown instead of
+  percentages). Bring code to that document; if code and document disagree, the
+  document wins until the user changes it. Agreed parts move to
+  `doc/reader/viewport.md` and `doc/reader/opening.md`.
 - Current device acceptance/evidence: `doc/reports/beta12-fork-verification.md`,
   `doc/reports/beta12-device-test-plan.md` and `doc/reviews/`.
   `doc/validation/` holds reproducible checks. A docs-only commit is not a new
