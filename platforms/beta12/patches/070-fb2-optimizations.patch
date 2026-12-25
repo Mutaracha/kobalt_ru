@@ -6145,7 +6145,7 @@ index 5db769c..ff277d0 100644
      }
      nativeFlush = flush<FlushFlags>;
 diff --git a/tests/unit/engine/fb2_engine.cpp b/tests/unit/engine/fb2_engine.cpp
-index b905c26..ed748e6 100644
+index b905c26..f396c66 100644
 --- a/tests/unit/engine/fb2_engine.cpp
 +++ b/tests/unit/engine/fb2_engine.cpp
 @@ -739,6 +739,9 @@ void separatedGenerationAndCache()
@@ -6191,7 +6191,7 @@ index b905c26..ed748e6 100644
      // Warm reuse without a generation still fully re-verifies.
      auto plain = fb2::BinaryDocument::open(path, bytes.size(), publication.fingerprint(),
                                             std::make_shared<SourceLease>(), {}, cacheFile);
-@@ -1430,6 +1452,74 @@ void authorizedGenerationSkipsReverification()
+@@ -1430,6 +1452,77 @@ void authorizedGenerationSkipsReverification()
      std::puts("PASS: inspected file generation skips duplicate binary re-hash with verified fallback");
  }
  
@@ -6244,8 +6244,11 @@ index b905c26..ed748e6 100644
 +    QStringList titles;
 +    for (const auto &entry : entries)
 +        titles.append(entry.title);
-+    require(titles == QStringList{ QStringLiteral("Work"), QStringLiteral("Part 1"),
-+                                   QStringLiteral("Part 2"), QStringLiteral("After") },
++    // A braced list carries commas of its own: name it before the check, so the
++    // macro sees one condition and one message.
++    const QStringList expected{ QStringLiteral("Work"), QStringLiteral("Part 1"),
++                                QStringLiteral("Part 2"), QStringLiteral("After") };
++    require(titles == expected,
 +            qPrintable(QStringLiteral("contents: ") + titles.join(QLatin1Char(','))));
 +    require(document.goTo(entries[0].position), "cannot go to the work");
 +    require(document.chapterTitle(entries[0].position) == QStringLiteral("Work"),
@@ -6266,7 +6269,7 @@ index b905c26..ed748e6 100644
  }
  int main(int argc, char **argv)
  {
-@@ -1446,6 +1536,12 @@ int main(int argc, char **argv)
+@@ -1446,6 +1539,12 @@ int main(int argc, char **argv)
          tocChapterBoundaryRegression();
          return 0;
      }
