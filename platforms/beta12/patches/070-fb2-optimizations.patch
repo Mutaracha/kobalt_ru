@@ -5906,6 +5906,40 @@ index b1ebd7f..0a58567 100644
  
      renderingMode::setBuildQuietMilliseconds(0);
      QVERIFY(fixture.press("readingPage"));
+diff --git a/tests/pewter/refresh_qt5.cpp b/tests/pewter/refresh_qt5.cpp
+index 5db769c..ff277d0 100644
+--- a/tests/pewter/refresh_qt5.cpp
++++ b/tests/pewter/refresh_qt5.cpp
+@@ -114,8 +114,10 @@ int main(int argc, char **argv)
+     using namespace kobalt::platform;
+     nextAnimationIoctl = ioctl;
+     // The full automatic i.MX update at the new size is the blank frame of
+-    // the rotation. It is passed through, so the old orientation's frame
+-    // does not stay on screen while the new one is drawn.
++    // the rotation. The reader holds it and paints the placeholder of the
++    // turned page itself: passed through, it was the black screen a layout
++    // kind switch showed for as long as the new size took to lay out (run
++    // c980659c, dump D, four frames in twelve seconds).
+     {
+         Update blank{ 0, 0, 400, 300, 257, 1, 42 };
+         auto submit = [](Update update, unsigned long request = PageAnimation::sendImx) {
+@@ -133,9 +135,14 @@ int main(int argc, char **argv)
+         require(updates.size() == 5, "Rotation suppressed an unrelated update");
+         pendingRotationSize = QSize(400, 300);
+         submit(blank);
+-        require(updates.size() == 6, "Rotation suppressed the blank framebuffer");
++        require(updates.size() == 5, "Rotation passed the blank framebuffer through");
++        // A second turn also holds its own blank frame, and the frame after it
++        // (no turn pending) goes to the panel as it always did.
++        pendingRotationSize = QSize(400, 300);
++        submit(blank);
++        require(updates.size() == 5, "Rotation passed a second blank framebuffer through");
+         submit(blank);
+-        require(updates.size() == 7, "Rotation suppressed a later frame");
++        require(updates.size() == 6, "Rotation suppressed a later frame");
+         updates.clear();
+     }
+     nativeFlush = flush<FlushFlags>;
 diff --git a/tests/unit/engine/fb2_engine.cpp b/tests/unit/engine/fb2_engine.cpp
 index b905c26..c9003f1 100644
 --- a/tests/unit/engine/fb2_engine.cpp
