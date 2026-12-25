@@ -317,7 +317,7 @@ index 6eee098..378e45d 100644
          ui::buttonIcon(lockRotationOption,
                         locked ? ui::ControlIcon::Lock : ui::ControlIcon::LockOpen);
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
-index ed23921..8f2cb0c 100644
+index ed23921..63ddfec 100644
 --- a/src/app/reader/window/reader_settings.cpp
 +++ b/src/app/reader/window/reader_settings.cpp
 @@ -1,6 +1,7 @@
@@ -518,7 +518,7 @@ index ed23921..8f2cb0c 100644
      return values;
  }
  
-@@ -1568,6 +1706,15 @@ void Reader::resizeText(QSize viewport)
+@@ -1568,6 +1706,16 @@ void Reader::resizeText(QSize viewport)
  {
      if (!isVisible() || closing)
          return;
@@ -530,11 +530,12 @@ index ed23921..8f2cb0c 100644
 +    // disabled, and the reader stopped answering until the device restarted.
 +    if (resizingText)
 +        return;
-+    QScopedValueRollback<bool> oneResize(resizingText, true);
++    QScopedValueRollback<bool> oneResize(resizingText);
++    resizingText = true;
      const auto *draft =
              appearanceEdit.edited() && appearanceEdit.ready() ? appearanceEdit.preview() : session;
      const bool draftComics =
-@@ -1576,6 +1723,21 @@ void Reader::resizeText(QSize viewport)
+@@ -1576,6 +1724,21 @@ void Reader::resizeText(QSize viewport)
      page->comicsMode = draftComics;
      if (viewport.isEmpty())
          viewport = bodySize();
@@ -556,7 +557,7 @@ index ed23921..8f2cb0c 100644
      kobalt::diagnostic(
              "reader-resize-text",
              { { "viewport_width", viewport.width() },
-@@ -1584,7 +1746,10 @@ void Reader::resizeText(QSize viewport)
+@@ -1584,7 +1747,10 @@ void Reader::resizeText(QSize viewport)
                { "main_busy", session->busy() },
                { "preview_busy", appearanceEdit.preview() && appearanceEdit.preview()->busy() },
                { "updates_enabled", updatesEnabled() },
