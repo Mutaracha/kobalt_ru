@@ -569,7 +569,7 @@ index ed23921..8f2cb0c 100644
      appearanceEdit.resize(viewport);
      kobalt::diagnostic(
 diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
-index b67f494..a68e19a 100644
+index b67f494..1e27c8d 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp
 +++ b/src/engine/blaze/adapter/engine_document.cpp
 @@ -517,9 +517,17 @@ QString EngineDocument::layoutFontDigest() const
@@ -662,11 +662,28 @@ index b67f494..a68e19a 100644
              || normalizeLightWeights != normalizeLightWeights_
              || normalizeBlankPages != normalizeBlankPages_
              || normalizeBodyFontSize != normalizeBodyFontSize_
-@@ -1440,7 +1468,28 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1439,8 +1467,44 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+             && columns == alternateColumns_ && columnSpacing == alternateColumnSpacing_;
      const auto previousSize = size_;
      const int previousColumns = columns_, previousSpacing = columnSpacing_;
-     if (resized && !reuseLayout && !layoutInputsChanged) {
+-    if (resized && !reuseLayout && !layoutInputsChanged) {
 -        if (document->retainLayout(maxAlternateLayoutBytes)) {
++    // A window of the book is not a layout the other page size can use: the
++    // rotation back would show its 50 pages as the book. Run b253a965 kept the
++    // window it had just opened (18:53:43: layout-retained kept true, pages 50,
++    // needed_kib 2084) and a book of 2 507 pages went back to 47.
++    const bool wholeDocument = !slicePages_ && windowFirst_ < 0 && !fb2StartupSlice_;
++    if (resized && !reuseLayout && !layoutInputsChanged && !wholeDocument) {
++        if (diagnosticsActive())
++            diagnostic("layout-retained",
++                       { { "kept", false },
++                         { "reason", QStringLiteral("window") },
++                         { "width", size_.width() },
++                         { "height", size_.height() },
++                         { "pages", engine_->getPageCount() } },
++                       false);
++        alternateViewport_ = {};
++    } else if (resized && !reuseLayout && !layoutInputsChanged) {
 +        // The layout kept for the page size the reader came from is what makes
 +        // a rotation back instant (8 ms in run 67e20b05). A book too big for
 +        // the cap keeps nothing, and both rotations lay the whole book out
@@ -692,7 +709,7 @@ index b67f494..a68e19a 100644
              alternateViewport_ = size_;
              alternateColumns_ = columns_;
              alternateColumnSpacing_ = columnSpacing_;
-@@ -1531,11 +1580,39 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1531,11 +1595,39 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
          engine_->setColumnSpacing(columnSpacing_);
          size_ = size;
          engine_->Resize(size.width(), size.height());
@@ -736,7 +753,7 @@ index b67f494..a68e19a 100644
      if (thicknessChanged) {
          engine_->clearImageCache();
          // Rebuild drawn paragraphs without repaginating or changing anchors.
-@@ -1574,6 +1651,18 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
+@@ -1574,6 +1666,18 @@ bool EngineDocument::updateAppearance(const appearance::Patch &patch, QSize size
                  engine_->setColumnSpacing(columnSpacing_);
                  size_ = previousSize;
                  engine_->Resize(size_.width(), size_.height());
@@ -755,7 +772,7 @@ index b67f494..a68e19a 100644
                  return false;
              }
          }
-@@ -1610,6 +1699,8 @@ bool EngineDocument::renderLayout()
+@@ -1610,6 +1714,8 @@ bool EngineDocument::renderLayout()
          // The reading position stays in anchor_ for resumeLayout().
          layoutInterrupted_ = true;
          cache_.clear();
@@ -764,7 +781,7 @@ index b67f494..a68e19a 100644
          damage_.clear();
          return false;
      }
-@@ -1965,6 +2056,8 @@ void EngineDocument::releaseImages()
+@@ -1965,6 +2071,8 @@ void EngineDocument::releaseImages()
      alternateViewport_ = {};
      comicImageRequests_.clear();
      cache_.clear();
@@ -773,7 +790,7 @@ index b67f494..a68e19a 100644
      spareImage_ = {};
      damage_.clear();
      if (engine_)
-@@ -1977,7 +2070,7 @@ void EngineDocument::releaseImages()
+@@ -1977,7 +2085,7 @@ void EngineDocument::releaseImages()
      }
      // The whole book that is prepared or kept for another page size reads
      // the book through resources of its own.
@@ -782,7 +799,7 @@ index b67f494..a68e19a 100644
          if (kept && kept->source_ && kept->source_->resources
              && (!source_ || kept->source_->resources != source_->resources))
              kept->source_->resources->clearDecoded();
-@@ -1998,6 +2091,8 @@ bool EngineDocument::refreshImages()
+@@ -1998,6 +2106,8 @@ bool EngineDocument::refreshImages()
          imageInversion_.clear();
          // Every loaded image is a placeholder again.
          cache_.clear();
