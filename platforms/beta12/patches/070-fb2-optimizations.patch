@@ -128,7 +128,7 @@ index 03a03ce..ae6144f 100644
                      diagnostic("search-visible-details",
                                 { { "elapsed_ms", elapsed.nsecsElapsed() / 1e6 },
 diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
-index 842b524..0c19360 100644
+index 842b524..04ba08b 100644
 --- a/src/app/reader/window/reader.cpp
 +++ b/src/app/reader/window/reader.cpp
 @@ -1406,10 +1406,11 @@ void Reader::resizeEvent(QResizeEvent *)
@@ -145,8 +145,21 @@ index 842b524..0c19360 100644
              page->reflowLayout = reflowLayout();
              if (kobalt::diagnosticsActive())
                  kobalt::diagnostic("reader-viewport-transition",
+@@ -1584,6 +1585,12 @@ bool Reader::rotationControlsBlocked() const
+ 
+ void Reader::updateOrientationBlock()
+ {
++    // The page size may change while it is not locked, and the engine plans the
++    // layout of the other orientation on that answer. The controls that own the
++    // rotation are the ones this function blocks, so the answer is refreshed
++    // here too, not only in the UI sync of a visible toolbar.
++    if (orientation)
++        session->setRotationPossible(!orientation->locked());
+     if (orientation)
+         orientation->setBlocked(
+                 lifecycleHidden || services.lifecycle.suspended() || topControls->isVisible()
 diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
-index 6eee098..63cb999 100644
+index 6eee098..1962c67 100644
 --- a/src/app/reader/window/reader_refresh.cpp
 +++ b/src/app/reader/window/reader_refresh.cpp
 @@ -74,13 +74,35 @@ void Reader::queueTextSizeRebuild()
@@ -261,21 +274,22 @@ index 6eee098..63cb999 100644
      }
      updateHeaderText(values.chapter);
  }
-@@ -825,6 +889,12 @@ void Reader::syncReadingControls()
+@@ -825,6 +889,13 @@ void Reader::syncReadingControls()
          autoRotateOption->setEnabled(!locked);
          autoRotateOption->setChecked(orientation->automatic());
      }
-+    // The sensor turns the page under the reader's eyes, and the rotation
-+    // buttons beside this check turn it on the reader's word. The spare whole
-+    // book of the other orientation waits for either: on this device the
-+    // sensor is off and the reader turns the page size from the menu, which
-+    // left every rotation to a full layout (run 67e20b05, 25,7 s of it).
++    // The page size may change under the reader's eyes while it is not locked,
++    // whoever turns it: the sensor, the host, or the reader's own control. The
++    // spare whole book of the other orientation waits for exactly that, and the
++    // run of 67e20b05 wrote it off (`spare_size:-1x-1` on all four rotations)
++    // because this answer came from here alone — a hidden toolbar never ran
++    // this sync. `Reader::resizeText` sets it on every resize as well.
 +    session->setRotationPossible(!locked);
      if (lockRotationOption) {
          ui::buttonIcon(lockRotationOption,
                         locked ? ui::ControlIcon::Lock : ui::ControlIcon::LockOpen);
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
-index ed23921..2b995b8 100644
+index ed23921..fbb1579 100644
 --- a/src/app/reader/window/reader_settings.cpp
 +++ b/src/app/reader/window/reader_settings.cpp
 @@ -1,6 +1,7 @@
@@ -476,7 +490,7 @@ index ed23921..2b995b8 100644
      return values;
  }
  
-@@ -1576,6 +1714,14 @@ void Reader::resizeText(QSize viewport)
+@@ -1576,6 +1714,21 @@ void Reader::resizeText(QSize viewport)
      page->comicsMode = draftComics;
      if (viewport.isEmpty())
          viewport = bodySize();
@@ -485,12 +499,31 @@ index ed23921..2b995b8 100644
 +    // rotation will need before it happens. Hybrid lays the whole book out for
 +    // it in idle time, so the first rotation shows it instead of laying it out
 +    // (17-24 s on the device).
++    // Whether the page size may change at all is decided here, where every
++    // resize passes: the reader's own controls are synced only while the
++    // toolbar is on screen, and a hidden toolbar left the flag false for a
++    // whole run that rotated by the sensor (67e20b05, `spare_size:-1x-1` on
++    // all four rotations).
++    if (orientation)
++        session->setRotationPossible(!orientation->locked());
 +    const QSize screen = size();
 +    if (screen.width() != screen.height())
 +        session->setRotationPageSize(bodySize(QSize(screen.height(), screen.width())));
      kobalt::diagnostic(
              "reader-resize-text",
              { { "viewport_width", viewport.width() },
+@@ -1584,7 +1737,10 @@ void Reader::resizeText(QSize viewport)
+               { "main_busy", session->busy() },
+               { "preview_busy", appearanceEdit.preview() && appearanceEdit.preview()->busy() },
+               { "updates_enabled", updatesEnabled() },
+-              { "resize_pending", resizePending } },
++              { "resize_pending", resizePending },
++              { "rotation_possible", session->rotationPossible() },
++              { "auto_rotate", orientation && orientation->automatic() },
++              { "sensor", orientation && orientation->automaticAvailable() } },
+             false);
+     appearanceEdit.resize(viewport);
+     kobalt::diagnostic(
 diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
 index b67f494..5f42b25 100644
 --- a/src/engine/blaze/adapter/engine_document.cpp
@@ -2366,6 +2399,119 @@ index 4a32075..8ced6f7 100644
      request.dictionariesPath = userDictionaryDirectory;
      request.documentCachePath = documentCacheDirectory;
      request.positions = hostPositions;
+diff --git a/src/platform/api/reader_orientation.cpp b/src/platform/api/reader_orientation.cpp
+index 0eb314a..a219074 100644
+--- a/src/platform/api/reader_orientation.cpp
++++ b/src/platform/api/reader_orientation.cpp
+@@ -1,5 +1,6 @@
+ #include "reader_orientation.h"
+ 
++#include "support/diagnostics.h"
+ #include "support/qt_compat.h"
+ 
+ #include <QScreen>
+@@ -89,6 +90,26 @@ ReaderOrientation::~ReaderOrientation()
+     stop();
+ }
+ 
++void ReaderOrientation::logState(const char *where) const
++{
++    if (!diagnosticsActive())
++        return;
++    diagnostic("reader-orientation",
++               { { "where", QString::fromLatin1(where) },
++                 { "sensor", sensor != nullptr },
++                 { "sensor_started", startedSensor },
++                 { "auto_rotate", automaticRotation },
++                 { "active", active },
++                 { "frozen", frozen },
++                 { "sleeping", sleeping },
++                 { "blocked", blocked },
++                 { "locked", locked() },
++                 { "manual", int(manualOrientation) },
++                 { "current", int(currentOrientation) },
++                 { "native", int(nativeOrientation) } },
++               false);
++}
++
+ void ReaderOrientation::configure(const QJsonObject &settings)
+ {
+     manualOrientation = validOrientation(settings.value("orientation").toInt());
+@@ -101,6 +122,7 @@ void ReaderOrientation::configure(const QJsonObject &settings)
+     const bool automatic = settings.value("auto_rotate").toBool(false);
+     applyConfiguredOrientation(automatic);
+     setAutomatic(automatic);
++    logState("configure");
+ }
+ 
+ void ReaderOrientation::applyConfiguredOrientation(bool automatic)
+@@ -167,6 +189,7 @@ void ReaderOrientation::start(Qt::ScreenOrientation orientation)
+     if (sensor) {
+         startSensor();
+     }
++    logState("start");
+ }
+ 
+ void ReaderOrientation::stop(bool keepForSleep)
+@@ -248,6 +271,7 @@ void ReaderOrientation::freeze()
+ 
+ void ReaderOrientation::rotate()
+ {
++    logState("rotate-request");
+     if (frozen || locked())
+         return;
+     setAutomatic(false);
+@@ -264,11 +288,17 @@ bool ReaderOrientation::setAutomatic(bool enabled)
+     debounce.stop();
+     pending = Qt::PrimaryOrientation;
+     automaticRotation = enabled && sensor;
+-    if (active && !frozen && sensor && !startSensor())
++    if (active && !frozen && sensor && !startSensor()) {
++        // The page size still changes — the host or the sensor may turn the
++        // screen — but this reader cannot follow it, and the log has to say so
++        // instead of leaving a spare that never builds.
++        logState("sensor-unavailable");
+         return false;
++    }
+     if (active && !frozen && sensor) {
+         follow();
+     }
++    logState(enabled ? "automatic-on" : "automatic-off");
+     return !enabled || automaticRotation;
+ }
+ 
+@@ -279,6 +309,7 @@ void ReaderOrientation::toggleLock()
+     lockedOrientation = locked() ? Qt::PrimaryOrientation : currentOrientation;
+     applyConfiguredOrientation(automaticRotation);
+     follow();
++    logState("lock");
+ }
+ #ifndef KOBALT_NO_SENSORS
+ bool ReaderOrientation::startSensor()
+@@ -289,6 +320,7 @@ bool ReaderOrientation::startSensor()
+     startedSensor = sensor->start();
+     if (!startedSensor) {
+         automaticRotation = false;
++        logState("sensor-failed");
+     }
+     return startedSensor;
+ }
+diff --git a/src/platform/api/reader_orientation.h b/src/platform/api/reader_orientation.h
+index f1c6f90..7c259c0 100644
+--- a/src/platform/api/reader_orientation.h
++++ b/src/platform/api/reader_orientation.h
+@@ -99,6 +99,11 @@ private:
+     bool frozen = false;
+     bool active = false, sleeping = false, blocked = false, automaticRotation = false,
+          startedSensor = false;
++    // The state that decides whether a page-size change can happen at all, in
++    // the log: the run of 67e20b05 rotated by the sensor with auto_rotate on
++    // and the reader still recorded its own flag as false, and nothing in the
++    // journal could say which part of the sensor path failed.
++    void logState(const char *where) const;
+ #ifndef KOBALT_NO_SENSORS
+     bool filter(QOrientationReading *reading) override;
+ #endif
 diff --git a/src/publication/fb2_binary_document.cpp b/src/publication/fb2_binary_document.cpp
 index 2b788fc..2638631 100644
 --- a/src/publication/fb2_binary_document.cpp
@@ -4118,7 +4264,7 @@ index 8365921..9594560 100644
          checkpoint.remove(key);
      const auto fits = [&checkpoint] {
 diff --git a/src/reading/book_opening_pipeline.cpp b/src/reading/book_opening_pipeline.cpp
-index d289d85..e3e61b6 100644
+index d289d85..f67f793 100644
 --- a/src/reading/book_opening_pipeline.cpp
 +++ b/src/reading/book_opening_pipeline.cpp
 @@ -12,6 +12,7 @@
@@ -4511,15 +4657,15 @@ index d289d85..e3e61b6 100644
 +            // (log 09c1fd88, three rotations, three builds). Nothing on the
 +            // screen changes, and the reader goes on reading meanwhile.
 +            bool spareParked = false;
-+            // The second layout and its build belong to any page turn the
-+            // reader did not make by turning a page: the sensor, or the
-+            // rotation buttons of the reader. Only a locked page size leaves
-+            // nothing to prepare, and then the spare would hold a whole book
-+            // in memory for a size the reader cannot ask for. Run 67e20b05
-+            // turned the page size from the menu with the sensor off, and the
-+            // spare was written off as `rotation-not-automatic` before every
-+            // rotation: the book of 2 507 pages laid itself out again for
-+            // 25,7 s while the reader looked at the old frame.
++            // The second layout and its build belong to any page-size change
++            // the reader did not make by turning a page: the sensor, the host,
++            // or the reader's own rotation control. Only a locked page size
++            // leaves nothing to prepare, and then the spare would hold a whole
++            // book in memory for a size the reader cannot ask for. Run 67e20b05
++            // rotated by the sensor with auto_rotate on, and the spare was
++            // written off as `rotation-not-automatic` before every rotation:
++            // the book of 2 507 pages laid itself out again for 25,7 s while
++            // the reader looked at the old frame.
 +            const bool turnsByItself = guard && guard->rotationPossible();
 +            if (prepareWanted() && !turnsByItself && engine->fullDocumentReady()) {
 +                // One event per page size: the whole-book branch of this pass
@@ -5208,7 +5354,7 @@ index 90cb5b4..626e7ef 100644
                          // switch can deliver one turn with unrelated page numbers.
                          if (result.turnDirection && guard->temporaryTypography()) {
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
-index 5697e8d..2c9dd5f 100644
+index 5697e8d..0f6d69b 100644
 --- a/src/reading/reader_session.h
 +++ b/src/reading/reader_session.h
 @@ -6,6 +6,7 @@
@@ -5268,11 +5414,11 @@ index 5697e8d..2c9dd5f 100644
 +    // The page size the session was last asked to render.
 +    QSize requestedSize() const;
 +    // Whether the page size may change under the reader at all: the sensor
-+    // turns the device by itself, or the reader turns the page size with its
-+    // own control. Either way the other size is one gesture away, and the
-+    // layout of it in idle time is worth its memory (run 67e20b05 wrote the
-+    // spare off as `rotation-not-automatic` and paid 25,7 s of layout on the
-+    // rotation of a 2 507-page book).
++    // turns the device, the host turns the screen, or the reader turns the page
++    // size with its own control. Unless the size is locked, the other size is
++    // one gesture away, and the layout of it in idle time is worth its memory
++    // (run 67e20b05 wrote the spare off as `rotation-not-automatic` and paid
++    // 25,7 s of layout on the rotation of a 2 507-page book).
 +    void setRotationPossible(bool possible);
 +    bool rotationPossible() const;
  
