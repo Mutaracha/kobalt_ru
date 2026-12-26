@@ -1500,7 +1500,7 @@ index 24ba8ef..03a2079 100644
 +}
 +} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/reader_slices.cpp b/src/engine/blaze/adapter/reader_slices.cpp
-index 8e4d432..968c6ad 100644
+index 8e4d432..4cb7af3 100644
 --- a/src/engine/blaze/adapter/reader_slices.cpp
 +++ b/src/engine/blaze/adapter/reader_slices.cpp
 @@ -366,6 +366,12 @@ QString EngineDocument::estimateKey(const QJsonObject &settings) const
@@ -1685,21 +1685,34 @@ index 8e4d432..968c6ad 100644
  double EngineDocument::bookFraction() const
  {
      if (fb2StartupSlice_) {
-@@ -1384,9 +1523,23 @@ bool EngineDocument::showSliceOf(const QString &position)
+@@ -1384,10 +1523,57 @@ bool EngineDocument::showSliceOf(const QString &position)
          const auto laidOut = pagesOf({ position });
          const int page = laidOut.value(0, -1);
          const int end = visiblePages_ > 0 ? visiblePages_ : pages();
 -        if (before >= 0 && before < sliceEnd_ && page >= 0 && page < end)
-+        // The position exactly at the first character of the slice has no text
-+        // before it inside the laid-out range and textBefore answers -1. A
-+        // rotation whose window starts on the reader's page was promoted to the
-+        // whole book because of it (run c980659c, dump C, 20:21:01: slice_first
-+        // 2576, then 25 s of layout and no text in the landscape until it
-+        // ended). The page it landed on says whether the slice holds it.
-+        const bool inside = before >= 0 ? before < sliceEnd_ : true;
-+        if (inside && page >= 0 && page < end)
++        // The character offset is the document's own count and it answers
++        // first: a place the slice holds by characters is inside it, whether or
++        // not a page can be named for it. The page is the second opinion, and
++        // only for the place the offset cannot describe — the very first
++        // character of the slice has no text before it inside the laid-out
++        // range, so textBefore answers -1 and `pagesOf` answers -1 too (run
++        // c980659c, dump C, 20:21:01: slice_first 2576, then 25 s of layout and
++        // no text in the landscape until it ended).
++        //
++        // Believing the page instead cost the reader the book: a window that
++        // already showed its page was promoted again, the opening that
++        // followed could not place the same position (textBefore -1, page -1),
++        // started its slice at the head of the file, and the same promotion ran
++        // again — every 6,4 s, twenty times, while the heap grew and the reader
++        // could not close the menu (dump 558df4dc, 400 s → 520 s and again
++        // inside the next opening, 547 s → 719 s: 102,8 s of opening and the
++        // book began at page 1, saved that way at the close).
++        const bool inside = before >= 0 ? (before >= sliceFirst_ && before < sliceEnd_)
++                                        : (page >= 0 && page < end);
++        if (inside)
              return true;
 -        diagnostic("fb2-startup-promote", { { "reason", "position-outside-prefix" } }, false);
+-        return setChapterMode(false, appearance::Patch(), size_);
 +        diagnostic("fb2-startup-promote",
 +                   { { "reason", "position-outside-prefix" },
 +                     { "before", before },
@@ -1708,10 +1721,32 @@ index 8e4d432..968c6ad 100644
 +                     { "slice_first", sliceFirst_ },
 +                     { "slice_end", sliceEnd_ } },
 +                   false);
-         return setChapterMode(false, appearance::Patch(), size_);
++        // A cancelled opening must not build the book again: the reader
++        // pressing back is standing in front of a spinner that would keep
++        // spinning for another two minutes (dump 558df4dc: the open that was
++        // cancelled still ran its promotions to 719 s).
++        if (openInterrupt_ && openInterrupt_()) {
++            diagnostic("fb2-startup-promote", { { "reason", "cancelled" } }, false);
++            return false;
++        }
++        if (before < 0 && page < 0) {
++            // No layout names this place, so no window can be built around it:
++            // a slice of it would start at the head of the file and promote
++            // again. The whole book holds every place; it is the slow answer,
++            // and the only one that ends.
++            wholeBookRequest_ = true;
++            return setChapterMode(false, appearance::Patch(), size_);
++        }
++        // A place this layout names but the window does not hold: the next
++        // window starts there. The fast request shows that window at once and
++        // leaves the whole book to the background build; the slow one counted
++        // the words of every chapter before the frame (6,4 s against 1,4 s in
++        // dump 558df4dc).
++        return setChapterMode(true, appearance::Patch(), size_);
      }
      const int before = textBefore(position);
-@@ -1837,6 +1990,8 @@ bool EngineDocument::goToFraction(double fraction)
+     if (before < 0)
+@@ -1837,6 +2023,8 @@ bool EngineDocument::goToFraction(double fraction)
          return pages() > 0 && go(0);
      if (fb2StartupSlice_) {
          diagnostic("fb2-startup-promote", { { "reason", "fraction-jump" } }, false);
@@ -1720,7 +1755,7 @@ index 8e4d432..968c6ad 100644
          return setChapterMode(false, appearance::Patch(), size_) && goToFraction(fraction);
      }
      fraction = qBound(0.0, fraction, 1.0);
-@@ -1914,9 +2069,12 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
+@@ -1914,9 +2102,12 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
      // Until the estimate has a total, the pages of the layout stay.
      if (windowFirst_ < 0 || result.current < 0)
          return;
@@ -1735,7 +1770,7 @@ index 8e4d432..968c6ad 100644
      // Chapter progress counts the spreads of the chapter on screen, even
      // when a prepared whole book pairs those columns differently.
      const auto pages = chapterBookPages(positions);
-@@ -1924,9 +2082,9 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
+@@ -1924,9 +2115,9 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
          return;
      const int first = qMin(pages[0], pages[1]);
      int last = qRound(pageMap().total());
@@ -4839,10 +4874,36 @@ index c50ece0..1fbc63b 100644
  
  private:
 diff --git a/src/reading/book_checkpoint.cpp b/src/reading/book_checkpoint.cpp
-index 8365921..9594560 100644
+index 8365921..a3a6ec6 100644
 --- a/src/reading/book_checkpoint.cpp
 +++ b/src/reading/book_checkpoint.cpp
-@@ -133,6 +133,24 @@ QJsonObject ReadingBook::persistedCheckpoint(const QJsonObject &state) const
+@@ -96,6 +96,25 @@ QJsonObject ReadingBook::persistedCheckpoint(const QJsonObject &state) const
+     auto checkpoint = preservedState;
+     for (auto it = state.begin(); it != state.end(); ++it)
+         checkpoint[it.key()] = it.value();
++    // A layout that could not place the reader's anchor saves the declaration
++    // of the file as its position (`/?xml[1].0`, page 1, percent 0). Dump
++    // 558df4dc: «Норма 10» went to the record that way when the book was
++    // closed after a rotation loop, and the next opening began it at page 1.
++    // Such a position is not a reading position: keep the one the record
++    // already had, with the progress that belongs to it.
++    const auto named = [](const QJsonValue &value) {
++        const auto position = value.toString();
++        return !position.isEmpty() && position.contains(QLatin1String("/body["));
++    };
++    if (!named(checkpoint.value("position")) && named(preservedState.value("position"))) {
++        diagnostic("checkpoint-position-kept", { { "saved", checkpoint.value("position").toString() },
++                                                 { "kept", preservedState.value("position").toString() } },
++                   DiagnosticSeverity::Activity);
++        checkpoint["position"] = preservedState.value("position");
++        for (const auto *key : { "percent", "stats_main_percent", "stats_volume_percent" })
++            if (preservedState.contains(key))
++                checkpoint[key] = preservedState.value(key);
++    }
+     if (dictionaryChoice_.isEmpty())
+         checkpoint.remove("dictionary_id");
+     if (textPreset_.isEmpty())
+@@ -133,6 +152,24 @@ QJsonObject ReadingBook::persistedCheckpoint(const QJsonObject &state) const
                               "rough_item_pages",
                               "rough_pages_estimated",
                               "rough_item_pages_estimated",
