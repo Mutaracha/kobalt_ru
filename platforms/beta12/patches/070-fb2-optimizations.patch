@@ -883,7 +883,7 @@ index b67f494..80282a7 100644
          result.pages = last - first + 1;
          estimateChapterPages(links, result);
 diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
-index 0f8d7ba..c8b5051 100644
+index 0f8d7ba..991d016 100644
 --- a/src/engine/blaze/adapter/engine_document.h
 +++ b/src/engine/blaze/adapter/engine_document.h
 @@ -91,6 +91,7 @@ public:
@@ -918,7 +918,19 @@ index 0f8d7ba..c8b5051 100644
      // Both are for the settings and the page size in force. A document or
      // a build for other settings is dropped by the next prepareFullDocument()
      // and counts as nothing here.
-@@ -552,6 +561,15 @@ private:
+@@ -544,6 +553,11 @@ private:
+ 
+     QVector<SliceStart> sliceHistory_;
+ 
++    // The page of this window that the reader left by turning back into the
++    // window before it: the turn forward comes back to that page and not to a
++    // guess about where the text of a window starts.
++    int sliceReturnPage_ = -1;
++
+     // True on the extra pages after the end of the slice. They are the
+     // first pages of the next slice.
+     bool pastSliceEnd() const { return slices() && visiblePages_ > 0 && page() >= visiblePages_; }
+@@ -552,6 +566,15 @@ private:
      // `current`, the layout stops when that says other work waits: the
      // slice that was shown comes back, with its pages.
      bool enterNextSlice(const std::function<bool()> &current = {});
@@ -934,7 +946,7 @@ index 0f8d7ba..c8b5051 100644
      // Set while a slice is laid out ahead: true stops that layout.
      std::function<bool()> sliceInterrupt_;
      // Finds the end of the slice after a layout.
-@@ -599,6 +617,23 @@ private:
+@@ -599,6 +622,23 @@ private:
      // the page it was built for. `fullFailed_` holds the page for which the
      // whole book did not open, so that it is not tried again.
      std::unique_ptr<EngineDocument> full_;
@@ -958,7 +970,7 @@ index 0f8d7ba..c8b5051 100644
      // The document of the whole book that was shown before a change of the
      // page size alone, with the appearance it was laid out for. The next
      // build lays out this document for the new page size and does not open
-@@ -622,11 +657,41 @@ private:
+@@ -622,11 +662,41 @@ private:
      // Set while setChapterMode() applies an edit to the chapters because the
      // whole book does not fit in memory.
      bool wholeBookDeclined_ = false;
@@ -1000,7 +1012,7 @@ index 0f8d7ba..c8b5051 100644
      // The page for which the parsed-book cache had no usable document.
      QString fullUncached_;
      // The appearance that wholeBookCached() last checked, and its answer.
-@@ -743,15 +808,18 @@ private:
+@@ -743,15 +813,18 @@ private:
      // A digest of everything that decides the pages, from settingsState().
      QString layoutFontDigest() const;
      QString estimateKey(const QJsonObject &settings) const;
@@ -1021,7 +1033,7 @@ index 0f8d7ba..c8b5051 100644
      // The saved page estimate. Outside chapter mode, the pages of a layout
      // of the whole book, for the next opening in chapter mode.
      QJsonObject pageEstimateRecord(const QJsonObject &settings) const;
-@@ -963,6 +1031,13 @@ private:
+@@ -963,6 +1036,13 @@ private:
      mutable QJsonObject estimateKeyInput_;
      mutable QString estimateKeyValue_;
  
@@ -1681,7 +1693,7 @@ index 24ba8ef..4eca250 100644
 +}
 +} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/reader_slices.cpp b/src/engine/blaze/adapter/reader_slices.cpp
-index 8e4d432..2b1cda8 100644
+index 8e4d432..3d4e5e7 100644
 --- a/src/engine/blaze/adapter/reader_slices.cpp
 +++ b/src/engine/blaze/adapter/reader_slices.cpp
 @@ -366,6 +366,12 @@ QString EngineDocument::estimateKey(const QJsonObject &settings) const
@@ -1866,7 +1878,7 @@ index 8e4d432..2b1cda8 100644
  double EngineDocument::bookFraction() const
  {
      if (fb2StartupSlice_) {
-@@ -1287,6 +1426,57 @@ bool EngineDocument::layoutSlice(int first, int forcedEnd, int extra, int top)
+@@ -1287,6 +1426,62 @@ bool EngineDocument::layoutSlice(int first, int forcedEnd, int extra, int top)
      return true;
  }
  
@@ -1890,9 +1902,11 @@ index 8e4d432..2b1cda8 100644
 +    // The window on screen comes back from this start, and the whole book is
 +    // not laid out for a turn that stays in the text.
 +    const SliceStart cameFrom{ sliceFirst_, sliceForcedEnd_, sliceExtra_, sliceTop_ };
++    const int leftPage = page();
 +    if (!layoutSlice(previous.first, cameFrom.first, previous.extra, previous.top))
 +        return false;
 +    sliceHistory_.append(cameFrom);
++    sliceReturnPage_ = leftPage;
 +    const int last = pages() - 1;
 +    diagnostic("fb2-startup-slice-back",
 +               { { "slice_first", sliceFirst_ }, { "pages", pages() }, { "page", last } }, false);
@@ -1915,16 +1929,19 @@ index 8e4d432..2b1cda8 100644
 +        return false;
 +    diagnostic("fb2-startup-slice-forward",
 +               { { "slice_first", sliceFirst_ }, { "pages", pages() } }, false);
-+    // The page the reader left is the first page of the text of the window;
-+    // page 0 of the layout is the head of the book, and a reader who leaves a
-+    // window forward comes back to it on the page next to the one before.
-+    return go(pages() > 1 ? 1 : 0);
++    // The reader who turned back into the window before this one comes back to
++    // the page he left; without a recorded page the first page of the text is
++    // the answer, and page 0 of the layout is the head of the book when the
++    // window starts inside it.
++    const int page = sliceReturnPage_ >= 0 ? sliceReturnPage_ : (sliceFirst_ > 0 ? 1 : 0);
++    sliceReturnPage_ = -1;
++    return go(qBound(0, page, qMax(0, pages() - 1)));
 +}
 +
  bool EngineDocument::enterNextSlice(const std::function<bool()> &current)
  {
      if (!pastSliceEnd())
-@@ -1384,10 +1574,57 @@ bool EngineDocument::showSliceOf(const QString &position)
+@@ -1384,10 +1579,57 @@ bool EngineDocument::showSliceOf(const QString &position)
          const auto laidOut = pagesOf({ position });
          const int page = laidOut.value(0, -1);
          const int end = visiblePages_ > 0 ? visiblePages_ : pages();
@@ -1985,7 +2002,7 @@ index 8e4d432..2b1cda8 100644
      }
      const int before = textBefore(position);
      if (before < 0)
-@@ -1837,6 +2074,8 @@ bool EngineDocument::goToFraction(double fraction)
+@@ -1837,6 +2079,8 @@ bool EngineDocument::goToFraction(double fraction)
          return pages() > 0 && go(0);
      if (fb2StartupSlice_) {
          diagnostic("fb2-startup-promote", { { "reason", "fraction-jump" } }, false);
@@ -1994,7 +2011,7 @@ index 8e4d432..2b1cda8 100644
          return setChapterMode(false, appearance::Patch(), size_) && goToFraction(fraction);
      }
      fraction = qBound(0.0, fraction, 1.0);
-@@ -1914,9 +2153,12 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
+@@ -1914,9 +2158,12 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
      // Until the estimate has a total, the pages of the layout stay.
      if (windowFirst_ < 0 || result.current < 0)
          return;
@@ -2009,7 +2026,7 @@ index 8e4d432..2b1cda8 100644
      // Chapter progress counts the spreads of the chapter on screen, even
      // when a prepared whole book pairs those columns differently.
      const auto pages = chapterBookPages(positions);
-@@ -1924,9 +2166,9 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
+@@ -1924,9 +2171,9 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
          return;
      const int first = qMin(pages[0], pages[1]);
      int last = qRound(pageMap().total());
@@ -2023,7 +2040,7 @@ index 8e4d432..2b1cda8 100644
      }
      last = qMax(first, last);
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index 1717cf1..43d954f 100644
+index 1717cf1..0a6bd77 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
 @@ -278,6 +278,28 @@ qint64 decodedMemoryLimit(const ResourceCache &resources)
@@ -2130,7 +2147,15 @@ index 1717cf1..43d954f 100644
      layoutInterrupted_ = false;
      openedFromCache_ = false;
      // Stream loading does not set a filename. CREngine uses its presence to
-@@ -1008,6 +1069,7 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+@@ -989,6 +1050,7 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+     sliceTop_ = sliceEndTop_ = -1;
+     sliceKeepsMargin_ = true;
+     sliceHistory_.clear();
++    sliceReturnPage_ = -1;
+     const bool keyed =
+             !cacheDirectory_.isEmpty() && !cacheFingerprint_.isEmpty() && firstSpineItem < 0;
+     if (keyed) {
+@@ -1008,6 +1070,7 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
                                                                                    : cacheBytes_)));
      } else
          properties->setString(DOC_PROP_FILE_NAME, lString32(loadingFb2 ? U"publication.fb2" : U"publication.epub"));
@@ -2138,7 +2163,7 @@ index 1717cf1..43d954f 100644
      // Once for a source: showSpineItems() opens the same source again.
      if (!loadingFb2 && !source->parent && !source->contentContainer) {
          source->container =
-@@ -1019,6 +1081,13 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+@@ -1019,6 +1082,13 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
          source->fontIdentity = std::exchange(openingFontSource_, 0);
      source_ = std::move(source);
      openingTimes_["model_prepare_ms"] = double(phase.restart());
@@ -2152,7 +2177,7 @@ index 1717cf1..43d954f 100644
      bool loaded;
      {
          DocumentCacheScope cache(keyed && !bypassDocumentCache_ ? cacheDirectory_ : QString());
-@@ -1231,20 +1300,82 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+@@ -1231,20 +1301,82 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
      activateFastShaping();
  #if __has_include(<koblaze.h>)
      // Conservative first experiment: preserve warm cache and all saved-position
@@ -2241,7 +2266,7 @@ index 1717cf1..43d954f 100644
          }
          openingTimes_["fb2_startup_slice"] = fb2StartupSlice_;
          diagnostic("fb2-startup-plan", {
-@@ -1252,12 +1383,43 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+@@ -1252,12 +1384,43 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
              { "chapter_mode", chapterMode() }, { "cache_hit", openedFromCache_ },
              { "saved_position", !saved.value("position").toString().isEmpty() },
              { "explicit_window", saved.contains("koblaze_first_spine_item") },
@@ -2285,7 +2310,7 @@ index 1717cf1..43d954f 100644
      const auto &renderCheck = document->koblazeRenderCheck();
      QJsonObject currentInputs, savedInputs;
      for (int i = 0; i < KoblazeStyleInputs::count; ++i) {
-@@ -1282,8 +1444,19 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
+@@ -1282,8 +1445,19 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
          diagnostic("fb2-cache-layout-check", {
              { "cache_hit", openedFromCache_ }, { "layout", layoutCheck }
          }, false);
@@ -2305,7 +2330,7 @@ index 1717cf1..43d954f 100644
      openingTimes_["model_paginate_ms"] = double(phase.restart());
      cutSlice();
  #if __has_include(<koblaze.h>)
-@@ -1427,10 +1600,24 @@ bool EngineDocument::hasPageAt(const QString &position) const
+@@ -1427,10 +1601,24 @@ bool EngineDocument::hasPageAt(const QString &position) const
  bool EngineDocument::adoptLayout(EngineDocument &next, const std::function<bool()> &current)
  {
      const auto place = position();
@@ -2330,7 +2355,7 @@ index 1717cf1..43d954f 100644
      auto old = std::make_unique<EngineDocument>(fonts_);
      *old = std::move(*this);
      *this = std::move(next);
-@@ -1532,9 +1719,12 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
+@@ -1532,9 +1720,12 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
  #if __has_include(<koblaze.h>)
      if (!source_ || !engine_ || (current && !current()))
          return false;
@@ -2346,7 +2371,7 @@ index 1717cf1..43d954f 100644
      // Hybrid rendering prepared the whole book for this appearance: show
      // that document. Nothing is loaded and nothing moves on the page. The
      // appearance compares without the page estimate, which costs more to
-@@ -1566,9 +1756,13 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
+@@ -1566,9 +1757,13 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
          retire(std::move(full));
          return false;
      }
@@ -2363,7 +2388,7 @@ index 1717cf1..43d954f 100644
      if (resizeOnly) {
          const auto before = settingsState();
          for (auto it = patch.fields().begin(); it != patch.fields().end() && resizeOnly; ++it)
-@@ -1624,13 +1818,67 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
+@@ -1624,13 +1819,67 @@ bool EngineDocument::setChapterMode(bool fast, const appearance::Patch &patch, Q
              return false;
          }
      }
@@ -2433,7 +2458,7 @@ index 1717cf1..43d954f 100644
      EngineDocument next(fonts_);
      next.openingFontSource_ =
              source_->parent ? source_->parent->fontIdentity : source_->fontIdentity;
-@@ -2111,6 +2359,10 @@ struct EngineDocument::FullBuild
+@@ -2111,6 +2360,10 @@ struct EngineDocument::FullBuild
      // The build lays out a whole book that was shown before, for another
      // page size.
      bool resize = false;
@@ -2444,7 +2469,7 @@ index 1717cf1..43d954f 100644
      int parks = 0;
      QThread *thread = nullptr;
      QString failure;
-@@ -2363,7 +2615,7 @@ bool EngineDocument::fullDocumentStarted() const
+@@ -2363,7 +2616,7 @@ bool EngineDocument::fullDocumentStarted() const
      if (fullDocumentReady())
          return true;
  #if __has_include(<koblaze.h>) && defined(KOBLAZE_CANCEL_CHECK)
@@ -2453,7 +2478,7 @@ index 1717cf1..43d954f 100644
              && building_->key == fullDocumentKey(settingsState());
  #else
      return false;
-@@ -2405,31 +2657,257 @@ bool EngineDocument::wholeBookCached()
+@@ -2405,31 +2658,257 @@ bool EngineDocument::wholeBookCached()
  
  Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<bool()> &current,
                                                           bool cachedOnly)
@@ -2719,7 +2744,7 @@ index 1717cf1..43d954f 100644
      if (!building_) {
          // Every new build, also one for a changed appearance, checks first
          // that the whole book fits in memory. A kept layout is checked
-@@ -2439,9 +2917,31 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2439,9 +2918,31 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              for (const qint64 bytes : spineBytes())
                  totalSpineBytes += bytes;
              WholeBookMemoryBudget budget;
@@ -2754,7 +2779,7 @@ index 1717cf1..43d954f 100644
                  diagnostic("whole-book-failed",
                             { { "step", "build" },
                               { "reason", QStringLiteral("memory-limit") },
-@@ -2452,9 +2952,12 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2452,9 +2953,12 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              }
          }
          // The whole book needs the room of the documents that only chapter
@@ -2770,7 +2795,7 @@ index 1717cf1..43d954f 100644
          auto saved = state();
          // The page to show is resolved at adoption. The reader can turn
          // several pages while this layout is still being built.
-@@ -2474,10 +2977,13 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2474,10 +2978,13 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
          if (source_->resources)
              build->growthPause.reset(new ResourceCache::GrowthPause(*source_->resources));
          // A new appearance tries again after a failed build.
@@ -2788,7 +2813,7 @@ index 1717cf1..43d954f 100644
          // What the build reads is copied here: this document goes on with
          // other work between the runs of the build.
          // The whole book of another page size is laid out again. It is
-@@ -2496,10 +3002,11 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2496,10 +3003,11 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              (*next)->cacheBytes_ = cacheBytes_;
          }
          const auto source = source_;
@@ -2802,7 +2827,7 @@ index 1717cf1..43d954f 100644
              {
                  // The first run of the build starts it.
                  QMutexLocker lock(&state->mutex);
-@@ -2516,10 +3023,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2516,10 +3024,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                  koblazeSetPausePoint(&FullBuild::pausePoint, state);
                  try {
                      const StopCheck check(wanted);
@@ -2825,7 +2850,7 @@ index 1717cf1..43d954f 100644
                      };
                      if (resize) {
                          // The layout asks this check, as the layout of an
-@@ -2538,7 +3053,8 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2538,7 +3054,8 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                                  : document->open(source->bytes, size, saved, &error, progress);
                      }
                      if (opened && document->pages() > 0) {
@@ -2835,7 +2860,7 @@ index 1717cf1..43d954f 100644
                          document->wordCounts(wanted);
                          // The record for the next opening needs them. The
                          // page turn that shows this document must not.
-@@ -2621,6 +3137,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2621,6 +3138,18 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                  DiagnosticSeverity::Activity);
          return FullDocument::Stopped;
      }
@@ -2854,7 +2879,7 @@ index 1717cf1..43d954f 100644
      if (!next) {
          fullFailed_ = key;
          fullMemoryLimited_ = failure == QLatin1String("memory-limit");
-@@ -2630,14 +3158,27 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2630,14 +3159,27 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
                     DiagnosticSeverity::Warning);
          return FullDocument::None;
      }
@@ -2883,7 +2908,7 @@ index 1717cf1..43d954f 100644
      full_ = std::move(next);
      fullKey_ = key;
      fullSize_ = size_;
-@@ -2652,10 +3193,14 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
+@@ -2652,10 +3194,14 @@ Engine::FullDocument EngineDocument::prepareFullDocument(const std::function<boo
              pageMap().restore(whole.read, whole.wholeSpreads);
      }
      // Ready: the next turn shows it.
@@ -2899,7 +2924,7 @@ index 1717cf1..43d954f 100644
      return FullDocument::None;
  #endif
  }
-@@ -2731,6 +3276,10 @@ void EngineDocument::dropSideDocuments()
+@@ -2731,6 +3277,10 @@ void EngineDocument::dropSideDocuments()
      lookupUnit_ = {};
      building_.reset();
      full_.reset();
@@ -2910,7 +2935,7 @@ index 1717cf1..43d954f 100644
      resized_.reset();
      ahead_.reset();
      kept_.clear();
-@@ -2776,6 +3325,12 @@ bool EngineDocument::adoptAhead(int first, int last)
+@@ -2776,6 +3326,12 @@ bool EngineDocument::adoptAhead(int first, int last)
      cachedCopyKey_ = std::move(old->cachedCopyKey_);
      cachedCopy_ = old->cachedCopy_;
      fullSize_ = old->fullSize_;
@@ -2923,7 +2948,7 @@ index 1717cf1..43d954f 100644
      resized_ = std::move(old->resized_);
      resizedKey_ = std::move(old->resizedKey_);
      // Idle cleanup runs on the displayed document after a chapter turn.
-@@ -2844,11 +3399,42 @@ bool EngineDocument::turnInWindow(int delta)
+@@ -2844,11 +3400,42 @@ bool EngineDocument::turnInWindow(int delta)
      if (fb2StartupSlice_) {
          const int end = visiblePages_ > 0 ? visiblePages_ : pages();
          const int target = turnTarget(page(), delta);
@@ -6577,10 +6602,10 @@ index f5a6e0d..db0e3a1 100644
      publication/page_estimate
 diff --git a/tests/unit/engine/fb2_chapters.cpp b/tests/unit/engine/fb2_chapters.cpp
 new file mode 100644
-index 0000000..95fd02b
+index 0000000..72b89ea
 --- /dev/null
 +++ b/tests/unit/engine/fb2_chapters.cpp
-@@ -0,0 +1,259 @@
+@@ -0,0 +1,275 @@
 +#include "check.h"
 +#include "reader_inputs.h"
 +#include "engine/blaze/adapter/engine_document.h"
@@ -6707,7 +6732,7 @@ index 0000000..95fd02b
 +    // a chapter has a head of the book before it, and page 0 of its layout is
 +    // that head, not a page of the text the window holds.
 +    book += "<body><title><p>Window</p><p>Collected</p></title>";
-+    for (int chapter = 1; chapter <= 6; ++chapter) {
++    for (int chapter = 1; chapter <= 12; ++chapter) {
 +        book += "<section id=\"chapter" + QByteArray::number(chapter) + "\">";
 +        book += "<title><p>Chapter " + QByteArray::number(chapter) + "</p></title>";
 +        for (int i = 0; i < 100; ++i)
@@ -6761,7 +6786,9 @@ index 0000000..95fd02b
 +void windowTurnBackExperiment()
 +{
 +    const auto previousPages = qgetenv("KOBALT_CHAPTER_PAGES");
-+    qputenv("KOBALT_CHAPTER_PAGES", "3");
++    // The slice of the book is the pages of one window: the default size, as on
++    // the device, and a book long enough for the window to be a part of it.
++    qunsetenv("KOBALT_CHAPTER_PAGES");
 +    qputenv("KOBALT_FB2_HYBRID", "1");
 +    setChapterModeOverride(1);
 +    QString error;
@@ -6773,13 +6800,14 @@ index 0000000..95fd02b
 +    // of contents leaves: a text pointer at an offset is no place to open a
 +    // window at (the layout of the window starts on that character).
 +    const auto chapters = whole.chapters();
-+    require(chapters.size() == 6,
++    require(chapters.size() == 12,
 +            qPrintable(QStringLiteral("the fixture has ") + QString::number(chapters.size())
 +                       + QStringLiteral(" chapters")));
-+    const auto middle = chapters[3].position;
++    const auto middle = chapters[6].position;
 +    const auto chapterPage = whole.pagesOf({ middle }).value(0, -1);
 +    require(chapterPage > 2,
-+            qPrintable(QStringLiteral("the fourth chapter is page ") + QString::number(chapterPage)));
++            qPrintable(QStringLiteral("the seventh chapter is page ")
++                       + QString::number(chapterPage)));
 +    EngineDocument window(test::readerFonts());
 +    // The device log is the only place this test can be read when it fails, so
 +    // the reason is printed as an annotation and not only as a FAIL line.
@@ -6799,30 +6827,43 @@ index 0000000..95fd02b
 +    }
 +    require(window.partOfBook(), "a saved position did not open the book as a window");
 +    require(window.continuesAfter(), "a window at a saved position does not continue after it");
-+    while (window.page() > 1 && window.turnInWindow(-1)) {}
-+    require(window.page() == 1,
-+            qPrintable(QStringLiteral("the window starts at page ")
-+                       + QString::number(window.page())));
-+    const auto first = window.pageStart(window.page());
++    // The device log is the only place this test can be read when it fails: the
++    // pages, the page on screen and what it shows go into the log as a notice.
++    std::printf("::notice::window-state pages=%d page=%d chapter_page=%d page0_first=%s"
++                " excerpt='%s' page0='%s'\n",
++                window.pages(), window.page(), chapterPage,
++                qPrintable(window.pageStart(0)),
++                qPrintable(window.pageExcerpt(window.page()).left(90)),
++                qPrintable(window.pageExcerpt(0).left(90)));
++    std::fflush(stdout);
++    // The window opens on the chapter the place names.
++    require(window.pageExcerpt(window.page()).contains(QStringLiteral("Chapter 7")),
++            qPrintable(QStringLiteral("the window shows another page: ")
++                       + window.pageExcerpt(window.page()).left(90)));
++    const auto landed = window.pageStart(window.page());
++    const auto landedPage = whole.pagesOf({ landed }).value(0, -1);
++    require(landedPage >= 0, "the page the window opened on has no page in the book");
++    // A turn back from it must not show the head of the book: the title page
++    // under the cover of «Голубое сало» came from exactly this page (dump
++    // a5f125bc, 403 110: page 1 of a window, then page 0, book_fraction -1).
 +    require(window.turnInWindow(-1), "a turn back from the first page of a window was refused");
-+    require(window.page() != 0, "a turn back from the first page of a window showed page 0");
++    require(!window.pageExcerpt(window.page()).contains(QStringLiteral("Collected")),
++            qPrintable(QStringLiteral("a turn back from the first page of a window showed the head"
++                                      " of the book: ")
++                       + window.pageExcerpt(window.page()).left(90)));
 +    const auto before = window.pageStart(window.page());
-+    require(!before.isEmpty() && before != first, "a turn back from the first page changed nothing");
++    require(!before.isEmpty() && before != landed,
++            "a turn back from the first page of a window changed nothing");
 +    const auto shownPage = whole.pagesOf({ before }).value(0, -1);
-+    const auto firstPage = whole.pagesOf({ first }).value(0, -1);
-+    require(shownPage >= 0 && firstPage >= 0 && shownPage == firstPage - 1,
++    require(shownPage >= 0 && shownPage == landedPage - 1,
 +            qPrintable(QStringLiteral("a turn back from the first page of a window showed page ")
 +                       + QString::number(shownPage) + QStringLiteral(" of the book, not ")
-+                       + QString::number(firstPage - 1)));
-+    // The first page of the window is the page of that chapter in the book.
-+    require(firstPage == chapterPage,
-+            qPrintable(QStringLiteral("the window starts on page ") + QString::number(firstPage)
-+                       + QStringLiteral(" of the book, not on the chapter page ")
-+                       + QString::number(chapterPage)));
++                       + QString::number(landedPage - 1)));
 +    // Forward again returns to the page the reader left, without the book.
 +    require(window.turnInWindow(1), "a turn forward from the page before the window was refused");
-+    require(window.pageStart(window.page()) == first,
-+            "a turn forward from the page before the window did not return to it");
++    require(window.pageStart(window.page()) == landed,
++            qPrintable(QStringLiteral("a turn forward from the page before the window showed ")
++                       + window.pageStart(window.page()) + QStringLiteral(", not ") + landed));
 +    if (previousPages.isNull()) qunsetenv("KOBALT_CHAPTER_PAGES");
 +    else qputenv("KOBALT_CHAPTER_PAGES", previousPages);
 +    qunsetenv("KOBALT_FB2_HYBRID");
