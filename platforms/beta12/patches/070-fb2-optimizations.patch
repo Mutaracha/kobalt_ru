@@ -883,7 +883,7 @@ index b67f494..80282a7 100644
          result.pages = last - first + 1;
          estimateChapterPages(links, result);
 diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
-index 0f8d7ba..d1f22f2 100644
+index 0f8d7ba..c8b5051 100644
 --- a/src/engine/blaze/adapter/engine_document.h
 +++ b/src/engine/blaze/adapter/engine_document.h
 @@ -91,6 +91,7 @@ public:
@@ -918,7 +918,23 @@ index 0f8d7ba..d1f22f2 100644
      // Both are for the settings and the page size in force. A document or
      // a build for other settings is dropped by the next prepareFullDocument()
      // and counts as nothing here.
-@@ -599,6 +608,23 @@ private:
+@@ -552,6 +561,15 @@ private:
+     // `current`, the layout stops when that says other work waits: the
+     // slice that was shown comes back, with its pages.
+     bool enterNextSlice(const std::function<bool()> &current = {});
++    // Lays out the slice before the one on screen and shows its last page.
++    // A turn back from the first page of a startup slice cannot step onto the
++    // page before it: page 0 of such a document holds the head of the book,
++    // not the page that precedes the window (see turnInWindow()).
++    bool previousSlicePage();
++    // Lays out again the slice that was left by previousSlicePage() and shows
++    // its first page, so that turning back and forward at the start of a
++    // window costs a layout of the window and not of the whole book.
++    bool nextSlicePage();
+     // Set while a slice is laid out ahead: true stops that layout.
+     std::function<bool()> sliceInterrupt_;
+     // Finds the end of the slice after a layout.
+@@ -599,6 +617,23 @@ private:
      // the page it was built for. `fullFailed_` holds the page for which the
      // whole book did not open, so that it is not tried again.
      std::unique_ptr<EngineDocument> full_;
@@ -942,7 +958,7 @@ index 0f8d7ba..d1f22f2 100644
      // The document of the whole book that was shown before a change of the
      // page size alone, with the appearance it was laid out for. The next
      // build lays out this document for the new page size and does not open
-@@ -622,11 +648,41 @@ private:
+@@ -622,11 +657,41 @@ private:
      // Set while setChapterMode() applies an edit to the chapters because the
      // whole book does not fit in memory.
      bool wholeBookDeclined_ = false;
@@ -984,7 +1000,7 @@ index 0f8d7ba..d1f22f2 100644
      // The page for which the parsed-book cache had no usable document.
      QString fullUncached_;
      // The appearance that wholeBookCached() last checked, and its answer.
-@@ -743,15 +799,18 @@ private:
+@@ -743,15 +808,18 @@ private:
      // A digest of everything that decides the pages, from settingsState().
      QString layoutFontDigest() const;
      QString estimateKey(const QJsonObject &settings) const;
@@ -1005,7 +1021,7 @@ index 0f8d7ba..d1f22f2 100644
      // The saved page estimate. Outside chapter mode, the pages of a layout
      // of the whole book, for the next opening in chapter mode.
      QJsonObject pageEstimateRecord(const QJsonObject &settings) const;
-@@ -963,6 +1022,13 @@ private:
+@@ -963,6 +1031,13 @@ private:
      mutable QJsonObject estimateKeyInput_;
      mutable QString estimateKeyValue_;
  
@@ -1020,7 +1036,7 @@ index 0f8d7ba..d1f22f2 100644
      // window without pages.
      bool openSource(std::shared_ptr<ReaderSource> source, QSize size, const QJsonObject &saved,
 diff --git a/src/engine/blaze/adapter/reader_fb2.cpp b/src/engine/blaze/adapter/reader_fb2.cpp
-index 24ba8ef..03a2079 100644
+index 24ba8ef..4eca250 100644
 --- a/src/engine/blaze/adapter/reader_fb2.cpp
 +++ b/src/engine/blaze/adapter/reader_fb2.cpp
 @@ -2,14 +2,20 @@
@@ -1044,9 +1060,85 @@ index 24ba8ef..03a2079 100644
  
  namespace kobalt {
  namespace {
-@@ -264,29 +270,34 @@ bool fb2::markNumericNoteTitles(ldomNode *root)
+@@ -263,42 +269,188 @@ bool fb2::markNumericNoteTitles(ldomNode *root)
+     return changed;
  }
  
++namespace {
++bool isPreviewTextBlock(ldomNode *node)
++{
++    return node && (node->isNodeName("p") || node->isNodeName("v")
++                    || node->isNodeName("subtitle"));
++}
++
++// The first block of text inside a node, in document order. The notes are
++// another body, not the text beside the block that the reader sees.
++ldomNode *firstPreviewTextBlock(ldomNode *root)
++{
++    if (!root)
++        return nullptr;
++    QVector<ldomNode *> pending{root};
++    for (int visited = 0; !pending.isEmpty() && visited < 4096; ++visited) {
++        auto *part = pending.takeLast();
++        if (isPreviewTextBlock(part))
++            return part;
++        if (part != root && part->isElement() && part->isNodeName("body"))
++            continue;
++        for (int i = part->getChildCount() - 1; i >= 0; --i)
++            pending.append(part->getChildNode(i));
++    }
++    return nullptr;
++}
++
++// The same, from the end of the node.
++ldomNode *lastPreviewTextBlock(ldomNode *root)
++{
++    if (!root)
++        return nullptr;
++    QVector<ldomNode *> pending{root};
++    for (int visited = 0; !pending.isEmpty() && visited < 4096; ++visited) {
++        auto *part = pending.takeLast();
++        if (isPreviewTextBlock(part))
++            return part;
++        if (part != root && part->isElement() && part->isNodeName("body"))
++            continue;
++        for (int i = 0; i < part->getChildCount(); ++i)
++            pending.append(part->getChildNode(i));
++    }
++    return nullptr;
++}
++
++// The first block of text after a node in its body, then the last one before
++// it. A page can begin with an element that holds no text of its own — an
++// empty line, an illustration, the label above a section, the body itself —
++// and the text that the page shows then belongs to a block beside it.
++ldomNode *previewTextBlockNear(ldomNode *node, bool after)
++{
++    const auto indexOf = [](ldomNode *parent, ldomNode *child) {
++        for (int i = 0; i < parent->getChildCount(); ++i)
++            if (parent->getChildNode(i) == child)
++                return i;
++        return -1;
++    };
++    for (auto *current = node; current; current = current->getParentNode()) {
++        auto *parent = current->getParentNode();
++        const int index = parent ? indexOf(parent, current) : -1;
++        if (index >= 0) {
++            const int step = after ? 1 : -1;
++            for (int i = index + step; i >= 0 && i < parent->getChildCount(); i += step) {
++                auto *sibling = parent->getChildNode(i);
++                if (auto *found = after ? firstPreviewTextBlock(sibling)
++                                        : lastPreviewTextBlock(sibling))
++                    return found;
++            }
++        }
++        if (current->isNodeName("body"))
++            break;
++    }
++    return nullptr;
++}
++} // namespace
++
  bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString *error) {
 -    auto fail = [error](const QString &message) {
 +    // A preview that fails says where it stopped: the device log names the step
@@ -1059,23 +1151,94 @@ index 24ba8ef..03a2079 100644
      };
 +    const auto unplaceable = strings::get("error.no_section_to_preview");
      auto *document = source.engine_->getDocument();
-     auto pointer = document->createXPointer(cre(source.position()));
-+    // A rotation replaces the layout under the reader; the bookmark of the
-+    // previous one can be a moment behind. The page it shows still has a place.
-+    if (pointer.isNull() && source.page() >= 0)
-+        pointer = document->createXPointer(cre(source.pageStart(source.page())));
-     if (pointer.isNull())
+-    auto pointer = document->createXPointer(cre(source.position()));
+-    if (pointer.isNull())
 -        return fail(strings::get("error.no_section_to_preview"));
-+        return fail("anchor", unplaceable);
-     auto *start = pointer.getNode();
-     while (start && !start->isNodeName("p") && !start->isNodeName("v")
-            && !start->isNodeName("subtitle") && !start->isNodeName("body"))
-         start = start->getParentNode();
+-    auto *start = pointer.getNode();
+-    while (start && !start->isNodeName("p") && !start->isNodeName("v")
+-           && !start->isNodeName("subtitle") && !start->isNodeName("body"))
+-        start = start->getParentNode();
 -    if (!start) return fail(strings::get("error.no_section_to_preview"));
 -    // Retain semantic ancestors (title/poem/cite/nested section), but omit
 -    // preceding siblings. Never serialize CREngine's generated boxing nodes.
 -    QSet<ldomNode *> ancestors;
-+    if (!start) return fail("start", unplaceable);
++    // The place that the panel shows, asked first of the reading position and
++    // then of the page on screen: a rotation replaces the layout under the
++    // reader, and a bookmark of the previous one can be a moment behind.
++    struct Anchor
++    {
++        ldomXPointer pointer;
++        ldomNode *start = nullptr;
++        bool atStart = false;
++    };
++    const auto resolve = [document](const QString &place) {
++        Anchor anchor;
++        if (place.isEmpty())
++            return anchor;
++        anchor.pointer = document->createXPointer(cre(place));
++        if (anchor.pointer.isNull())
++            return anchor;
++        auto *node = anchor.pointer.getNode();
++        auto *start = node;
++        while (start && !start->isNodeName("p") && !start->isNodeName("v")
++               && !start->isNodeName("subtitle") && !start->isNodeName("body"))
++            start = start->getParentNode();
++        if (start && !start->isNodeName("body")) {
++            anchor.start = start;
++            return anchor;
++        }
++        // A place that holds no text of its own: an empty line, an
++        // illustration, a section, a title, the body of the book. Walking up
++        // from it reached the body, the serialised preview began with the
++        // head of the book, and the panel showed the title page however far
++        // the reader had gone — at page 1237 of 2519, screens 008, 009 and 011
++        // of dump a5f125bc, while the preview of the same page after a jump to
++        // it was right (screen 010). The contents of an FB2 name a section,
++        // not a line of text, so the position of the frame is such a place
++        // after every jump of the table of contents.
++        //
++        // The block is the first text of the place, then the text after it,
++        // then the text before it.
++        anchor.start = firstPreviewTextBlock(node);
++        if (!anchor.start)
++            anchor.start = previewTextBlockNear(node, true);
++        if (!anchor.start)
++            anchor.start = previewTextBlockNear(node, false);
++        if (!anchor.start)
++            anchor.start = start; // the head of the book is still a page
++        anchor.atStart = anchor.start != start;
++        return anchor;
++    };
++    auto anchor = resolve(source.position());
++    bool fromPage = false;
++    // A block named by the place itself is the most precise answer. A place
++    // that only holds one — a section, a title, an empty line — gives the
++    // page on screen the first word, because the reader sees that page and the
++    // section can be long.
++    if ((!anchor.start || anchor.atStart) && source.page() > 0) {
++        // Page 0 of a layout is the head of the book, and a rotation leaves the
++        // new layout on it for a moment: the place of the frame is the better
++        // answer there, and the panel keeps the chapter on screen.
++        const auto page = source.pageStart(source.page());
++        const auto byPage = resolve(page);
++        if (byPage.start && !byPage.atStart) {
++            anchor = byPage;
++            fromPage = true;
++        } else if (!anchor.start) {
++            anchor = byPage;
++            fromPage = byPage.start != nullptr;
++        }
++    }
++    if (anchor.pointer.isNull() || !anchor.start)
++        return fail("anchor", unplaceable);
++    auto *start = anchor.start;
++    if (diagnosticsActive())
++        diagnostic("preview-anchor",
++                   { { "node", qstring(start->getNodeName()) },
++                     { "page", source.page() },
++                     { "from_page", fromPage },
++                     { "at_start", anchor.atStart } },
++                   false);
 +    // Keep the semantic road to the block (body, nested sections) and never
 +    // serialize CREngine's generated boxing nodes.
      auto *body = start;
@@ -1088,9 +1251,27 @@ index 24ba8ef..03a2079 100644
 -    ancestors.insert(body);
 +    if (!body) return fail("body", unplaceable);
      int offset = 0;
-     bool mapped = false;
+-    bool mapped = false;
++    // A block that follows the place starts at its own first character.
++    bool mapped = anchor.atStart;
      QVector<ldomNode *> pending{start};
-@@ -306,7 +317,7 @@ bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString
+-    while (!pending.isEmpty()) {
++    while (!mapped && !pending.isEmpty()) {
+         auto *part = pending.takeLast();
+         if (part->isElement() && part->isBoxingNode(true) && !part->isBoxingNode()) continue;
+-        if (part == pointer.getNode()) {
++        if (part == anchor.pointer.getNode()) {
+             mapped = true;
+             if (part->isText())
+-                offset += pointer.getOffset();
++                offset += anchor.pointer.getOffset();
+             else
+-                for (int i = 0; i < qMin(pointer.getOffset(), part->getChildCount()); ++i)
++                for (int i = 0; i < qMin(anchor.pointer.getOffset(), part->getChildCount()); ++i)
+                     offset += part->getChildNode(i)->getText().length();
+             break;
+         }
+@@ -306,7 +458,7 @@ bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString
          else for (int i = part->getChildCount() - 1; i >= 0; --i)
              pending.append(part->getChildNode(i));
      }
@@ -1099,7 +1280,7 @@ index 24ba8ef..03a2079 100644
      const auto language = qstring(source.engine_->getLanguage()).trimmed();
      QByteArray previewBytes;
      QXmlStreamWriter writer(&previewBytes);
-@@ -340,12 +351,21 @@ bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString
+@@ -340,12 +492,21 @@ bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString
          writer.writeTextElement("lang", language);
      writer.writeEndElement(); // title-info
      writer.writeEndElement(); // description
@@ -1125,7 +1306,7 @@ index 24ba8ef..03a2079 100644
          if (++visited > 20000 || depth > 128 || previewBytes.size() > 2 * 1024 * 1024) {
              valid = false;
              return;
-@@ -365,16 +385,54 @@ bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString
+@@ -365,16 +526,54 @@ bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString
              if (part == start) writer.writeAttribute("data-kobalt-preview-anchor", "1");
          }
          for (int i = 0; i < part->getChildCount(); ++i) {
@@ -1185,7 +1366,7 @@ index 24ba8ef..03a2079 100644
      // Restore a codepoint offset within the marked block, not a flattened
      // paragraph. Inline text may be split differently after parsing/boxing.
      auto settings = source.state();
-@@ -399,7 +457,7 @@ bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString
+@@ -399,7 +598,7 @@ bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString
          }
          for (int i = part->getChildCount() - 1; i >= 0; --i) pending.append(part->getChildNode(i));
      }
@@ -1194,7 +1375,7 @@ index 24ba8ef..03a2079 100644
      pending = {block};
      ldomNode *boundary = nullptr;
      while (!pending.isEmpty()) {
-@@ -418,7 +476,13 @@ bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString
+@@ -418,7 +617,13 @@ bool EngineDocument::openFb2Preview(EngineDocument &source, QSize size, QString
      }
      if (!offset && boundary && goTo(qstring(ldomXPointer(boundary, boundary->getText().length()).toString())))
          return true;
@@ -1209,7 +1390,7 @@ index 24ba8ef..03a2079 100644
  }
  } // namespace kobalt
  
-@@ -446,3 +510,289 @@ ldomNode *EngineDocument::fb2MainBody() const
+@@ -446,3 +651,289 @@ ldomNode *EngineDocument::fb2MainBody() const
      return result;
  }
  } // namespace kobalt
@@ -1500,7 +1681,7 @@ index 24ba8ef..03a2079 100644
 +}
 +} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/reader_slices.cpp b/src/engine/blaze/adapter/reader_slices.cpp
-index 8e4d432..4cb7af3 100644
+index 8e4d432..2b1cda8 100644
 --- a/src/engine/blaze/adapter/reader_slices.cpp
 +++ b/src/engine/blaze/adapter/reader_slices.cpp
 @@ -366,6 +366,12 @@ QString EngineDocument::estimateKey(const QJsonObject &settings) const
@@ -1685,7 +1866,65 @@ index 8e4d432..4cb7af3 100644
  double EngineDocument::bookFraction() const
  {
      if (fb2StartupSlice_) {
-@@ -1384,10 +1523,57 @@ bool EngineDocument::showSliceOf(const QString &position)
+@@ -1287,6 +1426,57 @@ bool EngineDocument::layoutSlice(int first, int forcedEnd, int extra, int top)
+     return true;
+ }
+ 
++bool EngineDocument::previousSlicePage()
++{
++    // The window before ends where this one starts, so its last page is the
++    // page before the first page of this window and the pages of the book
++    // keep their order. Page 0 of the layout is the head of the book and is
++    // never a page of the text: the frame found it as the page before the
++    // slice and the reader saw the cover of the book from page 1322 of
++    // «Голубое сало» (dump a5f125bc, 358 311 and 537 861).
++    if (!slices() || !engine_ || sliceFirst_ <= 0)
++        return false;
++    SliceStart previous{ qMax(0, sliceFirst_ - sliceSize()), sliceFirst_, 0, -1 };
++    for (int i = sliceHistory_.size() - 1; i >= 0; --i) {
++        if (sliceHistory_[i].first > 0 && sliceHistory_[i].first < sliceFirst_) {
++            previous = sliceHistory_.takeAt(i);
++            break;
++        }
++    }
++    // The window on screen comes back from this start, and the whole book is
++    // not laid out for a turn that stays in the text.
++    const SliceStart cameFrom{ sliceFirst_, sliceForcedEnd_, sliceExtra_, sliceTop_ };
++    if (!layoutSlice(previous.first, cameFrom.first, previous.extra, previous.top))
++        return false;
++    sliceHistory_.append(cameFrom);
++    const int last = pages() - 1;
++    diagnostic("fb2-startup-slice-back",
++               { { "slice_first", sliceFirst_ }, { "pages", pages() }, { "page", last } }, false);
++    return last > 0 && go(last);
++}
++
++bool EngineDocument::nextSlicePage()
++{
++    // Back and forward at the start of a window are the same two windows: the
++    // recorded start of the one the reader left gives it again, with its
++    // pages, and only the turn that leaves the window without such a start
++    // asks for the whole book.
++    if (!slices() || !engine_ || sliceHistory_.isEmpty())
++        return false;
++    const SliceStart next = sliceHistory_.last();
++    if (next.first != sliceEnd_ || next.first <= 0)
++        return false;
++    sliceHistory_.removeLast();
++    if (!layoutSlice(next.first, next.forcedEnd, next.extra, next.top))
++        return false;
++    diagnostic("fb2-startup-slice-forward",
++               { { "slice_first", sliceFirst_ }, { "pages", pages() } }, false);
++    // The page the reader left is the first page of the text of the window;
++    // page 0 of the layout is the head of the book, and a reader who leaves a
++    // window forward comes back to it on the page next to the one before.
++    return go(pages() > 1 ? 1 : 0);
++}
++
+ bool EngineDocument::enterNextSlice(const std::function<bool()> &current)
+ {
+     if (!pastSliceEnd())
+@@ -1384,10 +1574,57 @@ bool EngineDocument::showSliceOf(const QString &position)
          const auto laidOut = pagesOf({ position });
          const int page = laidOut.value(0, -1);
          const int end = visiblePages_ > 0 ? visiblePages_ : pages();
@@ -1746,7 +1985,7 @@ index 8e4d432..4cb7af3 100644
      }
      const int before = textBefore(position);
      if (before < 0)
-@@ -1837,6 +2023,8 @@ bool EngineDocument::goToFraction(double fraction)
+@@ -1837,6 +2074,8 @@ bool EngineDocument::goToFraction(double fraction)
          return pages() > 0 && go(0);
      if (fb2StartupSlice_) {
          diagnostic("fb2-startup-promote", { { "reason", "fraction-jump" } }, false);
@@ -1755,7 +1994,7 @@ index 8e4d432..4cb7af3 100644
          return setChapterMode(false, appearance::Patch(), size_) && goToFraction(fraction);
      }
      fraction = qBound(0.0, fraction, 1.0);
-@@ -1914,9 +2102,12 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
+@@ -1914,9 +2153,12 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
      // Until the estimate has a total, the pages of the layout stay.
      if (windowFirst_ < 0 || result.current < 0)
          return;
@@ -1770,7 +2009,7 @@ index 8e4d432..4cb7af3 100644
      // Chapter progress counts the spreads of the chapter on screen, even
      // when a prepared whole book pairs those columns differently.
      const auto pages = chapterBookPages(positions);
-@@ -1924,9 +2115,9 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
+@@ -1924,9 +2166,9 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
          return;
      const int first = qMin(pages[0], pages[1]);
      int last = qRound(pageMap().total());
@@ -1784,7 +2023,7 @@ index 8e4d432..4cb7af3 100644
      }
      last = qMax(first, last);
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index 1717cf1..8178faa 100644
+index 1717cf1..43d954f 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
 @@ -278,6 +278,28 @@ qint64 decodedMemoryLimit(const ResourceCache &resources)
@@ -2446,7 +2685,7 @@ index 1717cf1..8178faa 100644
 +    // A whole book of another page size that did not open is not tried
 +    // again at every idle moment. The rotation builds it as any whole book.
 +    if (quiet && key == spareFailed_)
-+        return FullDocument::None;
+         return FullDocument::None;
 +    if (cachedOnly && fb2StartupSlice_) {
 +        if (diagnosticsActive())
 +            diagnostic("full-document-none",
@@ -2455,7 +2694,7 @@ index 1717cf1..8178faa 100644
 +                         { "has_resized", resized_ != nullptr },
 +                         { "size", QStringLiteral("%1x%2").arg(size_.width()).arg(size_.height()) } },
 +                       false);
-         return FullDocument::None;
++        return FullDocument::None;
 +    }
      if (cachedOnly && !resized_ && !hasParsedCopy()) {
          fullUncached_ = key;
@@ -2684,9 +2923,45 @@ index 1717cf1..8178faa 100644
      resized_ = std::move(old->resized_);
      resizedKey_ = std::move(old->resizedKey_);
      // Idle cleanup runs on the displayed document after a chapter turn.
-@@ -2849,6 +3404,8 @@ bool EngineDocument::turnInWindow(int delta)
+@@ -2844,11 +3399,42 @@ bool EngineDocument::turnInWindow(int delta)
+     if (fb2StartupSlice_) {
+         const int end = visiblePages_ > 0 ? visiblePages_ : pages();
+         const int target = turnTarget(page(), delta);
+-        if (delta < 0 || (target > page() && target < end))
+-            return target != page() && go(target);
++        // Page 0 of a startup slice holds the head of the book: the slice has
++        // no layout before sliceFirst_, and the text that precedes it (the
++        // title page of an FB2) is one page of that layout. A turn back from
++        // the first page of the window stepped onto it and the reader saw the
++        // cover of the book from page 1322 of «Голубое сало», while the header
++        // kept the number of the estimate; forward returned to the same page,
++        // so back and forward were those two pages (dump a5f125bc, 358 311,
++        // 361 211, 371 191, 374 811, 416 021, 419 691 and 537 861: render-end
++        // page 0, book_fraction 0, the title page on screen). The page before
++        // the window is the last page of the window that ends where this one
++        // starts.
++        const int first = sliceFirst_ > 0 ? 1 : 0;
++        if (target >= first && target != page() && (delta < 0 || target < end))
++            return go(target);
++        if (delta < 0) {
++            // The head of the book is the first page: there is nothing before
++            // it, and the reader stays where he is.
++            if (first == 0)
++                return false;
++            if (previousSlicePage())
++                return true;
++            // No window can be built before this one: the whole book is the
++            // answer that ends.
++            diagnostic("fb2-startup-promote", { { "reason", "turn-back" } }, false);
++            wholeBookRequest_ = true;
++            return setChapterMode(false, appearance::Patch(), size_) && turnInWindow(delta);
++        }
          if (sliceEnd_ >= spineItemText())
              return target != page() && go(target);
++        // A reader who turned back from the start of this window turns
++        // forward again: that window comes back without the whole book.
++        if (nextSlicePage())
++            return true;
          diagnostic("fb2-startup-promote", { { "reason", "turn-boundary" } }, false);
 +        // The turn leaves the window: only the book holds the next page.
 +        wholeBookRequest_ = true;
@@ -6302,10 +6577,10 @@ index f5a6e0d..db0e3a1 100644
      publication/page_estimate
 diff --git a/tests/unit/engine/fb2_chapters.cpp b/tests/unit/engine/fb2_chapters.cpp
 new file mode 100644
-index 0000000..9065cdd
+index 0000000..75d540b
 --- /dev/null
 +++ b/tests/unit/engine/fb2_chapters.cpp
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,226 @@
 +#include "check.h"
 +#include "reader_inputs.h"
 +#include "engine/blaze/adapter/engine_document.h"
@@ -6394,12 +6669,142 @@ index 0000000..9065cdd
 +              " is not a chapter");
 +}
 +
++// A book whose body opens with a title page of its own and whose second
++// section begins with an empty line: the page a reader of that section sees
++// starts with an element that holds no text of its own.
++QByteArray previewAnchorFictionBook()
++{
++    QByteArray book;
++    book += "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
++    book += "<FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\">";
++    book += "<description><title-info><book-title>Preview Anchor</book-title>";
++    book += "<author><last-name>Author</last-name></author><lang>ru</lang></title-info>";
++    book += "<document-info><id>preview-anchor</id></document-info></description>";
++    book += "<body><title><p>Title page of the book</p><p>Second line of it</p></title>";
++    book += "<section id=\"first\"><title><p>First chapter</p></title>";
++    for (int i = 0; i < 40; ++i)
++        book += "<p>Opening paragraph " + QByteArray::number(i)
++                + " of the first chapter, with words enough for a page of text.</p>";
++    book += "</section>";
++    book += "<section id=\"second\"><title><p>Second chapter</p></title><empty-line/>";
++    book += "<p>Second chapter opens with this paragraph.</p>";
++    for (int i = 0; i < 40; ++i)
++        book += "<p>Second chapter paragraph " + QByteArray::number(i)
++                + " with words enough for a page of its own and the next one.</p>";
++    book += "</section></body></FictionBook>";
++    return book;
++}
++
++// A long book with numbered paragraphs, for the window turns below.
++QByteArray windowFictionBook()
++{
++    QByteArray book;
++    book += "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
++    book += "<FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\">";
++    book += "<description><title-info><book-title>Window</book-title>";
++    book += "<author><last-name>Author</last-name></author><lang>ru</lang></title-info></description>";
++    book += "<body><section><title><p>Window chapter</p></title>";
++    for (int i = 0; i < 600; ++i)
++        book += "<p>Window paragraph " + QByteArray::number(i)
++                + " of the book, with words enough for a whole page of text.</p>";
++    book += "</section></body></FictionBook>";
++    return book;
++}
++
++// The panel shows the page the reader sees. The contents of an FB2 name a
++// section and not a line of text, so after a jump the place of the frame is
++// such a section; the preview of it began at the head of the book and showed
++// the title page, however far the reader had gone (dump a5f125bc, screens 008,
++// 009 and 011, while the preview of the same page after page turns — screen
++// 010 — was right).
++void previewAnchorPlacement()
++{
++    QString error;
++    EngineDocument document(test::readerFonts());
++    require(document.open(previewAnchorFictionBook(), { 600, 800 },
++                          {{ "koblaze_first_spine_item", -1 }}, &error),
++            qPrintable(error));
++    QString place;
++    for (const auto &entry : document.chapters())
++        if (entry.title.contains(QStringLiteral("Second chapter")))
++            place = entry.position;
++    require(!place.isEmpty(), "the contents have no entry for the second chapter");
++    require(document.goTo(place), qPrintable(QStringLiteral("cannot go to ") + place));
++    require(document.position() == place, "the section did not become the reading position");
++    EngineDocument preview(test::readerFonts());
++    require(preview.openPreview(document, { 600, 800 }, &error), qPrintable(error));
++    QString shown;
++    for (int page = 0; page < preview.pages() && page < 2; ++page)
++        shown += preview.pageExcerpt(page) + QLatin1Char(' ');
++    require(!shown.contains(QStringLiteral("Title page of the book")),
++            "a preview of a place that names a section showed the title page of the book");
++    require(shown.contains(QStringLiteral("Second chapter")),
++            qPrintable(QStringLiteral("the preview shows another page: ") + shown));
++    require(document.position() == place, "a preview moved the source position");
++    std::puts("PASS: a preview of a place that names a section shows that chapter");
++}
++
++// A turn back from the first page of a window shows the page before it, not
++// the head of the book. Page 0 of a startup slice holds the title page, and
++// stepping onto it left the reader at the cover of the book from page 1322 of
++// «Голубое сало» while forward returned to the same page (dump a5f125bc,
++// 358 311 → 380 443 and 537 861 → 540 091).
++void windowTurnBackExperiment()
++{
++    const auto previousPages = qgetenv("KOBALT_CHAPTER_PAGES");
++    qputenv("KOBALT_CHAPTER_PAGES", "3");
++    qputenv("KOBALT_FB2_HYBRID", "1");
++    setChapterModeOverride(1);
++    QString error;
++    const auto bytes = windowFictionBook();
++    EngineDocument whole(test::readerFonts());
++    require(whole.open(bytes, { 600, 800 }, {{ "koblaze_first_spine_item", -1 }}, &error),
++            qPrintable(error));
++    require(whole.pages() > 12, "the fixture needs a book of many pages");
++    const auto middle = whole.pageStart(whole.pages() / 2);
++    require(!middle.isEmpty(), "a page in the middle of the book");
++    EngineDocument window(test::readerFonts());
++    require(window.open(bytes, { 600, 800 }, {{ "position", middle }}, &error),
++            qPrintable(error));
++    require(window.partOfBook() && window.continuesAfter(),
++            "a saved position did not open the book as a window");
++    while (window.page() > 1 && window.turnInWindow(-1)) {}
++    require(window.page() == 1,
++            qPrintable(QStringLiteral("the window starts at page ")
++                       + QString::number(window.page())));
++    const auto first = window.pageStart(window.page());
++    require(window.turnInWindow(-1), "a turn back from the first page of a window was refused");
++    require(window.page() != 0, "a turn back from the first page of a window showed page 0");
++    const auto before = window.pageStart(window.page());
++    require(!before.isEmpty() && before != first, "a turn back from the first page changed nothing");
++    const auto shownPage = whole.pagesOf({ before }).value(0, -1);
++    const auto firstPage = whole.pagesOf({ first }).value(0, -1);
++    require(shownPage >= 0 && firstPage >= 0 && shownPage == firstPage - 1,
++            qPrintable(QStringLiteral("a turn back from the first page of a window showed page ")
++                       + QString::number(shownPage) + QStringLiteral(" of the book, not ")
++                       + QString::number(firstPage - 1)));
++    // The head of the book is page 0 of that window and never a page of text.
++    require(whole.pagesOf({ window.pageStart(0) }).value(0, -1) == 0,
++            "page 0 of the window is not the head of the book");
++    // Forward again returns to the page the reader left, without the book.
++    require(window.turnInWindow(1), "a turn forward from the page before the window was refused");
++    require(window.pageStart(window.page()) == first,
++            "a turn forward from the page before the window did not return to it");
++    if (previousPages.isNull()) qunsetenv("KOBALT_CHAPTER_PAGES");
++    else qputenv("KOBALT_CHAPTER_PAGES", previousPages);
++    qunsetenv("KOBALT_FB2_HYBRID");
++    setChapterModeOverride(-1);
++    std::puts("PASS: a turn back from the first page of a window shows the page before it");
++}
++
 +} // namespace
 +
 +int main(int argc, char **argv)
 +{
 +    QGuiApplication app(argc, argv);
 +    nestedSectionChapters();
++    windowTurnBackExperiment();
++    previewAnchorPlacement();
 +    return 0;
 +}
 diff --git a/tests/unit/engine/fb2_engine.cpp b/tests/unit/engine/fb2_engine.cpp
