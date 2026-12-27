@@ -78,12 +78,12 @@
 Событие `preview-anchor {node, page, from_page, at_start}` называет, что
 выбрано.
 
-## Что в сборке `e76bd287` (патч 070 v13)
+## Что в сборке `cf93698d` (патч 070 v13)
 
-Кандидат `Kobalt-ru-beta12-candidate-qt5-UNVERIFIED-e76bd287…`, 50 518 722 б;
-`reader-library` — 7 704 354 б. Патч — 59 файлов, 406 090 б, sha256
-`b21f5453…`. CI: audit gate 52179750676, desktop fork tests 52179750666
-(`kobalt-fb2-chapters-tests` с новыми тестами), qt5 package 52179750660 — все
+Кандидат `Kobalt-ru-beta12-candidate-qt5-UNVERIFIED-cf93698d…`, 50 519 959 б;
+`reader-library` — 7 705 639 б. Патч — 59 файлов, 406 255 б, sha256
+`0ce0480d…`. CI: audit gate 52180799858, desktop fork tests 52180799832
+(`kobalt-fb2-chapters-tests` с новыми тестами), qt5 package 52180799842 — все
 зелёные.
 
 | Что | Где |
@@ -106,4 +106,4 @@
 * Предпросмотр после прыжка по оглавлению: `preview-anchor {node: "p"}` и в
   панели глава, а не титул; `slice_first` в плане предпросмотра — не 0.
 * Остальное — по чеклисту
-  [`beta12-device-check-e76bd287.md`](beta12-device-check-e76bd287.md).
+  [`beta12-device-check-cf93698d.md`](beta12-device-check-cf93698d.md).
