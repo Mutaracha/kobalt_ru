@@ -2049,7 +2049,7 @@ index 8e4d432..3d4e5e7 100644
      }
      last = qMax(first, last);
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index 1717cf1..b6ea3f8 100644
+index 1717cf1..e1d6b93 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
 @@ -278,6 +278,28 @@ qint64 decodedMemoryLimit(const ResourceCache &resources)
@@ -2971,7 +2971,7 @@ index 1717cf1..b6ea3f8 100644
      resized_ = std::move(old->resized_);
      resizedKey_ = std::move(old->resizedKey_);
      // Idle cleanup runs on the displayed document after a chapter turn.
-@@ -2844,11 +3407,43 @@ bool EngineDocument::turnInWindow(int delta)
+@@ -2844,11 +3407,45 @@ bool EngineDocument::turnInWindow(int delta)
      if (fb2StartupSlice_) {
          const int end = visiblePages_ > 0 ? visiblePages_ : pages();
          const int target = turnTarget(page(), delta);
@@ -2993,9 +2993,11 @@ index 1717cf1..b6ea3f8 100644
 +        if (target >= first && target != page() && (delta < 0 || target < end))
 +            return go(target);
 +        if (delta < 0) {
-+            // The head of the book is the first page: there is nothing before
-+            // it, and the reader stays where he is.
-+            if (first == 0)
++            // A window that starts at the head of the file has nothing before
++            // it and the reader stays where he is. A window that starts inside
++            // the book has the window before it, whether or not the layout put
++            // the head of the book in front of its text.
++            if (sliceFirst_ <= 0)
 +                return false;
 +            if (previousSlicePage())
 +                return true;
