@@ -6577,10 +6577,10 @@ index f5a6e0d..db0e3a1 100644
      publication/page_estimate
 diff --git a/tests/unit/engine/fb2_chapters.cpp b/tests/unit/engine/fb2_chapters.cpp
 new file mode 100644
-index 0000000..d328a3f
+index 0000000..95fd02b
 --- /dev/null
 +++ b/tests/unit/engine/fb2_chapters.cpp
-@@ -0,0 +1,240 @@
+@@ -0,0 +1,259 @@
 +#include "check.h"
 +#include "reader_inputs.h"
 +#include "engine/blaze/adapter/engine_document.h"
@@ -6703,11 +6703,20 @@ index 0000000..d328a3f
 +    book += "<FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\">";
 +    book += "<description><title-info><book-title>Window</book-title>";
 +    book += "<author><last-name>Author</last-name></author><lang>ru</lang></title-info></description>";
-+    book += "<body><section><title><p>Window chapter</p></title>";
-+    for (int i = 0; i < 600; ++i)
-+        book += "<p>Window paragraph " + QByteArray::number(i)
-+                + " of the book, with words enough for a whole page of text.</p>";
-+    book += "</section></body></FictionBook>";
++    // A title of the book itself, then six chapters: a window that starts in
++    // a chapter has a head of the book before it, and page 0 of its layout is
++    // that head, not a page of the text the window holds.
++    book += "<body><title><p>Window</p><p>Collected</p></title>";
++    for (int chapter = 1; chapter <= 6; ++chapter) {
++        book += "<section id=\"chapter" + QByteArray::number(chapter) + "\">";
++        book += "<title><p>Chapter " + QByteArray::number(chapter) + "</p></title>";
++        for (int i = 0; i < 100; ++i)
++            book += "<p>Chapter " + QByteArray::number(chapter) + " paragraph "
++                    + QByteArray::number(i)
++                    + " of the book, with words enough for a whole page of text.</p>";
++        book += "</section>";
++    }
++    book += "</body></FictionBook>";
 +    return book;
 +}
 +
@@ -6760,9 +6769,17 @@ index 0000000..d328a3f
 +    EngineDocument whole(test::readerFonts());
 +    require(whole.open(bytes, { 600, 800 }, {{ "koblaze_first_spine_item", -1 }}, &error),
 +            qPrintable(error));
-+    require(whole.pages() > 12, "the fixture needs a book of many pages");
-+    const auto middle = whole.pageStart(whole.pages() / 2);
-+    require(!middle.isEmpty(), "a page in the middle of the book");
++    // A place of the contents is a block pointer, the kind a jump of the table
++    // of contents leaves: a text pointer at an offset is no place to open a
++    // window at (the layout of the window starts on that character).
++    const auto chapters = whole.chapters();
++    require(chapters.size() == 6,
++            qPrintable(QStringLiteral("the fixture has ") + QString::number(chapters.size())
++                       + QStringLiteral(" chapters")));
++    const auto middle = chapters[3].position;
++    const auto chapterPage = whole.pagesOf({ middle }).value(0, -1);
++    require(chapterPage > 2,
++            qPrintable(QStringLiteral("the fourth chapter is page ") + QString::number(chapterPage)));
 +    EngineDocument window(test::readerFonts());
 +    // The device log is the only place this test can be read when it fails, so
 +    // the reason is printed as an annotation and not only as a FAIL line.
@@ -6797,9 +6814,11 @@ index 0000000..d328a3f
 +            qPrintable(QStringLiteral("a turn back from the first page of a window showed page ")
 +                       + QString::number(shownPage) + QStringLiteral(" of the book, not ")
 +                       + QString::number(firstPage - 1)));
-+    // The head of the book is page 0 of that window and never a page of text.
-+    require(whole.pagesOf({ window.pageStart(0) }).value(0, -1) == 0,
-+            "page 0 of the window is not the head of the book");
++    // The first page of the window is the page of that chapter in the book.
++    require(firstPage == chapterPage,
++            qPrintable(QStringLiteral("the window starts on page ") + QString::number(firstPage)
++                       + QStringLiteral(" of the book, not on the chapter page ")
++                       + QString::number(chapterPage)));
 +    // Forward again returns to the page the reader left, without the book.
 +    require(window.turnInWindow(1), "a turn forward from the page before the window was refused");
 +    require(window.pageStart(window.page()) == first,
