@@ -6577,10 +6577,10 @@ index f5a6e0d..db0e3a1 100644
      publication/page_estimate
 diff --git a/tests/unit/engine/fb2_chapters.cpp b/tests/unit/engine/fb2_chapters.cpp
 new file mode 100644
-index 0000000..75d540b
+index 0000000..d328a3f
 --- /dev/null
 +++ b/tests/unit/engine/fb2_chapters.cpp
-@@ -0,0 +1,226 @@
+@@ -0,0 +1,240 @@
 +#include "check.h"
 +#include "reader_inputs.h"
 +#include "engine/blaze/adapter/engine_document.h"
@@ -6764,10 +6764,24 @@ index 0000000..75d540b
 +    const auto middle = whole.pageStart(whole.pages() / 2);
 +    require(!middle.isEmpty(), "a page in the middle of the book");
 +    EngineDocument window(test::readerFonts());
-+    require(window.open(bytes, { 600, 800 }, {{ "position", middle }}, &error),
-+            qPrintable(error));
-+    require(window.partOfBook() && window.continuesAfter(),
-+            "a saved position did not open the book as a window");
++    // The device log is the only place this test can be read when it fails, so
++    // the reason is printed as an annotation and not only as a FAIL line.
++    const bool opened = window.open(bytes, { 600, 800 }, {{ "position", middle }}, &error);
++    if (!opened) {
++        std::printf("::error::window-open-failed error='%s' place=%s whole_pages=%d middle_page=%d\n",
++                    qPrintable(error), qPrintable(middle), whole.pages(),
++                    whole.pagesOf({ middle }).value(0, -1));
++        std::fflush(stdout);
++    }
++    require(opened, qPrintable(QStringLiteral("a window at a saved position did not open: '")
++                               + error + QStringLiteral("' at ") + middle));
++    if (!window.partOfBook()) {
++        std::printf("::error::window-not-a-window pages=%d position=%s continues=%d\n",
++                    window.pages(), qPrintable(window.position()), int(window.continuesAfter()));
++        std::fflush(stdout);
++    }
++    require(window.partOfBook(), "a saved position did not open the book as a window");
++    require(window.continuesAfter(), "a window at a saved position does not continue after it");
 +    while (window.page() > 1 && window.turnInWindow(-1)) {}
 +    require(window.page() == 1,
 +            qPrintable(QStringLiteral("the window starts at page ")
