@@ -2049,7 +2049,7 @@ index 8e4d432..3d4e5e7 100644
      }
      last = qMax(first, last);
 diff --git a/src/engine/blaze/adapter/reader_source.cpp b/src/engine/blaze/adapter/reader_source.cpp
-index 1717cf1..e1d6b93 100644
+index 1717cf1..205bed4 100644
 --- a/src/engine/blaze/adapter/reader_source.cpp
 +++ b/src/engine/blaze/adapter/reader_source.cpp
 @@ -278,6 +278,28 @@ qint64 decodedMemoryLimit(const ResourceCache &resources)
@@ -2971,23 +2971,25 @@ index 1717cf1..e1d6b93 100644
      resized_ = std::move(old->resized_);
      resizedKey_ = std::move(old->resizedKey_);
      // Idle cleanup runs on the displayed document after a chapter turn.
-@@ -2844,11 +3407,45 @@ bool EngineDocument::turnInWindow(int delta)
+@@ -2844,11 +3407,47 @@ bool EngineDocument::turnInWindow(int delta)
      if (fb2StartupSlice_) {
          const int end = visiblePages_ > 0 ? visiblePages_ : pages();
          const int target = turnTarget(page(), delta);
 -        if (delta < 0 || (target > page() && target < end))
 -            return target != page() && go(target);
-+        // Page 0 of a startup slice holds the head of the book: the slice has
-+        // no layout before sliceFirst_, and the text that precedes it (the
-+        // title page of an FB2) is one page of that layout. A turn back from
-+        // the first page of the window stepped onto it and the reader saw the
-+        // cover of the book from page 1322 of «Голубое сало», while the header
-+        // kept the number of the estimate; forward returned to the same page,
-+        // so back and forward were those two pages (dump a5f125bc, 358 311,
-+        // 361 211, 371 191, 374 811, 416 021, 419 691 and 537 861: render-end
-+        // page 0, book_fraction 0, the title page on screen). The page before
-+        // the window is the last page of the window that ends where this one
-+        // starts.
++        // The layout of a startup slice can keep the head of the book in front
++        // of the text the slice holds — the cover and the title page, with no
++        // position of their own — and a turn back from the first page of that
++        // text stepped onto it: the reader at page 1322 of «Голубое сало» saw
++        // the cover of the book, the header kept the number of the estimate,
++        // and the turn forward returned to the page he came from, so back and
++        // forward were those two pages (dump a5f125bc, 403 110 → 403 181:
++        // render-end page 0, book_fraction -1). A layout that starts with its
++        // text has no such page (run aab1fe4a, the test window: page 0 was the
++        // chapter), and which of the two a window is, the open says:
++        // sliceTextFirstPage_ is the page the reader was placed on. The page
++        // before the window is the last page of the window that ends where
++        // this one starts.
 +        const int first = sliceTextFirstPage_ >= 0 ? sliceTextFirstPage_
 +                                                   : (sliceFirst_ > 0 ? 1 : 0);
 +        if (target >= first && target != page() && (delta < 0 || target < end))
