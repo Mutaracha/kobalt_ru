@@ -9,7 +9,7 @@ beta12-сборок с верхнего уровня `external/reports/` — б�
 Правило отбора: папка принадлежит beta 12, если её сборка названа в отчётах
 `doc/reports/beta12-*.md`. Материалы beta 11 и старше остаются в
 `external/reports/archive/` (общий архив) и на верхнем уровне
-`external/reports/` — см. [`../../README.md`](../../README.md).
+`external/reports/` — см. [`../../README.md`](../../../README.md).
 
 Ссылки в документах обновлены на этот каталог: `external/reports/<сборка>/` →
 `external/reports/archive/beta12/<сборка>/`.
