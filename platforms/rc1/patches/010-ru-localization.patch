@@ -21370,12 +21370,13 @@ index 0000000..d3686eb
 +}
 diff --git a/tests/unit/ui/ru_control_ui.cpp b/tests/unit/ui/ru_control_ui.cpp
 new file mode 100644
-index 0000000..2ec4c2b
+index 0000000..3284d96
 --- /dev/null
 +++ b/tests/unit/ui/ru_control_ui.cpp
-@@ -0,0 +1,271 @@
+@@ -0,0 +1,279 @@
 +#include "check.h"
 +#include "reader_inputs.h"
++#include "epub_fixture.h"
 +#include "support/percentage_text.h"
 +#include "ui/style/locale_text.h"
 +#include "ui/controls/text.h"
@@ -21526,13 +21527,20 @@ index 0000000..2ec4c2b
 +        require(presets[0].fontFace == localeDefaultFontFace()
 +                        && presets[1].fontFace == localeBookishFontFace(),
 +                "localized shipped reading presets use obsolete fonts");
-+        const QByteArray book("<FictionBook xmlns='http://www.gribuser.ru/xml/fictionbook/2.0'>"
-+                              "<body><section><p>Reading role sample.</p></section></body></FictionBook>");
++        // RC1 does not include the FB2 engine layer. Use its in-memory EPUB
++        // resource path for the same legacy reading-role resolution check.
++        const auto files = test::epub({ { "chapter.xhtml",
++                "<html xmlns='http://www.w3.org/1999/xhtml'><body><section>"
++                "<p>Reading role sample.</p></section></body></html>" } },
++                { "Reading roles" });
 +        for (const auto *old : {"Libron", "NV Ancizar Serif", "NV Legible Next"}) {
 +            EngineDocument document(test::readerFonts());
 +            QString error;
-+            require(document.open(book, {600, 800}, {{"font_face", old}, {"default_font_face", "Libron"},
-+                                                    {"koblaze_first_spine_item", -1}}, &error), qPrintable(error));
++            require(document.openResources(test::memoryResources(files), test::resourceSizes(files),
++                                           {600, 800},
++                                           {{"font_face", old}, {"default_font_face", "Libron"},
++                                            {"koblaze_first_spine_item", -1}}, &error),
++                    qPrintable(error));
 +            require(document.fontFace() == localeReadingFamily(QString::fromLatin1(old))
 +                            && document.pages() > 0,
 +                    "engine did not resolve old reading role to actual localized face");

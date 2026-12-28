@@ -173,8 +173,8 @@
         "id": "010-ru-localization",
         "from_beta12": "010-ru-localization",
         "path": "platforms/rc1/patches/010-ru-localization.patch",
-        "bytes": 1463770,
-        "sha256": "551c6f573372a76a8362fdcd370436d97337e0fe8f867bf7f6f0a731b0dd75aa",
+        "bytes": 1464160,
+        "sha256": "48be9bdecdb9c185abeb793b7cbb4dfd4044aab9d2bb709869a2377181e5ba17",
         "status": "prepared"
       },
       {
@@ -189,8 +189,8 @@
         "id": "030-reader-ui",
         "from_beta12": "030-reader-ui",
         "path": "platforms/rc1/patches/030-reader-ui.patch",
-        "bytes": 237765,
-        "sha256": "ee3cdd49bc92e3cdd76971de372cb2e31144730357adec89b4b9301512eae184",
+        "bytes": 235076,
+        "sha256": "e07860fdd288ea5fd822ad7d805a68fb12aebd3d2ee2e4efe8a0639f2c9fd1e6",
         "status": "prepared"
       }
     ],

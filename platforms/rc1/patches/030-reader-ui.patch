@@ -1166,7 +1166,7 @@ index 9f2fec3..37397ff 100644
      void setChapterBoundaries(int start, int end, int firstPage, int lastPage)
      {
 diff --git a/src/app/reader/panels/search_panel.cpp b/src/app/reader/panels/search_panel.cpp
-index 306799f..91add5c 100644
+index 306799f..6fe5944 100644
 --- a/src/app/reader/panels/search_panel.cpp
 +++ b/src/app/reader/panels/search_panel.cpp
 @@ -611,6 +611,27 @@ void SearchPanel::run(bool restorePage)
@@ -1197,15 +1197,6 @@ index 306799f..91add5c 100644
  void SearchPanel::append(const SearchBatch &batch, int totalPages)
  {
      if (batch.reset) {
-@@ -1015,7 +1036,7 @@ void SearchPanel::redraw(bool refreshDetails)
-                                                : "search_panel.page_detail")
-                                   .arg(label)
-                                   .arg(hit.text)
--                        : strings::get("search_panel.chapter_detail")
-+                        : strings::get("header_footer.slot_value")
-                                   .arg(hit.chapter.simplified(), hit.text));
-     }
- }
 diff --git a/src/app/reader/panels/search_panel.h b/src/app/reader/panels/search_panel.h
 index b3999a4..2382998 100644
 --- a/src/app/reader/panels/search_panel.h
@@ -2831,86 +2822,6 @@ index 7b5442e..af9f80d 100644
          }
      } else if (look.mode == sleep::Mode::Wallpaper) {
          const auto custom = sleep::custom(preferences.object);
-diff --git a/src/hosts/kobo/common/native_lifecycle.cpp b/src/hosts/kobo/common/native_lifecycle.cpp
-index f8b0081..5a0fe69 100644
---- a/src/hosts/kobo/common/native_lifecycle.cpp
-+++ b/src/hosts/kobo/common/native_lifecycle.cpp
-@@ -364,7 +364,34 @@ extern "C" __attribute__((visibility("default"))) void kobalt_usb_about_to_conne
- 
- extern "C" __attribute__((visibility("default"))) bool kobalt_can_suspend(void *manager)
- {
--    return NativeLifecycle::canSuspend(nativeCanSuspend(manager));
-+    // Preserve upstream short-circuiting: beforeStandby is not an observation-
-+    // only callback, so do not call our gate when the previous gate refused.
-+    const bool observe = diagnosticsActive();
-+    Dl_info caller = { };
-+    Dl_info chain = { };
-+    if (observe) {
-+        dladdr(__builtin_return_address(0), &caller);
-+        dladdr(reinterpret_cast<void *>(nativeCanSuspend), &chain);
-+    }
-+    const bool previous = nativeCanSuspend(manager);
-+    const bool allowed = previous && NativeLifecycle::canSuspend(previous);
-+    if (observe) {
-+        auto fields = qt::object({ { "previous", previous },
-+                                   { "allowed", allowed },
-+                                   { "kobalt_checked", previous } });
-+        // Record the actual module/symbol, not a guess that the previous hook
-+        // is Nickel: another plugin can own that slot. Never replace its hook.
-+        fields["caller_module"] =
-+                QString::fromLocal8Bit(caller.dli_fname ? caller.dli_fname : "unknown");
-+        fields["caller_symbol"] =
-+                QString::fromLocal8Bit(caller.dli_sname ? caller.dli_sname : "unknown");
-+        fields["chain_module"] =
-+                QString::fromLocal8Bit(chain.dli_fname ? chain.dli_fname : "unknown");
-+        fields["chain_symbol"] =
-+                QString::fromLocal8Bit(chain.dli_sname ? chain.dli_sname : "unknown");
-+        diagnostic("can-suspend-answer", fields, false);
-+    }
-+    return allowed;
- }
- 
- extern "C" __attribute__((visibility("default"))) void kobalt_usb_connect(void *manager)
-@@ -667,6 +694,27 @@ bool NativeLifecycle::canSuspend(bool nickelAllows)
-     return !reason;
- }
- 
-+void NativeLifecycle::recordSuspendDecision(const char *reason, bool allowed)
-+{
-+    noteSuspendGateAnswer();
-+    if (!diagnosticsActive())
-+        return;
-+    const auto state = engineActivity().state();
-+    auto fields = qt::object({ { "reason", QString::fromLatin1(reason ? reason : "idle") },
-+                               { "allowed", allowed },
-+                               { "engine_active", double(state.active) },
-+                               { "engine_parked", double(state.parked) },
-+                               { "drains", double(state.drains) },
-+                               { "engine_paused", state.paused } });
-+    if (active) {
-+        fields["asleep"] = active->asleep;
-+        fields["draining"] = active->draining;
-+        fields["usb_pending"] = active->usbPending;
-+        fields["saving_before_sleep"] = active->savingBeforeSleep;
-+    }
-+    diagnostic("can-suspend", fields, false);
-+}
-+
- bool NativeLifecycle::interceptShutdown(QObject *manager, Shutdown mode)
- {
-     if (!active || !active->prepareShutdown || stockStorageBlocked()) {
-diff --git a/src/hosts/kobo/common/native_lifecycle.h b/src/hosts/kobo/common/native_lifecycle.h
-index 8d6bb5f..7f98664 100644
---- a/src/hosts/kobo/common/native_lifecycle.h
-+++ b/src/hosts/kobo/common/native_lifecycle.h
-@@ -173,6 +173,7 @@ private slots:
- 
- private:
-     static const char *standbyBlocker();
-+    static void recordSuspendDecision(const char *reason, bool allowed);
-     void powerEvent(const char *event, QJsonObject fields);
-     void recordRadioState(const char *phase);
-     SleepEvidence sleepStart;
 diff --git a/src/hosts/kobo/common/standby_input.cpp b/src/hosts/kobo/common/standby_input.cpp
 index 007234e..c33924c 100644
 --- a/src/hosts/kobo/common/standby_input.cpp
@@ -3091,7 +3002,7 @@ index d0e3e7d..21aea47 100644
  #include <QPointer>
  #include <QFile>
 diff --git a/src/settings/features.h b/src/settings/features.h
-index 157378e..f7c5d1a 100644
+index 157378e..cc7e9fe 100644
 --- a/src/settings/features.h
 +++ b/src/settings/features.h
 @@ -6,7 +6,9 @@ inline constexpr const char *keys[] = {
@@ -3116,6 +3027,15 @@ index 157378e..f7c5d1a 100644
  };
  
  // Settings > System > Developer. Debug mode shows the Debug tab, the debug
+@@ -49,6 +53,8 @@ inline void normalize(QJsonObject &preferences)
+     if ((!enabled(preferences, Navigate) && view == "seek")
+         || (!enabled(preferences, Stats) && view == "stats"))
+         preferences["default_menu_view"] = QStringLiteral("minimal");
++    if (!enabled(preferences, Navigate))
++        preferences.remove("navigation_bar_buttons");
+     if (!enabled(preferences, Stats)) {
+         preferences.remove("dense_stats_chart");
+         preferences.remove("stats_word_scope");
 diff --git a/src/settings/preferences.cpp b/src/settings/preferences.cpp
 index 68f0a2f..449360e 100644
 --- a/src/settings/preferences.cpp
@@ -3792,18 +3712,6 @@ index 55d4afb..a67da33 100644
      target_link_libraries(${target} PRIVATE kobalt-reader-inputs)
  endforeach()
  target_sources(kobalt-ui-tests PRIVATE
-diff --git a/tests/unit/hosts/kobo/native_lifecycle.cpp b/tests/unit/hosts/kobo/native_lifecycle.cpp
-index 30cdf35..519b7b0 100644
---- a/tests/unit/hosts/kobo/native_lifecycle.cpp
-+++ b/tests/unit/hosts/kobo/native_lifecycle.cpp
-@@ -33,6 +33,7 @@ extern "C" void kobalt_power_off(void *, bool);
- #include <QVector>
- #include <atomic>
- #include <memory>
-+#include <vector>
- #include <new>
- #include <thread>
- 
 diff --git a/tests/unit/hosts/kobo/nickel_book_menu.cpp b/tests/unit/hosts/kobo/nickel_book_menu.cpp
 index dc4dd57..96426e8 100644
 --- a/tests/unit/hosts/kobo/nickel_book_menu.cpp
@@ -4093,10 +4001,10 @@ index 5a79045..1ca9c34 100644
      QJsonObject startedOperation, endedOperation;
 diff --git a/tests/unit/ui/fork_presentation.cpp b/tests/unit/ui/fork_presentation.cpp
 new file mode 100644
-index 0000000..b2df78e
+index 0000000..fb81f71
 --- /dev/null
 +++ b/tests/unit/ui/fork_presentation.cpp
-@@ -0,0 +1,460 @@
+@@ -0,0 +1,485 @@
 +#include "check.h"
 +#include "app/reader/activity/stats_cell.h"
 +#include "app/reader/sleep/sleep_letter_text.h"
@@ -4254,6 +4162,28 @@ index 0000000..b2df78e
 +        return ui::elideInterfaceText(text, metrics, width);
 +    return text.left(best) + '\n' + ui::elideInterfaceText(text.mid(best + 1), metrics, width);
 +}
++// RC1 keeps its unit-relocation layout in StatsCell::arrange(). The fork's
++// text-preparation helper still has the beta12 contract, so check the widget
++// against the RC1 branch as well as against that helper's ordinary result.
++QString rc1StatisticsDetail(const StatsCell &cell, const QFont &font, const QString &full,
++                            const QString &chosen, const QString &extra, int width,
++                            const QString &ordinary)
++{
++    const auto unitText = statstext::twoLines(font, full, cell.unit->geometry().width());
++    const int lines = unitText.count('\n') + 1;
++    const int lineHeight = ui::interfaceLineHeight(font);
++    const int unitTop = ui::metrics::chapters::figureBaseline
++            - ui::interfaceLineAscent(font) - (lines - 1) * lineHeight;
++    const bool touches = lines > 1 && unitTop < cell.caption->geometry().bottom() + 1;
++    const bool relocated = extra.isEmpty()
++            && (touches || QString(unitText).replace('\n', ' ') != full)
++            && ui::interfaceTextWidth(full, font) <= width
++            && ui::interfaceTextWidth(chosen, font) <= width;
++    if (relocated)
++        return chosen.isEmpty() ? full : full + '\n' + chosen;
++    return ordinary;
++}
++
 +void statisticsTextPresentation()
 +{
 +    for (auto locale : {strings::Locale::English, strings::Locale::Russian}) {
@@ -4281,7 +4211,10 @@ index 0000000..b2df78e
 +                        require(statstext::detail(font, full, shortened, extra, width) == expected,
 +                                "Statistics detail selection changed");
 +                        cell.set(QStringLiteral("12345"), full, full, QStringLiteral("42%"), shortened, extra);
-+                        require(cell.detail->text() == expected && cell.figure->text() == QStringLiteral("12345")
++                        const auto widgetExpected = rc1StatisticsDetail(cell, font, full, chosen, extra,
++                                                                         width, expected);
++                        require(cell.detail->text() == widgetExpected
++                                        && cell.figure->text() == QStringLiteral("12345")
 +                                        && cell.percent->text() == QStringLiteral("42%"),
 +                                "StatsCell did not retain presentation values");
 +                    }
