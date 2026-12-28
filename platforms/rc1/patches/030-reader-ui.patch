@@ -3465,6 +3465,17 @@ index 4bffbf3..5550331 100644
      html += "</main><script>" + QString::fromUtf8(annotation_export::search)
              + "</script></body></html>";
      return html.toUtf8();
+diff --git a/src/support/CMakeLists.txt b/src/support/CMakeLists.txt
+index a37a34c..9974754 100644
+--- a/src/support/CMakeLists.txt
++++ b/src/support/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ add_library(kobalt_support STATIC debug_language.cpp diagnostics.cpp locale.cpp
+-    main_thread.cpp page_labels.cpp strings.cpp)
++    main_thread.cpp page_labels.cpp string_locale.cpp strings.cpp)
+ add_dependencies(kobalt_support kobalt-strings)
+ set_target_properties(kobalt_support PROPERTIES AUTOMOC OFF POSITION_INDEPENDENT_CODE ON)
+ target_link_libraries(kobalt_support PUBLIC ${qt_core})
 diff --git a/src/support/build_info.h.in b/src/support/build_info.h.in
 index d17d0e8..aca952b 100644
 --- a/src/support/build_info.h.in
@@ -3478,31 +3489,51 @@ index d17d0e8..aca952b 100644
 +constexpr auto kobaltForkName = "@KOBALT_FORK_NAME@";
 +// Configure-time UTC timestamp, rendered on the fork's About row.
 +constexpr auto kobaltBuildTime = "@KOBALT_BUILD_TIME@";
-diff --git a/src/support/strings.cpp b/src/support/strings.cpp
-index 1ae95d0..76ccff4 100644
---- a/src/support/strings.cpp
-+++ b/src/support/strings.cpp
-@@ -1,12 +1,5 @@
- #include "strings.h"
+diff --git a/src/support/string_locale.cpp b/src/support/string_locale.cpp
+new file mode 100644
+index 0000000..e2b0bbd
+--- /dev/null
++++ b/src/support/string_locale.cpp
+@@ -0,0 +1,12 @@
++#include "string_locale.h"
++
++namespace kobalt::strings::detail {
++const Entry *russianTable(int *count)
++{
++    static const Entry values[] = {
++#include <kobalt_strings_ru.inc>
++    };
++    *count = int(sizeof(values) / sizeof(values[0]));
++    return values;
++}
++} // namespace kobalt::strings::detail
+diff --git a/src/support/string_locale.h b/src/support/string_locale.h
+index 1cd359a..b340131 100644
+--- a/src/support/string_locale.h
++++ b/src/support/string_locale.h
+@@ -10,14 +10,9 @@ namespace kobalt::strings {
+ enum class Locale { English, Russian };
  
--namespace kobalt::strings {
--const Entry *entries(int *count)
+ namespace detail {
+-inline const Entry *russianTable(int *count)
 -{
 -    static const Entry values[] = {
--#include <kobalt_strings.inc>
+-#include <kobalt_strings_ru.inc>
 -    };
--    *count = sizeof(values) / sizeof(values[0]);
+-    *count = int(sizeof(values) / sizeof(values[0]));
 -    return values;
 -}
--} // namespace kobalt::strings
-+// kobalt::strings::entries() is inline in strings.h (fork layout): the English
-+// table is included there so tests link the same table. This unit stays as the
-+// platform translation unit that owns the include of strings.h.
++// Generated table: defined in string_locale.cpp so no header needs a
++// generated include.
++const Entry *russianTable(int *count);
+ } // namespace detail
+ 
+ inline std::atomic_int &localeStore()
 diff --git a/src/support/strings.h b/src/support/strings.h
-index 6512676..39b46eb 100644
+index 6512676..512061e 100644
 --- a/src/support/strings.h
 +++ b/src/support/strings.h
-@@ -6,11 +6,7 @@
+@@ -6,27 +6,13 @@
  #include <atomic>
  
  namespace kobalt::strings {
@@ -3511,10 +3542,30 @@ index 6512676..39b46eb 100644
 -    const char *key;
 -    const char *value;
 -};
+-
+-namespace detail {
+-inline const Entry *englishTable(int *count) {
+-    static const Entry values[] = {
+-#include <kobalt_strings.inc>
+-    };
+-    *count = int(sizeof(values) / sizeof(values[0]));
+-    return values;
+-}
+-} // namespace detail
 +// Entry is declared once, in string_table.h (pulled in by string_locale.h).
  
- namespace detail {
- inline const Entry *englishTable(int *count) {
+ // Diagnostics persist the canonical English key/value mapping, so it keeps the
+-// English table regardless of the active interface locale.
+-inline const Entry *entries(int *count) {
+-    return detail::englishTable(count);
+-}
++// English table regardless of the active interface locale. The table itself is
++// generated, so it stays in strings.cpp: headers must not require a generated
++// file (the font generator compiles src/assets/font_catalog.cpp standalone).
++const Entry *entries(int *count);
+ inline std::atomic_bool &keyDisplay() {
+     static std::atomic_bool enabled(qgetenv("KOBALT_SHOW_STRING_KEYS") == "1");
+     return enabled;
 diff --git a/src/ui/controls/fork_icon_geometry.cpp b/src/ui/controls/fork_icon_geometry.cpp
 new file mode 100644
 index 0000000..5924d59
