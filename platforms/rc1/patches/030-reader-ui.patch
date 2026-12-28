@@ -3395,6 +3395,23 @@ index d17d0e8..aca952b 100644
 +constexpr auto kobaltForkName = "@KOBALT_FORK_NAME@";
 +// Configure-time UTC timestamp, rendered on the fork's About row.
 +constexpr auto kobaltBuildTime = "@KOBALT_BUILD_TIME@";
+diff --git a/src/support/strings.h b/src/support/strings.h
+index 6512676..39b46eb 100644
+--- a/src/support/strings.h
++++ b/src/support/strings.h
+@@ -6,11 +6,7 @@
+ #include <atomic>
+ 
+ namespace kobalt::strings {
+-struct Entry
+-{
+-    const char *key;
+-    const char *value;
+-};
++// Entry is declared once, in string_table.h (pulled in by string_locale.h).
+ 
+ namespace detail {
+ inline const Entry *englishTable(int *count) {
 diff --git a/src/ui/controls/fork_icon_geometry.cpp b/src/ui/controls/fork_icon_geometry.cpp
 new file mode 100644
 index 0000000..5924d59
