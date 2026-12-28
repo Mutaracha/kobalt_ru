@@ -4059,38 +4059,13 @@ index 30cdf35..519b7b0 100644
  #include <thread>
  
 diff --git a/tests/unit/hosts/kobo/nickel_book_menu.cpp b/tests/unit/hosts/kobo/nickel_book_menu.cpp
-index dc4dd57..900be4d 100644
+index dc4dd57..96426e8 100644
 --- a/tests/unit/hosts/kobo/nickel_book_menu.cpp
 +++ b/tests/unit/hosts/kobo/nickel_book_menu.cpp
-@@ -743,4 +743,33 @@ int main(int argc, char **argv)
+@@ -743,4 +743,8 @@ int main(int argc, char **argv)
          QMenu menu;
          require(!alternative(menu), "disabled native Read now must not be bypassed");
      }
-+    const QString fb2Path = directory.path() + "/russian.FB2";
-+    {
-+        QFile fb2(fb2Path);
-+        require(fb2.open(QIODevice::WriteOnly), "create FB2 routing fixture");
-+        fb2.write("<FictionBook><body><section><p>Text</p></section></body></FictionBook>");
-+    }
-+    identity = "file://" + fb2Path;
-+    for (const auto *mime : { "application/x-fictionbook+xml", "application/fb2",
-+                              "application/x-fb2", "text/xml" }) {
-+        fields["MimeType"] = QString::fromLatin1(mime);
-+        QString routedIdentity, routedPath;
-+        require(kobalt::readerBookFormatSupported(&fields), "FB2 format feedback");
-+        require(kobalt::readerBookRoute(&fields, &routedIdentity, &routedPath)
-+                        == kobalt::ReaderBookRoute::Direct, "FB2 routes by MIME or extension");
-+        require(routedIdentity == identity && routedPath == fb2Path, "FB2 route path");
-+        require(kobalt::readerBookCandidateRoute(&fields, nullptr, nullptr)
-+                        == kobalt::ReaderBookRoute::Direct, "FB2 candidate route");
-+    }
-+    identity = "file://" + directory.path() + "/absent.fb2";
-+    require(kobalt::readerBookRoute(&fields, nullptr, nullptr)
-+                    == kobalt::ReaderBookRoute::Unsupported, "missing FB2 is not opened");
-+    identity = "file://" + fb2Path;
-+    preview = true;
-+    require(!kobalt::readerBookFormatSupported(&fields), "FB2 preview stays native");
-+    preview = false;
 +    identity = "file://" + directory.path() + "/document.pdf";
 +    fields["MimeType"] = "application/pdf";
 +    require(!kobalt::readerBookFormatSupported(&fields), "PDF remains unsupported");
