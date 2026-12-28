@@ -13,13 +13,21 @@ this repository, build number from ``GITHUB_RUN_NUMBER`` when CI provides it).
 
 Re-targeting order: ``doc/reports/rc1-migration-plan.md`` — 010 first, then
 020..070, each regenerated against "RC1 + preceding layers".
+
+The command-line entry point is offline and requires the pinned object to be
+local.  The lock-driven ``scripts/prepare_source.py --version rc1`` wrapper is
+the canonical export path.
 """
+import argparse
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def source_info(root, series):
@@ -64,3 +72,21 @@ def prepare(root, output):
         (source / 'source-info.json').write_text(json.dumps(source_info(root, series)) + '\n')
         shutil.copytree(source, output)
     print('Exported RC1 source tree (%d layers applied); hardware UNVERIFIED' % len(ready))
+
+
+def main():
+    """Offline CLI for the RC1 exporter; the lock-driven wrapper is preferred."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--repo', type=Path, default=ROOT,
+                        help='repository root (default: %(default)s)')
+    parser.add_argument('--output', type=Path, required=True,
+                        help='new export directory; existing paths are refused')
+    args = parser.parse_args()
+    try:
+        prepare(args.repo.resolve(), args.output.resolve())
+    except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
+        parser.exit(2, str(exc) + '\n')
+
+
+if __name__ == '__main__':
+    main()

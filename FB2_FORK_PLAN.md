@@ -4,13 +4,15 @@
 Исторические pending/blocked вынесены в [срез прежнего плана](doc/archive/beta11-plan-before-device-acceptance.md)
 и не являются текущими блокерами.
 
-Группы документации: beta12 — активна (`doc/reports/`, `doc/reviews/`);
-beta10 и beta11 — в [архиве](doc/archive/README.md)
+Группы документации: текущая RC1-работа использует `doc/reports/` и
+`doc/reviews/`; beta12 — историческая/device-базовая документация. Beta10 и
+beta11 — в [архиве](doc/archive/README.md)
 ([`beta10/`](doc/archive/beta10/), [`beta11/`](doc/archive/beta11/)).
+Текущие правила RC1: [AGENTS-rc1.md](AGENTS-rc1.md).
 
 ## Состояние
 
-- **Серия beta12** — семь патчей 010→070, upstream `288a2bdb…`,
+- **Историческая серия beta12 (device baseline)** — семь патчей 010→070, upstream `288a2bdb…`,
   все ready, SHA-256 в [series.json](platforms/beta12/series.json).
   Текущая голова — патч 070 **v14** (60 файлов, 412 545 б, sha256
   `dfad64a1…`): поворот назад встаёт на страницу текста, а не на примечания
@@ -32,16 +34,18 @@ beta10 и beta11 — в [архиве](doc/archive/README.md)
   Device-дампы beta 12 перенесены в
   [external/reports/archive/beta12/](external/reports/archive/beta12/README.md)
   (36 папок, `git mv`, байты не менялись); ссылки в отчётах обновлены.
-- **Следующий исходник — RC1.** План и измеренный дрейф —
+- **Текущая кодовая база — RC1.** План и измеренный дрейф —
   [doc/reports/rc1-migration-plan.md](doc/reports/rc1-migration-plan.md)
-  (RC1 = `v1.0-RC.1` = `8fe1ec9f…`, 869 коммитов после beta12). **Перенесены**
-  `010-ru-localization` и `020-build-integration` (бывший 060) —
-  `platforms/rc1/patches`, применяются к чистому RC1; журнал решений и
-  инвентарь —
-  [rc1-migration-journal.md](doc/reports/rc1-migration-journal.md). Reader UI
-  (030) не перенесён: 37 файлов / 92 конфликтных участка, список в журнале.
+  (RC1 = `v1.0-RC.1` = `8fe1ec9f…`, 869 коммитов после beta12). Канонический
+  [RC1 series](platforms/rc1/series.json) содержит prepared `010-ru-localization`,
+  `020-build-integration` (бывший 060) и `030-reader-ui`; остальные слои planned.
+  Старая строка журнала «030 planned» устарела: используйте `series.json`, а не
+  копируйте её статус. Журнал решений и инвентарь —
+  [rc1-migration-journal.md](doc/reports/rc1-migration-journal.md).
   FB2-слои на RC1 не переносятся — уходят в контейнерную модель; инвентарь
   наработок — [fb2-implementation-inventory.md](doc/reports/fb2-implementation-inventory.md).
+  Beta12 и `build/source-beta12/` — только исторический/device baseline, не
+  текущая база для RC1 и EPUB.
 
 ---
 
@@ -531,12 +535,14 @@ v14 — нет.
 `fb2-startup-plan {slice_first_char}` (пункт 18.2); `open-end
 {error.opening_interrupted}` (пункт 18.3).
 
-**Где что лежит.** Разборы — `doc/reports/beta12-*.md`; дампы —
-`external/reports/archive/beta12/<сборка>/`; патч правится в
-`platforms/beta12/patches/070-…patch` (дерево экспортируется
-`python3 scripts/prepare_source.py --version beta12`, правки вносятся в
-патч, `sha256` — в `series.json`); CI — три линии beta12, локальной сборки в
-этом окружении нет.
+**Где что лежит (историческая beta12 запись).** Разборы —
+`doc/reports/beta12-*.md`; дампы — `external/reports/archive/beta12/<сборка>/`.
+Патч `platforms/beta12/patches/070-…patch` и его историческая команда экспорта
+beta12 относятся только к этой старой записи, не к новым RC1 правкам. Для текущей
+работы используйте
+`python3 scripts/prepare_source.py --version rc1`, канонические
+`platforms/rc1/patches/` и `platforms/rc1/verify_series.py`; CI — RC1 линии,
+локальной сборки в этом окружении нет.
 
 **Перед правкой движка** помните: примечания и окна живут в
 `src/engine/blaze/{adapter,extensions,crengine}`, а `pages()` у окна с заданным

@@ -1,11 +1,16 @@
-# Fork build/test workflow — beta12 (kobalt_ru)
+# Fork build/test workflow — beta12 (historical, kobalt_ru)
 
-Version-specific instructions for the **current beta12 series**. Durable agent
+> **Historical profile:** this document describes the beta12 series and its
+> device baseline. It is not the current implementation/export workflow. For
+> current RC1 code, EPUB/FB2 analysis, CI and handoff use
+> [AGENTS-rc1.md](AGENTS-rc1.md). Beta 12 patches and `build/source-beta12/`
+> must not be used as the RC1 source of truth.
+
+Version-specific instructions for the **historical beta12 series**. Durable agent
 rules (branch discipline, uploads, main-thread, UI review, cleanup) stay in
-[AGENTS.md](AGENTS.md). Update this file when the active series changes; do not
-duplicate durable rules here.
+[AGENTS.md](AGENTS.md). Do not duplicate durable rules here.
 
-## Current series and source export
+## Historical series and source export
 
 - Active series: `platforms/beta12/series.json` (patches `010`→`070`), upstream
   pin `288a2bdb…` registered in `upstream.lock.json` as profile `beta12`
@@ -26,13 +31,13 @@ duplicate durable rules here.
 
 | Workflow | Role | Artifact |
 |---|---|---|
-| `beta12-build.yml` | current product build (Qt5 device package) | `Kobalt-ru-beta12-candidate-qt5-UNVERIFIED-<sha>` (full installer) and `Kobalt-ru-beta12-reader-library-qt5-<sha>` (small overlay) |
+| `beta12-build.yml` | historical product build (Qt5 device package) | `Kobalt-ru-beta12-candidate-qt5-UNVERIFIED-<sha>` (full installer) and `Kobalt-ru-beta12-reader-library-qt5-<sha>` (small overlay) |
 | `beta12.yml` | migration/audit gate (fast, no package) | — |
 | `beta12-desktop.yml` | desktop compile and fork tests | — |
 | `beta11.yml` | legacy audit lane for the beta11 series | `Kobalt-ru-beta11-*` (legacy) |
 | `patch-series.yml` | ordered-series regression lane (beta10 profile) | `Kobalt-ru-beta10-series-qt5` |
 
-- The beta11/patch-series artifacts are **not** proof that the current beta12
+- The beta11/patch-series artifacts are **not** proof that the historical beta12
   series was applied; only the beta12 build is. Do not claim a full/all-variant
   run from a focused workflow selection, and run relevant added tests in the
   selection you used.
@@ -97,7 +102,7 @@ duplicate durable rules here.
   percentages). Bring code to that document; if code and document disagree, the
   document wins until the user changes it. Agreed parts move to
   `doc/reader/viewport.md` and `doc/reader/opening.md`.
-- Current device acceptance/evidence: `doc/reports/beta12-fork-verification.md`,
+- Historical device acceptance/evidence: `doc/reports/beta12-fork-verification.md`,
   `doc/reports/beta12-device-test-plan.md` and `doc/reviews/`.
   `doc/validation/` holds reproducible checks. A docs-only commit is not a new
   tested binary.
@@ -108,7 +113,9 @@ duplicate durable rules here.
   [README](external/reports/archive/beta12/README.md)). New runs add a
   directory there, not on the top level. Reports name the build they came from
   (`doc/reports/beta12-*.md`).
-- Next source: `v1.0-RC.1` = `8fe1ec9f…` (869 commits after beta.12). Nothing is
-  re-based yet; the audit of the series against the RC1 tree, the work order and
-  the risks are in [doc/reports/rc1-migration-plan.md](doc/reports/rc1-migration-plan.md).
-  beta.12 stays the device baseline until RC1 passes its own acceptance.
+- Next source: `v1.0-RC.1` = `8fe1ec9f…` (869 commits after beta.12). The RC1
+  work order and risks are in
+  [doc/reports/rc1-migration-plan.md](doc/reports/rc1-migration-plan.md), and
+  the current RC1 workflow is [AGENTS-rc1.md](AGENTS-rc1.md). Beta.12 remains
+  the historical device baseline until RC1 passes its own acceptance; this
+  paragraph does not make beta12 the source for current RC1 implementation.

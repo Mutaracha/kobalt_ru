@@ -5,18 +5,19 @@
 **Pinned commit:** `8fe1ec9f22a6c43fc76c897f30f24f827e156d05` (the tag object is
 `6946393…`; the tag points at the same commit as `refs/heads/main` on
 2026-12-28)
-**Current base (device baseline):** `288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc`
-(beta.12), series `platforms/beta12`, patch 070 **v14**
+**Historical device baseline:** `288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc`
+(beta.12), series `platforms/beta12`, patch 070 **v14**. Current development
+uses RC1 and [AGENTS-rc1.md](../../AGENTS-rc1.md), not the beta 12 tree.
 **Date:** 2026-12-28
-**Status (28.12, вечер):** два слоя перенесены и проверены на применимость —
-`010-ru-localization` и `020-build-integration` (бывший 060) в
-[`platforms/rc1/patches`](../../platforms/rc1/patches), компиляция не
-проверялась (нет тулчейна). Reader UI (030) не перенесён: RC1 перестроил
-ридер, инвентарь — [`rc1-migration-journal.md`](rc1-migration-journal.md).
-FB2-слои на RC1 не переносятся: они уходят в контейнерную модель
-([`fb2-chapter-cache.md`](fb2-chapter-cache.md)), наработки зафиксированы в
-[`fb2-implementation-inventory.md`](fb2-implementation-inventory.md). beta 12
-остаётся базой устройства до приёмки RC1.
+**Canonical RC1 status:** [`platforms/rc1/series.json`](../../platforms/rc1/series.json)
+contains prepared `010-ru-localization`, `020-build-integration` (бывший 060) and
+`030-reader-ui`; remaining layers are planned. Compilation has not been verified
+locally (no toolchain). Older status lines in this plan and in
+[`rc1-migration-journal.md`](rc1-migration-journal.md) are historical; use the
+canonical series for current status. FB2 layers are planned as a container model
+([`fb2-implementation-inventory.md`](fb2-implementation-inventory.md)); the
+historical design is [`fb2-chapter-cache.md`](fb2-chapter-cache.md). Beta 12
+remains the device baseline only until RC1 passes its own acceptance.
 
 ---
 
@@ -131,18 +132,20 @@ tree (`codeload` tarball of `8fe1ec9`).
    Движковые файлы (`020`, `040`, `070`) требуют отдельной сверки `koblaze*`:
    `lvtinydom.h`, `lvtinydom.cpp`, `lvdocview.h/.cpp`,
    `extensions/chapter_layout.cpp` — 33 upstream-изменения в `crengine`.
-6. **Линии CI.** Новые `rc1.yml` (audit gate), `rc1-desktop.yml` (fork tests),
-   `rc1-build.yml` (qt5 package) по образцу beta12-линий: путь-фильтры
-   `platforms/rc1/**`, `scripts/**`, `tests/**`, workflow, `upstream.lock.json`.
-   `beta12-*` линии остаются до приёмки RC1.
-7. **Гейты.** `python3 platforms/rc1/audit.py --output build/rc1-audit`
-   (применяемость всей серии) → desktop fork tests (`kobalt-fb2-chapters-tests`,
-   header/footer, pewter) → qt5 device package → чеклист устройства по образцу
-   [`beta12-device-check-2dfd5711.md`](beta12-device-check-2dfd5711.md).
+6. **Линии CI.** `rc1.yml` (текущий series verifier и prepared export),
+   `rc1-desktop.yml` (выбранные fork tests), `rc1-build.yml` (qt5 package) по
+   образцу beta12-линий: путь-фильтры `platforms/rc1/**`, `scripts/**`,
+   `tests/**`, workflow, `upstream.lock.json`. `beta12-*` линии остаются
+   историческими/device-базовыми до приёмки RC1.
+7. **Гейты.** `python3 platforms/rc1/verify_series.py --report
+   build/rc1-series-report.json` для текущей RC1-серии → desktop fork tests →
+   qt5 device package → чеклист устройства. `platforms/rc1/audit.py` остаётся
+   historical beta12→RC1 probe и не является текущим gate.
 8. **Приёмка и переключение.** После зелёных гейтов и прогона на устройстве:
    `upstream.lock.json` `default` → `rc1` (или оставить `beta11` и требовать
-   `--version rc1`), `AGENTS-beta12.md` → `AGENTS-rc1.md`, профиль beta12
-   переводится в исторические, отчёты `doc/reports/beta12-*` остаются на месте.
+   `--version rc1`); текущий workflow уже описан в `AGENTS-rc1.md`, а
+   `AGENTS-beta12.md` и профили beta12 остаются историческими. Отчёты
+   `doc/reports/beta12-*` остаются на месте.
 
 ## 5. Risks and decisions to take before starting
 
@@ -188,8 +191,10 @@ done
 Когда профиль готов:
 
 ```bash
-python3 scripts/prepare_source.py --version rc1          # экспорт дерева
-python3 platforms/rc1/audit.py --output build/rc1-audit  # гейт применимости
+python3 scripts/prepare_source.py --version rc1  # RC1 + prepared RC1 layers
+python3 platforms/rc1/verify_series.py --report build/rc1-series-report.json
+# Historical beta12→RC1 probe (not the current-series gate):
+# python3 platforms/rc1/audit.py --output build/rc1-audit
 ```
 
 ## 7. What is *not* in this plan

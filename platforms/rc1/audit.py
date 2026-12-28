@@ -11,6 +11,9 @@ The measured drift (which files moved or changed) for the same run is checked
 in as ``platforms/rc1/migration.json``; this script re-proves applicability on
 whatever RC1 commit the config names.
 
+This is historical migration evidence, not the current RC1 series gate. Use
+``platforms/rc1/verify_series.py`` for ``platforms/rc1/series.json``.
+
 Usage:
     python3 platforms/rc1/audit.py --output build/rc1-audit
 """

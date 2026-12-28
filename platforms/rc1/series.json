@@ -56,7 +56,7 @@
       "scope": "Срезы и окна FB2 (beta12-слой 070, v14). Срезы заменяет окно spine-элементов; код остаётся на beta 12 до приёмки контейнерной модели."
     }
   ],
-  "note": "Профиль RC1: два слоя перенесены и проверены на применимость (010, 020), остальные planned. Нумерация RC1 — своя: 020-build-integration = beta12-слой 060, 040..070 соответствуют beta12-слоям 020/040/050/070. Порядок обязателен: prepared-слои идут упорядоченным префиксом (load_series). Сборка не проверена: тулчейна в окружении нет; см. doc/reports/rc1-migration-journal.md.",
-  "status_change_note": "2026-12-28: 030-prepared; комиксы вынесены в отдельный слой 040-comics-epub (в RC1 комиксов нет), FB2-слои переномерованы 040→050, 050→060, 060→070, 070→080.",
+  "note": "Профиль RC1: prepared 010, 020, 030; остальные planned. Применяемость prepared-префикса проверяется текущим verify_series.py; компиляция, пакет и device-проверки не выполнялись. Нумерация RC1 — своя: 020-build-integration = beta12-слой 060, 040-comics-epub — отдельный слой, 050..080 соответствуют beta12-слоям 020/040/050/070. Порядок обязателен: prepared-слои идут упорядоченным префиксом (load_series). Сборка не проверена: тулчейна в окружении нет; см. doc/reports/rc1-migration-journal.md.",
+  "status_change_note": "2026-12-28: prepared 010, 020, 030; 040-comics-epub вынесен отдельным слоем (в RC1 комиксов нет). Отображение FB2-слоёв: beta12 020-fb2-engine-core → RC1 050-fb2-engine-core, beta12 040-fb2-binary-access → RC1 060-fb2-binary-access, beta12 050-fb2-gate-telemetry → RC1 070-fb2-gate-telemetry, beta12 070-fb2-optimizations → RC1 080-fb2-optimizations; beta12 060-build-integration → RC1 020-build-integration. Verify_series подтверждает только prepared-prefix apply chain, не native build, package или device acceptance.",
   "version": "v1.0-RC.1"
 }

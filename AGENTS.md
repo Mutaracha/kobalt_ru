@@ -14,13 +14,15 @@ and verified environment caveats, not feature decisions, a changelog or a task l
   has an ID, scope, decision, approval/source and validation or supersession note.
   Edit the canonical entry when a decision changes; name the superseded rule.
   Proposals are not approvals. Do not turn a test result into a product decision.
-- `AGENTS-beta12.md`: the current beta12 fork build/test workflow (series,
-  CI lanes and artifacts, source export, handoff). Read it before building or
-  handing off a package; keep it updated when the active series changes.
-- `doc/validation/`: reproducible checks; current beta12 device
-  acceptance/evidence lives in `doc/reports/beta12-*` and `doc/reviews/`.
-  Record runtime source, CI run/artifact, scope, outcome and **unrun checks**.
-  A docs-only commit is not a new tested binary.
+- `AGENTS-rc1.md`: the current RC1 fork build/test workflow (series, CI lanes
+  and artifacts, source export, handoff). Read it before RC1 implementation,
+  building or handing off a package; keep it updated when the active profile
+  changes. `AGENTS-beta12.md` is the historical beta12 workflow/device baseline,
+  not the source for current RC1 code or EPUB conclusions.
+- `doc/validation/`: reproducible checks; beta12 device acceptance/evidence is
+  historical and lives in `doc/reports/beta12-*` and `doc/reviews/`. RC1 evidence
+  must identify its own source and run. Record runtime source, CI run/artifact,
+  scope, outcome and **unrun checks**. A docs-only commit is not a new tested binary.
 - `doc/reports/`: focused technical investigations/author-facing reports. Separate
   observation, confirmed mechanism, hypothesis and proposed remedy.
 - `doc/`: maintained technical/user guides; update the affected area guide for
@@ -82,27 +84,34 @@ started all three beta12 lanes. A docs-only push between code pushes does not
 cancel a run already created for the code commit (concurrency cancels only
 runs of the same ref created later).
 
-`platforms/beta12/series.json` is both: it lists the patch order, paths,
-statuses and hashes, and it carries the long `scope`/`validation` prose that
-grows with every measurement. A prose-only edit there started the Qt5 build
-once (`f8f9597`), so the package lanes now compare the build-relevant
-projection of the series (`scripts/series_build_inputs.py`: upstream, policy,
-and id/path/status/sha256 per patch, in order) with the commit before the
-push, and skip the compile when only the prose moved. Every other allowed
-path still builds by itself. Keep the prose in `series.json`; do not move it
-out to dodge the allowlist, and do not add `series.json` prose edits to a
-patch change in the same commit when the two need different verdicts.
+An active series manifest such as `platforms/rc1/series.json` is both: it lists
+the patch order, paths, statuses and hashes, and it carries the long
+`scope`/`validation` prose that grows with every measurement. The package lanes
+compare the build-relevant projection of the series
+(`scripts/series_build_inputs.py`: upstream, policy, and id/path/status/sha256
+per patch, in order) with the commit before the push, and skip the compile when
+only the prose moved. Every other allowed path still builds by itself. Keep the
+prose in `series.json`; do not move it out to dodge the allowlist, and do not add
+`series.json` prose edits to a patch change in the same commit when the two need
+different verdicts. Beta12 manifests remain historical examples, not the current
+RC1 source of truth.
 
 ## Device journals and the dump checker
 
 A device run arrives as `events-N.json` (JSON lines) with `session-N.json`,
 `state-N.json` and `session-context-N.json` beside it. **Start every analysis
-with `python3 scripts/check-dump.py <journal or unpacked dump folder>`**, and
-quote its numbers instead of re-deriving them by hand: the mode (from
+with `python3 scripts/check-dump.py <journal or unpacked dump folder>` for
+beta12, or `python3 scripts/check-dump.py --profile rc1 <journal or unpacked
+dump folder>` for RC1**, and quote its numbers instead of re-deriving them by
+hand: the mode (from
 `setting-changed`, not from `spare-skipped`), the spare decision, the opening
 plans with cache/layout verdicts, rotations with what the screen showed, the
 header numbers, the two page estimates, long renders and the formats in the run.
-A folder it does not know yet is read as a directory of journals.
+For historical beta12 journals those beta12-specific sections are meaningful.
+For RC1 use `python3 scripts/check-dump.py --profile rc1 <journal or unpacked
+dump folder>`: its RC1 sections report observed telemetry and missing evidence,
+not a pass from absent events. The default invocation remains the historical
+beta12 checklist. A folder it does not know yet is read as a directory of journals.
 
 When the journal raises a question the checker cannot answer, **extend the
 checker in the same change** with a named `print_*` section and a call from
@@ -148,19 +157,23 @@ commands after timeout; use managed process tools for CI watches/servers.
 
 ## Fork build and test workflow
 
-The version-specific fork workflow — the current beta12 series, CI lanes and
+The version-specific fork workflow — the current RC1 series, CI lanes and
 artifacts, local build, offline checks and device handoff — lives in
-[AGENTS-beta12.md](AGENTS-beta12.md). Read it together with
-[doc/patch-only-build.md](doc/patch-only-build.md) before building or offering
-a package.
+[AGENTS-rc1.md](AGENTS-rc1.md). Read it together with
+[doc/patch-only-build.md](doc/patch-only-build.md) before RC1 implementation,
+building or offering a package. The beta12 workflow is historical; beta12
+artifacts do not establish RC1 acceptance.
 
 ## Shared-code and compatibility rules
 
-Use `doc/fork-delta.md` and the active series (`platforms/beta12/series.json`)
-for current shared-code ownership; profiles and export mechanics are in
-[AGENTS-beta12.md](AGENTS-beta12.md). Always export pristine pinned upstream and
-apply the complete active series. Do not treat the retained dirty root source
-tree as that export.
+Use the active RC1 series (`platforms/rc1/series.json`) for current shared-code
+ownership. `doc/fork-delta.md` is a historical beta10 ownership map, not the
+current RC1 source of truth; profiles and export mechanics are in
+[AGENTS-rc1.md](AGENTS-rc1.md). Always export pristine
+pinned upstream and apply the complete active series when it is ready. While RC1
+has planned layers, apply only its prepared/ready prefix and label the export
+partial; never treat it as a candidate. Do not treat the retained dirty root
+source tree or `build/source-beta12/` as that export.
 Keep format behavior in focused adapters; preserve upstream policy ownership.
 Retired features in `doc/retired-decisions.md` are closed, not a backlog. Historical
 beta9/earlier records and mixed chronological plans live in `doc/archive/`;
@@ -261,11 +274,12 @@ Keep source authorization and mutation checks separate from cache-key matching.
 
 ## Patch-only source layout
 
-The active source is external, pinned by `upstream.lock.json` and the beta12
-series. Mechanics: [doc/patch-only-build.md](doc/patch-only-build.md); series
-profile and export command: [AGENTS-beta12.md](AGENTS-beta12.md). Do not
+The active development source is external, pinned by `upstream.lock.json` and
+the RC1 series. Mechanics: [doc/patch-only-build.md](doc/patch-only-build.md);
+series profile and export command: [AGENTS-rc1.md](AGENTS-rc1.md). Do not
 restore root `src/`, `assets/` or `dependencies/` or build from historical
-root-tree instructions. Keep edits in the canonical ordered patches and
+root-tree instructions. Keep edits in the canonical ordered RC1 patches and
 refresh their checksums. User attachments go in `external/`; never implicitly
 copy or execute them in a build. Versioned upstream profiles select their own
-pinned series.
+pinned series; beta12 remains a historical/device profile, not the current RC1
+source.

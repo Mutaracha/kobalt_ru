@@ -1,9 +1,12 @@
-name: RC1 migration (audit gate)
-# Audit gate for the RC1 profile (never builds packages): source-lock/scripts
+name: RC1 series verification
+# Verification gate for the current RC1 profile (never builds packages):
+# source-lock/scripts
 # tests, series consistency (order, statuses, sha256 of every prepared patch)
 # and a real export of "pristine v1.0-RC.1 + the prepared layers", which runs
 # `git apply --check` for every layer in order. Package builds are owned by
-# rc1-build.yml (Kobo Qt5) and rc1-desktop.yml (Linux desktop tests).
+# rc1-build.yml (Kobo Qt5) and rc1-desktop.yml (Linux desktop tests). The
+# current-series check is platforms/rc1/verify_series.py; platforms/rc1/audit.py
+# is only the historical beta12-to-RC1 migration probe, not this series' gate.
 on:
   push:
     paths:
@@ -47,37 +50,10 @@ jobs:
           set -euo pipefail
           commit=$(python3 -c "import json;print(json.load(open('upstream.lock.json'))['versions']['rc1']['commit'])")
           git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git "$commit"
-      - name: Test external source lock and source layout
+      - name: Test source lock, source layout and journal tools
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
-      - name: Verify the RC1 series and patch hashes
-        run: |
-          python3 - <<'PYCODE'
-          import hashlib, json, sys
-          from pathlib import Path
-          sys.path.insert(0, 'platforms/patch-series')
-          from apply import load_series
-
-          root = Path('.')
-          manifest = root / 'platforms/rc1/series.json'
-          data = load_series(manifest, root)
-          lock = json.loads((root / 'upstream.lock.json').read_text())
-          entry = lock['versions']['rc1']
-          assert entry['commit'] == data['upstream'], 'Lock and RC1 series disagree'
-          assert entry['series'] == 'platforms/rc1/series.json', 'Lock points at another series'
-          seen_planned = False
-          prepared = []
-          for patch in data['patches']:
-              if patch['status'] in ('prepared', 'ready'):
-                  assert not seen_planned, 'Prepared layer after a planned one: ' + patch['id']
-                  path = root / patch['path']
-                  assert path.is_file(), 'Missing patch file: ' + patch['id']
-                  digest = hashlib.sha256(path.read_bytes()).hexdigest()
-                  assert digest == patch['sha256'], 'sha256 mismatch: ' + patch['id']
-                  prepared.append(patch['id'])
-              else:
-                  seen_planned = True
-          print('RC1 series consistent; prepared layers: ' + ', '.join(prepared))
-          PYCODE
+      - name: Verify the current RC1 series, hashes and prepared apply chain
+        run: python3 platforms/rc1/verify_series.py --report build/rc1-series-report.json
       - name: Export pristine RC1 plus the prepared layers
         run: python3 scripts/prepare_source.py --offline --version rc1 --output build/rc1-candidate
       - name: Show the exported provenance

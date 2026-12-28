@@ -1,6 +1,8 @@
 {
   "schema": 1,
-  "status": "two-layers-migrated-010-020",
+  "status": "three-layers-prepared-prefix-verified",
+  "current_series": "platforms/rc1/series.json",
+  "current_verification": "platforms/rc1/verify_series.py",
   "rc1_upstream": "8fe1ec9f22a6c43fc76c897f30f24f827e156d05",
   "rc1_tag": "v1.0-RC.1",
   "rc1_tag_object": "6946393…(annotated tag; points at the same commit as refs/heads/main on 2026-12-28)",
@@ -18,7 +20,9 @@
     "switch default/AGENTS when accepted"
   ],
   "applies_to_rc1": false,
+  "applies_to_rc1_scope": "Historical independent application of the original beta12 patches to pristine RC1; the current prepared prefix is verified separately.",
   "measured": {
+    "scope": "Historical beta12-to-RC1 drift measurement, not current-series acceptance",
     "date": "2026-12-28",
     "method": "codeload tarballs of 288a2bdb (beta12) and 8fe1ec9f (rc1), sha256 per file, git apply --check of the beta12 series on a pristine rc1 tree",
     "upstream_tree": {
@@ -155,38 +159,52 @@
     }
   },
   "apply_check": "Все семь патчей beta12 не применяются к чистому RC1: 010 падает на src/app/reader/controllers/text_presets_controller.cpp и src/assets/font_catalog.cpp, 020..070 — на дрейфе контекста.",
+  "apply_check_scope": "Historical independent probe of the original beta12 series; not the current RC1 prepared-prefix apply chain.",
   "migrated": {
     "date": "2026-12-28",
     "layers": [
       "010-ru-localization",
-      "020-build-integration"
+      "020-build-integration",
+      "030-reader-ui"
     ],
-    "note": "Перенесены и проверены на применимость к RC1; компиляция не проверялась (нет тулчейна). Инвентарь 030 и решения по 020 — doc/reports/rc1-migration-journal.md.",
+    "note": "Текущий prepared prefix: series.json помечает 010, 020 и 030 prepared. verify_series.py применил их в порядке к pristine RC1; native build, package validation и device validation не выполнялись.",
     "patches": [
       {
         "id": "010-ru-localization",
         "from_beta12": "010-ru-localization",
+        "path": "platforms/rc1/patches/010-ru-localization.patch",
         "bytes": 1430764,
-        "sha256": "2d4875758027def58c217d07c4f074eb963be177fa9591e6d26118b166780c38"
+        "sha256": "2d4875758027def58c217d07c4f074eb963be177fa9591e6d26118b166780c38",
+        "status": "prepared"
       },
       {
         "id": "020-build-integration",
         "from_beta12": "060-build-integration",
-        "bytes": 22903,
-        "sha256": "9d4d57f64d3031f061a4c13b4f9a2c8652c696301dcf5c61ea2fe259b2d0c06c"
+        "path": "platforms/rc1/patches/020-build-integration.patch",
+        "bytes": 23245,
+        "sha256": "56bd1fc7335b27bf2fba3c35586445cfab269449a7f891ab5dfa789dd61af6be",
+        "status": "prepared"
       },
       {
         "id": "030-reader-ui",
+        "from_beta12": "030-reader-ui",
         "path": "platforms/rc1/patches/030-reader-ui.patch",
-        "bytes": 255189,
-        "sha256": "1e48f62d475966dfc20cd1fdf1c88a4271db7a93fec5f88eddb42702b30d67fb",
+        "bytes": 255761,
+        "sha256": "e6293a0adec4e4bd30cca04adf802edd6af4ab1cc5edbb62eca6226e0fe3ca4a",
         "status": "prepared"
       }
     ],
-    "status": "three-layers-migrated-010-020-030",
+    "status": "three-layers-prepared-prefix-verified",
     "comics": "RC1 has no comics at all; the fork EPUB comics reader is layer 040-comics-epub (planned). Inventory: doc/reports/rc1-migration-journal.md §8.",
-    "tests": "Registry check: 37 of the 47 test paths touched by the beta12 series exist in the RC1 candidate; the 10 missing are exactly the FB2+comics files of beta12 020. Paths moved by the base itself are present under new paths.",
-    "strings": "en/ru parity restored in 030: 2405 keys each; 283 RC1 keys carry PENDING RU TRANSLATION (English values)."
+    "tests": "Historical registry inventory only: 37 of the 47 test paths touched by the beta12 series were recorded in the RC1 candidate; this is not a native test run or current CI result.",
+    "strings": "Historical 030 inventory recorded en/ru parity and PENDING RU TRANSLATION values; current native/CI string validation is not run."
+  },
+  "historical_snapshot": {
+    "note": "Earlier migration records contained superseded patch hashes. Keep them only as historical evidence; current hashes are in migrated.patches and series.json.",
+    "patch_hashes": {
+      "020-build-integration": "9d4d57f64d3031f061a4c13b4f9a2c8652c696301dcf5c61ea2fe259b2d0c06c",
+      "030-reader-ui": "1e48f62d475966dfc20cd1fdf1c88a4271db7a93fec5f88eddb42702b30d67fb"
+    }
   },
   "numbering": "010 RU, 020 build, 030 reader UI, 040 comics (EPUB, no beta12 counterpart), 050-080 FB2 (= beta12 020/040/050/070)"
 }

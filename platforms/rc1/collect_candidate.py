@@ -16,6 +16,8 @@ import zipfile
 
 PREFIX = '.adds/kobalt/releases/current/'
 VERSION = 'v1.0-RC.1'
+FULL_PACKAGE_NAME = 'Kobalt-ru-rc1-qt5.zip'
+READER_OVERLAY_NAME = 'Kobalt-ru-rc1-reader-update-qt5.zip'
 
 
 def arm_library(data):
@@ -75,7 +77,7 @@ def collect_library(package, destination, commit=None):
     """Small overlay ZIP: preserves device paths, omits assets and system bootstrap."""
     destination.mkdir(parents=True, exist_ok=False)
     prefix = PREFIX
-    name = 'Kobalt-ru-rc1-reader-update-qt5.zip'
+    name = READER_OVERLAY_NAME
     with zipfile.ZipFile(package) as archive:
         library = archive.read(prefix + 'package/libraries/kobalt.so')
         arm_library(library)
@@ -95,12 +97,12 @@ def collect_library(package, destination, commit=None):
 Bootstrap должен быть совместим с этой сборкой. При неизвестной совместимости,
 отсутствующих/изменённых ресурсах нужна установка ПОЛНОГО пакета.
 Если совместимость подтверждена: закройте Kobalt, сохраните резервную копию .adds/kobalt,
-распакуйте Kobalt-ru-rc1-reader-update-qt5.zip в КОРЕНЬ Kobo с объединением папок
+распакуйте {overlay_name} в КОРЕНЬ Kobo с объединением папок
 и заменой файлов. Не заменяйте папку .adds/kobalt целиком. Извлеките и перезапустите Kobo.
 ZIP сам разместит reader, manifest и version по нужным путям.
 Не копируйте reader в /usr/local/Kobo/imageformats и не называйте его libkobalt.so.
 Проверка после перезапуска: в «О программе» строка коммита должна стать {commit}.
-""".format(commit=commit or 'новой'))
+""".format(commit=commit or 'новой', overlay_name=READER_OVERLAY_NAME))
 
 
 def main():
@@ -120,13 +122,13 @@ def main():
     collect_library(package, args.destination.with_name(args.destination.name + "-reader-library"),
                     commit)
     overlay = (args.destination.with_name(args.destination.name + "-reader-library")
-               / 'Kobalt-ru-rc1-reader-update-qt5.zip')
+               / READER_OVERLAY_NAME)
     if commit is not None:
         with zipfile.ZipFile(overlay) as archive:
             require_commit(archive.read(PREFIX + 'package/libraries/kobalt.so'), commit)
     (args.destination.with_name(args.destination.name + "-reader-library") / "series-provenance.json").write_bytes(provenance)
     args.destination.mkdir(parents=True)
-    name = 'Kobalt-ru-rc1-qt5.zip'
+    name = FULL_PACKAGE_NAME
     (args.destination / name).write_bytes(package.read_bytes())
     (args.destination / 'series-provenance.json').write_bytes(provenance)
     (args.destination / 'SHA256SUMS').write_text(hashlib.sha256(package.read_bytes()).hexdigest() + '  ' + name + '\n')

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Сверка журнала Kobalt с текущим чеклистом beta12.
+"""Сверка журнала Kobalt: historical beta12 по умолчанию и RC1-режим.
 
 Читает `diagnostics/events.jsonl` из распакованного dump.zip (или одиночный
 файл вида events-9.json — по одному JSON-объекту в строке) и печатает
-короткий вердикт по пунктам, которые проверяются сейчас:
+в beta12-режиме короткий вердикт по пунктам historical checklist:
 
   B5б / S1  spare-skipped: сколько, с каким source и на какой размер;
             есть ли рядом full-document-ready и каким он пришёл;
@@ -21,18 +21,50 @@
             book_fraction) и что сказала плотность среза (slice-density,
             slice-density-skipped).
 
-Запуск:
+Запуск historical beta12 (по умолчанию):
     python3 scripts/check-dump.py <путь к events.jsonl или events-N.json>
     python3 scripts/check-dump.py <распакованная папка dump>
+
+Запуск RC1:
+    python3 scripts/check-dump.py --profile rc1 <путь к журналу или папке dump>
+
+RC1-режим не использует beta12-specific вердикты. Он печатает только наблюдаемые
+события и явно отмечает отсутствующие доказательства; отсутствующие события
+не являются ни pass, ни доказательством работы контейнерной модели.
 
 Код возврата 0 всегда: это отчёт для человека, а не гейт сборки.
 """
 
+import argparse
 import json
-import sys
 from pathlib import Path
 
 SECONDS = 1000
+
+# Fields promised by doc/reports/fb2-implementation-inventory.md §10.  A null
+# value is allowed (for example error/reason); an absent key is reported.
+RC1_EVENT_FIELDS = {
+    "fb2-index": (
+        "build_ms", "units", "synthetic_units", "cache_bytes", "cache_hit",
+        "source_bytes", "ranges", "reason",
+    ),
+    "fb2-unit": (
+        "index", "kind", "chars", "bytes", "parse_ms", "cache_hit", "large_unit",
+    ),
+    "fb2-binary": ("bytes", "verify_ms", "cache_hit", "error"),
+    "fb2-cache": (
+        "unit", "key_version", "hit", "reason", "bytes", "evicted",
+    ),
+    "open-window": (
+        "first", "last", "units", "loaded_units", "bytes", "load_ms", "cache_hit",
+    ),
+    "fb2-position": ("from", "to", "unit", "migrated", "fallback"),
+}
+RC1_COMMON_EVENTS = (
+    "open-end", "render-end", "frame-ready", "rotation-page-size",
+    "header-state", "chapter-turn", "open-window", "crengine-render-split",
+    "engine-cache-reuse", "whole-book-failed",
+)
 
 
 def find_events(path: Path) -> Path:
@@ -65,7 +97,7 @@ def at(events, second: float) -> str:
     return f"{second:8.1f} с"
 
 
-def detect_mode(events, path: Path) -> str:
+def detect_mode(events, path: Path, profile: str = "beta12") -> str:
     """Режим рендеринга: применённая настройка, файл состояния, затем события.
 
     `spare-skipped` говорит, почему запасная раскладка не строилась, и выключенный
@@ -93,16 +125,17 @@ def detect_mode(events, path: Path) -> str:
             continue
         if mode:
             return str(mode)
-    skipped = [
-        event
-        for event in events
-        if event.get("event") == "spare-skipped"
-        and event.get("reason") != "rotation-not-automatic"
-    ]
-    if skipped:
-        return "не hybrid (по spare-skipped)"
-    if any(event.get("event") == "full-document-ready" and event.get("spare") for event in events):
-        return "hybrid (по spare:true)"
+    if profile == "beta12":
+        skipped = [
+            event
+            for event in events
+            if event.get("event") == "spare-skipped"
+            and event.get("reason") != "rotation-not-automatic"
+        ]
+        if skipped:
+            return "не hybrid (по spare-skipped)"
+        if any(event.get("event") == "full-document-ready" and event.get("spare") for event in events):
+            return "hybrid (по spare:true)"
     return "неизвестен"
 
 
@@ -503,34 +536,118 @@ def print_formats(events) -> None:
         print("  вердикт: журнал без FB2 — для EPUB это и нужно")
 
 
-def main() -> None:
-    if len(sys.argv) < 2:
-        raise SystemExit(__doc__)
-    path = find_events(Path(sys.argv[1]))
+def print_rc1_common(events) -> None:
+    """Count generic RC1 events without turning counts into a verdict."""
+    print("RC1 — общие события (только количества)")
+    for name in RC1_COMMON_EVENTS:
+        count = sum(1 for event in events if event.get("event") == name)
+        print("  {}: {}".format(name, count))
+    failed = [
+        event for event in events
+        if event.get("event") == "open-end" and event.get("failed") is True
+    ]
+    print("  open-end failed=true: {}".format(len(failed)))
+    print("  количества не доказывают spike §7, CI или device acceptance")
+
+
+def rc1_container_rows(events):
+    """Return (event name, events, absent required fields) for RC1 telemetry."""
+    rows = []
+    for name, fields in RC1_EVENT_FIELDS.items():
+        selected = [event for event in events if event.get("event") == name]
+        missing = sorted({
+            field for event in selected for field in fields if field not in event
+        })
+        rows.append((name, selected, missing))
+    return rows
+
+
+def print_rc1_container(events) -> None:
+    """Report RC1 container telemetry, never infer success from missing events."""
+    print("RC1 — контейнерная модель (наблюдаемые события)")
+    rows = rc1_container_rows(events)
+    if not any(selected for _, selected, _ in rows):
+        print(
+            "  событий container telemetry нет; контейнерная модель и spike §7 "
+            "не подтверждены журналом"
+        )
+        return
+    for name, selected, missing in rows:
+        if not selected:
+            continue
+        print("  {}: {}".format(name, len(selected)))
+        if missing:
+            print("    отсутствуют поля: {}".format(", ".join(missing)))
+        else:
+            print("    обязательные поля присутствуют")
+    unit_indices = [
+        event.get("index") for event in events
+        if event.get("event") == "fb2-unit" and event.get("index") is not None
+    ]
+    if unit_indices:
+        unique = sorted({str(value) for value in unit_indices})
+        shown = ", ".join(unique[:8])
+        suffix = " …" if len(unique) > 8 else ""
+        print("  наблюдаемые идентификаторы units: {}{}".format(shown, suffix))
+        print("  стабильность ID требует сравнения нескольких запусков")
+    cache_events = [
+        event for event in events
+        if event.get("event") in ("fb2-unit", "fb2-cache", "open-window")
+    ]
+    if cache_events:
+        hits = sum(
+            1 for event in cache_events
+            if event.get("hit") is True or event.get("cache_hit") is True
+        )
+        print("  наблюдения кеша: hit={}, total={}".format(hits, len(cache_events)))
+    print(
+        "  наблюдение не доказывает изоляцию кешей, spike §7, CI или "
+        "device acceptance"
+    )
+
+
+def main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--profile", choices=("beta12", "rc1"), default="beta12",
+        help="journal checklist profile (default: %(default)s)",
+    )
+    parser.add_argument("path", type=Path, help="events file or unpacked dump folder")
+    args = parser.parse_args(argv)
+    source_path = args.path
+    path = find_events(source_path)
     events = load(path)
     if not events:
         raise SystemExit(f"{path}: пусто")
     origin = events[0]["monotonic_ms"]
+    print(f"Профиль: {args.profile}")
     print(f"Журнал: {path} ({len(events)} строк)")
     print(
         "Длительность: {:.1f} с\n".format(
             (events[-1]["monotonic_ms"] - origin) / SECONDS
         )
     )
-    mode = detect_mode(events, Path(sys.argv[1]))
+    mode = detect_mode(events, source_path, args.profile)
     print(f"Режим рендеринга: {mode}\n")
-    for report, arguments in (
-        (print_spare, (events,)),
-        (print_plans, (events, mode)),
-        (print_rotations, (events,)),
-        (print_header, (events,)),
-        (print_estimates, (events,)),
-        (print_layout_decisions, (events,)),
-        (print_missing_numbers, (events,)),
-        (print_long_renders, (events,)),
-        (print_gate, (events,)),
-        (print_formats, (events,)),
-    ):
+    if args.profile == "rc1":
+        reports = (
+            (print_rc1_common, (events,)),
+            (print_rc1_container, (events,)),
+        )
+    else:
+        reports = (
+            (print_spare, (events,)),
+            (print_plans, (events, mode)),
+            (print_rotations, (events,)),
+            (print_header, (events,)),
+            (print_estimates, (events,)),
+            (print_layout_decisions, (events,)),
+            (print_missing_numbers, (events,)),
+            (print_long_renders, (events,)),
+            (print_gate, (events,)),
+            (print_formats, (events,)),
+        )
+    for report, arguments in reports:
         report(*arguments)
         print()
 
