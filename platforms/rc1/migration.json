@@ -1,0 +1,158 @@
+{
+ "schema": 1,
+ "status": "profile-registered-base-only",
+ "rc1_upstream": "8fe1ec9f22a6c43fc76c897f30f24f827e156d05",
+ "rc1_tag": "v1.0-RC.1",
+ "rc1_tag_object": "6946393…(annotated tag; points at the same commit as refs/heads/main on 2026-12-28)",
+ "beta12_upstream": "288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc",
+ "previous_profile": "platforms/beta12/series.json",
+ "series": "platforms/rc1/series.json",
+ "plan": "doc/reports/rc1-migration-plan.md",
+ "plan_work_order": [
+  "register profile (this)",
+  "export pristine base",
+  "re-target 010",
+  "re-target 020..070 in order",
+  "rc1 CI lanes",
+  "audit + desktop fork tests + qt5 package + device checklist",
+  "switch default/AGENTS when accepted"
+ ],
+ "applies_to_rc1": false,
+ "measured": {
+  "date": "2026-12-28",
+  "method": "codeload tarballs of 288a2bdb (beta12) and 8fe1ec9f (rc1), sha256 per file, git apply --check of the beta12 series on a pristine rc1 tree",
+  "upstream_tree": {
+   "beta12_files": 2017,
+   "rc1_files": 2528,
+   "added": 649,
+   "removed": 138,
+   "changed": 847,
+   "commits_after_beta12": 869
+  },
+  "series_totals": {
+   "entries": 349,
+   "drift": 202,
+   "moved": 36,
+   "intact": 16,
+   "fork": 95
+  },
+  "per_patch": [
+   {
+    "id": "010-ru-localization",
+    "entries": 44,
+    "drift": 17,
+    "moved": 2,
+    "intact": 2,
+    "fork": 23
+   },
+   {
+    "id": "020-fb2-engine-core",
+    "entries": 68,
+    "drift": 40,
+    "moved": 0,
+    "intact": 2,
+    "fork": 26
+   },
+   {
+    "id": "030-reader-ui",
+    "entries": 91,
+    "drift": 40,
+    "moved": 32,
+    "intact": 6,
+    "fork": 13
+   },
+   {
+    "id": "040-fb2-binary-access",
+    "entries": 31,
+    "drift": 18,
+    "moved": 1,
+    "intact": 0,
+    "fork": 12
+   },
+   {
+    "id": "050-fb2-gate-telemetry",
+    "entries": 31,
+    "drift": 21,
+    "moved": 0,
+    "intact": 0,
+    "fork": 10
+   },
+   {
+    "id": "060-build-integration",
+    "entries": 24,
+    "drift": 22,
+    "moved": 0,
+    "intact": 1,
+    "fork": 1
+   },
+   {
+    "id": "070-fb2-optimizations",
+    "entries": 60,
+    "drift": 44,
+    "moved": 1,
+    "intact": 5,
+    "fork": 10
+   }
+  ],
+  "drift_by_area": {
+   "tests": 29,
+   "src/hosts": 22,
+   "src/app": 20,
+   "src/engine/blaze/adapter": 15,
+   "src/reading": 10,
+   "src/publication": 9,
+   "src/engine": 9,
+   "src/ui": 7,
+   "assets": 4,
+   "cmake": 4,
+   "src/support": 4,
+   "src/settings": 4,
+   "src/assets": 2,
+   "src/storage": 2,
+   "doc": 2,
+   "src/platform": 2,
+   "src/model": 1
+  },
+  "moved_files": {
+   "src/app/reader/controllers/text_presets_controller.cpp": "src/app/reader/settings/text_presets_controller.cpp",
+   "src/ui/controls/rows.cpp": null,
+   "src/app/reader/controllers/appearance_controller.cpp": "src/app/reader/settings/appearance_controller.cpp",
+   "src/app/reader/controllers/host_lifecycle_controller.cpp": null,
+   "src/app/reader/controllers/navigation_controller.cpp": "src/app/reader/navigation/navigation_controller.cpp",
+   "src/app/reader/controllers/navigation_controller.h": "src/app/reader/navigation/navigation_controller.h",
+   "src/app/reader/controllers/sleep_controller.cpp": "src/app/reader/sleep/sleep_controller.cpp",
+   "src/app/reader/controllers/sleep_controller.h": "src/app/reader/sleep/sleep_controller.h",
+   "src/app/reader/panels/activity_calendar.cpp": "src/app/reader/activity/activity_calendar.cpp",
+   "src/app/reader/panels/activity_charts.cpp": null,
+   "src/app/reader/panels/activity_style.cpp": "src/app/reader/activity/activity_style.cpp",
+   "src/app/reader/panels/activity_style.h": "src/app/reader/activity/activity_style.h",
+   "src/app/reader/panels/activity_view.cpp": "src/app/reader/activity/activity_view.cpp",
+   "src/app/reader/panels/chapter_contents.cpp": "src/app/reader/navigation/chapter_contents.cpp",
+   "src/app/reader/panels/chapter_graph.cpp": "src/app/reader/navigation/chapter_graph.cpp",
+   "src/app/reader/panels/stats_cell.h": "src/app/reader/activity/stats_cell.h",
+   "src/app/reader/settings/debug_page.cpp": "src/app/reader/settings/pages/debug_page.cpp",
+   "src/app/reader/settings/debug_page.h": "src/app/reader/settings/pages/debug_page.h",
+   "src/app/reader/views/navigation.cpp": "src/app/reader/navigation/navigation.cpp",
+   "src/app/reader/views/navigation.h": "src/app/reader/navigation/navigation.h",
+   "src/app/reader/views/navigation_zen.cpp": "src/app/reader/navigation/navigation_zen.cpp",
+   "src/app/reader/views/opening.cpp": "src/app/reader/window/opening.cpp",
+   "src/app/reader/views/sleep_design_style.cpp": "src/app/reader/sleep/sleep_design_style.cpp",
+   "src/app/reader/views/sleep_designs.cpp": "src/app/reader/sleep/sleep_designs.cpp",
+   "src/app/reader/views/sleep_screen.cpp": "src/app/reader/sleep/sleep_screen.cpp",
+   "src/app/reader/views/sleep_screen.h": "src/app/reader/sleep/sleep_screen.h",
+   "src/hosts/standalone/reader.cpp": "src/app/reader/window/reader.cpp",
+   "src/ui/controls/buttons.cpp": "tests/integration/desktop/buttons.cpp",
+   "src/ui/controls/buttons.h": null,
+   "src/ui/controls/highlight_palette.h": "src/ui/controls/highlights/highlight_palette.h",
+   "src/ui/controls/options.cpp": null,
+   "src/ui/controls/options.h": null,
+   "src/ui/controls/panels.cpp": "tests/integration/desktop/panels.cpp",
+   "src/hosts/kobo/common/plain_publication.cpp": null
+  },
+  "unique_files": {
+   "drift": 146,
+   "moved": 34
+  }
+ },
+ "apply_check": "Все семь патчей beta12 не применяются к чистому RC1: 010 падает на src/app/reader/controllers/text_presets_controller.cpp и src/assets/font_catalog.cpp, 020..070 — на дрейфе контекста."
+}

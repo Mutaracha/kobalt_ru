@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "upstream": "8fe1ec9f22a6c43fc76c897f30f24f827e156d05",
+ "fork_source": "504011fa2952e6660c02327a3e2a7e3bbe606622",
+ "policy": "ordered-full-stack",
+ "patches": [
+  {
+   "id": "010-ru-localization",
+   "status": "planned",
+   "scope": "RU strings, шрифтовые роли, лицензии и UI шрифтов. Дрейф: 17 файлов (assets/manifest.json, src/assets/*, src/app/reader/settings/*). Два файла переехали (text_presets_controller.cpp)."
+  },
+  {
+   "id": "020-fb2-engine-core",
+   "status": "planned",
+   "scope": "Движковый кусок FB2: src/engine/blaze/adapter/* + crengine-хуки. Дрейф: 40 файлов, включая 12 под crengine (lvtinydom.h/.cpp, lvdocview.*, extensions/chapter_layout.cpp)."
+  },
+  {
+   "id": "030-reader-ui",
+   "status": "planned",
+   "scope": "Reader UI. Самый широкий: 40 дрейфующих файлов и 32 переехавших — RC1 разложил reader/{controllers,panels,views} по navigation/sleep/settings/activity/window."
+  },
+  {
+   "id": "040-fb2-binary-access",
+   "status": "planned",
+   "scope": "Бинарный доступ: adapter/engine_document.*, reader_source.*, publication/fb2_binary_*. Дрейф: 18 upstream-файлов."
+  },
+  {
+   "id": "050-fb2-gate-telemetry",
+   "status": "planned",
+   "scope": "Телеметрия шлюза: reader.cpp, page_animation.cpp, native_progress.cpp. Дрейф: 21 файл; 10 fork-файлов переносятся как есть."
+  },
+  {
+   "id": "060-build-integration",
+   "status": "planned",
+   "scope": "CMake-интеграция: cmake/* (37 изменённых файлов), assets/CMakeLists.txt. Дрейф: 22."
+  },
+  {
+   "id": "070-fb2-optimizations",
+   "status": "planned",
+   "scope": "Срезы и окна: reader_slices.cpp, reader_source.cpp, chapter_layout.cpp, search_panel.cpp. Дрейф: 44, один переезд, 5 нетронутых."
+  }
+ ],
+ "note": "Профиль RC1 зарегистрирован базой: upstream закреплён на v1.0-RC.1, ни один патч ещё не пере-таргетирован, поэтому все семь слоёв — planned (load_series требует, чтобы ready/prepared шли упорядоченным префиксом). Порядок и объём работ: doc/reports/rc1-migration-plan.md; измеренный дрейф: platforms/rc1/migration.json. Исходники для пере-таргетинга — platforms/beta12/patches/ (серия beta12 остаётся базой устройства до приёмки RC1)."
+}
