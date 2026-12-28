@@ -500,10 +500,10 @@ index 419ab53..b1b3feb 100644
 +"sleep.edit_custom" = "Custom…";
 +
 diff --git a/cmake/strings.cmake b/cmake/strings.cmake
-index 70d98eb..4727e66 100644
+index 70d98eb..1a7b397 100644
 --- a/cmake/strings.cmake
 +++ b/cmake/strings.cmake
-@@ -105,14 +105,16 @@ function(kobalt_add_strings input source_dir output)
+@@ -105,14 +105,23 @@ function(kobalt_add_strings input source_dir output)
  
      # A source edit can add a missing key without changing the table. Track
      # successful validation separately so it does not force a recompile.
@@ -518,7 +518,14 @@ index 70d98eb..4727e66 100644
          DEPENDS "${input}" "${CMAKE_CURRENT_FUNCTION_LIST_FILE}" ${sources}
          COMMENT "Checking UI strings" VERBATIM)
 -    add_custom_target(kobalt-strings ALL DEPENDS "${stamp}")
-+    add_custom_target(kobalt-strings-${strings_name} ALL DEPENDS "${stamp}")
++    add_custom_target(kobalt-strings-${strings_name} DEPENDS "${stamp}")
++    # One aggregate target keeps the existing add_dependencies(kobalt_support
++    # kobalt-strings) working while every table keeps its own stamp.
++    if(NOT TARGET kobalt-strings)
++        add_custom_target(kobalt-strings ALL DEPENDS "kobalt-strings-${strings_name}")
++    else()
++        add_dependencies(kobalt-strings "kobalt-strings-${strings_name}")
++    endif()
  endfunction()
  
  if(CMAKE_SCRIPT_MODE_FILE STREQUAL CMAKE_CURRENT_LIST_FILE)
