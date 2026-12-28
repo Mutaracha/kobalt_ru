@@ -499,6 +499,29 @@ index 419ab53..b1b3feb 100644
 +"settings.system_grayscale_warning" = "Grayscale applies inside and outside Kobalt until you turn it off. This includes Home, My Books and book covers.\n\nYour books and saved highlight colors remain unchanged. The screen's physical color filter will still be visible.";
 +"sleep.edit_custom" = "Custom…";
 +
+diff --git a/cmake/strings.cmake b/cmake/strings.cmake
+index 70d98eb..4727e66 100644
+--- a/cmake/strings.cmake
++++ b/cmake/strings.cmake
+@@ -105,14 +105,16 @@ function(kobalt_add_strings input source_dir output)
+ 
+     # A source edit can add a missing key without changing the table. Track
+     # successful validation separately so it does not force a recompile.
+-    set(stamp "${CMAKE_CURRENT_BINARY_DIR}/strings.checked")
++    # One target and stamp per table: the default profile registers en and ru.
++    get_filename_component(strings_name "${input}" NAME_WE)
++    set(stamp "${CMAKE_CURRENT_BINARY_DIR}/strings-${strings_name}.checked")
+     add_custom_command(OUTPUT "${stamp}" BYPRODUCTS "${output}"
+         COMMAND "${CMAKE_COMMAND}" "-DINPUT=${input}" "-DOUTPUT=${output}"
+             "-DSOURCE_DIR=${source_dir}" -P "${CMAKE_CURRENT_FUNCTION_LIST_FILE}"
+         COMMAND "${CMAKE_COMMAND}" -E touch "${stamp}"
+         DEPENDS "${input}" "${CMAKE_CURRENT_FUNCTION_LIST_FILE}" ${sources}
+         COMMENT "Checking UI strings" VERBATIM)
+-    add_custom_target(kobalt-strings ALL DEPENDS "${stamp}")
++    add_custom_target(kobalt-strings-${strings_name} ALL DEPENDS "${stamp}")
+ endfunction()
+ 
+ if(CMAKE_SCRIPT_MODE_FILE STREQUAL CMAKE_CURRENT_LIST_FILE)
 diff --git a/src/app/about/about_page.cpp b/src/app/about/about_page.cpp
 index 6a5ef8e..3442048 100644
 --- a/src/app/about/about_page.cpp
@@ -3695,6 +3718,40 @@ index 0000000..821fbf1
 +    }
 +}
 +} // namespace kobalt::ui
+diff --git a/tests/areas.cmake b/tests/areas.cmake
+index 733345d..5fec7e7 100644
+--- a/tests/areas.cmake
++++ b/tests/areas.cmake
+@@ -6,6 +6,15 @@
+ # `light`, `fast` and `integration` must not appear in one because the lane
+ # presets filter on them.
+ set(kobalt_test_areas
++    "reading:^(model|resource)[.](fb2-cache-session|fb2-binary-index)$"
++    "reading:^engine[.](fb2-engine|comics-layout|comics)$"
++    "settings:^component[.](ru-control-ui|comics-ui|debug-language-ui|fork-presentation|reader-controls)$"
++    "settings:^model[.]strings-locale$"
++    "settings:^lifecycle[.]fb2ComicsPreviewRoundTrip$"
++    "fonts:^lifecycle[.]publisherCapabilitiesAcrossFormats$"
++    "links:^lifecycle[.]russianSearchScopeCopy$"
++    "annotations:^lifecycle[.]fb2NotePopupRoundTrip$"
++    "chrome:^lifecycle[.]readingMenuStatusToggle$"
+     "gallery:^(build\\.screenshotBooks|desktop\\.(gallery.*|hostileCaptureSets|phoneFrame|primaryViews))$"
+     "evaluation:^(build\\.(loadLock|deviceValidation|evaluationContent|eval-device-outcomes)|desktop\\.(scenarioCacheRemoval|scenario(ResultFile|Journal|Closing|Recovery|Selection|ScratchProfile)|timingEvents|fastLocateText|deviceChecks)|platform\\.scenario-sleep|lifecycle\\.(benchmarkNoticeAfterRun|benchmarkChapterNavigation))$"
+     "kosync:^(platform[.](kindle|pocketbook)-network|lifecycle\\.(kosync.*|wifi.*|menuRadioStatus)|desktop\\.(fastKosyncChoice|kosyncChoice|syncChoiceView)|model\\.(kosync|sync-coordinator)|component\\.kosync-ui|platform\\.native-sync-network)$"
+@@ -22,10 +31,10 @@ set(kobalt_test_areas
+     "annotations:^(desktop\\.(annotation.*|quickAnnotations|bookmark.*|fastSavedLists|pinnedBookmarks|customPinnedBookmarks|coordinateProbeSerialization|selectionCrossPageDrag)|ui\\.(annotation.*|noteEditor.*|marksSortingAndAnnotationRows)|lifecycle\\.(annotation.*|closeWithPendingBookmark)|model\\.(bookmark-store|custom-pins|highlight-store|annotation-database|annotation-draft)|session\\.(bookmark|highlight)-session|engine\\.source-index)$"
+     "fonts:^(desktop\\.(publisherFontDefault|fontPagingClearsCaptions|labelBaselines|interfaceFontSizeLimit|kfFontVariants|opticalSize)|ui\\.fontSelectionDoesNotToggle|model\\.font-axes|platform\\.(font-sources|system-fonts)|resource\\.resource-provider)$"
+     "progress:^(platform[.]pocketbook-home-progress|desktop\\.(graphMode|activity.*|mainTextHybridRanges|fastBookEnd|fastFirstNavigateJump|fastProgressSurfaces|hybridCountsPages|hybridColumnPairs|hybridSearchPages|hybridNavigateHandoff|hybridReopensCounted|hybridFooterAfterMarginReflow)|lifecycle\\.(activityCoverReplacement|progress.*|hybridTurnPreparationDuringExit|finish.*|developmentOptions|nativeProgressWaitsForSleep)|model\\.(reading-activity|reading-pace|reading-speed|reading-progress|chapter-progress|logical-word-counter)|engine\\.(document-word-count|large-toc|ncx-time-estimates)|platform\\.(native-progress|nickel-reading-pace-cache))$"
+-    "storage:^(model\\.(storage-assets|android-assets|profile-storage|legacy-profiles|record-writer|main-thread|save-wait|reading-history)|session\\.reading-book|desktop\\.damagedDatabaseStartsFresh|lifecycle\\.(closeWaitsFor.*|closeWritesPositionBeforeNativeTime|closeWithoutWaitingForHost|closeKeepsMenuUntilExitCompletes|slowCloseSave|sleepCancelsPendingExit|exitResumesWithTheApp|preSleepCloseAcknowledgedAfterWake|retryFailedSaveAfterWake|closeRetriesRequiredNativeSaves|closeRetriesBusyDatabase|closeWithUnusableSettings|sleepWritesPositionBeforeNativeTime|background.*|chargingCableReadingTime|readerReadingHistory|revokedNativeDrainRetainsLocalSave|quitAfterFailedLocalSaveRetry|appearanceRetryCooldown|automaticUpdateOnOpen|recoveryNoticeAfterFirstPage|activityBatchesAndLowBattery)|desktop\\.(settingsKeepIndependentMargins|liveBackgroundCheckpoints|sameProcessReadersDoNotRecoverEachOther|readerHistorySourceKeys|desktopProfileReset)|platform\\.nickel-(event|reading)-save)$"
+-    "sleep:^(ui[.](sleepProgressFigures|customSleepPreview)|platform[.]pocketbook-sleep-art|lifecycle\\.(sleep.*|kindle\\.sleep.*|readerStandbySetting|readerUsesSelectedSleepScreen|closedReaderDoesNotSaveSleepScreen|usb.*|persistedSleepScreen.*|homeSleepScreen.*|pageTurnsResumeWhenReaderIsShownAfterSleep|shutdownFinalSave.*|teardownRemovesApplicationFilter)|platform\\.(shutdown|shutdown-sleep-only|sleep-persistence|kobo-power-screen|usb-removal|native-lifecycle)|desktop\\.(deviceEmulation|sleepEditorImages|sleepEditorLabels|sleepEditorTabs|sleepRandomStatusSelection|settingsViewsFollowResize|standbyWaitsForQueuedWrites|readerCloseDuringSaveFailure)|model\\.engine-activity)$"
++    "storage:^(model\\.(storage-assets|android-assets|profile-storage|legacy-profiles|record-writer|main-thread|save-wait|reading-history)|session\\.reading-book|desktop\\.damagedDatabaseStartsFresh|lifecycle\\.(closeWaitsFor.*|closeWritesPositionBeforeNativeTime|closeWithoutWaitingForHost|closeKeepsMenuUntilExitCompletes|slowCloseSave|sleepCancelsPendingExit|exitResumesWithTheApp|preSleepCloseAcknowledgedAfterWake|retryFailedSaveAfterWake|closeRetriesRequiredNativeSaves|closeRetriesBusyDatabase|closeWithUnusableSettings|sleepWritesPositionBeforeNativeTime|background.*|chargingCableReadingTime|readerReadingHistory|revokedNativeDrainRetainsLocalSave|quitAfterFailedLocalSaveRetry|appearanceRetryCooldown|automaticUpdateOnOpen|recoveryNoticeAfterFirstPage|activityBatchesAndLowBattery)|lifecycle\\.standaloneReadingHistory|desktop\\.(standaloneHistorySourceKeys|settingsKeepIndependentMargins|liveBackgroundCheckpoints|sameProcessReadersDoNotRecoverEachOther|readerHistorySourceKeys|desktopProfileReset)|platform\\.nickel-(event|reading)-save)$"
++    "sleep:^(ui[.](sleepProgressFigures|customSleepPreview)|platform[.]pocketbook-sleep-art|lifecycle\\.(sleep.*|kindle\\.sleep.*|readerStandbySetting|readerUsesSelectedSleepScreen|closedReaderDoesNotSaveSleepScreen|closedReaderSavesOnlyCoverBackdrop|usb.*|persistedSleepScreen.*|homeSleepScreen.*|pageTurnsResumeWhenReaderIsShownAfterSleep|shutdownFinalSave.*|teardownRemovesApplicationFilter)|platform\\.(shutdown|shutdown-sleep-only|sleep-persistence|kobo-power-screen|usb-removal|native-lifecycle)|desktop\\.(deviceEmulation|sleepEditorImages|sleepEditorLabels|sleepEditorTabs|sleepRandomStatusSelection|settingsViewsFollowResize|standbyWaitsForQueuedWrites|readerCloseDuringSaveFailure)|model\\.engine-activity)$"
+     "diagnostics:^(model\\.(diagnostics|crash-reports)|desktop\\.(engineMonitor|engineMonitorSlowdown|engineMonitorReading|fastConsecutiveChapterJumps|diagnostics|storageDiagnostics|settingChangesLogged)|lifecycle\\.developmentStateReports|platform\\.(standby-(input|diagnostics)|battery-tracker))$"
+-    "kobo:^(platform\\.(providers|startup-recovery|native-startup-wait|screensaver-loader|native-dialog-overlay|nickel-.*)|lifecycle\\.nativeOpeningStatus|model\\.qt-compat|ui\\.updateWindow.*)$"
++    "kobo:^(platform\\.(providers|startup-recovery|native-startup-wait|screensaver-loader|native-dialog-overlay|nickel-.*)|lifecycle\\.nativeOpeningStatus|model\\.qt-compat|ui\\.updateWindow.*|platform\\.fork-update-guard)$"
+     "settings:^(platform[.]pocketbook-(associations|ota)|desktop\\.(settings.*|backgroundStyleSamplesYieldToReader|lightDarkModeShortcut|themeChanges|themeApplyProgress|defaultIconTheme|androidColorSchemes|zenToolbarIconStyle|prototypeThemeKeys)|lifecycle\\.(settingsTeardownReleasesConfirmation|settingsKobaltLibraryVisibility|settingsChoiceSheetReusesRows|settingsFontSheetReusesRows|interfaceFontSections|settingsChoiceFitsAfterResize|appearance.*|textPresetsWithoutOpeningWait|preparedSettings|openSettingsSavedBeforeLeaving|settingsPageBindings|settingsBindingBuildsAnotherPage|uneditedPanelTransitions|overflowClosesCurrentPanel|turnSkipsHiddenControls)|model\\.(appearance-settings|text-presets|style-sample-cache|preview-store)|component\\.(ui|acknowledgments)|ui\\.(regularIconWeight|connectedModalFooter|modalFitsCompletedContentsOnShow|modalListDividers|modalFillsPages|modalClosesOnBackdropOnly|choiceSheetListFillsCard|paletteSwitchKeepsSheetColors|connectionsBusyState))$"
+     "layout:^(engine\\..*|corpus\\..*|desktop\\.(columns|globalLayout|pageMargins|phoneMargins|advancedText|ruledLines|fineTypography|verticalJustification|stylesheet)|model\\.layout-(cache|compatibility))$"
+     "reading:^(desktop\\.(startup|reading|pollingWithoutCheckpoint|directOpeningDefersLibrary|directOpeningWaitsForPaint|libraryOpeningDelay|openingProgressStages|readerInspection|readerFindsMovedBook|readerReopensParsedBook|readerReleasesClosedBook|readerInterruptedProgress|readerOpeningPassageFollowsRequest|readerReusesEmbeddedControls|readerReadingClock|errors|formattingWarning|memoryLimitWarning|features)|lifecycle\\.(preloadedBookOpensWithFreshHost|readerAsPageOfAnotherWindow)|ui\\.openingLogoLayout|session\\.(reader-session|validation-book)|model\\.(local-resources|zip-resource|resource-cache|plain-archive))$"
 diff --git a/tests/integration/sleep/kobo_power_screen.cpp b/tests/integration/sleep/kobo_power_screen.cpp
 index ea8fa6b..a36428f 100644
 --- a/tests/integration/sleep/kobo_power_screen.cpp
