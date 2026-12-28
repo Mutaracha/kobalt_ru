@@ -6,39 +6,45 @@
  "patches": [
   {
    "id": "010-ru-localization",
-   "status": "planned",
-   "scope": "RU strings, шрифтовые роли, лицензии и UI шрифтов. Дрейф: 17 файлов (assets/manifest.json, src/assets/*, src/app/reader/settings/*). Два файла переехали (text_presets_controller.cpp)."
+   "status": "prepared",
+   "scope": "RU strings, шрифтовые роли/ассеты/лицензии, locale-слой и UI языка; перенесён на RC1.",
+   "validation": "Применяется к чистому v1.0-RC.1 (git apply --check). Слияние: 3 файла разрешены вручную (font_catalog.cpp — оба include; text_presets.cpp — единицы quarter-points RC1 + locale-обёртки форка; strings.h — struct Entry RC1 + сгенерированная таблица форка). Включения новых файлов сверены с раскладкой RC1 (modals.h→modal_overlay/modal_action, options.h→options/*, panels/stats_cell.h→activity/, views/sleep_screen.h→sleep/, reading/text_presets.h→settings/); висячих include не осталось. Компиляция не проверялась: в окружении нет тулчейна; гейт — CI-линия rc1.",
+   "path": "platforms/rc1/patches/010-ru-localization.patch",
+   "sha256": "2d4875758027def58c217d07c4f074eb963be177fa9591e6d26118b166780c38"
   },
   {
-   "id": "020-fb2-engine-core",
-   "status": "planned",
-   "scope": "Движковый кусок FB2: src/engine/blaze/adapter/* + crengine-хуки. Дрейф: 40 файлов, включая 12 под crengine (lvtinydom.h/.cpp, lvdocview.*, extensions/chapter_layout.cpp)."
+   "id": "020-build-integration",
+   "status": "prepared",
+   "scope": "Сборочная интеграция форка (строки RU в assets/CMakeLists, kobalt_add_strings для ru.strings + паритет, support/CMakeLists, отключение апстрим-обновлений, тестовые реестры), перенесён на RC1. Нумерация профиля RC1 отличается от beta 12: это прежний слой 060.",
+   "validation": "Применяется к v1.0-RC.1 поверх 010. Из переноса исключены FB2/комикс-части: источники fb2_binary_*/publication_fb2 убраны из src/publication/CMakeLists, тесты fb2NotePopupRoundTrip и fb2ComicsPreviewRoundTrip удалены, FB2/комикс-имена в tests/areas.cmake и tests/regressions.cmake не добавлялись; файлы тестов, которые RC1 уже имеет под теми же именами (lifecycle/opening.cpp, lifecycle/search.cpp), оставлены версией RC1. Включения новых файлов сверены с раскладкой RC1 (modals.h→modal_overlay/modal_action, options.h→options/*, panels/stats_cell.h→activity/, views/sleep_screen.h→sleep/, reading/text_presets.h→settings/); висячих include не осталось. Компиляция не проверялась.",
+   "path": "platforms/rc1/patches/020-build-integration.patch",
+   "sha256": "9d4d57f64d3031f061a4c13b4f9a2c8652c696301dcf5c61ea2fe259b2d0c06c"
   },
   {
    "id": "030-reader-ui",
    "status": "planned",
-   "scope": "Reader UI. Самый широкий: 40 дрейфующих файлов и 32 переехавших — RC1 разложил reader/{controllers,panels,views} по navigation/sleep/settings/activity/window."
+   "scope": "Reader UI форка (91 запись beta12-слоя 030). НЕ перенесён: RC1 перестроил reader (controllers/panels/views → navigation/sleep/settings/activity/window), 37 файлов конфликтуют — 92 конфликтных участка. Инвентарь по файлам — doc/reports/rc1-migration-journal.md."
   },
   {
-   "id": "040-fb2-binary-access",
+   "id": "040-fb2-engine-core",
    "status": "planned",
-   "scope": "Бинарный доступ: adapter/engine_document.*, reader_source.*, publication/fb2_binary_*. Дрейф: 18 upstream-файлов."
+   "scope": "FB2-ядро (beta12-слой 020). Не переносится на RC1: FB2 переходит на контейнерную модель (doc/reports/fb2-chapter-cache.md), наработки зафиксированы в doc/reports/fb2-implementation-inventory.md."
   },
   {
-   "id": "050-fb2-gate-telemetry",
+   "id": "050-fb2-binary-access",
    "status": "planned",
-   "scope": "Телеметрия шлюза: reader.cpp, page_animation.cpp, native_progress.cpp. Дрейф: 21 файл; 10 fork-файлов переносятся как есть."
+   "scope": "Бинарный доступ FB2 (beta12-слой 040). См. 040: переносится в контейнерную модель вместе с индексом."
   },
   {
-   "id": "060-build-integration",
+   "id": "060-fb2-gate-telemetry",
    "status": "planned",
-   "scope": "CMake-интеграция: cmake/* (37 изменённых файлов), assets/CMakeLists.txt. Дрейф: 22."
+   "scope": "Диагностика/телеметрия шлюза FB2 (beta12-слой 050). См. 040."
   },
   {
    "id": "070-fb2-optimizations",
    "status": "planned",
-   "scope": "Срезы и окна: reader_slices.cpp, reader_source.cpp, chapter_layout.cpp, search_panel.cpp. Дрейф: 44, один переезд, 5 нетронутых."
+   "scope": "Срезы и окна FB2 (beta12-слой 070, v14). Срезы заменяет окно spine-элементов; код остаётся на beta 12 до приёмки контейнерной модели."
   }
  ],
- "note": "Профиль RC1 зарегистрирован базой: upstream закреплён на v1.0-RC.1, ни один патч ещё не пере-таргетирован, поэтому все семь слоёв — planned (load_series требует, чтобы ready/prepared шли упорядоченным префиксом). Порядок и объём работ: doc/reports/rc1-migration-plan.md; измеренный дрейф: platforms/rc1/migration.json. Исходники для пере-таргетинга — platforms/beta12/patches/ (серия beta12 остаётся базой устройства до приёмки RC1)."
+ "note": "Профиль RC1: два слоя перенесены и проверены на применимость (010, 020), остальные planned. Нумерация RC1 — своя: 020-build-integration = beta12-слой 060, 040..070 соответствуют beta12-слоям 020/040/050/070. Порядок обязателен: prepared-слои идут упорядоченным префиксом (load_series). Сборка не проверена: тулчейна в окружении нет; см. doc/reports/rc1-migration-journal.md."
 }

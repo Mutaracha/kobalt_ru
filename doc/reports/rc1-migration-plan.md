@@ -8,8 +8,15 @@
 **Current base (device baseline):** `288a2bdb7bb4019a6ee005e9c461b4933c4aa8cc`
 (beta.12), series `platforms/beta12`, patch 070 **v14**
 **Date:** 2026-12-28
-**Status:** preparation only — nothing is re-based yet; beta 12 stays the
-device baseline until RC1 passes its own acceptance.
+**Status (28.12, вечер):** два слоя перенесены и проверены на применимость —
+`010-ru-localization` и `020-build-integration` (бывший 060) в
+[`platforms/rc1/patches`](../../platforms/rc1/patches), компиляция не
+проверялась (нет тулчейна). Reader UI (030) не перенесён: RC1 перестроил
+ридер, инвентарь — [`rc1-migration-journal.md`](rc1-migration-journal.md).
+FB2-слои на RC1 не переносятся: они уходят в контейнерную модель
+([`fb2-chapter-cache.md`](fb2-chapter-cache.md)), наработки зафиксированы в
+[`fb2-implementation-inventory.md`](fb2-implementation-inventory.md). beta 12
+остаётся базой устройства до приёмки RC1.
 
 ---
 

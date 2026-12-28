@@ -11,10 +11,15 @@
 
 | | |
 |---|---|
-| `series.json` | pins RC1, seven layers listed as **`planned`**, no patch files |
-| patches | **none** — the beta.12 patches do not apply to RC1 (probe: `audit.py`) |
-| export | `python3 scripts/prepare_source.py --version rc1` → pristine RC1 tree in `build/source-rc1/`, provenance `policy: rc1-base-only-hardware-unverified` |
+| `series.json` | pins RC1; `010-ru-localization` and `020-build-integration` **prepared**, the rest `planned` |
+| patches | two files: `patches/010-ru-localization.patch` (RU layer, from beta.12 layer 010) and `patches/020-build-integration.patch` (from beta.12 layer 060). Both apply cleanly to a pristine RC1 tree, in that order |
+| export | `python3 scripts/prepare_source.py --version rc1` → RC1 + the prepared layers in `build/source-rc1/` |
+| not migrated | `030-reader-ui` (RC1 rewrote the reader: 37 files / 92 conflict hunks — inventory in [the journal](../../doc/reports/rc1-migration-journal.md)) and the four FB2 layers, which move to the container model instead ([fb2-chapter-cache.md](../../doc/reports/fb2-chapter-cache.md)) |
+| verification | applies cleanly + path/consistency check. **Not compiled**: there is no Qt/CMake toolchain in the working sandbox; the `rc1` CI lane is added once 030 lands |
 | device baseline | still **beta.12** (patch 070 v14); nothing here is shippable |
+
+RC1 numbering differs from beta.12: `020-build-integration` is the old `060`,
+and `040`–`070` correspond to beta.12 `020`/`040`/`050`/`070`.
 
 `load_series` requires `ready`/`prepared` layers to form an ordered prefix, so a
 planned-only series is valid and `apply_to(..., ready_only=True)` applies

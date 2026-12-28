@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "status": "profile-registered-base-only",
+ "status": "two-layers-migrated-010-020",
  "rc1_upstream": "8fe1ec9f22a6c43fc76c897f30f24f827e156d05",
  "rc1_tag": "v1.0-RC.1",
  "rc1_tag_object": "6946393…(annotated tag; points at the same commit as refs/heads/main on 2026-12-28)",
@@ -154,5 +154,27 @@
    "moved": 34
   }
  },
- "apply_check": "Все семь патчей beta12 не применяются к чистому RC1: 010 падает на src/app/reader/controllers/text_presets_controller.cpp и src/assets/font_catalog.cpp, 020..070 — на дрейфе контекста."
+ "apply_check": "Все семь патчей beta12 не применяются к чистому RC1: 010 падает на src/app/reader/controllers/text_presets_controller.cpp и src/assets/font_catalog.cpp, 020..070 — на дрейфе контекста.",
+ "migrated": {
+  "date": "2026-12-28",
+  "layers": [
+   "010-ru-localization",
+   "020-build-integration"
+  ],
+  "note": "Перенесены и проверены на применимость к RC1; компиляция не проверялась (нет тулчейна). Инвентарь 030 и решения по 020 — doc/reports/rc1-migration-journal.md.",
+  "patches": [
+   {
+    "id": "010-ru-localization",
+    "from_beta12": "010-ru-localization",
+    "bytes": 1430764,
+    "sha256": "2d4875758027def58c217d07c4f074eb963be177fa9591e6d26118b166780c38"
+   },
+   {
+    "id": "020-build-integration",
+    "from_beta12": "060-build-integration",
+    "bytes": 22903,
+    "sha256": "9d4d57f64d3031f061a4c13b4f9a2c8652c696301dcf5c61ea2fe259b2d0c06c"
+   }
+  ]
+ }
 }

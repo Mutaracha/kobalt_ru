@@ -32,11 +32,16 @@ beta10 и beta11 — в [архиве](doc/archive/README.md)
   Device-дампы beta 12 перенесены в
   [external/reports/archive/beta12/](external/reports/archive/beta12/README.md)
   (36 папок, `git mv`, байты не менялись); ссылки в отчётах обновлены.
-- **Следующий исходник — RC1.** Подготовка (аудит серии против дерева RC1,
-  порядок работ, риски) — [doc/reports/rc1-migration-plan.md](doc/reports/rc1-migration-plan.md):
-  RC1 = `v1.0-RC.1` = `8fe1ec9f…`, 869 коммитов после beta12, ни один патч
-  серии на RC1 не применяется; из 280 upstream-файлов серии 202 изменились,
-  34 переехали.
+- **Следующий исходник — RC1.** План и измеренный дрейф —
+  [doc/reports/rc1-migration-plan.md](doc/reports/rc1-migration-plan.md)
+  (RC1 = `v1.0-RC.1` = `8fe1ec9f…`, 869 коммитов после beta12). **Перенесены**
+  `010-ru-localization` и `020-build-integration` (бывший 060) —
+  `platforms/rc1/patches`, применяются к чистому RC1; журнал решений и
+  инвентарь —
+  [rc1-migration-journal.md](doc/reports/rc1-migration-journal.md). Reader UI
+  (030) не перенесён: 37 файлов / 92 конфликтных участка, список в журнале.
+  FB2-слои на RC1 не переносятся — уходят в контейнерную модель; инвентарь
+  наработок — [fb2-implementation-inventory.md](doc/reports/fb2-implementation-inventory.md).
 
 ---
 
