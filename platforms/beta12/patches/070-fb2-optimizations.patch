@@ -317,7 +317,7 @@ index 6eee098..378e45d 100644
          ui::buttonIcon(lockRotationOption,
                         locked ? ui::ControlIcon::Lock : ui::ControlIcon::LockOpen);
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
-index ed23921..761242f 100644
+index ed23921..4b79ee3 100644
 --- a/src/app/reader/window/reader_settings.cpp
 +++ b/src/app/reader/window/reader_settings.cpp
 @@ -1,6 +1,7 @@
@@ -451,7 +451,7 @@ index ed23921..761242f 100644
      if (state.contains("book_fraction") && state.value("rough_pages").toInt() > 0
          && state.value("rough_item_pages").toInt() > 0) {
          values.page = state.value("rough_page").toInt();
-@@ -113,23 +216,57 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -113,23 +216,62 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
              values.chapter = chapter.title;
              values.chapterPage = chapter.page;
              values.chapterPages = chapter.pages;
@@ -469,8 +469,14 @@ index ed23921..761242f 100644
          }
      } else if (state.contains("book_fraction")) {
 -        values.page = values.pages = values.chapterPage = values.chapterPages = 0;
+-        values.percentTenths = int(session->progressFraction() * 1000);
 +        values.page = values.pages = 0;
-         values.percentTenths = int(session->progressFraction() * 1000);
++        // A frame the engine cannot count shows the percent of the last frame
++        // that could: the reader keeps the number he had, and never reads 0 %
++        // in the middle of a book (dump cf93698d, 668 355).
++        const double fraction = state.value("book_fraction").toDouble(-1);
++        values.percentTenths = fraction >= 0 ? qBound(0, int(fraction * 1000), 1000)
++                                             : last.percentTenths;
 +        // A page-size change rebuilds the page map of the window, so the page
 +        // fields have no numbers until the new layout is ready (a rotation of a
 +        // ready book took up to half a minute on the device). The numbers of
@@ -511,7 +517,7 @@ index ed23921..761242f 100644
          values.page = session->mainPage() + 1;
          values.pages = session->mainPages();
          values.pagesEstimated = session->mainPagesEstimated();
-@@ -137,6 +274,16 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -137,6 +279,16 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
              values.matterPage =
                      session->displayPageLabel(session->bookPage(), secondaryNumberStyle());
      }
@@ -528,7 +534,7 @@ index ed23921..761242f 100644
      values.useScreens = publisherPagesEnabled();
      values.printedPage = currentPrintedPage();
      values.deviceStatus = !hideNativeStatus();
-@@ -185,6 +332,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
+@@ -185,6 +337,10 @@ kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
      if (values.wholeBook && statusWholeBookMilliseconds < 0 && !session->busy())
          statusWholeBookMilliseconds = session->layoutMilliseconds();
      values.wholeBookMilliseconds = values.wholeBook ? statusWholeBookMilliseconds : -1;
@@ -539,7 +545,7 @@ index ed23921..761242f 100644
      return values;
  }
  
-@@ -1568,6 +1719,16 @@ void Reader::resizeText(QSize viewport)
+@@ -1568,6 +1724,16 @@ void Reader::resizeText(QSize viewport)
  {
      if (!isVisible() || closing)
          return;
@@ -556,7 +562,7 @@ index ed23921..761242f 100644
      const auto *draft =
              appearanceEdit.edited() && appearanceEdit.ready() ? appearanceEdit.preview() : session;
      const bool draftComics =
-@@ -1576,6 +1737,21 @@ void Reader::resizeText(QSize viewport)
+@@ -1576,6 +1742,21 @@ void Reader::resizeText(QSize viewport)
      page->comicsMode = draftComics;
      if (viewport.isEmpty())
          viewport = bodySize();
@@ -578,7 +584,7 @@ index ed23921..761242f 100644
      kobalt::diagnostic(
              "reader-resize-text",
              { { "viewport_width", viewport.width() },
-@@ -1584,7 +1760,10 @@ void Reader::resizeText(QSize viewport)
+@@ -1584,7 +1765,10 @@ void Reader::resizeText(QSize viewport)
                { "main_busy", session->busy() },
                { "preview_busy", appearanceEdit.preview() && appearanceEdit.preview()->busy() },
                { "updates_enabled", updatesEnabled() },
@@ -883,7 +889,7 @@ index b67f494..80282a7 100644
          result.pages = last - first + 1;
          estimateChapterPages(links, result);
 diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
-index 0f8d7ba..20dfaa7 100644
+index 0f8d7ba..a6838a8 100644
 --- a/src/engine/blaze/adapter/engine_document.h
 +++ b/src/engine/blaze/adapter/engine_document.h
 @@ -91,6 +91,7 @@ public:
@@ -939,7 +945,7 @@ index 0f8d7ba..20dfaa7 100644
      // True on the extra pages after the end of the slice. They are the
      // first pages of the next slice.
      bool pastSliceEnd() const { return slices() && visiblePages_ > 0 && page() >= visiblePages_; }
-@@ -552,6 +575,15 @@ private:
+@@ -552,6 +575,18 @@ private:
      // `current`, the layout stops when that says other work waits: the
      // slice that was shown comes back, with its pages.
      bool enterNextSlice(const std::function<bool()> &current = {});
@@ -948,6 +954,9 @@ index 0f8d7ba..20dfaa7 100644
 +    // page before it: page 0 of such a document holds the head of the book,
 +    // not the page that precedes the window (see turnInWindow()).
 +    bool previousSlicePage();
++    // The last page of the window whose text ends at `end`, or -1: the pages of
++    // a notes body follow the text in the layout of every slice.
++    int lastTextPageBefore(int end) const;
 +    // Lays out again the slice that was left by previousSlicePage() and shows
 +    // its first page, so that turning back and forward at the start of a
 +    // window costs a layout of the window and not of the whole book.
@@ -955,7 +964,7 @@ index 0f8d7ba..20dfaa7 100644
      // Set while a slice is laid out ahead: true stops that layout.
      std::function<bool()> sliceInterrupt_;
      // Finds the end of the slice after a layout.
-@@ -599,6 +631,23 @@ private:
+@@ -599,6 +634,23 @@ private:
      // the page it was built for. `fullFailed_` holds the page for which the
      // whole book did not open, so that it is not tried again.
      std::unique_ptr<EngineDocument> full_;
@@ -979,7 +988,7 @@ index 0f8d7ba..20dfaa7 100644
      // The document of the whole book that was shown before a change of the
      // page size alone, with the appearance it was laid out for. The next
      // build lays out this document for the new page size and does not open
-@@ -622,11 +671,41 @@ private:
+@@ -622,11 +674,41 @@ private:
      // Set while setChapterMode() applies an edit to the chapters because the
      // whole book does not fit in memory.
      bool wholeBookDeclined_ = false;
@@ -1021,7 +1030,7 @@ index 0f8d7ba..20dfaa7 100644
      // The page for which the parsed-book cache had no usable document.
      QString fullUncached_;
      // The appearance that wholeBookCached() last checked, and its answer.
-@@ -743,15 +822,18 @@ private:
+@@ -743,15 +825,18 @@ private:
      // A digest of everything that decides the pages, from settingsState().
      QString layoutFontDigest() const;
      QString estimateKey(const QJsonObject &settings) const;
@@ -1042,7 +1051,7 @@ index 0f8d7ba..20dfaa7 100644
      // The saved page estimate. Outside chapter mode, the pages of a layout
      // of the whole book, for the next opening in chapter mode.
      QJsonObject pageEstimateRecord(const QJsonObject &settings) const;
-@@ -963,6 +1045,13 @@ private:
+@@ -963,6 +1048,13 @@ private:
      mutable QJsonObject estimateKeyInput_;
      mutable QString estimateKeyValue_;
  
@@ -1702,7 +1711,7 @@ index 24ba8ef..4eca250 100644
 +}
 +} // namespace kobalt
 diff --git a/src/engine/blaze/adapter/reader_slices.cpp b/src/engine/blaze/adapter/reader_slices.cpp
-index 8e4d432..3d4e5e7 100644
+index 8e4d432..d4cc24a 100644
 --- a/src/engine/blaze/adapter/reader_slices.cpp
 +++ b/src/engine/blaze/adapter/reader_slices.cpp
 @@ -366,6 +366,12 @@ QString EngineDocument::estimateKey(const QJsonObject &settings) const
@@ -1756,7 +1765,7 @@ index 8e4d432..3d4e5e7 100644
      if (windowFirst_ < 0 || spineItemCount_ <= 0 || !source_ || !engine_)
          return false;
      auto &map = pageMap();
-@@ -858,6 +873,130 @@ Engine::RoughPages EngineDocument::roughPages() const
+@@ -858,12 +873,143 @@ Engine::RoughPages EngineDocument::roughPages() const
      return rough;
  }
  
@@ -1887,7 +1896,22 @@ index 8e4d432..3d4e5e7 100644
  double EngineDocument::bookFraction() const
  {
      if (fb2StartupSlice_) {
-@@ -1287,6 +1426,62 @@ bool EngineDocument::layoutSlice(int first, int forcedEnd, int extra, int top)
+         const int before = textBefore(position());
+-        return before >= 0 && spineItemText() > 0
+-                ? qBound(0.0, double(before) / spineItemText(), 1.0) : -1;
++        // A window of the text keeps the place it starts at when the page on
++        // screen cannot be counted: an FB2 lays out the pages of its notes
++        // body after the text in the flow of every slice, and the text before
++        // one of them counts nothing. Read as 0 it put the reader of «Норма»
++        // at the start of the book in the middle of it — a header of 0 % from
++        // a place of 480 ‰ (dump cf93698d, 668 355).
++        const int place = before >= 0 ? before : sliceFirst_;
++        return place >= 0 && spineItemText() > 0
++                ? qBound(0.0, double(place) / spineItemText(), 1.0) : -1;
+     }
+     if (windowFirst_ < 0 || spineItemCount_ <= 0)
+         return -1;
+@@ -1287,6 +1433,92 @@ bool EngineDocument::layoutSlice(int first, int forcedEnd, int extra, int top)
      return true;
  }
  
@@ -1916,10 +1940,37 @@ index 8e4d432..3d4e5e7 100644
 +        return false;
 +    sliceHistory_.append(cameFrom);
 +    sliceReturnPage_ = leftPage;
-+    const int last = pages() - 1;
++    // The last page of the window before is the page that holds its text, not
++    // the last page of its layout: an FB2 with a notes body keeps the notes in
++    // the flow of every slice (see koblazeEnterBlock), so a window with a
++    // forced end has their pages after the text. The turn back stepped onto
++    // one of them, and the reader of «Норма» came to «Примечания» instead of
++    // the page before the window, with the percent gone: a position in the
++    // notes counts no characters before it (dump cf93698d, 668 228 → 668 355).
++    const int end = sliceEnd_ > 0 ? sliceEnd_ : cameFrom.first;
++    const int last = lastTextPageBefore(end);
 +    diagnostic("fb2-startup-slice-back",
-+               { { "slice_first", sliceFirst_ }, { "pages", pages() }, { "page", last } }, false);
++               { { "slice_first", sliceFirst_ }, { "slice_end", end },
++                 { "pages", pages() }, { "visible_pages", visiblePages_ },
++                 { "page", last } },
++               false);
 +    return last > 0 && go(last);
++}
++
++// The last page of the window's text, the one before the page at `end`: the
++// page whose text starts after the first character of the window and before
++// its end. The pages of a notes body follow the text in the flow of every
++// slice, and a page of them counts nothing before it, so it is no answer.
++int EngineDocument::lastTextPageBefore(int end) const
++{
++    if (!engine_ || end <= 0)
++        return -1;
++    for (int page = pages() - 1; page >= 1; --page) {
++        const int start = textBefore(pageStart(page));
++        if (start > 0 && start < end)
++            return page;
++    }
++    return -1;
 +}
 +
 +bool EngineDocument::nextSlicePage()
@@ -1944,13 +1995,16 @@ index 8e4d432..3d4e5e7 100644
 +    // window starts inside it.
 +    const int page = sliceReturnPage_ >= 0 ? sliceReturnPage_ : (sliceFirst_ > 0 ? 1 : 0);
 +    sliceReturnPage_ = -1;
-+    return go(qBound(0, page, qMax(0, pages() - 1)));
++    // The pages after the text of the window (the notes of an FB2) are not
++    // pages the reader turned from, so the last page of the text is the bound.
++    const int last = (visiblePages_ > 0 ? visiblePages_ : pages()) - 1;
++    return go(qBound(0, page, qMax(0, last)));
 +}
 +
  bool EngineDocument::enterNextSlice(const std::function<bool()> &current)
  {
      if (!pastSliceEnd())
-@@ -1384,10 +1579,57 @@ bool EngineDocument::showSliceOf(const QString &position)
+@@ -1384,10 +1616,57 @@ bool EngineDocument::showSliceOf(const QString &position)
          const auto laidOut = pagesOf({ position });
          const int page = laidOut.value(0, -1);
          const int end = visiblePages_ > 0 ? visiblePages_ : pages();
@@ -2011,7 +2065,7 @@ index 8e4d432..3d4e5e7 100644
      }
      const int before = textBefore(position);
      if (before < 0)
-@@ -1837,6 +2079,8 @@ bool EngineDocument::goToFraction(double fraction)
+@@ -1837,6 +2116,8 @@ bool EngineDocument::goToFraction(double fraction)
          return pages() > 0 && go(0);
      if (fb2StartupSlice_) {
          diagnostic("fb2-startup-promote", { { "reason", "fraction-jump" } }, false);
@@ -2020,7 +2074,7 @@ index 8e4d432..3d4e5e7 100644
          return setChapterMode(false, appearance::Patch(), size_) && goToFraction(fraction);
      }
      fraction = qBound(0.0, fraction, 1.0);
-@@ -1914,9 +2158,12 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
+@@ -1914,9 +2195,12 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
      // Until the estimate has a total, the pages of the layout stay.
      if (windowFirst_ < 0 || result.current < 0)
          return;
@@ -2035,7 +2089,7 @@ index 8e4d432..3d4e5e7 100644
      // Chapter progress counts the spreads of the chapter on screen, even
      // when a prepared whole book pairs those columns differently.
      const auto pages = chapterBookPages(positions);
-@@ -1924,9 +2171,9 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
+@@ -1924,9 +2208,9 @@ void EngineDocument::estimateChapterPages(const QVector<ChapterLink> &links,
          return;
      const int first = qMin(pages[0], pages[1]);
      int last = qRound(pageMap().total());
@@ -5696,6 +5750,47 @@ index d289d85..f67f793 100644
                  resumeAfterWork();
              return;
          }
+diff --git a/src/reading/document_navigator.cpp b/src/reading/document_navigator.cpp
+index dfefc3e..57e7681 100644
+--- a/src/reading/document_navigator.cpp
++++ b/src/reading/document_navigator.cpp
+@@ -306,14 +306,21 @@ void ReaderSession::DocumentNavigator::nativePosition(
+ double ReaderSession::DocumentNavigator::progressFraction() const
+ {
+     const auto fraction = session.frame.state.value("book_fraction");
+-    return fraction.isDouble() ? qBound(0.0, fraction.toDouble(), 1.0)
+-                               : pageProgressFraction(session.page(), session.pages());
++    // An unknown fraction is not the start of the book. A frame of a slice
++    // whose position the engine cannot count — the notes of an FB2 follow the
++    // text in the flow of every slice, and their body counts no text before
++    // them — read -1, and a bound of 0 turned the middle of «Норма» into 0 %
++    // (dump cf93698d, 668 355, a reader at 480 ‰). The pages of the frame
++    // answer instead.
++    if (fraction.isDouble() && fraction.toDouble() >= 0)
++        return qBound(0.0, fraction.toDouble(), 1.0);
++    return pageProgressFraction(session.page(), session.pages());
+ }
+ 
+ int ReaderSession::DocumentNavigator::progressPercent() const
+ {
+     const auto fraction = session.frame.state.value("book_fraction");
+-    if (fraction.isDouble()) {
++    if (fraction.isDouble() && fraction.toDouble() >= 0) {
+         // When the estimate has page counts, keep exact percentages such as 29/50.
+         if (session.bookPages() > 0 && session.bookPage() >= 0)
+             return pageProgressPercent(session.bookPage(), session.bookPages());
+@@ -365,7 +372,10 @@ int ReaderSession::DocumentNavigator::statsPercentTenths(bool wholeVolume) const
+         return mainPage() < 0 ? 0 : pageProgressTenths(mainPage(), mainPages());
+     if (session.bookPages() > 0 && session.bookPage() >= 0)
+         return pageProgressTenths(session.bookPage(), session.bookPages());
+-    return qBound(0, int(progressFraction() * 1000), 1000);
++    const auto fraction = session.frame.state.value("book_fraction");
++    if (fraction.isDouble() && fraction.toDouble() >= 0)
++        return qBound(0, int(fraction.toDouble() * 1000), 1000);
++    return pageProgressTenths(session.page(), session.pages());
+ }
+ 
+ int ReaderSession::DocumentNavigator::statsPercent(bool wholeVolume) const
 diff --git a/src/reading/header_footer.cpp b/src/reading/header_footer.cpp
 index 8b68ada..6bf8b78 100644
 --- a/src/reading/header_footer.cpp
@@ -6029,7 +6124,7 @@ index 94c7a78..ff6a302 100644
  
  // The stages, in the order runOpening calls them. Each one leaves a failure in
 diff --git a/src/reading/reader_session.cpp b/src/reading/reader_session.cpp
-index 90cb5b4..626e7ef 100644
+index 90cb5b4..9aae189 100644
 --- a/src/reading/reader_session.cpp
 +++ b/src/reading/reader_session.cpp
 @@ -107,6 +107,29 @@ QVector<double> wholeBookTicks(Engine &engine, const QString &first, const QStri
@@ -6110,7 +6205,7 @@ index 90cb5b4..626e7ef 100644
                          guard->layoutReady_ =
                                  !result.image.isNull() && result.state.value("pages").toInt() > 0;
                          guard->desired = result.state;
-@@ -524,6 +567,26 @@ void ReaderSession::editAppearance(const appearance::Patch &patch, QSize size)
+@@ -524,6 +567,36 @@ void ReaderSession::editAppearance(const appearance::Patch &patch, QSize size)
      requestAppearance(requestedAppearance().edited(patch), size);
  }
  
@@ -6131,13 +6226,23 @@ index 90cb5b4..626e7ef 100644
 +    numbers.pages = total;
 +    numbers.chapterPages = qMax(0, chapterTotal);
 +    numbers.chapterPage = chapterTotal > 0 ? qBound(1, chapterCurrent, chapterTotal) : 0;
++    // The percent of the frame, kept for the frames that have none: a position
++    // the engine cannot count is not the start of the book (dump cf93698d, the
++    // notes of «Норма» in the layout of a window read 0 %).
++    const double fraction = state.value("book_fraction").toDouble(-1);
++    if (window && fraction >= 0)
++        numbers.percentTenths = qBound(0, int(fraction * 1000), 1000);
++    else if (!window)
++        numbers.percentTenths = pageProgressTenths(numbers.page - 1, numbers.pages);
++    else
++        numbers.percentTenths = lastPageNumbers_.percentTenths;
 +    lastPageNumbers_ = numbers;
 +}
 +
  void ReaderSession::showFullDocument(quint64 job)
  {
      if (!scheduler.current(job))
-@@ -591,9 +654,15 @@ void ReaderSession::requestAppearance(const appearance::Requested &settings, QSi
+@@ -591,9 +664,15 @@ void ReaderSession::requestAppearance(const appearance::Requested &settings, QSi
      const bool resized = size.isValid() && size != desiredSize;
      if (resized)
          desiredSize = size;
@@ -6156,7 +6261,7 @@ index 90cb5b4..626e7ef 100644
      // Hybrid rendering: another appearance or page size goes back to the
      // chapter, which is quick, and the whole book follows in the background.
      // The same appearance keeps what is shown. An automatic Hybrid edit
-@@ -612,7 +681,6 @@ void ReaderSession::requestAppearance(const appearance::Requested &settings, QSi
+@@ -612,7 +691,6 @@ void ReaderSession::requestAppearance(const appearance::Requested &settings, QSi
          chapterMode = -1;
      if (chapterMode >= 0)
          fullDocumentPending_ = false;
@@ -6164,7 +6269,7 @@ index 90cb5b4..626e7ef 100644
      if (next != desired || resized || modeChanged) {
          if (chapterMode >= 0)
              desiredChapterMode = chapterMode;
-@@ -754,9 +822,28 @@ bool ReaderSession::paginationPending() const
+@@ -754,9 +832,28 @@ bool ReaderSession::paginationPending() const
      return openingPipeline.paginationPending();
  }
  
@@ -6195,7 +6300,7 @@ index 90cb5b4..626e7ef 100644
  }
  
  void ReaderSession::cancelPendingTurn()
-@@ -1296,14 +1383,57 @@ void ReaderSession::rangeRectGroups(QVector<QPair<QString, QString>> ranges,
+@@ -1296,14 +1393,57 @@ void ReaderSession::rangeRectGroups(QVector<QPair<QString, QString>> ranges,
      markupQueries.rangeRectGroups(std::move(ranges), std::move(finished));
  }
  
@@ -6256,7 +6361,7 @@ index 90cb5b4..626e7ef 100644
      if (!preview_ && renderingMode::countsInBackground()) {
          navigator.resetTurnCount();
          openingPipeline.setBackgroundCounting(false);
-@@ -1312,15 +1442,54 @@ void ReaderSession::resize(QSize size)
+@@ -1312,15 +1452,54 @@ void ReaderSession::resize(QSize size)
          // slice of an image-only book is a single page without spread
          // pairing, so rotation showed one page and the next turn skipped
          // its partner.
@@ -6313,7 +6418,7 @@ index 90cb5b4..626e7ef 100644
      }
      request(true, RenderReason::PageLayout);
  }
-@@ -1451,6 +1620,16 @@ void ReaderSession::chapterBoundaryActions(
+@@ -1451,6 +1630,16 @@ void ReaderSession::chapterBoundaryActions(
  
  void ReaderSession::applyChapterMarks(const QJsonObject &marks)
  {
@@ -6330,7 +6435,7 @@ index 90cb5b4..626e7ef 100644
      frame.state["main_text_marks"] = marks;
      const auto engine = scheduler.engine();
      const auto lease = scheduler.lease();
-@@ -1519,6 +1698,7 @@ void ReaderSession::loadImages()
+@@ -1519,6 +1708,7 @@ void ReaderSession::loadImages()
                              return;
                          if (loaded && !guard->running && job == guard->scheduler.revision()) {
                              guard->frame = result;
@@ -6338,7 +6443,7 @@ index 90cb5b4..626e7ef 100644
                              if (guard->updated)
                                  guard->updated();
                          }
-@@ -1762,6 +1942,7 @@ void ReaderSession::dispatch(bool pageTurn, std::function<void()> afterFrame)
+@@ -1762,6 +1952,7 @@ void ReaderSession::dispatch(bool pageTurn, std::function<void()> afterFrame)
                              return;
                          }
                          guard->frame = result;
@@ -6347,7 +6452,7 @@ index 90cb5b4..626e7ef 100644
                          // switch can deliver one turn with unrelated page numbers.
                          if (result.turnDirection && guard->temporaryTypography()) {
 diff --git a/src/reading/reader_session.h b/src/reading/reader_session.h
-index 5697e8d..0f6d69b 100644
+index 5697e8d..1c9958e 100644
 --- a/src/reading/reader_session.h
 +++ b/src/reading/reader_session.h
 @@ -6,6 +6,7 @@
@@ -6417,7 +6522,7 @@ index 5697e8d..0f6d69b 100644
  
      quint64 renderId() const { return frame.renderId; }
  
-@@ -433,6 +470,17 @@ public:
+@@ -433,6 +470,20 @@ public:
  
      int pages() const { return frame.state.value("pages").toInt(); }
  
@@ -6429,13 +6534,16 @@ index 5697e8d..0f6d69b 100644
 +    struct PageNumbers
 +    {
 +        int page = 0, pages = 0, chapterPage = 0, chapterPages = 0;
++        // The percent of the last frame that had one: a frame the engine
++        // cannot count keeps this number instead of 0 %.
++        int percentTenths = -1;
 +    };
 +    PageNumbers lastPageNumbers() const { return lastPageNumbers_; }
 +
      // Display pages cover the whole book. Local pages still drive navigation and geometry.
      int bookPage() const
      {
-@@ -621,6 +669,21 @@ public:
+@@ -621,6 +672,21 @@ public:
  
      qint64 totalWords() const { return frame.totalWords; }
  
@@ -6457,7 +6565,7 @@ index 5697e8d..0f6d69b 100644
  private:
      friend struct ReaderLocationProbe;
      // Background pagination only offers a document. A foreground render
-@@ -736,7 +799,7 @@ private:
+@@ -736,7 +802,7 @@ private:
          void setBackgroundCounting(bool enabled) { background_->count.store(enabled); }
  
          bool paginationPending() const;
@@ -6466,7 +6574,7 @@ index 5697e8d..0f6d69b 100644
          void pauseHybridTurnPreparation(bool paused);
          // Stop the page estimate and the whole-book build without waiting.
          void cancelBackgroundPagination();
-@@ -748,6 +811,20 @@ private:
+@@ -748,6 +814,20 @@ private:
          {
              std::atomic_bool count{ false };
              std::atomic<quint64> paginationGeneration{ 0 };
@@ -6487,7 +6595,7 @@ index 5697e8d..0f6d69b 100644
              std::atomic<HybridTurnPreparation> hybridTurn{ HybridTurnPreparation::Allowed };
          };
  
-@@ -777,6 +854,9 @@ private:
+@@ -777,6 +857,9 @@ private:
      QString placeholderFamily_;
      EngineScheduler scheduler;
      ReaderFrame frame;
@@ -6497,7 +6605,7 @@ index 5697e8d..0f6d69b 100644
      int benchmarkForwardTurns_ = 0, benchmarkBackwardTurns_ = 0;
      void completeFrameMarkup(ReaderFrame result, quint64 job,
                               const std::shared_ptr<SourceLease> &lease,
-@@ -864,6 +944,12 @@ private:
+@@ -864,6 +947,12 @@ private:
      PositionCodec positions_;
      QJsonObject desired;
      int desiredChapterMode = -1;
@@ -6510,7 +6618,7 @@ index 5697e8d..0f6d69b 100644
      bool fullDocumentPending_ = false;
      // A comics page-size change leaves the chapter-slice frame on screen
      // while the whole book for the new size builds in the background.
-@@ -873,6 +959,10 @@ private:
+@@ -873,6 +962,10 @@ private:
      QJsonObject temporaryAppearance;
      appearance::SavedInput originalAppearance;
      QSize desiredSize;
