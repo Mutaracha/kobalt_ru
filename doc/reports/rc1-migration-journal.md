@@ -299,7 +299,30 @@ FB2-слое beta12 `020-fb2-engine-core` (файлы новые, к FB2 не о
 `040-comics-epub` (planned), FB2-слои сдвинуты на 050–080. Порядок применения:
 010 → 020 → 030 → 040(комиксы) → FB2.
 
-## 9. Что дальше
+## 9. Первый прогон CI: что нашлось и что исправлено
+
+Линии добавлены (`rc1.yml`, `rc1-build.yml`, `rc1-desktop.yml`), аудит-линия
+зелёная с первого раза. Сборочные линии прошли configure и дошли до компиляции,
+после чего выдали серию настоящих дефектов миграции — каждый виден как аннотация
+`error:` в check-run:
+
+| Что | Причина | Исправление (слой) |
+|---|---|---|
+| `Kobalt versioning requires a Git checkout or source-info.json` | экспорт не git-репозиторий | `prepare_candidate.py` пишет `source-info.json` (версия из `series.json`, buildNumber из `GITHUB_RUN_NUMBER`) |
+| `Missing UI string reader.typography` | форковый код ссылается на ключи, которых нет в RC1-таблице | ключи добавлены в `en.strings` (значения из таблицы beta12) |
+| паритет en/ru | RC1 добавил 283 ключа, форк 46 своих | `en` = 2405, `ru` = 2405, слоты `%n` сведены; 283 новых ключа помечены `PENDING RU TRANSLATION` (030) |
+| `Test platform.fork-update-guard has no area label` (FATAL) | RC1 требует метку области для каждого теста | метки для форковых тестов в `tests/areas.cmake` (030) |
+| `duplicate target kobalt-strings` | две таблицы строк, одна цель | stamp и цель на таблицу + агрегатная `kobalt-strings` (030) |
+| `redefinition of struct strings::Entry` / `entries()` | RC1 объявлял в `strings.h`, 010 — в `string_table.h` | одно объявление, `strings.cpp` — пустой TU (030) |
+| `localeDefaultFontFace was not declared` | форковый `reading/locale_font_roles.h` не включён в 6 файлов | явные include (030) |
+| `HighlightStyleSample : public Button` не компилируется | RC1 разложил `buttons.h` на `buttons/*` | `ui/controls/buttons/button.h` (030) |
+| `bundled_font_data.inc / kobalt_strings_ru.inc: No such file` | генерация таблиц и шрифтов идёт вне configure | обе таблицы пишутся на configure; линии переведены на штатные скрипты RC1 (`tools/ci/native-tests.sh`, `tools/ci/build.sh`), которые готовят шрифтовую таблицу сами |
+
+Вывод по процессу: перенос 030 нельзя принимать по `git apply --check` — RC1
+проверяет гораздо больше на configure (строки, метки областей, цели сборки).
+Поэтому гейт — зелёные `rc1-build`/`rc1-desktop`, а не «патч применяется».
+
+## 10. Что дальше
 
 1. Перенести `040-comics-epub` (§8): новые файлы + ключ оформления +
    интеграция в `reader_refresh`/панель оформления + тесты, затем пересчитать

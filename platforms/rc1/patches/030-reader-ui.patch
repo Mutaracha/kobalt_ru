@@ -1,3 +1,21 @@
+diff --git a/assets/CMakeLists.txt b/assets/CMakeLists.txt
+index b14c890..22d3af7 100644
+--- a/assets/CMakeLists.txt
++++ b/assets/CMakeLists.txt
+@@ -131,6 +131,13 @@ kobalt_add_strings("${CMAKE_CURRENT_SOURCE_DIR}/ru.strings" "${source_dir}"
+     "${CMAKE_CURRENT_BINARY_DIR}/../kobalt_strings_ru.inc")
+ kobalt_check_string_parity("${CMAKE_CURRENT_SOURCE_DIR}/en.strings"
+     "${CMAKE_CURRENT_SOURCE_DIR}/ru.strings")
++# Headers include both tables, so they must exist before any target compiles,
++# not only as byproducts of the kobalt-strings target.
++file(GLOB_RECURSE kobalt_string_sources CONFIGURE_DEPENDS "${source_dir}/*.cpp" "${source_dir}/*.h")
++kobalt_generate_strings("${CMAKE_CURRENT_SOURCE_DIR}/en.strings"
++    "${CMAKE_CURRENT_BINARY_DIR}/../kobalt_strings.inc" ${kobalt_string_sources})
++kobalt_generate_strings("${CMAKE_CURRENT_SOURCE_DIR}/ru.strings"
++    "${CMAKE_CURRENT_BINARY_DIR}/../kobalt_strings_ru.inc" ${kobalt_string_sources})
+ 
+ # Data that C++ code embeds goes next to the generated strings, in the
+ # platform's binary folder, which every platform adds to its include path.
 diff --git a/assets/en.strings b/assets/en.strings
 index fd06d09..1bcce4a 100644
 --- a/assets/en.strings
@@ -499,6 +517,19 @@ index 419ab53..b1b3feb 100644
 +"settings.system_grayscale_warning" = "Grayscale applies inside and outside Kobalt until you turn it off. This includes Home, My Books and book covers.\n\nYour books and saved highlight colors remain unchanged. The screen's physical color filter will still be visible.";
 +"sleep.edit_custom" = "Custom…";
 +
+diff --git a/cmake/kobo/syntax.cmake b/cmake/kobo/syntax.cmake
+index 7b85e52..789c5b6 100644
+--- a/cmake/kobo/syntax.cmake
++++ b/cmake/kobo/syntax.cmake
+@@ -274,7 +274,7 @@ if(NOT EXISTS "${desktop}/bundled_font_data.inc")
+     execute_process(COMMAND "${CMAKE_COMMAND}" --build "${desktop}" --target kobalt-font-metadata
+         --parallel 2 COMMAND_ERROR_IS_FATAL ANY)
+ endif()
+-foreach(name build_info.h bundled_font_data.inc kobalt_strings.inc reader_styles.h reader_hyphenation.h dictionary_catalog.h annotation_export_html.h)
++foreach(name build_info.h bundled_font_data.inc kobalt_strings.inc kobalt_strings_ru.inc reader_styles.h reader_hyphenation.h dictionary_catalog.h annotation_export_html.h)
+     if(NOT EXISTS "${desktop}/${name}")
+         message(FATAL_ERROR "Missing ${desktop}/${name}. Configure the desktop build again.")
+     endif()
 diff --git a/cmake/strings.cmake b/cmake/strings.cmake
 index 70d98eb..1a7b397 100644
 --- a/cmake/strings.cmake
@@ -1649,10 +1680,18 @@ index 5aeca07..e0e76d6 100644
                                                     : "settings.new_book_last_used"));
  }
 diff --git a/src/app/reader/sleep/sleep_controller.cpp b/src/app/reader/sleep/sleep_controller.cpp
-index d97944a..0ee53b7 100644
+index d97944a..852c859 100644
 --- a/src/app/reader/sleep/sleep_controller.cpp
 +++ b/src/app/reader/sleep/sleep_controller.cpp
-@@ -360,7 +360,7 @@ sleep::Details SleepController::details(qint64 remainingMilliseconds)
+@@ -12,6 +12,7 @@
+ #include "reading/sleep_status.h"
+ #include "render/sleep_paint.h"
+ #include "support/strings.h"
++#include "reading/locale_font_roles.h"
+ #include <QDateTime>
+ #include <QLabel>
+ #include <QPixmap>
+@@ -360,7 +361,7 @@ sleep::Details SleepController::details(qint64 remainingMilliseconds)
      details.chapter = session->chapterTitle();
      details.clock = callbacks.clockText();
      // The letter uses the reader's chosen face; private text needs it registered.
@@ -2205,10 +2244,18 @@ index 0000000..ee983db
 +
 +} // namespace kobalt::reader
 diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
-index 4087f6f..2e75960 100644
+index 4087f6f..d3b76bf 100644
 --- a/src/app/reader/window/reader.cpp
 +++ b/src/app/reader/window/reader.cpp
-@@ -1576,14 +1576,15 @@ void Reader::closeEvent(QCloseEvent *event)
+@@ -31,6 +31,7 @@
+ #include "ui/style/metrics.h"
+ #include "support/reading_density.h"
+ #include "ui/panel_timing.h"
++#include "reading/locale_font_roles.h"
+ #include <QApplication>
+ #include <QJsonArray>
+ #include <QFontInfo>
+@@ -1576,14 +1577,15 @@ void Reader::closeEvent(QCloseEvent *event)
          hostLifecycle->finishExit();
          return;
      }
@@ -2226,7 +2273,7 @@ index 4087f6f..2e75960 100644
          && services.diagnostics.sleepMode()) {
          QElapsedTimer sleepDispatch;
          sleepDispatch.start();
-@@ -2381,14 +2382,14 @@ void Reader::syncNavigation()
+@@ -2381,14 +2383,14 @@ void Reader::syncNavigation()
          if (face.isEmpty())
              face = settings->state().value("text_font_face").toString();
          if (face.isEmpty())
@@ -2243,7 +2290,7 @@ index 4087f6f..2e75960 100644
              registerPickerFonts(face);
              navigation->setTextFace(face);
          }
-@@ -2856,7 +2857,7 @@ void Reader::showChapters(ContentsList mode)
+@@ -2856,7 +2858,7 @@ void Reader::showChapters(ContentsList mode)
      choices->setGeometry(0, top, width(),
                           (navigation ? navigation->contentBottom(size()) : height()) - top);
      syncChapterBoundaries();
@@ -2252,7 +2299,7 @@ index 4087f6f..2e75960 100644
      const auto groups = preferences.value("chapter_groups").toString();
      choices->showChoices(session->title(), std::move(items), current, ChoiceScreen::Mode::Chapters,
                           groups == "off"           ? ChapterGroups::Off
-@@ -3220,6 +3221,12 @@ void Reader::prepareExit()
+@@ -3220,6 +3222,12 @@ void Reader::prepareExit()
      resumeReloadFreeze();
      if (sleepController->privateScreen())
          sleepController->captureExit(sleepState(), true);
@@ -2265,7 +2312,7 @@ index 4087f6f..2e75960 100644
      dismissProgressChoice();
  #ifdef KOBALT_SCENARIO_PLAYER
      if (services.diagnostics.sleepMode()) {
-@@ -3372,6 +3379,7 @@ void Reader::describe(QJsonObject &state)
+@@ -3372,6 +3380,7 @@ void Reader::describe(QJsonObject &state)
      state["reading_chrome_font"] = QFontInfo(page->font()).family();
      state["session_reading_ms"] = double(book->sessionReadingMilliseconds());
      state["menu_session_text"] = menuSession->text();
@@ -2333,10 +2380,18 @@ index c1fa584..e117619 100644
                               annotation->setMode(false);
                               annotation->resetAppearance();
 diff --git a/src/app/reader/window/reader_build.cpp b/src/app/reader/window/reader_build.cpp
-index ae9b7d9..8d85cf5 100644
+index ae9b7d9..16a98d1 100644
 --- a/src/app/reader/window/reader_build.cpp
 +++ b/src/app/reader/window/reader_build.cpp
-@@ -50,6 +50,8 @@
+@@ -38,6 +38,7 @@
+ #include "app/reader/settings/sleep_gallery.h"
+ #include "render/page_refresh_regions.h"
+ #include "reading/appearance_settings.h"
++#include "reading/locale_font_roles.h"
+ #include "settings/page_navigation.h"
+ #include "render/tap_zones.h"
+ #include <QApplication>
+@@ -50,6 +51,8 @@
  #include <QScopedValueRollback>
  #include <QVBoxLayout>
  #include <utility>
@@ -2345,7 +2400,7 @@ index ae9b7d9..8d85cf5 100644
  
  namespace kobalt::reader {
  namespace strings = kobalt::strings;
-@@ -65,6 +67,78 @@ template <class T, class... Args>
+@@ -65,6 +68,78 @@ template <class T, class... Args>
  static T *takeControl(T *&prepared, QWidget *reader, Args &&...args);
  
  namespace {
@@ -2424,7 +2479,7 @@ index ae9b7d9..8d85cf5 100644
  kobalt::ui::Button *iconButton(QWidget *parent, QBoxLayout *layout, const char *name,
                                 const QString &label, ControlIcon icon)
  {
-@@ -960,6 +1034,19 @@ static void prepareToolbar(PreparedControls &controls)
+@@ -960,6 +1035,19 @@ static void prepareToolbar(PreparedControls &controls)
      top->addWidget(back);
      back->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
      top->addStretch(1);
@@ -2444,7 +2499,7 @@ index ae9b7d9..8d85cf5 100644
      toolbarComposition.search = iconButton(topControls, top, "readingMenuSearchOpen",
                                             strings::get("reader.search_book"), ControlIcon::Search);
      toolbarComposition.sync = iconButton(topControls, top, "readingMenuKosyncManual",
-@@ -1268,6 +1355,23 @@ void Reader::buildToolbar()
+@@ -1268,6 +1356,23 @@ void Reader::buildToolbar()
      menuBattery = toolbarComposition.battery;
      menuBluetooth = toolbarComposition.bluetooth;
      menuWifi = toolbarComposition.wifi;
@@ -2468,7 +2523,7 @@ index ae9b7d9..8d85cf5 100644
      updateMenuStatus();
      connect(toolbarComposition.exitAction, &QPushButton::clicked, this, [this] {
          const auto &library = services.integrations.showKobaltLibrary;
-@@ -1297,6 +1401,16 @@ void Reader::buildToolbar()
+@@ -1297,6 +1402,16 @@ void Reader::buildToolbar()
          return navigation ? navigation->contentBottom(size()) - navigation->toolbarHeight()
                            : height() - 2 * int(metrics::panel::toolbarHeight);
      };
@@ -2485,7 +2540,7 @@ index ae9b7d9..8d85cf5 100644
      connect(toolbarComposition.search, &QPushButton::clicked, this,
              [this] { activateNavigation(kobalt::NavigationDestination::Search); });
      connect(toolbarComposition.sync, &QPushButton::clicked, this,
-@@ -2289,11 +2403,11 @@ void Reader::showFontPicker()
+@@ -2289,11 +2404,11 @@ void Reader::showFontPicker()
                               strings::get("reader.recommended_fonts") } };
      pickerNativeFamilies = services.display.fontFamilies();
      const auto state = settings->state();
@@ -2499,7 +2554,7 @@ index ae9b7d9..8d85cf5 100644
              items[0].fontFiles = font.files;
      for (int row = fonts.size() - 1; row >= 0; --row) {
          const auto &font = fonts[row];
-@@ -2323,13 +2437,13 @@ void Reader::showFontPicker()
+@@ -2323,13 +2438,13 @@ void Reader::showFontPicker()
          if (items[i].value == defaultFace)
              defaultIndex = i;
      if (defaultIndex < 0 && !settings->fontFaces().contains(defaultFace)) {
@@ -2515,7 +2570,7 @@ index ae9b7d9..8d85cf5 100644
      items[personalCount].detail = embedded > 0
              ? (embedded == 1 ? strings::get("reader.one_embedded_font")
                               : strings::get("reader.embedded_fonts").arg(embedded))
-@@ -2347,7 +2461,7 @@ void Reader::showFontPicker()
+@@ -2347,7 +2462,7 @@ void Reader::showFontPicker()
      slot.placeholder = true;
      // The Publisher fonts row samples Libron to fit its two-line caption.
      // Without this registration the sample can measure a fallback face.
@@ -2525,10 +2580,18 @@ index ae9b7d9..8d85cf5 100644
          // Registration reads only metadata. The slot's Aa loads its face when drawn.
          registerPickerFonts(defaultFace);
 diff --git a/src/app/reader/window/reader_dialogs.cpp b/src/app/reader/window/reader_dialogs.cpp
-index fc8e855..acc14bf 100644
+index fc8e855..c7894a1 100644
 --- a/src/app/reader/window/reader_dialogs.cpp
 +++ b/src/app/reader/window/reader_dialogs.cpp
-@@ -145,7 +145,7 @@ void Reader::showFontDefaultDialog(const QString &face, bool instructions)
+@@ -35,6 +35,7 @@
+ #include "render/sleep_frame.h"
+ #include "settings/session_timeout.h"
+ #include "storage/reader_storage.h"
++#include "reading/locale_font_roles.h"
+ #include <QDateTime>
+ #include <QGridLayout>
+ #include <utility>
+@@ -145,7 +146,7 @@ void Reader::showFontDefaultDialog(const QString &face, bool instructions)
          return;
      if (fontDefaultDialog || !appearanceEdit->panelOpen())
          return;
@@ -2537,7 +2600,7 @@ index fc8e855..acc14bf 100644
      const bool alreadyDefault = face == current;
      const auto label =
              face.isEmpty() ? strings::get("reader.publisher_fonts") : fontDisplayName(face);
-@@ -153,7 +153,7 @@ void Reader::showFontDefaultDialog(const QString &face, bool instructions)
+@@ -153,7 +154,7 @@ void Reader::showFontDefaultDialog(const QString &face, bool instructions)
          instructions ? strings::get("reader.default_font_instructions")
                  : alreadyDefault
                  ? strings::get("reader.already_default_font").arg(label)
@@ -2747,7 +2810,7 @@ index 4c54582..233864b 100644
  
  // Stats and the reading strips use the same platform or session estimates.
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
-index 77ac6fa..5ff795d 100644
+index 77ac6fa..77f4503 100644
 --- a/src/app/reader/window/reader_settings.cpp
 +++ b/src/app/reader/window/reader_settings.cpp
 @@ -1,4 +1,6 @@
@@ -2757,7 +2820,15 @@ index 77ac6fa..5ff795d 100644
  #include "reading/remaining_time.h"
  #include "settings/preferences.h"
  #include "render/page_content.h"
-@@ -37,6 +39,52 @@ using kobalt::platform::textRefresh;
+@@ -27,6 +29,7 @@
+ #include "app/reader/settings/sleep_editor.h"
+ #include "app/reader/settings/sleep_gallery.h"
+ #include "assets/bundled_fonts.h"
++#include "reading/locale_font_roles.h"
+ #include <QCoreApplication>
+ #include <QFontDatabase>
+ 
+@@ -37,6 +40,52 @@ using kobalt::platform::textRefresh;
  using kobalt::ui::buttonIcon;
  using kobalt::ui::ControlIcon;
  
@@ -2810,7 +2881,7 @@ index 77ac6fa..5ff795d 100644
  kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
  {
      kobalt::headerfooter::Values values;
-@@ -554,6 +602,154 @@ void Reader::showAdvancedText(int changed)
+@@ -554,6 +603,154 @@ void Reader::showAdvancedText(int changed)
      panel->invalidateStylingSamples(changed);
  }
  
@@ -2965,7 +3036,7 @@ index 77ac6fa..5ff795d 100644
  void Reader::fitSettings(bool opening)
  {
      if (!general || (!opening && !settingsVisible()))
-@@ -1098,9 +1294,9 @@ QString Reader::bookFace()
+@@ -1098,9 +1295,9 @@ QString Reader::bookFace()
      for (const auto &font : session->fontCatalog())
          loadable |= font.family == face;
      if (!loadable) {
@@ -2977,7 +3048,7 @@ index 77ac6fa..5ff795d 100644
      }
      registerPickerFonts(face);
      return face;
-@@ -1127,7 +1323,7 @@ void Reader::registerPickerFonts(const QString &family)
+@@ -1127,7 +1324,7 @@ void Reader::registerPickerFonts(const QString &family)
              const auto requested = appearanceEdit->settingsAppearance();
              if (font.family != supplementalFontFamily(session->state().value("language").toString())
                  && font.family
@@ -3277,6 +3348,18 @@ index 0000000..93c2280
 +            : QString();
 +}
 +} // namespace kobalt::menustatus
+diff --git a/src/reading/style_sample.cpp b/src/reading/style_sample.cpp
+index d0e3e7d..21aea47 100644
+--- a/src/reading/style_sample.cpp
++++ b/src/reading/style_sample.cpp
+@@ -6,6 +6,7 @@
+ #include "render/preview_paint.h"
+ #include "support/reading_density.h"
+ #include "support/qt_compat.h"
++#include "reading/locale_font_roles.h"
+ #include <QCoreApplication>
+ #include <QPointer>
+ #include <QFile>
 diff --git a/src/settings/features.h b/src/settings/features.h
 index 157378e..f7c5d1a 100644
 --- a/src/settings/features.h
@@ -3489,10 +3572,18 @@ index 0000000..5fa2a87
 +void darkThemeGeometry(QPainterPath &path);
 +} // namespace kobalt::ui::forkicons
 diff --git a/src/ui/controls/highlights/highlight_palette.h b/src/ui/controls/highlights/highlight_palette.h
-index fb79fe1..991edcd 100644
+index fb79fe1..7ac0162 100644
 --- a/src/ui/controls/highlights/highlight_palette.h
 +++ b/src/ui/controls/highlights/highlight_palette.h
-@@ -49,4 +49,124 @@ protected:
+@@ -11,6 +11,7 @@
+ #include <functional>
+ 
+ #include "highlight_swatch.h"
++#include "ui/controls/buttons/button.h"
+ 
+ namespace kobalt::ui {
+ // Presentation only: the owner supplies selection and handles persistence.
+@@ -49,4 +50,124 @@ protected:
  public:
      void syncRepairBounds();
  };

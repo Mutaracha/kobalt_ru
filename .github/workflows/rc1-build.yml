@@ -1,8 +1,8 @@
 name: RC1 build (qt5 device package)
-# Compiles the complete RC1 candidate (pristine v1.0-RC.1 + the prepared fork
-# layers) for Kobo Qt5 with the adapter tests enabled and packages the device
-# installer. This is the gate that proves the re-targeted UI layer compiles.
-# Device acceptance is NOT validated by this workflow.
+# Compiles the RC1 candidate (pristine v1.0-RC.1 + prepared fork layers) for Kobo
+# Qt5 on the fork's own CI path (`tools/ci/build.sh qt5` from the RC1 tag), which
+# prepares the font table, the SDK image and the version itself, and packages the
+# device installer. Device acceptance is NOT validated by this workflow.
 on:
   push:
     paths:
@@ -36,38 +36,50 @@ jobs:
   compile-candidate:
     name: Full RC1 fork (qt5)
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
-      - name: Fetch pinned RC1 upstream and export the candidate
-        run: |
-          set -euo pipefail
-          commit=$(python3 -c "import json;print(json.load(open('upstream.lock.json'))['versions']['rc1']['commit'])")
-          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git "$commit"
-          python3 scripts/prepare_source.py --offline --version rc1 --output build/rc1-candidate
-      - name: Restore content-addressed build dependencies
-        id: dependencies
-        uses: actions/cache/restore@v5
         with:
-          path: ${{ runner.temp }}/rc1-dependencies
-          key: rc1-dependencies-qt5-v1
-      - name: Compile and package the Qt5 candidate
-        env:
-          SDK: qt5
+          path: fork
+      - name: Prepare the RC1 candidate worktree
         run: |
           set -euo pipefail
-          root="$PWD/build/rc1-candidate"
-          image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
-          docker pull "$image"
-          mkdir -p "$RUNNER_TEMP/rc1-dependencies"
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
-            -v "$root:/work" -v "$RUNNER_TEMP/rc1-dependencies:/dependency-cache" -w /work "$image" bash -euc '
-              cmake --preset qt5 -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
-              cmake --build --preset qt5 --parallel 4 -- -k 0
-              cmake --build --preset qt5 --target check-package
-              ctest --test-dir /work/build/kobo-qt5 --output-on-failure --no-tests=warn
-            ' 2>&1 | tee "$RUNNER_TEMP/rc1-build.log"
-      - name: Report candidate failure details
+          commit=$(python3 -c "import json;print(json.load(open('fork/upstream.lock.json'))['versions']['rc1']['commit'])")
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git "$commit"
+          git worktree add --detach candidate FETCH_HEAD
+          cd candidate
+          for patch in 010-ru-localization 020-build-integration 030-reader-ui; do
+            git apply "$GITHUB_WORKSPACE/fork/platforms/rc1/patches/$patch.patch"
+            echo "applied $patch"
+          done
+          git -c user.email=ci@example.invalid -c user.name=rc1-ci add -A
+          git -c user.email=ci@example.invalid -c user.name=rc1-ci commit -qm "rc1 candidate: 010 + 020 + 030"
+      - name: Cache dependency sets and the font table
+        uses: actions/cache@v5
+        with:
+          path: |
+            candidate/build/dependency-cache
+            candidate/build/font-metadata
+          key: rc1-qt5-deps-${{ runner.os }}-${{ hashFiles('fork/platforms/rc1/patches/*.patch') }}
+      - name: Build the Qt5 device package
+        working-directory: candidate
+        env:
+          CI: 'true'
+          JOBS: '4'
+          KOBALT_CI_FONT_CACHE_HIT: ${{ hashFiles('candidate/build/font-metadata/bundled_font_data.inc') != '' && 'true' || 'false' }}
+        run: bash tools/ci/build.sh qt5 2>&1 | tee "$RUNNER_TEMP/rc1-build.log"
+      - name: Collect the device package
+        if: always()
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(candidate/build/release/* candidate/build/*.tar.gz)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::warning::no installer archive produced; see the build log"
+          else
+            printf '%s\n' "${files[@]}" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Report failure details
         if: failure()
         run: |
           python3 - <<'PYCODE'
@@ -76,22 +88,17 @@ jobs:
           path = Path(os.environ['RUNNER_TEMP']) / 'rc1-build.log'
           lines = path.read_text(errors='replace').splitlines() if path.exists() else []
           errors = [line.strip() for line in lines
-                    if re.search(r'\berror:|CMake Error|undefined reference', line)]
+                    if re.search(r'\berror:|CMake Error|undefined reference|FAILED:', line)]
           seen, unique = set(), []
           for line in errors:
               if line not in seen:
                   seen.add(line)
                   unique.append(line)
-          message = ' | '.join(unique[:400])[:60000] or 'no error line matched; see the log artifact'
+          message = ' | '.join(unique[:400])[:60000] or 'no error line matched; see the log'
           message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
           print('::error::' + message)
-          summary = Path(os.environ.get('GITHUB_STEP_SUMMARY', '/dev/null'))
-          summary.write_text('## RC1 qt5 failure excerpt\n\n```\n')
-          for i in matches[-40:]:
-              summary.open('a').write('\n'.join(lines[max(0, i-1):i+4]) + '\n')
-          summary.open('a').write('```\n')
           PYCODE
-      - name: Upload build log on failure
+      - name: Upload the build log on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -99,19 +106,3 @@ jobs:
           path: ${{ runner.temp }}/rc1-build.log
           if-no-files-found: warn
           retention-days: 7
-      - name: Collect the device package
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          files=(build/rc1-candidate/build/rc1-candidate/*.tar.gz build/rc1-candidate/build/release/*.tar.gz)
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "::warning::no installer archive produced; see rc1-build.log"
-          else
-            printf '%s\n' "${files[@]}" >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: Save content-addressed dependencies after compilation
-        if: always() && steps.dependencies.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: ${{ runner.temp }}/rc1-dependencies
-          key: rc1-dependencies-qt5-v1
