@@ -3395,6 +3395,26 @@ index d17d0e8..aca952b 100644
 +constexpr auto kobaltForkName = "@KOBALT_FORK_NAME@";
 +// Configure-time UTC timestamp, rendered on the fork's About row.
 +constexpr auto kobaltBuildTime = "@KOBALT_BUILD_TIME@";
+diff --git a/src/support/strings.cpp b/src/support/strings.cpp
+index 1ae95d0..76ccff4 100644
+--- a/src/support/strings.cpp
++++ b/src/support/strings.cpp
+@@ -1,12 +1,5 @@
+ #include "strings.h"
+ 
+-namespace kobalt::strings {
+-const Entry *entries(int *count)
+-{
+-    static const Entry values[] = {
+-#include <kobalt_strings.inc>
+-    };
+-    *count = sizeof(values) / sizeof(values[0]);
+-    return values;
+-}
+-} // namespace kobalt::strings
++// kobalt::strings::entries() is inline in strings.h (fork layout): the English
++// table is included there so tests link the same table. This unit stays as the
++// platform translation unit that owns the include of strings.h.
 diff --git a/src/support/strings.h b/src/support/strings.h
 index 6512676..39b46eb 100644
 --- a/src/support/strings.h

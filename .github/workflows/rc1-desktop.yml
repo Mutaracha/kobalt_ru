@@ -63,7 +63,7 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e QT_QPA_PLATFORM=offscreen -e SOURCE_COMMIT="$GITHUB_SHA" -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
             -v "$root:/work" -v "$RUNNER_TEMP/rc1-dependencies:/dependency-cache" -w /work "$image" bash -euc '
               cmake --preset linux -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
-              cmake --build --preset linux --parallel 4
+              cmake --build --preset linux --parallel 4 -- -k 0
               QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error --parallel 4
             ' 2>&1 | tee "$RUNNER_TEMP/rc1-desktop.log"
       - name: Summarise the CTest results
@@ -85,16 +85,16 @@ jobs:
           import os, re
           path = Path(os.environ['RUNNER_TEMP']) / 'rc1-desktop.log'
           lines = path.read_text(errors='replace').splitlines() if path.exists() else []
-          matches = [i for i, line in enumerate(lines) if re.search(
-              r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)|Received signal|Segmentation|QFATAL|undefined reference', line)]
-          if not matches:
-              matches = [max(0, len(lines) - 30)]
-          for i in matches[-40:]:
-              message = '\n'.join(lines[max(0, i-2):i+5])
-              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-              print('::error::' + message)
-          tail = '\n'.join(lines[-120:]).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-          print('::error::LOG TAIL\n' + tail)
+          errors = [line.strip() for line in lines
+                    if re.search(r'\berror:|CMake Error|undefined reference|FAIL!|Segmentation', line)]
+          seen, unique = set(), []
+          for line in errors:
+              if line not in seen:
+                  seen.add(line)
+                  unique.append(line)
+          message = ' | '.join(unique[:400])[:60000] or 'no error line matched; see the log artifact'
+          message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print('::error::' + message)
           PYCODE
       - name: Upload build log on failure
         if: failure()

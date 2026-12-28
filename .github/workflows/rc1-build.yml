@@ -63,7 +63,7 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
             -v "$root:/work" -v "$RUNNER_TEMP/rc1-dependencies:/dependency-cache" -w /work "$image" bash -euc '
               cmake --preset qt5 -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
-              cmake --build --preset qt5 --parallel 4
+              cmake --build --preset qt5 --parallel 4 -- -k 0
               cmake --build --preset qt5 --target check-package
               ctest --test-dir /work/build/kobo-qt5 --output-on-failure --no-tests=warn
             ' 2>&1 | tee "$RUNNER_TEMP/rc1-build.log"
@@ -75,13 +75,16 @@ jobs:
           import os, re
           path = Path(os.environ['RUNNER_TEMP']) / 'rc1-build.log'
           lines = path.read_text(errors='replace').splitlines() if path.exists() else []
-          matches = [i for i, line in enumerate(lines) if re.search(r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)|undefined reference', line)]
-          if not matches:
-              matches = [max(0, len(lines) - 30)]
-          for i in matches[-25:]:
-              message = '\n'.join(lines[max(0, i-1):i+4])
-              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-              print('::error::' + message)
+          errors = [line.strip() for line in lines
+                    if re.search(r'\berror:|CMake Error|undefined reference', line)]
+          seen, unique = set(), []
+          for line in errors:
+              if line not in seen:
+                  seen.add(line)
+                  unique.append(line)
+          message = ' | '.join(unique[:400])[:60000] or 'no error line matched; see the log artifact'
+          message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print('::error::' + message)
           summary = Path(os.environ.get('GITHUB_STEP_SUMMARY', '/dev/null'))
           summary.write_text('## RC1 qt5 failure excerpt\n\n```\n')
           for i in matches[-40:]:
