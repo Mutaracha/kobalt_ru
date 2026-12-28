@@ -1166,10 +1166,38 @@ index 9f2fec3..37397ff 100644
      void setChapterBoundaries(int start, int end, int firstPage, int lastPage)
      {
 diff --git a/src/app/reader/panels/search_panel.cpp b/src/app/reader/panels/search_panel.cpp
-index 306799f..532b9e8 100644
+index 306799f..91add5c 100644
 --- a/src/app/reader/panels/search_panel.cpp
 +++ b/src/app/reader/panels/search_panel.cpp
-@@ -1015,7 +1015,7 @@ void SearchPanel::redraw(bool refreshDetails)
+@@ -611,6 +611,27 @@ void SearchPanel::run(bool restorePage)
+         requested(text, changed);
+ }
+ 
++void SearchPanel::waitForWholeBook()
++{
++    const auto text = query->text().trimmed();
++    if (text.isEmpty())
++        return;
++    // No results can be placed in a book whose pages are still being counted:
++    // the matches would arrive without excerpts or page numbers.
++    closePopup();
++    updates.stop();
++    pendingStatus.clear();
++    invalidateRows();
++    clearDetails();
++    hits.clear();
++    shownCount = firstResult = 0;
++    scanning = true;
++    searched = true;
++    complete = false;
++    status->setText(strings::get("search_panel.searching"));
++    redraw();
++}
++
+ void SearchPanel::append(const SearchBatch &batch, int totalPages)
+ {
+     if (batch.reset) {
+@@ -1015,7 +1036,7 @@ void SearchPanel::redraw(bool refreshDetails)
                                                 : "search_panel.page_detail")
                                    .arg(label)
                                    .arg(hit.text)
@@ -3749,6 +3777,21 @@ index ea8fa6b..a36428f 100644
          // Reading page dims what Nickel shows and keeps its bookmark over it.
          choose(sleep::Design::Page);
          QVERIFY(owner.prepareHomeScreen(true));
+diff --git a/tests/regressions.cmake b/tests/regressions.cmake
+index 55d4afb..a67da33 100644
+--- a/tests/regressions.cmake
++++ b/tests/regressions.cmake
+@@ -370,7 +370,9 @@ kobalt_regressions(component
+ target_sources(kobalt-page-animation-tests PRIVATE "${KOBALT_ROOT}/src/hosts/kobo/display/page_animation.cpp")
+ target_include_directories(kobalt-page-animation-tests PRIVATE "${KOBALT_ROOT}" "${source}")
+ foreach(target kobalt-reader-ui-tests kobalt-reader-lifecycle-tests kobalt-ui-tests
+-        kobalt-kosync-ui-tests kobalt-text-field-tests kobalt-acknowledgments-tests)
++        kobalt-kosync-ui-tests kobalt-text-field-tests kobalt-acknowledgments-tests
++        kobalt-ru-control-ui-tests kobalt-debug-language-ui-tests kobalt-fork-presentation-tests
++        kobalt-reader-controls-tests)
+     target_link_libraries(${target} PRIVATE kobalt-reader-inputs)
+ endforeach()
+ target_sources(kobalt-ui-tests PRIVATE
 diff --git a/tests/unit/hosts/kobo/native_lifecycle.cpp b/tests/unit/hosts/kobo/native_lifecycle.cpp
 index 30cdf35..519b7b0 100644
 --- a/tests/unit/hosts/kobo/native_lifecycle.cpp
