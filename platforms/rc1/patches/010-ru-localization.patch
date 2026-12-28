@@ -19361,7 +19361,7 @@ index 0000000..419ab53
 +"swipe_limits.title" = "Диапазон значений";
 diff --git a/src/app/reader/settings/debug_language_dialog.cpp b/src/app/reader/settings/debug_language_dialog.cpp
 new file mode 100644
-index 0000000..c3242e4
+index 0000000..eeb0bbf
 --- /dev/null
 +++ b/src/app/reader/settings/debug_language_dialog.cpp
 @@ -0,0 +1,123 @@
@@ -20653,16 +20653,17 @@ index ceb59f6..5995584 100644
                      && !largeHtml.contains(">Annotation 001</a>"),
 diff --git a/tests/unit/support/debug_language_ui.cpp b/tests/unit/support/debug_language_ui.cpp
 new file mode 100644
-index 0000000..bc8e3aa
+index 0000000..f63789a
 --- /dev/null
 +++ b/tests/unit/support/debug_language_ui.cpp
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,78 @@
 +#include "check.h"
 +#include "app/reader/settings/debug_language_dialog.h"
 +#include "support/debug_language.h"
 +#include "support/strings.h"
 +#include "ui/controls/options/radio_list.h"
 +#include "ui/dialogs/choice_sheet.h"
++#include "ui/dialogs/modal_overlay.h"
 +#include "ui/style/metrics.h"
 +#include <QApplication>
 +#include <QDir>
@@ -21086,10 +21087,10 @@ index 0000000..d3686eb
 +}
 diff --git a/tests/unit/ui/ru_control_ui.cpp b/tests/unit/ui/ru_control_ui.cpp
 new file mode 100644
-index 0000000..e487e92
+index 0000000..2ec4c2b
 --- /dev/null
 +++ b/tests/unit/ui/ru_control_ui.cpp
-@@ -0,0 +1,270 @@
+@@ -0,0 +1,271 @@
 +#include "check.h"
 +#include "reader_inputs.h"
 +#include "support/percentage_text.h"
@@ -21105,7 +21106,8 @@ index 0000000..e487e92
 +#include "reading/locale_font_roles.h"
 +#include "engine/blaze/adapter/engine_document.h"
 +#include "settings/text_presets.h"
-+// menu_status.h belongs to the reader UI layer (RC1 profile layer 030).
++#include "reading/menu_status.h"
++#include "reading/header_footer.h"
 +#include <QFileInfo>
 +#include <QFile>
 +#include <QTemporaryDir>

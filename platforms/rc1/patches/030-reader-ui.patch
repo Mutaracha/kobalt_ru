@@ -561,7 +561,7 @@ index 70d98eb..1a7b397 100644
  
  if(CMAKE_SCRIPT_MODE_FILE STREQUAL CMAKE_CURRENT_LIST_FILE)
 diff --git a/src/app/about/about_page.cpp b/src/app/about/about_page.cpp
-index 6a5ef8e..3442048 100644
+index 6a5ef8e..233a94a 100644
 --- a/src/app/about/about_page.cpp
 +++ b/src/app/about/about_page.cpp
 @@ -1,6 +1,7 @@
@@ -581,16 +581,24 @@ index 6a5ef8e..3442048 100644
      aboutRows->addWidget(wordmark);
      // A short rule above and below sets the build apart from the name and the actions.
      const auto buildRule = [&](const char *name) {
+@@ -197,6 +198,7 @@ AboutPage::AboutPage(QWidget *parent, std::function<void()> manageUpdates,
+     if (!details.isEmpty())
+         build->addWidget(
+                 monoLabel(details.join(separator), "aboutCommit", metrics::about::buildNumberText));
++    reader::appendForkBuildRow(this, build, window());
+     buildRule("aboutBuildBottom");
+     if (!providerIds.isEmpty()) {
+         auto *section = new QVBoxLayout;
 diff --git a/src/app/about/fork_about.cpp b/src/app/about/fork_about.cpp
 new file mode 100644
-index 0000000..0696b5f
+index 0000000..b096fee
 --- /dev/null
 +++ b/src/app/about/fork_about.cpp
 @@ -0,0 +1,26 @@
 +#include "fork_about.h"
 +#include "build_info.h"
 +#include "support/strings.h"
-+#include "ui/controls/text.h"
++#include "ui/controls/labels/interface_label.h"
 +#include "ui/style/metrics.h"
 +#include "ui/style/look.h"
 +#include "ui/style/theme.h"
@@ -608,7 +616,7 @@ index 0000000..0696b5f
 +    auto *label = new ui::InterfaceLabel(text, page);
 +    label->setObjectName("rrAboutFork");
 +    label->setAlignment(Qt::AlignCenter);
-+    ui::setTreeLook(label, ui::looks::font(ui::metrics::about::commitText));
++    ui::setTreeLook(label, ui::looks::font(ui::metrics::about::buildNumberText));
 +    rows->addWidget(label);
 +    Q_UNUSED(host);
 +}
@@ -918,10 +926,10 @@ index 52dac1f..9775992 100644
  };
 diff --git a/src/app/reader/navigation/fork_navigation.cpp b/src/app/reader/navigation/fork_navigation.cpp
 new file mode 100644
-index 0000000..0fa57bc
+index 0000000..e66ba65
 --- /dev/null
 +++ b/src/app/reader/navigation/fork_navigation.cpp
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,53 @@
 +#include "ui/controls/rows/list_row.h"
 +#include "ui/controls/rows/control_row.h"
 +#include <QEvent>
@@ -974,17 +982,6 @@ index 0000000..0fa57bc
 +        button->setPaintMode(savedPaint);
 +}
 +
-+void Navigation::styleForkToolbarActions()
-+{
-+    forkui::styleToolbarAction(darkTheme, darkThemeLook, darkThemePaint);
-+    forkui::styleToolbarAction(comics, comicsLook, comicsPaint);
-+}
-+
-+void Navigation::restoreForkToolbarActions()
-+{
-+    forkui::restoreToolbarAction(darkTheme, darkThemeLook, darkThemePaint);
-+    forkui::restoreToolbarAction(comics, comicsLook, comicsPaint);
-+}
 +} // namespace kobalt::reader
 \ No newline at end of file
 diff --git a/src/app/reader/navigation/fork_navigation.h b/src/app/reader/navigation/fork_navigation.h
@@ -1007,7 +1004,7 @@ index 0000000..f9d46ae
 +} // namespace kobalt::reader::forkui
 \ No newline at end of file
 diff --git a/src/app/reader/navigation/navigation.cpp b/src/app/reader/navigation/navigation.cpp
-index bb936dc..a37c764 100644
+index bb936dc..2e6dede 100644
 --- a/src/app/reader/navigation/navigation.cpp
 +++ b/src/app/reader/navigation/navigation.cpp
 @@ -1,3 +1,5 @@
@@ -1128,11 +1125,20 @@ index bb936dc..a37c764 100644
  } // namespace
  
  Navigation::Navigation(QWidget *parent, const ToolbarComposition &controls)
+@@ -180,6 +287,8 @@ Navigation::Navigation(QWidget *parent, const ToolbarComposition &controls)
+       actions{ controls.settings,
+                controls.bookmarks,
+                controls.annotate,
++               controls.darkTheme,
++               controls.comics,
+                controls.search,
+                controls.sync,
+                controls.formattingWarning,
 diff --git a/src/app/reader/navigation/navigation.h b/src/app/reader/navigation/navigation.h
-index 5191fb8..3031bfd 100644
+index 5191fb8..a4ae359 100644
 --- a/src/app/reader/navigation/navigation.h
 +++ b/src/app/reader/navigation/navigation.h
-@@ -43,6 +43,7 @@ struct ToolbarComposition
+@@ -43,12 +43,14 @@ struct ToolbarComposition
      reader::ReturnButton *exitAction = nullptr;
      ui::Button *settings = nullptr, *bookmarks = nullptr, *annotate = nullptr;
      QLabel *clock = nullptr, *session = nullptr;
@@ -1140,15 +1146,22 @@ index 5191fb8..3031bfd 100644
      ui::BatteryIndicator *battery = nullptr;
      ui::BluetoothIndicator *bluetooth = nullptr;
      ui::WifiIndicator *wifi = nullptr;
-@@ -182,6 +183,8 @@ public:
-     bool contains(QPoint global) const;
- 
- private:
-+    void styleForkToolbarActions();
-+    void restoreForkToolbarActions();
-     void buildZenToolbar();
-     void resetZenToolbar();
-     void placeZenBar(QSize size, int height, bool zenView);
+     ui::Button *formattingWarning = nullptr;
+     ui::Button *memoryLimitWarning = nullptr;
+     ui::Button *search = nullptr, *sync = nullptr;
++    ui::Button *darkTheme = nullptr, *comics = nullptr;
+     static void prepareAction(ui::Button &button);
+     void setBookmarks(const QString &title, bool bookmarksShown);
+     void showActions(bool settingsOpen, bool zen, bool showAnnotate, bool showBookmarks,
+@@ -206,7 +208,7 @@ private:
+     ReturnButton *exitAction;
+     ui::CellButton *recent;
+     QWidget *rules, *settings, *bookmarks, *annotate, *sync, *upperEdge, *lowerEdge;
+-    const std::array<ui::Button *, 7> actions;
++    const std::array<ui::Button *, 9> actions;
+     MenuProgressStrip *progressStrip;
+     // Paper beside Zen mode's bottom group while Chapters or Bookmarks fills
+     // the screen above it.
 diff --git a/src/app/reader/navigation/navigation_controller.cpp b/src/app/reader/navigation/navigation_controller.cpp
 index 1e9e4ea..718cda1 100644
 --- a/src/app/reader/navigation/navigation_controller.cpp
@@ -2167,10 +2180,10 @@ index 2ca46b4..0559fe8 100644
      enum class HoldTarget { Current, Stale };
 diff --git a/src/app/reader/window/fork_reader_actions.cpp b/src/app/reader/window/fork_reader_actions.cpp
 new file mode 100644
-index 0000000..a219b88
+index 0000000..8d78832
 --- /dev/null
 +++ b/src/app/reader/window/fork_reader_actions.cpp
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,77 @@
 +#include "app/reader/navigation/fork_navigation.h"
 +#include "ui/controls/rows/list_row.h"
 +#include "ui/controls/rows/control_row.h"
@@ -2180,13 +2193,15 @@ index 0000000..a219b88
 +#include "platform/api/display_refresh.h"
 +#include "support/qt_compat.h"
 +#include "support/diagnostics.h"
++#include "settings/features.h"
++#include <QCheckBox>
 +#include <QScopedValueRollback>
 +
 +namespace kobalt::reader {
 +void Reader::styleForkToolbarActions()
 +{
 +    toolbarComposition.darkTheme->setCheckable(true);
-+    static_cast<kobalt::ui::Button *>(toolbarComposition.darkTheme)->setHighlightChecked(false);
++    toolbarComposition.darkTheme->setHighlightChecked(false);
 +    // The comics toggle keeps the annotation toggle's presentation: paper ink
 +    // when off, an inverted cell with a paper-coloured glyph when on.
 +    toolbarComposition.comics->setCheckable(true);
@@ -2200,10 +2215,9 @@ index 0000000..a219b88
 +                !settingsOpen && !zen && features::enabled(preferences, features::DarkMode));
 +    }
 +    if (toolbarComposition.comics) {
-+        auto *source = appearanceEdit.edited() && appearanceEdit.ready() ? appearanceEdit.preview()
-+                                                                         : session;
++        auto *source = appearanceEdit->current();
 +        // Keep mode ink stable while a preview session is being prepared/reflowed.
-+        if (!appearanceEdit.edited() || appearanceEdit.ready())
++        if (!appearanceEdit->edited() || appearanceEdit->ready())
 +            toolbarComposition.comics->setChecked(source->requestedAppearance()
 +                                                          .fields()
 +                                                          .value(appearance::comicsModeKey)
@@ -2215,17 +2229,17 @@ index 0000000..a219b88
 +
 +void Reader::toggleComicsMode()
 +{
-+    auto *source = appearanceEdit.preview() ? appearanceEdit.preview() : session;
++    auto *source = appearanceEdit->current();
 +    if (source->busy()) {
 +        refresh();
 +        return;
 +    }
-+    if (appearanceEdit.panelOpen()) {
++    if (appearanceEdit->panelOpen()) {
 +        if (auto *option = findChild<QCheckBox *>("rrComicsReadingMode"))
 +            option->click();
 +        return;
 +    }
-+    const bool enabled = !session->requestedAppearance()
++    const bool enabled = !source->requestedAppearance()
 +                                  .fields()
 +                                  .value(kobalt::appearance::comicsModeKey)
 +                                  .toBool(false);
@@ -2235,12 +2249,16 @@ index 0000000..a219b88
 +        page->comicsMode = enabled;
 +        viewport = bodySize();
 +    }
-+    session->editAppearance(kobalt::appearance::Patch(kobalt::qt::object(
-+                                    { { kobalt::appearance::comicsModeKey, enabled } })),
-+                            viewport);
++    const auto patch = kobalt::appearance::Patch(kobalt::qt::object(
++            { { kobalt::appearance::comicsModeKey, enabled } }));
++    session->editAppearance(patch, viewport);
++    // Keep an opening preview in the same mode as the reading session.
++    if (appearanceEdit->preview())
++        appearanceEdit->mutate([patch, viewport](ReaderSession &draft) {
++            draft.editAppearance(patch, viewport);
++        });
 +    refresh();
 +}
-+
 +
 +} // namespace kobalt::reader
 diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
@@ -2645,7 +2663,7 @@ index 9d2f120..3c66e80 100644
      OverlayManager::Inventory overlayInventory() const;
      OverlayManager overlays{ [this] { return overlayInventory(); } };
 diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
-index 4c54582..233864b 100644
+index 4c54582..4ead6fe 100644
 --- a/src/app/reader/window/reader_refresh.cpp
 +++ b/src/app/reader/window/reader_refresh.cpp
 @@ -3,6 +3,7 @@
@@ -2778,7 +2796,15 @@ index 4c54582..233864b 100644
      content.axis = appearancePreviewAxis;
      content.text = textOpen;
      const bool dragging = appearancePanel->adjustingMargins();
-@@ -851,12 +889,15 @@ void Reader::updateMenuStatus(bool refreshDevice)
+@@ -671,6 +709,7 @@ void Reader::syncReadingControls()
+     toolbarComposition.showActions(settingsOpen, zenMode(), usesAnnotationToggle(),
+                                    bookmarksShown || annotationsShown || wordsShown,
+                                    session->formattingWarning(), memoryWarning);
++    refreshForkToolbarActions(settingsOpen, zenMode());
+     if (chapterGraph.shown())
+         updateGraph();
+     updateOrientationBlock();
+@@ -851,12 +890,15 @@ void Reader::updateMenuStatus(bool refreshDevice)
  void Reader::updateMenuSession()
  {
      QString label;
@@ -2796,7 +2822,7 @@ index 4c54582..233864b 100644
          const auto mode = preferences.value(appearance::menuReadingTimeKey).toString();
          const bool today = mode == "today";
          if (mode != "off") {
-@@ -870,6 +911,12 @@ void Reader::updateMenuSession()
+@@ -870,6 +912,12 @@ void Reader::updateMenuSession()
      if (menuSession->text() != label)
          menuSession->setText(label);
      menuSession->setVisible(!hideNativeStatus() && !zenMode() && (counting || !label.isEmpty()));
@@ -3182,10 +3208,11 @@ index f8b0081..5a0fe69 100644
  {
      if (!active || !active->prepareShutdown || stockStorageBlocked()) {
 diff --git a/src/hosts/kobo/common/native_lifecycle.h b/src/hosts/kobo/common/native_lifecycle.h
-index 4cc3e7f..727d0d9 100644
+index 8d6bb5f..7f98664 100644
 --- a/src/hosts/kobo/common/native_lifecycle.h
 +++ b/src/hosts/kobo/common/native_lifecycle.h
-@@ -174,5 +174,6 @@
+@@ -173,6 +173,7 @@ private slots:
+ 
  private:
      static const char *standbyBlocker();
 +    static void recordSuspendDecision(const char *reason, bool allowed);
@@ -3606,6 +3633,89 @@ index 6512676..fafff32 100644
  inline std::atomic_bool &keyDisplay() {
      static std::atomic_bool enabled(qgetenv("KOBALT_SHOW_STRING_KEYS") == "1");
      return enabled;
+diff --git a/src/ui/controls/buttons/button.cpp b/src/ui/controls/buttons/button.cpp
+index e8617f3..fda809e 100644
+--- a/src/ui/controls/buttons/button.cpp
++++ b/src/ui/controls/buttons/button.cpp
+@@ -141,7 +141,8 @@ void Button::paintEvent(QPaintEvent *)
+             // Checkable controls, keyboard keys and primary actions use inverted content.
+             const bool invertPressed = isCheckable() || WidgetTraits::invertsOnPress(this);
+             const bool active = isEnabled()
+-                    && (primary ? !isDown() : invertPressed && (isChecked() || isDown()));
++                    && (primary ? !isDown()
++                                : invertPressed && ((highlightChecked && isChecked()) || isDown()));
+             const auto colors = primary
+                     ? readerPalette(palette(), darkTheme(this), interfacePalette(this))
+                     : palette();
+@@ -164,7 +165,8 @@ void Button::paintEvent(QPaintEvent *)
+                     paintTintedIcon(painter, icon(), area, painter.pen().color());
+                 else
+                     icon().paint(&painter, area, Qt::AlignCenter, QIcon::Normal,
+-                                 active ? QIcon::On : QIcon::Off);
++                                 (iconShowsStateWithoutFill() ? isChecked() : active) ? QIcon::On
++                                                                                       : QIcon::Off);
+             };
+             if (iconAboveLabel) {
+                 // Capitals' height is the label's ink, so the icon and that
+@@ -229,7 +231,8 @@ void Button::paintEvent(QPaintEvent *)
+         return;
+     }
+     QPainter painter(this);
+-    const bool active = isEnabled() && (isChecked() || isDown());
++    const bool active = !iconShowsStateWithoutFill() && isEnabled()
++            && ((highlightChecked && isChecked()) || isDown());
+     const auto ink = labelInk(this);
+     const auto paper = fill == QPalette::Midlight ? sectionColor(this) : palette().color(fill);
+     const bool toolbar =
+@@ -269,7 +272,8 @@ void Button::paintEvent(QPaintEvent *)
+             paintTintedIcon(painter, icon(), bounds, ink);
+         } else {
+             icon().paint(&painter, bounds, Qt::AlignCenter, QIcon::Normal,
+-                         active ? QIcon::On : QIcon::Off);
++                         (iconShowsStateWithoutFill() ? isChecked() : active) ? QIcon::On
++                                                                              : QIcon::Off);
+         }
+     }
+ }
+diff --git a/src/ui/controls/buttons/button.h b/src/ui/controls/buttons/button.h
+index c88a1d8..87710a6 100644
+--- a/src/ui/controls/buttons/button.h
++++ b/src/ui/controls/buttons/button.h
+@@ -16,6 +16,14 @@ class Button : public QPushButton
+ public:
+     using QPushButton::QPushButton;
+     void setPaintMode(ButtonPaintMode mode);
++    // Theme toggles already express their state through the global palette.
++    void setHighlightChecked(bool enabled)
++    {
++        if (highlightChecked == enabled)
++            return;
++        highlightChecked = enabled;
++        update();
++    }
+     // Keep the press on screen until the click handler's asynchronous work finishes.
+     void holdReleasePaint(bool hold);
+ 
+@@ -50,6 +58,11 @@ public:
+ 
+     void refreshIcon();
+ 
++    bool iconShowsStateWithoutFill() const
++    {
++        return hasConfiguredIcon && configuredIcon.stateInkOnly;
++    }
++
+     void setIconLabelGap(int pixels)
+     {
+         if (iconLabelGap == pixels) {
+@@ -101,6 +114,7 @@ private:
+     Qt::Alignment contentAlignment = Qt::AlignHCenter;
+     int iconLabelGap = 0;
+     bool iconAboveLabel = false;
++    bool highlightChecked = true;
+     bool hasConfiguredIcon = false, hasIconTheme = false;
+     QColor iconInk;
+ };
 diff --git a/src/ui/controls/fork_icon_geometry.cpp b/src/ui/controls/fork_icon_geometry.cpp
 new file mode 100644
 index 0000000..5924d59
@@ -4096,7 +4206,7 @@ index dc4dd57..900be4d 100644
 +
  }
 diff --git a/tests/unit/reading/appearance_settings.cpp b/tests/unit/reading/appearance_settings.cpp
-index 28678b1..9c3ce17 100644
+index 28678b1..f4a9388 100644
 --- a/tests/unit/reading/appearance_settings.cpp
 +++ b/tests/unit/reading/appearance_settings.cpp
 @@ -8,19 +8,145 @@
@@ -4245,7 +4355,7 @@ index 28678b1..9c3ce17 100644
      {
          const auto original = qt::object({ { "font_pixels", 40 },
                                             { "line_spacing", 150 },
-@@ -632,7 +756,7 @@ int main()
+@@ -632,7 +758,7 @@ int main()
              "Dictionary UI preferences invalidated the book layout");
      // Appearance settings decide the layout. The list must stay complete, because a
      // missing key would let a retained layout survive a changed setting.
@@ -4254,7 +4364,7 @@ index 28678b1..9c3ce17 100644
      require(appearance::bookDefaults({}).value("paragraph_indent").toInt() == -1,
              "Paragraph indentation no longer defaults to Publisher");
      for (int percent : { -1, 0, 100, 300 }) {
-@@ -1601,6 +1725,46 @@ int main()
+@@ -1601,6 +1727,46 @@ int main()
          ui::setLargeText(1);
          ui::setInterfaceTextSize(0);
      }
@@ -4371,10 +4481,10 @@ index 5a79045..1ca9c34 100644
      QJsonObject startedOperation, endedOperation;
 diff --git a/tests/unit/ui/fork_presentation.cpp b/tests/unit/ui/fork_presentation.cpp
 new file mode 100644
-index 0000000..950f011
+index 0000000..1342385
 --- /dev/null
 +++ b/tests/unit/ui/fork_presentation.cpp
-@@ -0,0 +1,448 @@
+@@ -0,0 +1,460 @@
 +#include "check.h"
 +#include "app/reader/activity/stats_cell.h"
 +#include "app/reader/sleep/sleep_letter_text.h"
@@ -4385,6 +4495,7 @@ index 0000000..950f011
 +#include <QLabel>
 +#include "ui/controls/buttons/button.h"
 +#include "ui/controls/buttons/cell_button.h"
++#include "ui/controls/indicators/battery_indicator.h"
 +#include "ui/style/metrics.h"
 +#include "reader_inputs.h"
 +#include "app/about/about_page.h"
@@ -4570,27 +4681,36 @@ index 0000000..950f011
 +
 +void navigationActionLifecycle()
 +{
-+    // Full, absent and independently missing optional controls. Real Navigation
-+    // construction/destruction, not just the extracted helper in isolation.
++    // RC1 Navigation requires a complete ToolbarComposition. Keep every action
++    // alive, vary only visibility, and include both fork quick actions in the
++    // same look/paint/geometry round trip as the standard actions.
 +    for (unsigned mask : {0u, 15u, 5u, 10u}) {
 +        QWidget parent;
 +        auto *panel = new ui::Panel(&parent);
 +        auto *rows = new QVBoxLayout(panel);
++        auto *clock = new QLabel(QStringLiteral("clock"), panel);
 +        auto *session = new QLabel(QStringLiteral("session"), panel);
++        auto *battery = new ui::BatteryIndicator(panel);
++        auto *exit = new reader::ReturnButton(QStringLiteral("exit"), panel);
 +        const auto sessionLook = ui::Look().padded(3);
 +        ui::setLook(session, sessionLook);
 +        ToolbarComposition controls;
 +        controls.panel = panel;
 +        controls.rows = rows;
++        controls.clock = clock;
 +        controls.session = session;
++        controls.battery = battery;
++        controls.exitAction = exit;
 +        QVector<ui::Button *> actions;
 +        QVector<ui::Look> looks;
 +        QVector<ui::ButtonPaintMode> paints;
-+        QPushButton **actionTargets[] = {&controls.settings, &controls.bookmarks, &controls.annotate,
-+            &controls.search, &controls.sync, &controls.formattingWarning};
-+        for (int index = 0; index < 6; ++index) {
-+            if (index >= 2 && !(mask & (1u << (index - 2))))
-+                continue;
++        ui::Button **actionTargets[] = {
++            &controls.settings, &controls.bookmarks, &controls.annotate,
++            &controls.darkTheme, &controls.comics, &controls.search, &controls.sync,
++            &controls.formattingWarning, &controls.memoryLimitWarning
++        };
++        constexpr int actionCount = 9;
++        for (int index = 0; index < actionCount; ++index) {
 +            auto *button = new ui::Button(panel);
 +            *actionTargets[index] = button;
 +            const auto look = ui::Look().padded(index + 1);
@@ -4601,6 +4721,8 @@ index 0000000..950f011
 +            button->setCheckable(true);
 +            button->setChecked(true);
 +            button->setEnabled(false);
++            if (index >= 2 && !(mask & (1u << (index - 2))))
++                button->hide();
 +            actions.append(button);
 +            looks.append(look);
 +            paints.append(paint);
