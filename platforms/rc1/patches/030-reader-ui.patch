@@ -680,10 +680,15 @@ index 11fa7d7..951b87f 100644
              headerfooter::select(preferences, isPhoneScreen(screen, ui::density())).layout;
      screen.rheight() -=
 diff --git a/src/app/reader/navigation/chapter_contents.cpp b/src/app/reader/navigation/chapter_contents.cpp
-index 7fd2fb3..6b9f43c 100644
+index 7fd2fb3..112c8c6 100644
 --- a/src/app/reader/navigation/chapter_contents.cpp
 +++ b/src/app/reader/navigation/chapter_contents.cpp
-@@ -464,7 +464,8 @@ void ChapterContents::refreshChapters(const QVector<ChapterLink> &chapters)
+@@ -460,11 +460,12 @@ void ChapterContents::setBoundaries(int start, int end, int firstPage, int lastP
+     redraw();
+ }
+ 
+-void ChapterContents::refreshChapters(const QVector<ChapterLink> &chapters)
++void ChapterContents::refreshChapters(const QVector<ChapterLink> &chapters, bool pending)
  {
      if (listMode != ContentsList::Chapters || chapters.size() != items.size())
          return;
@@ -727,6 +732,26 @@ index 7fd2fb3..6b9f43c 100644
              itemRow->trailingLabel()->setObjectName(item.name + "Number");
          }
          record(4);
+diff --git a/src/app/reader/navigation/chapter_contents.h b/src/app/reader/navigation/chapter_contents.h
+index c5ead61..0daf525 100644
+--- a/src/app/reader/navigation/chapter_contents.h
++++ b/src/app/reader/navigation/chapter_contents.h
+@@ -42,7 +42,7 @@ public:
+     std::function<void(ContentsList)> switchList;
+     std::function<void(const QString &)> previewImage;
+     void setPosition(const QString &text);
+-    void refreshChapters(const QVector<ChapterLink> &chapters);
++    void refreshChapters(const QVector<ChapterLink> &chapters, bool pending = false);
+     void setBoundaries(int start, int end, int firstPage, int lastPage);
+ 
+     int currentPage() const { return page; }
+@@ -93,5 +93,6 @@ private:
+     int page = 0, rows = 1;
+     bool collapsible = true;
+     int startRow = -1, endRow = -1, firstMainPage = -1, lastMainPage = -1;
++    bool pagesPending = false;
+ };
+ } // namespace kobalt
 diff --git a/src/app/reader/navigation/chapter_graph.cpp b/src/app/reader/navigation/chapter_graph.cpp
 index 52dac1f..9775992 100644
 --- a/src/app/reader/navigation/chapter_graph.cpp
@@ -1184,7 +1209,7 @@ index b347938..133002c 100644
      // status line with the Zen mark, the clock and a low battery. The other
      // actions are tabs in the bottom group, or hidden. Like the bottom group,
 diff --git a/src/app/reader/panels/choice_screen.cpp b/src/app/reader/panels/choice_screen.cpp
-index c5f8082..dc02962 100644
+index c5f8082..df5c623 100644
 --- a/src/app/reader/panels/choice_screen.cpp
 +++ b/src/app/reader/panels/choice_screen.cpp
 @@ -1,5 +1,8 @@
@@ -1196,6 +1221,18 @@ index c5f8082..dc02962 100644
  #include "ui/controls/icons.h"
  #include "ui/controls/labels/interface_label.h"
  #include "ui/controls/labels/sample_label.h"
+@@ -355,9 +358,9 @@ int ChoiceScreen::chapterPage() const
+     return contents->currentPage();
+ }
+ 
+-void ChoiceScreen::refreshChapters(const QVector<ChapterLink> &chapters)
++void ChoiceScreen::refreshChapters(const QVector<ChapterLink> &chapters, bool pending)
+ {
+-    contents->refreshChapters(chapters);
++    contents->refreshChapters(chapters, pending);
+ }
+ 
+ void ChoiceScreen::setChapterPosition(const QString &text)
 @@ -632,7 +635,7 @@ void ChoiceScreen::presentFontButton(int row, const Choice &item, const QRect &b
      cellLook.pressed.fill = cellLook.fill;
      setLook(button, cellLook);
@@ -1205,6 +1242,19 @@ index c5f8082..dc02962 100644
      label->setFont(labelFont);
      // The default slot draws its Aa with the private renderer.
      fontCell->helpFont = QFont(family);
+diff --git a/src/app/reader/panels/choice_screen.h b/src/app/reader/panels/choice_screen.h
+index 9f2fec3..37397ff 100644
+--- a/src/app/reader/panels/choice_screen.h
++++ b/src/app/reader/panels/choice_screen.h
+@@ -60,7 +60,7 @@ public:
+     }
+ 
+     void setChapterPosition(const QString &text);
+-    void refreshChapters(const QVector<ChapterLink> &chapters);
++    void refreshChapters(const QVector<ChapterLink> &chapters, bool pending = false);
+ 
+     void setChapterBoundaries(int start, int end, int firstPage, int lastPage)
+     {
 diff --git a/src/app/reader/panels/search_panel.cpp b/src/app/reader/panels/search_panel.cpp
 index 306799f..532b9e8 100644
 --- a/src/app/reader/panels/search_panel.cpp
@@ -2445,7 +2495,7 @@ index fc8e855..c7894a1 100644
          instructions || alreadyDefault ? strings::get("reader.your_default_font")
                                         : strings::get("reader.make_default_font").arg(label),
 diff --git a/src/app/reader/window/reader_p.h b/src/app/reader/window/reader_p.h
-index 9d2f120..42f447e 100644
+index 9d2f120..4fcf283 100644
 --- a/src/app/reader/window/reader_p.h
 +++ b/src/app/reader/window/reader_p.h
 @@ -30,6 +30,7 @@
@@ -2504,8 +2554,19 @@ index 9d2f120..42f447e 100644
      void reopenAnnotationActions();
      OverlayManager::Inventory overlayInventory() const;
      OverlayManager overlays{ [this] { return overlayInventory(); } };
+@@ -861,6 +882,10 @@ private:
+         return [this](int page) { return session->displayPageLabel(page, secondaryNumberStyle()); };
+     }
+ 
++    // Hybrid counts the real pages in the background. Until the whole
++    // book is ready the chapter pages and the book position are still estimates.
++    bool wholeBookCounting() const;
++
+     QString secondaryNumberStyle() const
+     {
+         return preferences.value(secondaryNumberKey).toString(secondaryNumberStyles().first());
 diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
-index 4c54582..4ead6fe 100644
+index 4c54582..b820a53 100644
 --- a/src/app/reader/window/reader_refresh.cpp
 +++ b/src/app/reader/window/reader_refresh.cpp
 @@ -3,6 +3,7 @@
@@ -2596,9 +2657,15 @@ index 4c54582..4ead6fe 100644
  void Reader::syncFrameState()
  {
      // Applying Text or Layout can start a new count while the menu stays open.
-@@ -299,7 +331,8 @@ void Reader::syncFrameState()
+@@ -297,9 +329,13 @@ void Reader::syncFrameState()
+         updateMenuSession();
+     }
      if (choices.shown() && !choosingTypography && pendingJumpDismiss == PendingJumpDismiss::None) {
-         choices->refreshChapters(session->chapters());
+-        choices->refreshChapters(session->chapters());
++        // Hybrid counts real pages in the background. Until the whole
++        // book is ready, chapter pages and the book position are estimates.
++        const bool pagesPending = wholeBookCounting();
++        choices->refreshChapters(session->chapters(), pagesPending);
          syncChapterBoundaries();
 -        choices->setChapterPosition(displayedBookPosition());
 +        // The percent of that count is not a book position yet either.
@@ -2606,7 +2673,7 @@ index 4c54582..4ead6fe 100644
      }
      syncBookmarks();
      navigationController->finishSearchHit(*page);
-@@ -365,6 +398,13 @@ bool Reader::syncFontPicker()
+@@ -365,6 +401,13 @@ bool Reader::syncFontPicker()
  // footer's place until it clears.
  void Reader::showChapterText()
  {
@@ -2620,7 +2687,7 @@ index 4c54582..4ead6fe 100644
      platform::requestRefresh(page, platform::RefreshIntent::ReadingPage);
      page->notice = session->notice();
      page->stripPageMargin = session->margin();
-@@ -445,13 +485,11 @@ void Reader::syncAppearancePreview()
+@@ -445,13 +488,11 @@ void Reader::syncAppearancePreview()
      content.bodyTop = page->topHeight();
      content.bodyHeight = bodySize().height();
      if (!textOpen) {
@@ -2638,7 +2705,7 @@ index 4c54582..4ead6fe 100644
      content.axis = appearancePreviewAxis;
      content.text = textOpen;
      const bool dragging = appearancePanel->adjustingMargins();
-@@ -671,6 +709,7 @@ void Reader::syncReadingControls()
+@@ -671,6 +712,7 @@ void Reader::syncReadingControls()
      toolbarComposition.showActions(settingsOpen, zenMode(), usesAnnotationToggle(),
                                     bookmarksShown || annotationsShown || wordsShown,
                                     session->formattingWarning(), memoryWarning);
@@ -2646,7 +2713,7 @@ index 4c54582..4ead6fe 100644
      if (chapterGraph.shown())
          updateGraph();
      updateOrientationBlock();
-@@ -851,12 +890,15 @@ void Reader::updateMenuStatus(bool refreshDevice)
+@@ -851,12 +893,15 @@ void Reader::updateMenuStatus(bool refreshDevice)
  void Reader::updateMenuSession()
  {
      QString label;
@@ -2664,7 +2731,7 @@ index 4c54582..4ead6fe 100644
          const auto mode = preferences.value(appearance::menuReadingTimeKey).toString();
          const bool today = mode == "today";
          if (mode != "off") {
-@@ -870,6 +912,12 @@ void Reader::updateMenuSession()
+@@ -870,6 +915,12 @@ void Reader::updateMenuSession()
      if (menuSession->text() != label)
          menuSession->setText(label);
      menuSession->setVisible(!hideNativeStatus() && !zenMode() && (counting || !label.isEmpty()));
