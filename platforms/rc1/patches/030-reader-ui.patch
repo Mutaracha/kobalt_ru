@@ -3181,6 +3181,17 @@ index f8b0081..5a0fe69 100644
  bool NativeLifecycle::interceptShutdown(QObject *manager, Shutdown mode)
  {
      if (!active || !active->prepareShutdown || stockStorageBlocked()) {
+diff --git a/src/hosts/kobo/common/native_lifecycle.h b/src/hosts/kobo/common/native_lifecycle.h
+index 4cc3e7f..727d0d9 100644
+--- a/src/hosts/kobo/common/native_lifecycle.h
++++ b/src/hosts/kobo/common/native_lifecycle.h
+@@ -174,5 +174,6 @@
+ private:
+     static const char *standbyBlocker();
++    static void recordSuspendDecision(const char *reason, bool allowed);
+     void powerEvent(const char *event, QJsonObject fields);
+     void recordRadioState(const char *phase);
+     SleepEvidence sleepStart;
 diff --git a/src/hosts/kobo/common/standby_input.cpp b/src/hosts/kobo/common/standby_input.cpp
 index 007234e..c33924c 100644
 --- a/src/hosts/kobo/common/standby_input.cpp
@@ -4088,7 +4099,7 @@ diff --git a/tests/unit/reading/appearance_settings.cpp b/tests/unit/reading/app
 index 28678b1..9c3ce17 100644
 --- a/tests/unit/reading/appearance_settings.cpp
 +++ b/tests/unit/reading/appearance_settings.cpp
-@@ -8,19 +8,143 @@
+@@ -8,19 +8,145 @@
  #include "settings/reading_timeout.h"
  #include "reading/remaining_time.h"
  #include "reading/header_footer.h"
@@ -4110,7 +4121,8 @@ index 28678b1..9c3ce17 100644
 +{
 +    const char *flags[] = {"disable_navigate", "disable_stats", "disable_annotations",
 +        "disable_bookmarks", "disable_kosync", "disable_words", "disable_highlight_links",
-+        "disable_activity", "disable_menu_book_progress", "disable_dark_mode", "disable_comics"};
++        "disable_activity", "disable_menu_book_progress", "disable_recent_books",
++        "disable_dark_mode", "disable_comics"};
 +    for (const auto *key : flags)
 +        if (preferences.contains(key) && !preferences.value(key).isBool())
 +            preferences.remove(key);
@@ -4137,7 +4149,8 @@ index 28678b1..9c3ce17 100644
 +{
 +    const char *flags[] = {"disable_navigate", "disable_stats", "disable_annotations",
 +        "disable_bookmarks", "disable_kosync", "disable_words", "disable_highlight_links",
-+        "disable_activity", "disable_menu_book_progress", "disable_dark_mode", "disable_comics"};
++        "disable_activity", "disable_menu_book_progress", "disable_recent_books",
++        "disable_dark_mode", "disable_comics"};
 +    static_assert(std::size(flags) == std::size(features::keys), "Review new feature normalization");
 +    for (int i = 0; i < int(std::size(flags)); ++i)
 +        require(QString::fromLatin1(flags[i]) == QString::fromLatin1(features::keys[i]),

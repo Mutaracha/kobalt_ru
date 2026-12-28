@@ -1,9 +1,16 @@
 name: RC1 build (qt5 device package)
-# Compiles the RC1 candidate (pristine v1.0-RC.1 + prepared fork layers) for Kobo
-# Qt5 on the fork's own CI path (`tools/ci/build.sh qt5` from the RC1 tag), which
-# prepares the font table, the SDK image and the version itself, and packages the
-# device installer. Device acceptance is NOT validated by this workflow.
+# Compiles the RC1 candidate (pristine v1.0-RC.1 + the prepared fork layers,
+# exported by scripts/prepare_source.py) for Kobo Qt5 and packages the device
+# installer. Unlike the abandoned upstream tools/ci path, this lane mirrors the
+# proven beta12 build: it exports the candidate itself, generates the RC1 font
+# table with the native Linux SDK, then builds the device package in the Qt5
+# SDK container and validates it with platforms/rc1/collect_candidate.py.
+# Device acceptance is NOT validated by this workflow.
 on:
+  # Package builds run only for patch/code changes. Documentation
+  # (doc/, README.md under platforms/) and plan/status files
+  # (migration.json) do not build packages; the audit gate (rc1.yml)
+  # still validates migration.json separately.
   push:
     paths:
       - 'platforms/rc1/patches/**'
@@ -11,6 +18,7 @@ on:
       - 'platforms/rc1/*.py'
       - 'platforms/patch-series/patches/**'
       - 'platforms/patch-series/*.py'
+      - 'platforms/patch-series/equivalence/**'
       - 'platforms/patch-series/series.json'
       - 'scripts/**'
       - 'upstream.lock.json'
@@ -22,6 +30,7 @@ on:
       - 'platforms/rc1/*.py'
       - 'platforms/patch-series/patches/**'
       - 'platforms/patch-series/*.py'
+      - 'platforms/patch-series/equivalence/**'
       - 'platforms/patch-series/series.json'
       - 'scripts/**'
       - 'upstream.lock.json'
@@ -33,92 +42,242 @@ concurrency:
   group: rc1-build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  compile-candidate:
-    name: Full RC1 fork (qt5)
+  changes:
+    name: Build inputs changed
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: fork
-    timeout-minutes: 120
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
     steps:
       - uses: actions/checkout@v7
         with:
-          path: fork
           fetch-depth: 0
-      - name: Prepare the RC1 candidate worktree
+      - name: Compare the series with the commit before this push
+        id: decide
+        env:
+          BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          {
-            commit=$(python3 -c "import json;print(json.load(open('$GITHUB_WORKSPACE/fork/upstream.lock.json'))['versions']['rc1']['commit'])")
-            echo "rc1 commit: $commit"
-            git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git "$commit"
-            git worktree add --detach ../candidate FETCH_HEAD
-            cd ../candidate
-            for patch in 010-ru-localization 020-build-integration 030-reader-ui; do
-              git apply "$GITHUB_WORKSPACE/fork/platforms/rc1/patches/$patch.patch"
-              echo "applied $patch"
-            done
-            git -c user.email=ci@example.invalid -c user.name=rc1-ci add -A
-            git -c user.email=ci@example.invalid -c user.name=rc1-ci commit -qm "rc1 candidate: 010 + 020 + 030"
-            echo "candidate ready at $(pwd) ($(git rev-parse --short HEAD))"
-          } 2>&1 | tee "$RUNNER_TEMP/rc1-prepare.log"
-      - name: Cache dependency sets and the font table
-        uses: actions/cache@v5
-        with:
-          path: |
-            candidate/build/dependency-cache
-            candidate/build/font-metadata
-          key: rc1-qt5-deps-${{ runner.os }}-${{ hashFiles('fork/platforms/rc1/patches/*.patch') }}
-      - name: Build the Qt5 device package
-        working-directory: fork/../candidate
-        env:
-          CI: 'true'
-          JOBS: '4'
-          KOBALT_RESOLVED_VERSION: v1.0-RC.1
-          KOBALT_CI_FONT_CACHE_HIT: ${{ hashFiles('candidate/build/font-metadata/bundled_font_data.inc') != '' && 'true' || 'false' }}
+          # Without a base the decision cannot be made: build, never skip.
+          if [ -z "${BASE:-}" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Every allowed path but series.json is a build input on its own.
+          if ! git diff --quiet "$BASE" HEAD -- platforms/rc1/patches platforms/rc1/*.py platforms/patch-series scripts upstream.lock.json; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # series.json carries the patch order, paths, statuses and hashes
+          # next to the measurement prose. Only the first part is built.
+          before=$(python3 scripts/series_build_inputs.py --series platforms/rc1/series.json --rev "$BASE")
+          after=$(python3 scripts/series_build_inputs.py --series platforms/rc1/series.json --rev HEAD)
+          if [ "$before" = "$after" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "series.json changed in its prose only: no package build." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+  compile-candidate:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    name: Full RC1 fork (qt5)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch pinned RC1 upstream and export full candidate
         run: |
-          set -o pipefail
-          bash tools/ci/build.sh qt5 2>&1 | tee "$RUNNER_TEMP/rc1-build.log"
-      - name: Collect the device package
-        if: always()
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 8fe1ec9f22a6c43fc76c897f30f24f827e156d05
+          python3 scripts/prepare_source.py --offline --version rc1 --output build/rc1-candidate
+      - name: Restore content-addressed build dependencies
+        id: dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/rc1-qt5-dependencies
+          key: rc1-dependencies-qt5-v1
+      - name: Restore the font-table dependency cache
+        id: font_dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/rc1-font-dependencies
+          key: rc1-dependencies-font-v1
+      - name: Generate the bundled font table (native Linux SDK)
+        # RC1's device build embeds bundled_font_data.inc, which an ARM SDK
+        # container cannot generate. Build it once with the Linux SDK before
+        # the Qt5 device build; cmake/kobo/build.sh does the same via
+        # prepare_font_metadata.
+        env:
+          SDK: linux
+        run: |
+          set -euo pipefail
+          root="$PWD/build/rc1-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
+          docker pull "$image"
+          mkdir -p "$RUNNER_TEMP/rc1-font-dependencies" "$root/build"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK \
+            -v "$root:/work" -v "$RUNNER_TEMP/rc1-font-dependencies:/dependency-cache" -w /work "$image" bash -euc '
+              cmake --preset linux -B build/font-metadata -DBUILD_TESTING=OFF -DKOBALT_FONT_TOOL_ONLY=ON \
+                -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+              cmake --build build/font-metadata --target kobalt-font-metadata --parallel 4
+            ' 2>&1 | tee "$RUNNER_TEMP/rc1-font.log"
+      - name: Compile and package the Qt5 candidate
+        env:
+          SDK: qt5
+        run: |
+          set -euo pipefail
+          root="$PWD/build/rc1-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
+          docker pull "$image"
+          mkdir -p "$RUNNER_TEMP/rc1-qt5-dependencies"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" -e SOURCE_BUILD_NUMBER="$((100000 + GITHUB_RUN_NUMBER))" -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
+            -v "$root:/work" -v "$RUNNER_TEMP/rc1-qt5-dependencies:/dependency-cache" -w /work "$image" bash -euc '
+              cmake --preset qt5 -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_NUMBER="$SOURCE_BUILD_NUMBER" -DKOBALT_VERBOSE_DIAGNOSTICS=OFF -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+              cmake --build --preset qt5 --parallel 4
+              cmake --build --preset qt5 --target check-package kobalt-qt5-refresh-tests
+              ctest --test-dir /work/build/kobo-qt5 --output-on-failure --no-tests=error -R "^pewter[.]qt5-refresh$"
+            ' 2>&1 | tee "$RUNNER_TEMP/rc1-build.log"
+      - name: Symbolize reported crash addresses
+        continue-on-error: true
         run: |
           set -euo pipefail
           shopt -s nullglob
-          files=(../candidate/build/release/* ../candidate/build/*.tar.gz)
+          files=(external/reports/*/crash-addresses.txt)
           if [ ${#files[@]} -eq 0 ]; then
-            echo "::warning::no installer archive produced; see the build log"
-          else
-            printf '%s\n' "${files[@]}" >> "$GITHUB_STEP_SUMMARY"
+            echo "No external/reports/*/crash-addresses.txt; skipping symbolization."
+            exit 0
           fi
-      - name: Report failure details
+          root="$PWD/build/rc1-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" qt5)
+          mkdir -p "$root/build"
+          for f in "${files[@]}"; do
+            expected=$(awk '/^commit:/ {print $2; exit}' "$f")
+            if [ -n "$expected" ] && [ "$expected" != "$GITHUB_SHA" ]; then
+              if ! git fetch --no-tags --depth 1 origin "$expected" >/dev/null 2>&1 \
+                  || ! git diff --quiet "$expected" HEAD -- src cmake; then
+                echo "Skipping $f: source changed since $expected" | tee -a "$GITHUB_STEP_SUMMARY"
+                continue
+              fi
+            fi
+            {
+              echo "## Crash addresses: $f"
+              grep -E '^commit:' "$f" || true
+              echo '```'
+              grep -E '^0x[0-9a-fA-F]+$' "$f"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+              -v "$root:/work" -v "$PWD/$f:/addresses.txt:ro" \
+              -w /work "$image" bash -euc '
+                so=$(find /work/build/kobo-qt5 -name kobalt.so -type f | head -1)
+                if [ -z "$so" ]; then echo "::error::kobalt.so not found in build tree"; exit 1; fi
+                echo "symbol file: $so" >&2
+                al=""
+                for c in /tc/qt5/bin/*addr2line* /usr/bin/*addr2line*; do
+                  if [ -x "$c" ]; then al="$c"; break; fi
+                done
+                if [ -z "$al" ]; then echo "::error::addr2line not found"; exit 1; fi
+                echo "addr2line: $al" >&2
+                while read -r addr; do
+                  printf "%s  " "$addr"
+                  "$al" -e "$so" -f -C -p "$addr"
+                done < <(grep -E "^0x[0-9a-fA-F]+$" /addresses.txt)
+              ' | tee "$root/build/crash-symbols.txt"
+            {
+              echo '```'
+              cat "$root/build/crash-symbols.txt"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            while IFS= read -r line; do
+              echo "::notice::crash-symbolize $line"
+            done < "$root/build/crash-symbols.txt"
+          done
+      - name: Report candidate failure details
         if: failure()
         run: |
           python3 - <<'PYCODE'
           from pathlib import Path
           import os, re
+          paths = [Path(os.environ['RUNNER_TEMP']) / n
+                   for n in ('rc1-font.log', 'rc1-build.log')]
           lines = []
-          for name in ('rc1-prepare.log', 'rc1-build.log'):
-              path = Path(os.environ['RUNNER_TEMP']) / name
+          for path in paths:
               if path.exists():
                   lines += path.read_text(errors='replace').splitlines()
-          errors = [line.strip() for line in lines
-                    if re.search(r'\berror:|CMake Error|undefined reference|FAILED:|fatal:|error', line)]
-          seen, unique = set(), []
-          for line in errors:
-              if line not in seen:
-                  seen.add(line)
-                  unique.append(line)
-          message = ' | '.join(unique[:400])[:60000] or 'no error line matched; see the log'
-          message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-          print('::error::' + message)
+          matches = [i for i, line in enumerate(lines) if re.search(r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)', line)]
+          if not matches:
+              matches = [max(0, len(lines) - 30)]
+          for i in matches[-25:]:
+              message = '\n'.join(lines[max(0, i-1):i+4])
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
+          summary = Path(os.environ.get('GITHUB_STEP_SUMMARY', '/dev/null'))
+          summary.write_text('## Build failure excerpt\n\n```\n')
+          for i in matches[-40:]:
+              summary.open('a').write('\n'.join(lines[max(0, i-1):i+4]) + '\n')
+          summary.open('a').write('```\n')
           PYCODE
-      - name: Upload the build log on failure
+      - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: rc1-build-log-${{ github.sha }}
           path: |
-            ${{ runner.temp }}/rc1-prepare.log
+            ${{ runner.temp }}/rc1-font.log
             ${{ runner.temp }}/rc1-build.log
           if-no-files-found: warn
           retention-days: 7
+      - name: Validate complete RC1 installer and collect device package
+        run: python3 platforms/rc1/collect_candidate.py build/rc1-candidate build/rc1-device-package
+      - name: Upload RC1 Qt5 candidate (device unverified)
+        uses: actions/upload-artifact@v7
+        with:
+          name: Kobalt-ru-rc1-candidate-qt5-UNVERIFIED-${{ github.sha }}
+          path: build/rc1-device-package/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload reader library separately (not a standalone installer)
+        uses: actions/upload-artifact@v7
+        with:
+          name: Kobalt-ru-rc1-reader-library-qt5-${{ github.sha }}
+          path: build/rc1-device-package-reader-library/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Device handoff summary
+        run: |
+          package=build/rc1-device-package/Kobalt-ru-rc1-qt5.zip
+          overlay=build/rc1-device-package-reader-library/Kobalt-ru-rc1-reader-update-qt5.zip
+          python3 - "$package" "$overlay" <<'PYCODE'
+          import hashlib, sys
+          from pathlib import Path
+          for path in sys.argv[1:]:
+              file = Path(path)
+              print(Path(file).name, file.stat().st_size, hashlib.sha256(file.read_bytes()).hexdigest())
+          PYCODE
+          {
+            echo "Source commit: $GITHUB_SHA"
+            echo
+            echo "Full package (install this when the installed resources or bootstrap differ):"
+            echo "  artifact Kobalt-ru-rc1-candidate-qt5-UNVERIFIED-$GITHUB_SHA"
+            echo "  file     $package"
+            echo
+            echo "Reader library only (same resources and bootstrap already installed):"
+            echo "  artifact Kobalt-ru-rc1-reader-library-qt5-$GITHUB_SHA"
+            echo "  file     $overlay"
+            echo
+            echo "The overlay holds package/libraries/kobalt.so, manifest.json and version."
+            echo "This change is engine code and style data, both inside kobalt.so."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Save content-addressed dependencies after compilation attempt
+        if: always() && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/rc1-qt5-dependencies
+          key: rc1-dependencies-qt5-v1
+      - name: Save the font-table dependency cache
+        if: always() && steps.font_dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/rc1-font-dependencies
+          key: rc1-dependencies-font-v1

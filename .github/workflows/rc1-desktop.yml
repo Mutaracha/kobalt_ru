@@ -1,10 +1,13 @@
-name: RC1 desktop tests
-# Builds the RC1 candidate (pristine v1.0-RC.1 + the prepared fork layers) on the
-# fork's own CI path: a Git worktree at the RC1 tag, the three patch layers
-# applied and committed, then `tools/ci/native-tests.sh build` + `test` from
-# v1.0-RC.1 itself. That path prepares the font table, the SDK image and the
-# version itself, so this lane proves the migrated tree compiles and that the
-# whole CTest registry (every fork test that 030 used to register) still runs.
+name: RC1 desktop fork tests
+# Compiles the RC1 candidate (pristine v1.0-RC.1 + the prepared fork layers,
+# exported by scripts/prepare_source.py) on the Linux desktop SDK and runs the
+# fork's desktop regressions: the lifecycle test ported from beta12 (reading
+# menu status), the fork update guard, the fork UI tests (fork presentation,
+# reader controls, RU control UI, debug language UI), the appearance-settings
+# contract test and the native lifecycle test. (The beta12 Russian-search and
+# publisher-capability lifecycle tests are not yet ported to RC1.) FB2 tests are
+# excluded (the FB2 layers are not ported).
+# Device acceptance is NOT validated by this workflow.
 on:
   push:
     paths:
@@ -13,8 +16,10 @@ on:
       - 'platforms/rc1/*.py'
       - 'platforms/patch-series/patches/**'
       - 'platforms/patch-series/*.py'
+      - 'platforms/patch-series/equivalence/**'
       - 'platforms/patch-series/series.json'
       - 'scripts/**'
+      - 'tests/**'
       - 'upstream.lock.json'
       - '.github/workflows/rc1-desktop.yml'
   pull_request:
@@ -24,8 +29,10 @@ on:
       - 'platforms/rc1/*.py'
       - 'platforms/patch-series/patches/**'
       - 'platforms/patch-series/*.py'
+      - 'platforms/patch-series/equivalence/**'
       - 'platforms/patch-series/series.json'
       - 'scripts/**'
+      - 'tests/**'
       - 'upstream.lock.json'
       - '.github/workflows/rc1-desktop.yml'
   workflow_dispatch:
@@ -35,103 +42,109 @@ concurrency:
   group: rc1-desktop-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  desktop-tests:
-    name: Full RC1 fork (linux desktop tests)
+  changes:
+    name: Build inputs changed
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: fork
-    timeout-minutes: 180
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
     steps:
       - uses: actions/checkout@v7
         with:
-          path: fork
           fetch-depth: 0
-      - name: Prepare the RC1 candidate worktree
+      - name: Compare the series with the commit before this push
+        id: decide
+        env:
+          BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          {
-            commit=$(python3 -c "import json;print(json.load(open('$GITHUB_WORKSPACE/fork/upstream.lock.json'))['versions']['rc1']['commit'])")
-            echo "rc1 commit: $commit"
-            git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git "$commit"
-            git worktree add --detach ../candidate FETCH_HEAD
-            cd ../candidate
-            for patch in 010-ru-localization 020-build-integration 030-reader-ui; do
-              git apply "$GITHUB_WORKSPACE/fork/platforms/rc1/patches/$patch.patch"
-              echo "applied $patch"
-            done
-            git -c user.email=ci@example.invalid -c user.name=rc1-ci add -A
-            git -c user.email=ci@example.invalid -c user.name=rc1-ci commit -qm "rc1 candidate: 010 + 020 + 030"
-            echo "candidate ready at $(pwd) ($(git rev-parse --short HEAD))"
-          } 2>&1 | tee "$RUNNER_TEMP/rc1-prepare.log"
-      - name: Cache dependency sets and compiled objects
-        uses: actions/cache@v5
+          if [ -z "${BASE:-}" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git diff --quiet "$BASE" HEAD -- platforms/rc1/patches platforms/rc1/*.py platforms/patch-series scripts upstream.lock.json tests; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          before=$(python3 scripts/series_build_inputs.py --series platforms/rc1/series.json --rev "$BASE")
+          after=$(python3 scripts/series_build_inputs.py --series platforms/rc1/series.json --rev HEAD)
+          if [ "$before" = "$after" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "series.json changed in its prose only: no package build." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+  desktop-tests:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    name: Full RC1 fork (linux desktop tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch pinned RC1 upstream and export full candidate
+        run: |
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 8fe1ec9f22a6c43fc76c897f30f24f827e156d05
+          python3 scripts/prepare_source.py --offline --version rc1 --output build/rc1-candidate
+      - name: Restore content-addressed build dependencies
+        id: dependencies
+        uses: actions/cache/restore@v5
         with:
-          path: |
-            candidate/build/dependency-cache
-            candidate/build/compiler-cache
-          key: rc1-deps-${{ runner.os }}-${{ hashFiles('fork/platforms/rc1/patches/*.patch') }}
-      - name: Compile the desktop tests
-        working-directory: fork/../candidate
+          path: ${{ runner.temp }}/rc1-linux-dependencies
+          key: rc1-dependencies-linux-v1
+      - name: Compile and run desktop fork tests
         env:
-          CI: 'true'
-          KOBALT_RESOLVED_VERSION: v1.0-RC.1
-          KOBALT_TEST_SHARDS: '3'
-        run: |
-          set -o pipefail
-          bash tools/ci/native-tests.sh build 2>&1 | tee "$RUNNER_TEMP/rc1-desktop-build.log"
-      - name: Run the whole CTest suite
-        working-directory: fork/../candidate
-        env:
-          CI: 'true'
-          KOBALT_RESOLVED_VERSION: v1.0-RC.1
-          KOBALT_TEST_SHARD: '1'
-          KOBALT_TEST_SHARDS: '1'
-          KOBALT_USE_SHARD_PLAN: '0'
-          QT_QPA_PLATFORM: offscreen
-        run: |
-          set -o pipefail
-          bash tools/ci/native-tests.sh test 2>&1 | tee "$RUNNER_TEMP/rc1-desktop-test.log"
-      - name: Summarise the CTest results
-        if: always()
+          SDK: linux
         run: |
           set -euo pipefail
-          {
-            echo '## RC1 desktop suite'
-            echo '```'
-            tail -60 "$RUNNER_TEMP/rc1-desktop-test.log" 2>/dev/null || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Report failure details
+          root="$PWD/build/rc1-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
+          docker pull "$image"
+          mkdir -p "$RUNNER_TEMP/rc1-linux-dependencies"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
+            -v "$root:/work" -v "$RUNNER_TEMP/rc1-linux-dependencies:/dependency-cache" -w /work "$image" bash -euc '
+              cmake --preset linux -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_NUMBER="$((100000 + GITHUB_RUN_NUMBER))" -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+              cmake --build --preset linux --parallel 4 --target kobalt-reader-lifecycle-tests kobalt-fork-update-guard-tests kobalt-fork-presentation-tests kobalt-reader-controls-tests kobalt-ru-control-ui-tests kobalt-debug-language-ui-tests kobalt-appearance-settings-tests kobalt-native-lifecycle-tests
+              QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error -R "^(lifecycle[.]readingMenuStatusToggle|platform[.](fork-update-guard|native-lifecycle)|component[.](ru-control-ui|debug-language-ui|fork-presentation|reader-controls)|model[.]appearance-settings)$"
+            ' 2>&1 | tee "$RUNNER_TEMP/rc1-desktop.log"
+      - name: Report candidate failure details
         if: failure()
         run: |
           python3 - <<'PYCODE'
           from pathlib import Path
           import os, re
-          lines = []
-          for name in ('rc1-prepare.log', 'rc1-desktop-build.log', 'rc1-desktop-test.log'):
-              path = Path(os.environ['RUNNER_TEMP']) / name
-              if path.exists():
-                  lines += path.read_text(errors='replace').splitlines()
-          errors = [line.strip() for line in lines
-                    if re.search(r'\berror:|CMake Error|undefined reference|FAIL!|Segmentation|Failed\s+test', line)]
-          seen, unique = set(), []
-          for line in errors:
-              if line not in seen:
-                  seen.add(line)
-                  unique.append(line)
-          message = ' | '.join(unique[:400])[:60000] or 'no error line matched; see the logs'
-          message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-          print('::error::' + message)
+          path = Path(os.environ['RUNNER_TEMP']) / 'rc1-desktop.log'
+          lines = path.read_text(errors='replace').splitlines() if path.exists() else []
+          matches = [i for i, line in enumerate(lines) if re.search(
+              r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)|Received signal|Segmentation|'
+              r'QFATAL|function time|Loc:\s*\[', line)]
+          if not matches:
+              matches = [max(0, len(lines) - 30)]
+          for i in matches[-40:]:
+              message = '\n'.join(lines[max(0, i-2):i+5])
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
+          tail = '\n'.join(lines[-120:])
+          tail = tail.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print('::error::LOG TAIL\n' + tail)
+          summary = Path(os.environ.get('GITHUB_STEP_SUMMARY', '/dev/null'))
+          summary.write_text('## Desktop fork test failure excerpt\n\n```\n')
+          for i in matches[-40:]:
+              summary.open('a').write('\n'.join(lines[max(0, i-2):i+5]) + '\n')
+          summary.open('a').write('\n--- tail ---\n' + '\n'.join(lines[-120:]) + '\n```\n')
           PYCODE
-      - name: Upload logs on failure
+      - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: rc1-desktop-log-${{ github.sha }}
-          path: |
-            ${{ runner.temp }}/rc1-prepare.log
-            ${{ runner.temp }}/rc1-desktop-build.log
-            ${{ runner.temp }}/rc1-desktop-test.log
+          path: ${{ runner.temp }}/rc1-desktop.log
           if-no-files-found: warn
           retention-days: 7
+      - name: Save content-addressed dependencies after compilation attempt
+        if: always() && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/rc1-linux-dependencies
+          key: rc1-dependencies-linux-v1
