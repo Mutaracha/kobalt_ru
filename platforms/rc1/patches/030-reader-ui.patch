@@ -830,7 +830,7 @@ index 0000000..f9d46ae
 +} // namespace kobalt::reader::forkui
 \ No newline at end of file
 diff --git a/src/app/reader/navigation/navigation.cpp b/src/app/reader/navigation/navigation.cpp
-index bb936dc..2e6dede 100644
+index bb936dc..bce0154 100644
 --- a/src/app/reader/navigation/navigation.cpp
 +++ b/src/app/reader/navigation/navigation.cpp
 @@ -1,3 +1,5 @@
@@ -960,8 +960,34 @@ index bb936dc..2e6dede 100644
                 controls.search,
                 controls.sync,
                 controls.formattingWarning,
+@@ -188,7 +297,8 @@ Navigation::Navigation(QWidget *parent, const ToolbarComposition &controls)
+       session(controls.session),
+       battery(controls.battery),
+       bluetooth(controls.bluetooth),
+-      wifi(controls.wifi)
++      wifi(controls.wifi),
++      statusToggle(controls.statusToggle)
+ {
+     zenViewBase = new ZenViewBase(parent);
+     zenViewBase->setObjectName("zenViewBase");
+@@ -588,6 +698,15 @@ void Navigation::updateSessionGeometry()
+     // Center the session in the gap after the time text, without reserving
+     // the clock's unused width or moving the status icons.
+     session->setGeometry(left, clock->y(), right - left, ui::metrics::panel::statusHeight);
++    if (statusToggle) {
++        // The transparent target overlays the existing status row; it does not
++        // add another layout row or move the clock, session caption or icons.
++        statusToggle->setGeometry(clock->x(), clock->y(),
++                                  qMax(0, battery->geometry().right() + 1 - clock->x()),
++                                  ui::metrics::panel::statusHeight);
++        statusToggle->setVisible(statusVisible && !zenTop);
++        statusToggle->raise();
++    }
+ }
+ 
+ bool Navigation::contains(QPoint global) const
 diff --git a/src/app/reader/navigation/navigation.h b/src/app/reader/navigation/navigation.h
-index 5191fb8..a4ae359 100644
+index 5191fb8..e4e0841 100644
 --- a/src/app/reader/navigation/navigation.h
 +++ b/src/app/reader/navigation/navigation.h
 @@ -43,12 +43,14 @@ struct ToolbarComposition
@@ -979,7 +1005,15 @@ index 5191fb8..a4ae359 100644
      static void prepareAction(ui::Button &button);
      void setBookmarks(const QString &title, bool bookmarksShown);
      void showActions(bool settingsOpen, bool zen, bool showAnnotate, bool showBookmarks,
-@@ -206,7 +208,7 @@ private:
+@@ -123,6 +125,7 @@ public:
+     ui::CellButton *recentButton() const { return recent; }
+ 
+     void setStatusVisible(bool visible) { statusVisible = visible; }
++    void setStatusToggle(QAbstractButton *button) { statusToggle = button; }
+ 
+     void updateBatteryVisibility();
+ 
+@@ -206,7 +209,7 @@ private:
      ReturnButton *exitAction;
      ui::CellButton *recent;
      QWidget *rules, *settings, *bookmarks, *annotate, *sync, *upperEdge, *lowerEdge;
@@ -988,6 +1022,14 @@ index 5191fb8..a4ae359 100644
      MenuProgressStrip *progressStrip;
      // Paper beside Zen mode's bottom group while Chapters or Bookmarks fills
      // the screen above it.
+@@ -215,6 +218,7 @@ private:
+     ui::BatteryIndicator *battery;
+     ui::BluetoothIndicator *bluetooth;
+     ui::WifiIndicator *wifi;
++    QAbstractButton *statusToggle = nullptr;
+     ui::Look sessionLook;
+ };
+ } // namespace kobalt::reader
 diff --git a/src/app/reader/navigation/navigation_controller.cpp b/src/app/reader/navigation/navigation_controller.cpp
 index 1e9e4ea..718cda1 100644
 --- a/src/app/reader/navigation/navigation_controller.cpp
@@ -1128,6 +1170,19 @@ index 3f1cab9..81da41c 100644
      std::function<bool()> readerHidden;
      bool currentSearch(quint64 epoch) const;
      void captureSearchOrigin();
+diff --git a/src/app/reader/navigation/navigation_zen.cpp b/src/app/reader/navigation/navigation_zen.cpp
+index b347938..133002c 100644
+--- a/src/app/reader/navigation/navigation_zen.cpp
++++ b/src/app/reader/navigation/navigation_zen.cpp
+@@ -132,6 +132,8 @@ void Navigation::resetZenToolbar()
+ 
+ void Navigation::placeZenToolbar(QSize size, const NavigationState &state)
+ {
++    if (statusToggle)
++        statusToggle->hide();
+     // The back arrow, books, reading stats and Settings form a group below a
+     // status line with the Zen mark, the clock and a low battery. The other
+     // actions are tabs in the bottom group, or hidden. Like the bottom group,
 diff --git a/src/app/reader/panels/choice_screen.cpp b/src/app/reader/panels/choice_screen.cpp
 index c5f8082..dc02962 100644
 --- a/src/app/reader/panels/choice_screen.cpp
@@ -2088,7 +2143,7 @@ index 0000000..8d78832
 +
 +} // namespace kobalt::reader
 diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
-index 4087f6f..d3b76bf 100644
+index 4087f6f..6e9e7fa 100644
 --- a/src/app/reader/window/reader.cpp
 +++ b/src/app/reader/window/reader.cpp
 @@ -31,6 +31,7 @@
@@ -2117,7 +2172,15 @@ index 4087f6f..d3b76bf 100644
          && services.diagnostics.sleepMode()) {
          QElapsedTimer sleepDispatch;
          sleepDispatch.start();
-@@ -2381,14 +2383,14 @@ void Reader::syncNavigation()
+@@ -2126,6 +2128,7 @@ void Reader::configureNavigation()
+     navigation = std::move(stagedNavigation);
+     if (!navigation)
+         navigation = std::make_unique<kobalt::reader::Navigation>(this, toolbarComposition);
++    navigation->setStatusToggle(toolbarComposition.statusToggle);
+     // The next sync sets the Text tab sample for this book.
+     navigationFontFace.clear();
+     navigation->setScrubber(pageScrubber);
+@@ -2381,14 +2384,14 @@ void Reader::syncNavigation()
          if (face.isEmpty())
              face = settings->state().value("text_font_face").toString();
          if (face.isEmpty())
@@ -2134,7 +2197,7 @@ index 4087f6f..d3b76bf 100644
              registerPickerFonts(face);
              navigation->setTextFace(face);
          }
-@@ -2856,7 +2858,7 @@ void Reader::showChapters(ContentsList mode)
+@@ -2856,7 +2859,7 @@ void Reader::showChapters(ContentsList mode)
      choices->setGeometry(0, top, width(),
                           (navigation ? navigation->contentBottom(size()) : height()) - top);
      syncChapterBoundaries();
@@ -2143,7 +2206,7 @@ index 4087f6f..d3b76bf 100644
      const auto groups = preferences.value("chapter_groups").toString();
      choices->showChoices(session->title(), std::move(items), current, ChoiceScreen::Mode::Chapters,
                           groups == "off"           ? ChapterGroups::Off
-@@ -3220,6 +3222,12 @@ void Reader::prepareExit()
+@@ -3220,6 +3223,12 @@ void Reader::prepareExit()
      resumeReloadFreeze();
      if (sleepController->privateScreen())
          sleepController->captureExit(sleepState(), true);
@@ -2156,7 +2219,7 @@ index 4087f6f..d3b76bf 100644
      dismissProgressChoice();
  #ifdef KOBALT_SCENARIO_PLAYER
      if (services.diagnostics.sleepMode()) {
-@@ -3372,6 +3380,7 @@ void Reader::describe(QJsonObject &state)
+@@ -3372,6 +3381,7 @@ void Reader::describe(QJsonObject &state)
      state["reading_chrome_font"] = QFontInfo(page->font()).family();
      state["session_reading_ms"] = double(book->sessionReadingMilliseconds());
      state["menu_session_text"] = menuSession->text();
@@ -2224,7 +2287,7 @@ index c1fa584..e117619 100644
                               annotation->setMode(false);
                               annotation->resetAppearance();
 diff --git a/src/app/reader/window/reader_build.cpp b/src/app/reader/window/reader_build.cpp
-index ae9b7d9..e31b6be 100644
+index ae9b7d9..ab551b7 100644
 --- a/src/app/reader/window/reader_build.cpp
 +++ b/src/app/reader/window/reader_build.cpp
 @@ -38,6 +38,7 @@
@@ -2235,7 +2298,23 @@ index ae9b7d9..e31b6be 100644
  #include "settings/page_navigation.h"
  #include "render/tap_zones.h"
  #include <QApplication>
-@@ -629,6 +630,7 @@ void Reader::tearDownOverlay(PreparedControls *keep)
+@@ -65,6 +66,15 @@ template <class T, class... Args>
+ static T *takeControl(T *&prepared, QWidget *reader, Args &&...args);
+ 
+ namespace {
++MenuStatusButton *newMenuStatusButton(QWidget *parent)
++{
++    auto *button = new MenuStatusButton(parent);
++    button->setObjectName("rrMenuStatusToggle");
++    button->setFocusPolicy(Qt::StrongFocus);
++    button->setCheckable(true);
++    return button;
++}
++
+ kobalt::ui::Button *iconButton(QWidget *parent, QBoxLayout *layout, const char *name,
+                                const QString &label, ControlIcon icon)
+ {
+@@ -629,6 +639,7 @@ void Reader::tearDownOverlay(PreparedControls *keep)
      toolbarComposition = {};
      menuClock = nullptr;
      menuSession = nullptr;
@@ -2243,7 +2322,7 @@ index ae9b7d9..e31b6be 100644
      menuBattery = nullptr;
      menuBluetooth = nullptr;
      menuWifi = nullptr;
-@@ -960,6 +962,10 @@ static void prepareToolbar(PreparedControls &controls)
+@@ -960,6 +971,10 @@ static void prepareToolbar(PreparedControls &controls)
      top->addWidget(back);
      back->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
      top->addStretch(1);
@@ -2254,15 +2333,24 @@ index ae9b7d9..e31b6be 100644
      toolbarComposition.search = iconButton(topControls, top, "readingMenuSearchOpen",
                                             strings::get("reader.search_book"), ControlIcon::Search);
      toolbarComposition.sync = iconButton(topControls, top, "readingMenuKosyncManual",
-@@ -1268,6 +1274,18 @@ void Reader::buildToolbar()
+@@ -985,6 +1000,7 @@ static void prepareToolbar(PreparedControls &controls)
+     toolbarComposition.clock = menuClock;
+     toolbarComposition.session = menuSession;
+     toolbarComposition.battery = menuBattery;
++    toolbarComposition.statusToggle = newMenuStatusButton(topControls);
+ }
+ 
+ // A hidden widget belongs to the host until a book needs it. Once bound, its
+@@ -1268,6 +1284,19 @@ void Reader::buildToolbar()
      menuBattery = toolbarComposition.battery;
      menuBluetooth = toolbarComposition.bluetooth;
      menuWifi = toolbarComposition.wifi;
-+    menuStatusButton = new MenuStatusButton(topControls);
-+    menuStatusButton->setObjectName("rrMenuStatusToggle");
-+    menuStatusButton->setFocusPolicy(Qt::StrongFocus);
-+    menuStatusButton->setCheckable(true);
-+    toolbarComposition.statusToggle = menuStatusButton;
++    menuStatusButton = static_cast<MenuStatusButton *>(toolbarComposition.statusToggle);
++    if (!menuStatusButton) {
++        // Compatibility for a caller that supplied an older prepared toolbar.
++        menuStatusButton = newMenuStatusButton(topControls);
++        toolbarComposition.statusToggle = menuStatusButton;
++    }
 +    connect(menuStatusButton, &QAbstractButton::clicked, this, [this] {
 +        savePreferences(menustatus::toggledPreferences(preferences), [this](bool saved) {
 +            updateMenuStatus();
@@ -2273,7 +2361,7 @@ index ae9b7d9..e31b6be 100644
      updateMenuStatus();
      connect(toolbarComposition.exitAction, &QPushButton::clicked, this, [this] {
          const auto &library = services.integrations.showKobaltLibrary;
-@@ -1297,6 +1315,13 @@ void Reader::buildToolbar()
+@@ -1297,6 +1326,13 @@ void Reader::buildToolbar()
          return navigation ? navigation->contentBottom(size()) - navigation->toolbarHeight()
                            : height() - 2 * int(metrics::panel::toolbarHeight);
      };
@@ -2287,7 +2375,7 @@ index ae9b7d9..e31b6be 100644
      connect(toolbarComposition.search, &QPushButton::clicked, this,
              [this] { activateNavigation(kobalt::NavigationDestination::Search); });
      connect(toolbarComposition.sync, &QPushButton::clicked, this,
-@@ -2289,11 +2314,11 @@ void Reader::showFontPicker()
+@@ -2289,11 +2325,11 @@ void Reader::showFontPicker()
                               strings::get("reader.recommended_fonts") } };
      pickerNativeFamilies = services.display.fontFamilies();
      const auto state = settings->state();
@@ -2301,7 +2389,7 @@ index ae9b7d9..e31b6be 100644
              items[0].fontFiles = font.files;
      for (int row = fonts.size() - 1; row >= 0; --row) {
          const auto &font = fonts[row];
-@@ -2323,13 +2348,13 @@ void Reader::showFontPicker()
+@@ -2323,13 +2359,13 @@ void Reader::showFontPicker()
          if (items[i].value == defaultFace)
              defaultIndex = i;
      if (defaultIndex < 0 && !settings->fontFaces().contains(defaultFace)) {
@@ -2317,7 +2405,7 @@ index ae9b7d9..e31b6be 100644
      items[personalCount].detail = embedded > 0
              ? (embedded == 1 ? strings::get("reader.one_embedded_font")
                               : strings::get("reader.embedded_fonts").arg(embedded))
-@@ -2347,7 +2372,7 @@ void Reader::showFontPicker()
+@@ -2347,7 +2383,7 @@ void Reader::showFontPicker()
      slot.placeholder = true;
      // The Publisher fonts row samples Libron to fit its two-line caption.
      // Without this registration the sample can measure a fallback face.
@@ -3810,7 +3898,7 @@ index 0000000..bd45e2b
 +}
 +} // namespace kobalt::ui
 diff --git a/tests/areas.cmake b/tests/areas.cmake
-index 733345d..5fec7e7 100644
+index 733345d..686accc 100644
 --- a/tests/areas.cmake
 +++ b/tests/areas.cmake
 @@ -6,6 +6,15 @@
@@ -3834,15 +3922,63 @@ index 733345d..5fec7e7 100644
      "fonts:^(desktop\\.(publisherFontDefault|fontPagingClearsCaptions|labelBaselines|interfaceFontSizeLimit|kfFontVariants|opticalSize)|ui\\.fontSelectionDoesNotToggle|model\\.font-axes|platform\\.(font-sources|system-fonts)|resource\\.resource-provider)$"
      "progress:^(platform[.]pocketbook-home-progress|desktop\\.(graphMode|activity.*|mainTextHybridRanges|fastBookEnd|fastFirstNavigateJump|fastProgressSurfaces|hybridCountsPages|hybridColumnPairs|hybridSearchPages|hybridNavigateHandoff|hybridReopensCounted|hybridFooterAfterMarginReflow)|lifecycle\\.(activityCoverReplacement|progress.*|hybridTurnPreparationDuringExit|finish.*|developmentOptions|nativeProgressWaitsForSleep)|model\\.(reading-activity|reading-pace|reading-speed|reading-progress|chapter-progress|logical-word-counter)|engine\\.(document-word-count|large-toc|ncx-time-estimates)|platform\\.(native-progress|nickel-reading-pace-cache))$"
 -    "storage:^(model\\.(storage-assets|android-assets|profile-storage|legacy-profiles|record-writer|main-thread|save-wait|reading-history)|session\\.reading-book|desktop\\.damagedDatabaseStartsFresh|lifecycle\\.(closeWaitsFor.*|closeWritesPositionBeforeNativeTime|closeWithoutWaitingForHost|closeKeepsMenuUntilExitCompletes|slowCloseSave|sleepCancelsPendingExit|exitResumesWithTheApp|preSleepCloseAcknowledgedAfterWake|retryFailedSaveAfterWake|closeRetriesRequiredNativeSaves|closeRetriesBusyDatabase|closeWithUnusableSettings|sleepWritesPositionBeforeNativeTime|background.*|chargingCableReadingTime|readerReadingHistory|revokedNativeDrainRetainsLocalSave|quitAfterFailedLocalSaveRetry|appearanceRetryCooldown|automaticUpdateOnOpen|recoveryNoticeAfterFirstPage|activityBatchesAndLowBattery)|desktop\\.(settingsKeepIndependentMargins|liveBackgroundCheckpoints|sameProcessReadersDoNotRecoverEachOther|readerHistorySourceKeys|desktopProfileReset)|platform\\.nickel-(event|reading)-save)$"
--    "sleep:^(ui[.](sleepProgressFigures|customSleepPreview)|platform[.]pocketbook-sleep-art|lifecycle\\.(sleep.*|kindle\\.sleep.*|readerStandbySetting|readerUsesSelectedSleepScreen|closedReaderDoesNotSaveSleepScreen|usb.*|persistedSleepScreen.*|homeSleepScreen.*|pageTurnsResumeWhenReaderIsShownAfterSleep|shutdownFinalSave.*|teardownRemovesApplicationFilter)|platform\\.(shutdown|shutdown-sleep-only|sleep-persistence|kobo-power-screen|usb-removal|native-lifecycle)|desktop\\.(deviceEmulation|sleepEditorImages|sleepEditorLabels|sleepEditorTabs|sleepRandomStatusSelection|settingsViewsFollowResize|standbyWaitsForQueuedWrites|readerCloseDuringSaveFailure)|model\\.engine-activity)$"
 +    "storage:^(model\\.(storage-assets|android-assets|profile-storage|legacy-profiles|record-writer|main-thread|save-wait|reading-history)|session\\.reading-book|desktop\\.damagedDatabaseStartsFresh|lifecycle\\.(closeWaitsFor.*|closeWritesPositionBeforeNativeTime|closeWithoutWaitingForHost|closeKeepsMenuUntilExitCompletes|slowCloseSave|sleepCancelsPendingExit|exitResumesWithTheApp|preSleepCloseAcknowledgedAfterWake|retryFailedSaveAfterWake|closeRetriesRequiredNativeSaves|closeRetriesBusyDatabase|closeWithUnusableSettings|sleepWritesPositionBeforeNativeTime|background.*|chargingCableReadingTime|readerReadingHistory|revokedNativeDrainRetainsLocalSave|quitAfterFailedLocalSaveRetry|appearanceRetryCooldown|automaticUpdateOnOpen|recoveryNoticeAfterFirstPage|activityBatchesAndLowBattery)|lifecycle\\.standaloneReadingHistory|desktop\\.(standaloneHistorySourceKeys|settingsKeepIndependentMargins|liveBackgroundCheckpoints|sameProcessReadersDoNotRecoverEachOther|readerHistorySourceKeys|desktopProfileReset)|platform\\.nickel-(event|reading)-save)$"
-+    "sleep:^(ui[.](sleepProgressFigures|customSleepPreview)|platform[.]pocketbook-sleep-art|lifecycle\\.(sleep.*|kindle\\.sleep.*|readerStandbySetting|readerUsesSelectedSleepScreen|closedReaderDoesNotSaveSleepScreen|closedReaderSavesOnlyCoverBackdrop|usb.*|persistedSleepScreen.*|homeSleepScreen.*|pageTurnsResumeWhenReaderIsShownAfterSleep|shutdownFinalSave.*|teardownRemovesApplicationFilter)|platform\\.(shutdown|shutdown-sleep-only|sleep-persistence|kobo-power-screen|usb-removal|native-lifecycle)|desktop\\.(deviceEmulation|sleepEditorImages|sleepEditorLabels|sleepEditorTabs|sleepRandomStatusSelection|settingsViewsFollowResize|standbyWaitsForQueuedWrites|readerCloseDuringSaveFailure)|model\\.engine-activity)$"
+     "sleep:^(ui[.](sleepProgressFigures|customSleepPreview)|platform[.]pocketbook-sleep-art|lifecycle\\.(sleep.*|kindle\\.sleep.*|readerStandbySetting|readerUsesSelectedSleepScreen|closedReaderDoesNotSaveSleepScreen|usb.*|persistedSleepScreen.*|homeSleepScreen.*|pageTurnsResumeWhenReaderIsShownAfterSleep|shutdownFinalSave.*|teardownRemovesApplicationFilter)|platform\\.(shutdown|shutdown-sleep-only|sleep-persistence|kobo-power-screen|usb-removal|native-lifecycle)|desktop\\.(deviceEmulation|sleepEditorImages|sleepEditorLabels|sleepEditorTabs|sleepRandomStatusSelection|settingsViewsFollowResize|standbyWaitsForQueuedWrites|readerCloseDuringSaveFailure)|model\\.engine-activity)$"
      "diagnostics:^(model\\.(diagnostics|crash-reports)|desktop\\.(engineMonitor|engineMonitorSlowdown|engineMonitorReading|fastConsecutiveChapterJumps|diagnostics|storageDiagnostics|settingChangesLogged)|lifecycle\\.developmentStateReports|platform\\.(standby-(input|diagnostics)|battery-tracker))$"
 -    "kobo:^(platform\\.(providers|startup-recovery|native-startup-wait|screensaver-loader|native-dialog-overlay|nickel-.*)|lifecycle\\.nativeOpeningStatus|model\\.qt-compat|ui\\.updateWindow.*)$"
 +    "kobo:^(platform\\.(providers|startup-recovery|native-startup-wait|screensaver-loader|native-dialog-overlay|nickel-.*)|lifecycle\\.nativeOpeningStatus|model\\.qt-compat|ui\\.updateWindow.*|platform\\.fork-update-guard)$"
      "settings:^(platform[.]pocketbook-(associations|ota)|desktop\\.(settings.*|backgroundStyleSamplesYieldToReader|lightDarkModeShortcut|themeChanges|themeApplyProgress|defaultIconTheme|androidColorSchemes|zenToolbarIconStyle|prototypeThemeKeys)|lifecycle\\.(settingsTeardownReleasesConfirmation|settingsKobaltLibraryVisibility|settingsChoiceSheetReusesRows|settingsFontSheetReusesRows|interfaceFontSections|settingsChoiceFitsAfterResize|appearance.*|textPresetsWithoutOpeningWait|preparedSettings|openSettingsSavedBeforeLeaving|settingsPageBindings|settingsBindingBuildsAnotherPage|uneditedPanelTransitions|overflowClosesCurrentPanel|turnSkipsHiddenControls)|model\\.(appearance-settings|text-presets|style-sample-cache|preview-store)|component\\.(ui|acknowledgments)|ui\\.(regularIconWeight|connectedModalFooter|modalFitsCompletedContentsOnShow|modalListDividers|modalFillsPages|modalClosesOnBackdropOnly|choiceSheetListFillsCard|paletteSwitchKeepsSheetColors|connectionsBusyState))$"
      "layout:^(engine\\..*|corpus\\..*|desktop\\.(columns|globalLayout|pageMargins|phoneMargins|advancedText|ruledLines|fineTypography|verticalJustification|stylesheet)|model\\.layout-(cache|compatibility))$"
      "reading:^(desktop\\.(startup|reading|pollingWithoutCheckpoint|directOpeningDefersLibrary|directOpeningWaitsForPaint|libraryOpeningDelay|openingProgressStages|readerInspection|readerFindsMovedBook|readerReopensParsedBook|readerReleasesClosedBook|readerInterruptedProgress|readerOpeningPassageFollowsRequest|readerReusesEmbeddedControls|readerReadingClock|errors|formattingWarning|memoryLimitWarning|features)|lifecycle\\.(preloadedBookOpensWithFreshHost|readerAsPageOfAnotherWindow)|ui\\.openingLogoLayout|session\\.(reader-session|validation-book)|model\\.(local-resources|zip-resource|resource-cache|plain-archive))$"
+diff --git a/tests/integration/lifecycle/sleep.cpp b/tests/integration/lifecycle/sleep.cpp
+index 9bb9baf..469f57a 100644
+--- a/tests/integration/lifecycle/sleep.cpp
++++ b/tests/integration/lifecycle/sleep.cpp
+@@ -3,7 +3,7 @@
+ 
+ using namespace lifecycle;
+ 
+-void ReaderLifecycleTests::closedReaderSavesOnlyCoverBackdrop_data()
++void ReaderLifecycleTests::closedReaderDoesNotSaveSleepScreen_data()
+ {
+     QTest::addColumn<QString>("mode");
+     QTest::addColumn<bool>("dark");
+@@ -12,7 +12,7 @@ void ReaderLifecycleTests::closedReaderSavesOnlyCoverBackdrop_data()
+             QTest::newRow(qPrintable(mode + (dark ? "-dark" : "-light"))) << mode << dark;
+ }
+ 
+-void ReaderLifecycleTests::closedReaderSavesOnlyCoverBackdrop()
++void ReaderLifecycleTests::closedReaderDoesNotSaveSleepScreen()
+ {
+     QFETCH(QString, mode);
+     QFETCH(bool, dark);
+diff --git a/tests/integration/lifecycle/suite.h b/tests/integration/lifecycle/suite.h
+index 03e929b..a122cdb 100644
+--- a/tests/integration/lifecycle/suite.h
++++ b/tests/integration/lifecycle/suite.h
+@@ -337,6 +337,9 @@ private slots:
+     void annotationFramesKeepFirstPaintComplete_data();
+     void annotationFramesKeepFirstPaintComplete();
+ 
++    void readingMenuStatusToggle_data();
++    void readingMenuStatusToggle();
++
+ private:
+     static bool showsSyncTime(QWidget *window);
+     void verifyKosyncManualHandoff(const QString &state);
+diff --git a/tests/integration/lifecycle/tests.cmake b/tests/integration/lifecycle/tests.cmake
+index 29efa5e..5cf406b 100644
+--- a/tests/integration/lifecycle/tests.cmake
++++ b/tests/integration/lifecycle/tests.cmake
+@@ -91,7 +91,7 @@ foreach(check teardownRemovesApplicationFilter settingsTeardownReleasesConfirmat
+         sleepSnapshotMatchesTheDisplayedPage
+         sleepSnapshotReplacesEachClockWithoutChangingTheReadingPage sleepTimeLeftUsesHoursAboveTwoHours sleepTimeLeftApproximate timeRemainingFormatShared
+         sleepScreenDefaultsMigrateOnce sleepPngOverlaysUseEitherFolder sleepNativePreviewFollowsSettings sleepSettingsShowWhereToAddPngs openSettingsSavedBeforeLeaving sleepGalleryCancelsInterruptedPresses sleepGreetingEditor sleepOverlayUsesTheDimmedPage sleepCoverFitsWithoutCroppingOrDimming
+-        sleepCoverDecodingIsBoundedAndHonorsSourceCancellation wifiStatus menuRadioStatus readingTimeStatsVisibility readingTimeStatus cursorArrowsReachReaderEditors pocketBookPageButtons remoteKeyActivityRequiresActiveReading
++        sleepCoverDecodingIsBoundedAndHonorsSourceCancellation wifiStatus menuRadioStatus readingMenuStatusToggle readingTimeStatsVisibility readingTimeStatus cursorArrowsReachReaderEditors pocketBookPageButtons remoteKeyActivityRequiresActiveReading
+         textPresetsWithoutOpeningWait preparedSettings settingsPageBindings settingsBindingBuildsAnotherPage closeWithoutWaitingForHost closeKeepsMenuUntilExitCompletes finishChoiceSurvivesSleepAndRequiresActiveReader finishPromptPersistence progressPercentagesAgree kosyncAccountGating kosyncSignInValidation kosyncOpening kosyncAutoApplyForward kosyncNetwork kosyncBackgroundWifi kosyncWifiRelease kosyncMoments minuteClock clockRestsWithoutConsumers clockAsksPaceForTimeLeft liveBatteryIndicators headerFooterSlotOptions turnSkipsHiddenControls idleTimers readerStandbySetting wifiPowerSaver wifiPowerSaverAtSleep kosyncManualToolbar kosyncManualConnection kosyncDialogResume kosyncBufferedTurn kosyncInvalidPosition kosyncFailure kosyncMissingProgress kosyncMetadata kosyncPasswordSleep kosyncSignInSleep kosyncSleepSavesSyncTime kosyncPause kosyncFinal nativeProgressWaitsForSleep appearanceRetryCooldown closeWithUnusableSettings automaticUpdateOnOpen recoveryNoticeAfterFirstPage benchmarkNoticeAfterRun benchmarkChapterNavigation activityBatchesAndLowBattery shutdownFinalSave developmentOptions developmentStateReports annotationExportHandoff annotationExportOwnerDestruction
+         kosyncHome progressDefaultNavigate progressChoiceKeepAndGo progressChoiceWaitsForSettings progressChoiceWaitsForBookmarks
+         finishedSyncWithoutPositionKeepsLocalReading
 diff --git a/tests/integration/sleep/kobo_power_screen.cpp b/tests/integration/sleep/kobo_power_screen.cpp
 index ea8fa6b..a36428f 100644
 --- a/tests/integration/sleep/kobo_power_screen.cpp
