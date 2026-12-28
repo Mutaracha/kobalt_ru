@@ -1251,15 +1251,25 @@ index 304ec10..fc403c5 100644
  #include "support/qt_compat.h"
  #include "support/strings.h"
 diff --git a/src/app/reader/settings/debug_language_dialog.cpp b/src/app/reader/settings/debug_language_dialog.cpp
-index eeb0bbf..2cfed6d 100644
+index eeb0bbf..87c0086 100644
 --- a/src/app/reader/settings/debug_language_dialog.cpp
 +++ b/src/app/reader/settings/debug_language_dialog.cpp
-@@ -1,4 +1,4 @@
+@@ -1,12 +1,14 @@
 -#include "debug_language_dialog.h"
 +#include "app/reader/settings/debug_language_dialog.h"
  #include "ui/dialogs/modal_overlay.h"
  #include "ui/dialogs/modal_action.h"
++#include "ui/dialogs/choice_sheet.h"
  #include "ui/controls/options/radio_list.h"
+ #include "ui/style/metrics.h"
+ #include "support/debug_language.h"
+ #include "support/strings.h"
+ #include "support/diagnostics.h"
+ #include <QApplication>
++#include <QLabel>
+ #include <QPointer>
+ #include <QPushButton>
+ #include <utility>
 diff --git a/src/app/reader/settings/interface_style.h b/src/app/reader/settings/interface_style.h
 index 5f1d23b..91032c8 100644
 --- a/src/app/reader/settings/interface_style.h
