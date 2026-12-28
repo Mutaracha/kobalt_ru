@@ -1,0 +1,112 @@
+name: RC1 desktop tests
+# Builds the RC1 candidate (pristine v1.0-RC.1 + prepared fork layers) for the
+# Linux desktop SDK and runs the whole CTest suite. This is the lane that proves
+# the test registry survived the migration: every fork test that 030 used to
+# register (ui/*, reading/*, hosts/kobo/*) has to compile and run here.
+on:
+  push:
+    paths:
+      - 'platforms/rc1/patches/**'
+      - 'platforms/rc1/series.json'
+      - 'platforms/rc1/*.py'
+      - 'platforms/patch-series/patches/**'
+      - 'platforms/patch-series/*.py'
+      - 'platforms/patch-series/series.json'
+      - 'scripts/**'
+      - 'upstream.lock.json'
+      - '.github/workflows/rc1-desktop.yml'
+  pull_request:
+    paths:
+      - 'platforms/rc1/patches/**'
+      - 'platforms/rc1/series.json'
+      - 'platforms/rc1/*.py'
+      - 'platforms/patch-series/patches/**'
+      - 'platforms/patch-series/*.py'
+      - 'platforms/patch-series/series.json'
+      - 'scripts/**'
+      - 'upstream.lock.json'
+      - '.github/workflows/rc1-desktop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rc1-desktop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  desktop-tests:
+    name: Full RC1 fork (linux desktop tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch pinned RC1 upstream and export the candidate
+        run: |
+          set -euo pipefail
+          commit=$(python3 -c "import json;print(json.load(open('upstream.lock.json'))['versions']['rc1']['commit'])")
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git "$commit"
+          python3 scripts/prepare_source.py --offline --version rc1 --output build/rc1-candidate
+      - name: Restore content-addressed build dependencies
+        id: dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/rc1-dependencies
+          key: rc1-dependencies-linux-v1
+      - name: Compile and run the desktop suite
+        env:
+          SDK: linux
+        run: |
+          set -euo pipefail
+          root="$PWD/build/rc1-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
+          docker pull "$image"
+          mkdir -p "$RUNNER_TEMP/rc1-dependencies"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e QT_QPA_PLATFORM=offscreen -e SOURCE_COMMIT="$GITHUB_SHA" -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
+            -v "$root:/work" -v "$RUNNER_TEMP/rc1-dependencies:/dependency-cache" -w /work "$image" bash -euc '
+              cmake --preset linux -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+              cmake --build --preset linux --parallel 4
+              QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux --output-on-failure --no-tests=error --parallel 4
+            ' 2>&1 | tee "$RUNNER_TEMP/rc1-desktop.log"
+      - name: Summarise the CTest results
+        if: always()
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/rc1-desktop.log"
+          {
+            echo '## RC1 desktop suite'
+            echo '```'
+            grep -E '^[0-9]+/[0-9]+ Test|tests passed|tests failed|Total Test time|\*\*\*' "$log" | tail -40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Report failure details
+        if: failure()
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import os, re
+          path = Path(os.environ['RUNNER_TEMP']) / 'rc1-desktop.log'
+          lines = path.read_text(errors='replace').splitlines() if path.exists() else []
+          matches = [i for i, line in enumerate(lines) if re.search(
+              r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)|Received signal|Segmentation|QFATAL|undefined reference', line)]
+          if not matches:
+              matches = [max(0, len(lines) - 30)]
+          for i in matches[-40:]:
+              message = '\n'.join(lines[max(0, i-2):i+5])
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
+          tail = '\n'.join(lines[-120:]).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print('::error::LOG TAIL\n' + tail)
+          PYCODE
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rc1-desktop-log-${{ github.sha }}
+          path: ${{ runner.temp }}/rc1-desktop.log
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Save content-addressed dependencies after compilation
+        if: always() && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/rc1-dependencies
+          key: rc1-dependencies-linux-v1
