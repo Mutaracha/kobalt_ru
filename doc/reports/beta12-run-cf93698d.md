@@ -109,6 +109,15 @@ sha256 `0ce0480d…`), кандидат 50 519 959 б. В журнале два 
 3. `open-end {failed: true, error_code: error.opening_interrupted, elapsed_ms:
    54774}` (534 825) — открытие, прерванное до конца; разбирать отдельно.
 
+## Сборка с исправлением
+
+CI на `2dfd5711` (патч 070 **v14**, 60 файлов, 412 545 б, sha256 `dfad64a1…`):
+audit gate 52194941753, desktop fork tests 52194941727 и qt5 device package
+52194941677 — зелёные; артефакты
+`Kobalt-ru-beta12-candidate-qt5-UNVERIFIED-2dfd5711…` (50 522 659 б) и
+`Kobalt-ru-beta12-reader-library-qt5-2dfd5711…` (7 707 987 б). План проверки —
+[`beta12-device-check-2dfd5711.md`](beta12-device-check-2dfd5711.md).
+
 ## Что проверить следующим прогоном
 
 Те же сцены, что в чеклисте `cf93698d` (назад с первой страницы главы, вперёд
