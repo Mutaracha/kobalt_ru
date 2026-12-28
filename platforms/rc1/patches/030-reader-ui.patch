@@ -820,14 +820,14 @@ index 7998164..5e1b3ab 100644
  // grey line of detail. A short screen adds the word total as a second line.
  class StatsCell : public QWidget
 diff --git a/src/app/reader/interface.cpp b/src/app/reader/interface.cpp
-index 11fa7d7..3fb9c97 100644
+index 11fa7d7..951b87f 100644
 --- a/src/app/reader/interface.cpp
 +++ b/src/app/reader/interface.cpp
 @@ -1,6 +1,8 @@
  #include "app/reader_interface.h"
  #include "app/reader_window.h"
  #include "app/reader/window/opening.h"
-+#include #include "app/reader/window/opening.h"
++#include "app/reader/window/opening.h"
 +#include "model/appearance.h"
  #include "ui/style/fonts.h"
  #include "ui/style/metrics.h"
@@ -918,11 +918,11 @@ index 52dac1f..9775992 100644
  };
 diff --git a/src/app/reader/navigation/fork_navigation.cpp b/src/app/reader/navigation/fork_navigation.cpp
 new file mode 100644
-index 0000000..cb117d3
+index 0000000..0fa57bc
 --- /dev/null
 +++ b/src/app/reader/navigation/fork_navigation.cpp
 @@ -0,0 +1,64 @@
-+#include #include "ui/controls/rows/list_row.h"
++#include "ui/controls/rows/list_row.h"
 +#include "ui/controls/rows/control_row.h"
 +#include <QEvent>
 +#include "fork_navigation.h"
@@ -1290,14 +1290,14 @@ index 3f1cab9..81da41c 100644
      bool currentSearch(quint64 epoch) const;
      void captureSearchOrigin();
 diff --git a/src/app/reader/panels/choice_screen.cpp b/src/app/reader/panels/choice_screen.cpp
-index c5f8082..a168e51 100644
+index c5f8082..dc02962 100644
 --- a/src/app/reader/panels/choice_screen.cpp
 +++ b/src/app/reader/panels/choice_screen.cpp
 @@ -1,5 +1,8 @@
  #include "ui/controls/buttons/button.h"
  #include "ui/controls/buttons/cell_button.h"
 +#include "reading/locale_font_roles.h"
-+#include #include "ui/controls/buttons/button.h"
++#include "ui/controls/buttons/button.h"
 +#include "ui/controls/buttons/cell_button.h"
  #include "ui/controls/icons.h"
  #include "ui/controls/labels/interface_label.h"
@@ -1420,23 +1420,23 @@ index 9c6350d..15fafdd 100644
          if (landscape && buttons.size() == 2) {
              if (invert->isChecked())
 diff --git a/src/app/reader/settings/connections.cpp b/src/app/reader/settings/connections.cpp
-index 304ec10..a3b8a3a 100644
+index 304ec10..fc403c5 100644
 --- a/src/app/reader/settings/connections.cpp
 +++ b/src/app/reader/settings/connections.cpp
 @@ -1,5 +1,5 @@
  #include "app/reader/settings/controls/connections_cell.h"
 -#include "connections.h"
-+#include #include ""app/reader/settings/connections.h""
++#include "app/reader/settings/connections.h"
  #include "ui/controls/buttons/cell_button.h"
  #include "support/qt_compat.h"
  #include "support/strings.h"
 diff --git a/src/app/reader/settings/debug_language_dialog.cpp b/src/app/reader/settings/debug_language_dialog.cpp
-index eeb0bbf..389beb2 100644
+index eeb0bbf..2cfed6d 100644
 --- a/src/app/reader/settings/debug_language_dialog.cpp
 +++ b/src/app/reader/settings/debug_language_dialog.cpp
 @@ -1,4 +1,4 @@
 -#include "debug_language_dialog.h"
-+#include #include "app/reader/settings/debug_language_dialog.h"
++#include "app/reader/settings/debug_language_dialog.h"
  #include "ui/dialogs/modal_overlay.h"
  #include "ui/dialogs/modal_action.h"
  #include "ui/controls/options/radio_list.h"
@@ -1472,17 +1472,17 @@ index 5f1d23b..91032c8 100644
              preferences.value("ui_icon_style")
                      .toString(preferences.value("ui_colorful_icons").toBool() ? "pastel"
 diff --git a/src/app/reader/settings/pages/debug_page.cpp b/src/app/reader/settings/pages/debug_page.cpp
-index 30361fc..aa136a4 100644
+index 30361fc..d75375e 100644
 --- a/src/app/reader/settings/pages/debug_page.cpp
 +++ b/src/app/reader/settings/pages/debug_page.cpp
 @@ -1,6 +1,10 @@
  #include "debug_page.h"
  #include "app/reader/settings/connections.h"
  #include "app/reader/settings/settings_rows.h"
-+#include #include "app/reader/settings/debug_language_dialog.h"
++#include "app/reader/settings/debug_language_dialog.h"
 +#include "support/debug_language.h"
-+#include #include ""app/reader/settings/connections.h""
-+#include #include "app/reader/settings/settings_rows.h"
++#include "app/reader/settings/connections.h"
++#include "app/reader/settings/settings_rows.h"
  #include "platform/api/reader_host_services.h"
  #include "support/strings.h"
  #include "ui/controls/buttons/caption_button.h"
@@ -1536,7 +1536,7 @@ index 49ad34c..83ddac5 100644
  };
  } // namespace reader
 diff --git a/src/app/reader/settings/settings_panel.cpp b/src/app/reader/settings/settings_panel.cpp
-index 906f949..571e446 100644
+index 906f949..ff2db08 100644
 --- a/src/app/reader/settings/settings_panel.cpp
 +++ b/src/app/reader/settings/settings_panel.cpp
 @@ -27,7 +27,7 @@
@@ -1544,7 +1544,7 @@ index 906f949..571e446 100644
  #include "ui/panel_timing.h"
  #include "settings_panel.h"
 -#include "settings_rows.h"
-+#include #include "app/reader/settings/settings_rows.h"
++#include "app/reader/settings/settings_rows.h"
  #include "settings_search.h"
  #include "ui/dialogs/choice_sheet.h"
  #include "support/qt_compat.h"
@@ -1585,7 +1585,7 @@ index 906f949..571e446 100644
  
  } // namespace kobalt::reader
 diff --git a/src/app/reader/settings/settings_panel.h b/src/app/reader/settings/settings_panel.h
-index 66e0014..42d59fc 100644
+index 66e0014..6c2abbd 100644
 --- a/src/app/reader/settings/settings_panel.h
 +++ b/src/app/reader/settings/settings_panel.h
 @@ -4,7 +4,7 @@
@@ -1593,17 +1593,17 @@ index 66e0014..42d59fc 100644
  #include "platform/api/reader_host_services.h"
  #include "app/reader/settings/controls/connections_cell.h"
 -#include "connections.h"
-+#include #include ""app/reader/settings/connections.h""
++#include "app/reader/settings/connections.h"
  #include "app/reader/settings/pages/controls_page.h"
  #include "ui/controls/buttons/tab_button.h"
  #include "ui/controls/buttons/cell_button.h"
 diff --git a/src/app/reader/settings/settings_rows.cpp b/src/app/reader/settings/settings_rows.cpp
-index e64113b..7032059 100644
+index e64113b..e4cef5f 100644
 --- a/src/app/reader/settings/settings_rows.cpp
 +++ b/src/app/reader/settings/settings_rows.cpp
 @@ -1,4 +1,4 @@
 -#include "settings_rows.h"
-+#include #include "app/reader/settings/settings_rows.h"
++#include "app/reader/settings/settings_rows.h"
  #include "ui/controls/buttons/button.h"
  #include "ui/controls/options/described_option.h"
  #include "ui/controls/rows/list_header.h"
@@ -2167,12 +2167,12 @@ index 2ca46b4..0559fe8 100644
      enum class HoldTarget { Current, Stale };
 diff --git a/src/app/reader/window/fork_reader_actions.cpp b/src/app/reader/window/fork_reader_actions.cpp
 new file mode 100644
-index 0000000..ee983db
+index 0000000..a219b88
 --- /dev/null
 +++ b/src/app/reader/window/fork_reader_actions.cpp
 @@ -0,0 +1,72 @@
 +#include "app/reader/navigation/fork_navigation.h"
-+#include #include "ui/controls/rows/list_row.h"
++#include "ui/controls/rows/list_row.h"
 +#include "ui/controls/rows/control_row.h"
 +#include "reader_p.h"
 +#include "support/strings.h"
@@ -4358,7 +4358,7 @@ index 5a79045..1ca9c34 100644
      QJsonObject startedOperation, endedOperation;
 diff --git a/tests/unit/ui/fork_presentation.cpp b/tests/unit/ui/fork_presentation.cpp
 new file mode 100644
-index 0000000..5a3b754
+index 0000000..950f011
 --- /dev/null
 +++ b/tests/unit/ui/fork_presentation.cpp
 @@ -0,0 +1,448 @@
@@ -4367,10 +4367,10 @@ index 0000000..5a3b754
 +#include "app/reader/sleep/sleep_letter_text.h"
 +#include "app/reader/navigation/fork_navigation.h"
 +#include "app/reader/navigation/navigation.h"
-+#include #include "ui/controls/panel.h"
++#include "ui/controls/panel.h"
 +#include <QVBoxLayout>
 +#include <QLabel>
-+#include #include "ui/controls/buttons/button.h"
++#include "ui/controls/buttons/button.h"
 +#include "ui/controls/buttons/cell_button.h"
 +#include "ui/style/metrics.h"
 +#include "reader_inputs.h"
@@ -4812,7 +4812,7 @@ index 0000000..5a3b754
 +}
 diff --git a/tests/unit/ui/reader_controls.cpp b/tests/unit/ui/reader_controls.cpp
 new file mode 100644
-index 0000000..683395b
+index 0000000..4e36859
 --- /dev/null
 +++ b/tests/unit/ui/reader_controls.cpp
 @@ -0,0 +1,96 @@
@@ -4820,7 +4820,7 @@ index 0000000..683395b
 +#include "app/reader/navigation/fork_navigation.h"
 +#include "settings/features.h"
 +#include "settings/page_navigation.h"
-+#include #include "ui/controls/buttons/button.h"
++#include "ui/controls/buttons/button.h"
 +#include "ui/controls/buttons/cell_button.h"
 +#include "ui/controls/icons.h"
 +#include "ui/style/look.h"
