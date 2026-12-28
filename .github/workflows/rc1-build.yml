@@ -116,7 +116,7 @@ jobs:
           image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
           docker pull "$image"
           mkdir -p "$RUNNER_TEMP/rc1-font-dependencies" "$root/build"
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK \
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
             -v "$root:/work" -v "$RUNNER_TEMP/rc1-font-dependencies:/dependency-cache" -w /work "$image" bash -euc '
               cmake --preset linux -B build/font-metadata -DBUILD_TESTING=OFF -DKOBALT_FONT_TOOL_ONLY=ON \
                 -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
