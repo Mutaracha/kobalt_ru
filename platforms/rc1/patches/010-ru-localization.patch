@@ -19948,6 +19948,91 @@ index 382dfb5..baed2ac 100644
          return a.family.compare(b.family, Qt::CaseInsensitive) < 0;
      });
      return fonts;
+diff --git a/src/engine/blaze/adapter/engine_document.cpp b/src/engine/blaze/adapter/engine_document.cpp
+index b082559..964f4ce 100644
+--- a/src/engine/blaze/adapter/engine_document.cpp
++++ b/src/engine/blaze/adapter/engine_document.cpp
+@@ -1422,9 +1422,9 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+         bionic_ = "bold";
+     if (bionic_ != "bold")
+         bionic_ = "off";
+-    face_ = saved.value("font_face").toString(defaultFontFace);
++    face_ = localeReadingFamily(saved.value("font_face").toString(localeDefaultFontFace()));
+     if (face_ == "KF Libron")
+-        face_ = defaultFontFace;
++        face_ = localeDefaultFontFace();
+     alignment_ = saved.value("text_alignment").toString("left");
+     if (!validAlignment(alignment_))
+         alignment_ = "publisher";
+@@ -1433,9 +1433,9 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+         const auto family = saved.value(appearance::fallbackFontKeys[index]).toString();
+         fallbackFaces_[index] = faces.contains(family) ? family : QString();
+     }
+-    defaultFace_ = saved.value("default_font_face").toString(defaultFontFace);
++    defaultFace_ = localeReadingFamily(saved.value("default_font_face").toString(localeDefaultFontFace()));
+     if (!faces.contains(defaultFace_))
+-        defaultFace_ = defaultFontFace;
++        defaultFace_ = localeDefaultFontFace();
+     if (!face_.isEmpty() && !faces.contains(face_))
+         face_ = defaultFace_;
+     const auto axis = weightAxis();
+@@ -1540,7 +1540,7 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
+                                                                        : 0,
+                                 verticalSpacingScope_ == "protection");
+     engine_->setDefaultFontFace(
+-            lString8((face_.isEmpty() ? QString(defaultFontFace) : face_).toUtf8().constData()));
++            lString8((face_.isEmpty() ? QString(localeDefaultFontFace()) : face_).toUtf8().constData()));
+     engine_->setFontSize(rootFontPixels());
+     // CSS sets the line height; the engine must not multiply it again.
+     engine_->setDefaultInterlineSpace(100);
+@@ -2263,11 +2263,11 @@ void EngineDocument::applyPublisherFontFallbacks()
+     const bool publisher = face_.isEmpty();
+     const bool useDefaults = publisher && embeddedFontCount() == 0;
+     const auto defaultSans =
+-            fontFaces().contains(publisherSansFontFace) ? publisherSansFontFace : "IBM Plex Sans";
++            fontFaces().contains(localePublisherSansFontFace()) ? localePublisherSansFontFace() : "IBM Plex Sans";
+     // The first field is empty so named publisher and embedded fonts keep precedence.
+     // Explicit family choices also resolve generic CSS in books with embedded fonts.
+     const auto serif = publisher
+-            ? (fallbackFaces_[0].isEmpty() ? (useDefaults ? QString(defaultFontFace) : QString())
++            ? (fallbackFaces_[0].isEmpty() ? (useDefaults ? QString(localeDefaultFontFace()) : QString())
+                                            : fallbackFaces_[0])
+             : QString();
+     const auto sans = publisher
+@@ -2283,7 +2283,7 @@ void EngineDocument::applyPublisherFontFallbacks()
+                                                             : FONT_LIGHT_WEIGHTS_REGULAR);
+     engine_->propsApply(properties);
+     const auto fallback =
+-            fallbackFaces_[0].isEmpty() ? QString(defaultFontFace) : fallbackFaces_[0];
++            fallbackFaces_[0].isEmpty() ? QString(localeDefaultFontFace()) : fallbackFaces_[0];
+     engine_->setDefaultFontFace(lString8((publisher ? fallback : face_).toUtf8().constData()));
+ }
+ 
+diff --git a/src/engine/blaze/adapter/engine_document.h b/src/engine/blaze/adapter/engine_document.h
+index 0b43c12..6be24ae 100644
+--- a/src/engine/blaze/adapter/engine_document.h
++++ b/src/engine/blaze/adapter/engine_document.h
+@@ -948,8 +948,8 @@ private:
+     ldomXPointerEx chapterOpeningHeading(const ChapterLink &link,
+                                          const ldomXPointerEx &target) const;
+     ldomXPointerEx chapterPosition(const QVector<ChapterLink> &links, int entry) const;
+-    QString face_ = defaultFontFace;
+-    QString defaultFace_ = defaultFontFace;
++    QString face_ = localeDefaultFontFace();
++    QString defaultFace_ = localeDefaultFontFace();
+     std::array<QString, 3> fallbackFaces_;
+     QString alignment_ = "left";
+     int pixels_ = defaultFontPixels(), spacing_ = defaultLineSpacing, paragraphSpacing_ = -1,
+diff --git a/src/engine/font_defaults.h b/src/engine/font_defaults.h
+index 7598dcc..82ee9d0 100644
+--- a/src/engine/font_defaults.h
++++ b/src/engine/font_defaults.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include "reading/locale_font_roles.h"
+ 
+ // The bundled faces that every engine uses for generic families and for
+ // characters that the reading font lacks.
 diff --git a/src/hosts/android/main.cpp b/src/hosts/android/main.cpp
 index 06cc46c..904a1e1 100644
 --- a/src/hosts/android/main.cpp

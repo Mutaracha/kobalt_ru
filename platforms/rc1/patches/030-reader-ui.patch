@@ -877,7 +877,7 @@ index 0000000..f9d46ae
 +} // namespace kobalt::reader::forkui
 \ No newline at end of file
 diff --git a/src/app/reader/navigation/navigation.cpp b/src/app/reader/navigation/navigation.cpp
-index bb936dc..c510881 100644
+index bb936dc..576d3d2 100644
 --- a/src/app/reader/navigation/navigation.cpp
 +++ b/src/app/reader/navigation/navigation.cpp
 @@ -1,3 +1,4 @@
@@ -904,7 +904,32 @@ index bb936dc..c510881 100644
  {
      zenViewBase = new ZenViewBase(parent);
      zenViewBase->setObjectName("zenViewBase");
-@@ -588,6 +592,15 @@ void Navigation::updateSessionGeometry()
+@@ -207,11 +211,8 @@ Navigation::Navigation(QWidget *parent, const ToolbarComposition &controls)
+     buildZenToolbar();
+     sessionLook = ui::ownLook(session);
+     ui::setTreeLook(session, ui::looks::font(chrome::countText).slanted());
+-    for (auto *button : actions) {
+-        ui::setLook(button, ui::Look().unedged().padded(0));
+-        button->setFixedSize(chrome::cellWidth, chrome::actionHeight);
+-        button->setPaintMode(ui::ButtonPaintMode::ToolbarCell);
+-    }
++    for (size_t index = 0; index < actions.size(); ++index)
++        forkui::styleToolbarAction(actions[index], actionLooks[index], actionPaints[index]);
+     bar->activated = [this](NavigationDestination destination) {
+         if (activated)
+             activated(destination);
+@@ -273,8 +274,8 @@ Navigation::~Navigation()
+     delete lowerEdge;
+     delete progressStrip;
+     delete zenViewBase;
+-    for (auto *button : actions)
+-        ToolbarComposition::prepareAction(*button);
++    for (size_t index = 0; index < actions.size(); ++index)
++        forkui::restoreToolbarAction(actions[index], actionLooks[index], actionPaints[index]);
+     ui::setLook(session, sessionLook);
+     toolbar->setEdges(Qt::BottomEdge);
+     toolbarRows->setEnabled(true);
+@@ -588,6 +589,15 @@ void Navigation::updateSessionGeometry()
      // Center the session in the gap after the time text, without reserving
      // the clock's unused width or moving the status icons.
      session->setGeometry(left, clock->y(), right - left, ui::metrics::panel::statusHeight);
@@ -921,7 +946,7 @@ index bb936dc..c510881 100644
  
  bool Navigation::contains(QPoint global) const
 diff --git a/src/app/reader/navigation/navigation.h b/src/app/reader/navigation/navigation.h
-index 5191fb8..e4e0841 100644
+index 5191fb8..cd972f6 100644
 --- a/src/app/reader/navigation/navigation.h
 +++ b/src/app/reader/navigation/navigation.h
 @@ -43,12 +43,14 @@ struct ToolbarComposition
@@ -956,12 +981,16 @@ index 5191fb8..e4e0841 100644
      MenuProgressStrip *progressStrip;
      // Paper beside Zen mode's bottom group while Chapters or Bookmarks fills
      // the screen above it.
-@@ -215,6 +218,7 @@ private:
+@@ -215,6 +218,11 @@ private:
      ui::BatteryIndicator *battery;
      ui::BluetoothIndicator *bluetooth;
      ui::WifiIndicator *wifi;
 +    QAbstractButton *statusToggle = nullptr;
      ui::Look sessionLook;
++    // Navigation temporarily borrows every toolbar action. Keep each action's
++    // own presentation so destroying one Navigation cannot reset another's.
++    std::array<ui::Look, 9> actionLooks{};
++    std::array<ui::ButtonPaintMode, 9> actionPaints{};
  };
  } // namespace kobalt::reader
 diff --git a/src/app/reader/navigation/navigation_controller.cpp b/src/app/reader/navigation/navigation_controller.cpp
@@ -2989,6 +3018,26 @@ index 0000000..93c2280
 +            : QString();
 +}
 +} // namespace kobalt::menustatus
+diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
+index 227f68f..4b7938f 100644
+--- a/src/reading/opening_job.cpp
++++ b/src/reading/opening_job.cpp
+@@ -220,6 +220,7 @@ void inspectSource(OpeningJob &job, OpeningState &state)
+ void mergeSavedState(OpeningJob &job, OpeningState &state)
+ {
+     auto &saved = job.saved;
++    const bool comics = saved.value(appearance::comicsModeKey).toBool(false);
+     const auto bionic = saved.value("bold_reading");
+     const auto dark = saved.value("dark_mode");
+     const auto inpageFootnotes = saved.value("inpage_footnotes");
+@@ -241,6 +242,7 @@ void mergeSavedState(OpeningJob &job, OpeningState &state)
+     const auto widowsOrphans = saved.value("widows_orphans");
+     if (!state.savedMatches)
+         saved = {};
++    saved[appearance::comicsModeKey] = comics;
+     saved["bold_reading"] = bionic;
+     saved["dark_mode"] = dark;
+     saved["hide_nonlinear_fragments"] = hideNonlinear;
 diff --git a/src/reading/style_sample.cpp b/src/reading/style_sample.cpp
 index d0e3e7d..21aea47 100644
 --- a/src/reading/style_sample.cpp
