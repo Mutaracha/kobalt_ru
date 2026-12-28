@@ -1223,18 +1223,6 @@ index d4d07db..fad7fdd 100644
              && settings.image().size() == callbacks.viewport() && (!edited() || ready());
      content.verticalMargin = qMin(content.verticalMargin, limit);
      if (!settled)
-diff --git a/src/app/reader/settings/appearance_panel.h b/src/app/reader/settings/appearance_panel.h
-index df4624e..db3ac0a 100644
---- a/src/app/reader/settings/appearance_panel.h
-+++ b/src/app/reader/settings/appearance_panel.h
-@@ -90,6 +90,7 @@ private:
-                       *marginSlider = nullptr, *verticalMarginSlider = nullptr;
-     QVector<QPushButton *> alignmentButtons, hyphenButtons, rotationButtons;
-     QPushButton *autoRotateOption = nullptr, *lockRotationOption = nullptr;
-+    ui::DescribedOption *comicsOption = nullptr;
-     // Header and footer: the Layout row that opens its view, and the view's
-     // presets and controls, built only when the layout has its rows.
-     ui::DropdownButton *headerFooterRow = nullptr;
 diff --git a/src/app/reader/settings/button_controls.cpp b/src/app/reader/settings/button_controls.cpp
 index 9c6350d..15fafdd 100644
 --- a/src/app/reader/settings/button_controls.cpp
