@@ -36,6 +36,9 @@ jobs:
   compile-candidate:
     name: Full RC1 fork (qt5)
     runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: fork
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
@@ -46,8 +49,8 @@ jobs:
           set -euo pipefail
           commit=$(python3 -c "import json;print(json.load(open('fork/upstream.lock.json'))['versions']['rc1']['commit'])")
           git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git "$commit"
-          git worktree add --detach candidate FETCH_HEAD
-          cd candidate
+          git worktree add --detach ../candidate FETCH_HEAD
+          cd ../candidate
           for patch in 010-ru-localization 020-build-integration 030-reader-ui; do
             git apply "$GITHUB_WORKSPACE/fork/platforms/rc1/patches/$patch.patch"
             echo "applied $patch"
@@ -62,7 +65,7 @@ jobs:
             candidate/build/font-metadata
           key: rc1-qt5-deps-${{ runner.os }}-${{ hashFiles('fork/platforms/rc1/patches/*.patch') }}
       - name: Build the Qt5 device package
-        working-directory: candidate
+        working-directory: fork/../candidate
         env:
           CI: 'true'
           JOBS: '4'
@@ -73,7 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          files=(candidate/build/release/* candidate/build/*.tar.gz)
+          files=(../candidate/build/release/* ../candidate/build/*.tar.gz)
           if [ ${#files[@]} -eq 0 ]; then
             echo "::warning::no installer archive produced; see the build log"
           else
