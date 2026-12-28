@@ -1251,10 +1251,10 @@ index 304ec10..fc403c5 100644
  #include "support/qt_compat.h"
  #include "support/strings.h"
 diff --git a/src/app/reader/settings/debug_language_dialog.cpp b/src/app/reader/settings/debug_language_dialog.cpp
-index eeb0bbf..87c0086 100644
+index eeb0bbf..747159c 100644
 --- a/src/app/reader/settings/debug_language_dialog.cpp
 +++ b/src/app/reader/settings/debug_language_dialog.cpp
-@@ -1,12 +1,14 @@
+@@ -1,12 +1,15 @@
 -#include "debug_language_dialog.h"
 +#include "app/reader/settings/debug_language_dialog.h"
  #include "ui/dialogs/modal_overlay.h"
@@ -1266,6 +1266,7 @@ index eeb0bbf..87c0086 100644
  #include "support/strings.h"
  #include "support/diagnostics.h"
  #include <QApplication>
++#include <QEvent>
 +#include <QLabel>
  #include <QPointer>
  #include <QPushButton>
@@ -1302,27 +1303,22 @@ index 5f1d23b..91032c8 100644
              preferences.value("ui_icon_style")
                      .toString(preferences.value("ui_colorful_icons").toBool() ? "pastel"
 diff --git a/src/app/reader/settings/pages/debug_page.cpp b/src/app/reader/settings/pages/debug_page.cpp
-index 30361fc..d75375e 100644
+index 30361fc..459b726 100644
 --- a/src/app/reader/settings/pages/debug_page.cpp
 +++ b/src/app/reader/settings/pages/debug_page.cpp
-@@ -1,6 +1,10 @@
+@@ -1,6 +1,8 @@
  #include "debug_page.h"
  #include "app/reader/settings/connections.h"
  #include "app/reader/settings/settings_rows.h"
 +#include "app/reader/settings/debug_language_dialog.h"
 +#include "support/debug_language.h"
-+#include "app/reader/settings/connections.h"
-+#include "app/reader/settings/settings_rows.h"
  #include "platform/api/reader_host_services.h"
  #include "support/strings.h"
  #include "ui/controls/buttons/caption_button.h"
-@@ -16,6 +20,13 @@ using ui::listAction;
+@@ -16,6 +18,10 @@ using ui::listAction;
  void DebugPage::build(QWidget *debugPage, QVBoxLayout *debugRows, bool radioSimulation)
  {
      debugPage->setObjectName("settingsDebugOptions");
-+    auto *debugRows = new QVBoxLayout(debugPage);
-+    debugRows->setContentsMargins(0, 0, 0, 0);
-+    debugRows->setSpacing(0);
 +    languageButton = listAction(
 +            debugPage, debugRows, "rrDebugLanguageButton",
 +            strings::get("debug.language_title"), [] { }, true);
@@ -1330,7 +1326,7 @@ index 30361fc..d75375e 100644
      section(debugPage, debugRows, "settingsDebugCacheHeading",
              strings::get("debug.section_caches"));
      evictBookCacheButton = listAction(
-@@ -67,6 +78,13 @@ void DebugPage::build(QWidget *debugPage, QVBoxLayout *debugRows, bool radioSimu
+@@ -67,6 +73,13 @@ void DebugPage::build(QWidget *debugPage, QVBoxLayout *debugRows, bool radioSimu
      debugRows->addStretch(1);
  }
  
@@ -1366,7 +1362,7 @@ index 49ad34c..83ddac5 100644
  };
  } // namespace reader
 diff --git a/src/app/reader/settings/settings_panel.cpp b/src/app/reader/settings/settings_panel.cpp
-index 906f949..ff2db08 100644
+index 906f949..97f6a6e 100644
 --- a/src/app/reader/settings/settings_panel.cpp
 +++ b/src/app/reader/settings/settings_panel.cpp
 @@ -27,7 +27,7 @@
@@ -1387,7 +1383,15 @@ index 906f949..ff2db08 100644
  };
  static_assert(sizeof(featureOptions) / sizeof(*featureOptions)
                        == sizeof(features::keys) / sizeof(*features::keys),
-@@ -852,7 +854,7 @@ void SettingsPanel::styleTabs(bool list)
+@@ -528,6 +530,7 @@ void SettingsPanel::ensurePage(SettingsPage page)
+         rows->setContentsMargins(0, 0, 0, 0);
+         rows->setSpacing(0);
+         debugPage.build(content, rows, inputs.radioSimulation);
++        debugPage.installLanguageChooser(inputs.window ? inputs.window : parentWidget());
+         debugPage.showRadioHosts = [this](SimulatedRadios current, DebugPage::RadioChosen chosen) {
+             showRadioHosts(current, std::move(chosen));
+         };
+@@ -852,7 +855,7 @@ void SettingsPanel::styleTabs(bool list)
                              .fixedHeight(height - border)
                              .edged(QMargins(0, 0, list ? 0 : border, border), ui::Tone::Divider)
                              .leftAligned()
@@ -1396,7 +1400,7 @@ index 906f949..ff2db08 100644
                              .filled(ui::Tone::Paper)
                              .inked(ui::Tone::Ink);
          if (list)
-@@ -2258,14 +2260,15 @@ void SettingsPanel::fitRail(int availableHeight)
+@@ -2258,14 +2261,15 @@ void SettingsPanel::fitRail(int availableHeight)
                          chrome::tabIcon,
                          qMax(1,
                               qMin<int>(chrome::tabIcon,
