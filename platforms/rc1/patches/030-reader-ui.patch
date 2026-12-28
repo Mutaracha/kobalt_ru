@@ -653,6 +653,28 @@ index 7998164..5e1b3ab 100644
  // A caption with an optional percentage, a large figure with its unit, and one
  // grey line of detail. A short screen adds the word total as a second line.
  class StatsCell : public QWidget
+diff --git a/src/app/reader/annotations/annotation_list.cpp b/src/app/reader/annotations/annotation_list.cpp
+index 3533fd0..5aa76f6 100644
+--- a/src/app/reader/annotations/annotation_list.cpp
++++ b/src/app/reader/annotations/annotation_list.cpp
+@@ -2,6 +2,7 @@
+ #include "bookmark_list.h"
+ #include "reading/highlight_session.h"
+ #include "storage/annotation_export.h"
++#include "support/strings.h"
+ #include <QFile>
+ 
+ namespace kobalt::reader {
+@@ -9,7 +10,8 @@ namespace {
+ QByteArray exportFont(const EngineFontInputs &fonts)
+ {
+     for (const auto &path : fonts.sources.bundled) {
+-        if (!path.endsWith("/Libron-Regular.ttf"))
++        if (!path.endsWith(strings::locale() == strings::Locale::Russian
++                                   ? "/NV_Literata-Regular.ttf" : "/Libron-Regular.ttf"))
+             continue;
+         QFile font(path);
+         if (!font.open(QIODevice::ReadOnly))
 diff --git a/src/app/reader/interface.cpp b/src/app/reader/interface.cpp
 index 11fa7d7..951b87f 100644
 --- a/src/app/reader/interface.cpp
@@ -1514,7 +1536,7 @@ index 5aeca07..e0e76d6 100644
                                                     : "settings.new_book_last_used"));
  }
 diff --git a/src/app/reader/sleep/sleep_controller.cpp b/src/app/reader/sleep/sleep_controller.cpp
-index d97944a..852c859 100644
+index d97944a..4571b24 100644
 --- a/src/app/reader/sleep/sleep_controller.cpp
 +++ b/src/app/reader/sleep/sleep_controller.cpp
 @@ -12,6 +12,7 @@
@@ -1525,7 +1547,19 @@ index d97944a..852c859 100644
  #include <QDateTime>
  #include <QLabel>
  #include <QPixmap>
-@@ -360,7 +361,7 @@ sleep::Details SleepController::details(qint64 remainingMilliseconds)
+@@ -326,6 +327,11 @@ bool SleepController::privateScreen() const
+     return sources.allowPrivate && (pendingHide || book->hideBookOnSleepScreen());
+ }
+ 
++bool SleepController::coverScreen() const
++{
++    return !sleepCover.isNull() && sleep::uses(preferences, sleep::Mode::Cover);
++}
++
+ void SleepController::captureExit(State state, bool poweredOff)
+ {
+     exitShot = capture(state, poweredOff);
+@@ -360,7 +366,7 @@ sleep::Details SleepController::details(qint64 remainingMilliseconds)
      details.chapter = session->chapterTitle();
      details.clock = callbacks.clockText();
      // The letter uses the reader's chosen face; private text needs it registered.
@@ -1534,6 +1568,19 @@ index d97944a..852c859 100644
      callbacks.registerFont(details.font);
      details.greeting = preferences.value(sleep::greetingKey).toString();
      details.left = sleepDuration(remainingMilliseconds, remainingTime::approximate(preferences));
+diff --git a/src/app/reader/sleep/sleep_controller.h b/src/app/reader/sleep/sleep_controller.h
+index 36f1159..bc33abc 100644
+--- a/src/app/reader/sleep/sleep_controller.h
++++ b/src/app/reader/sleep/sleep_controller.h
+@@ -73,6 +73,8 @@ public:
+     void setPendingHide(bool hide) { pendingHide = hide; }
+ 
+     bool privateScreen() const;
++    // Cover mode with an available cover image: persist only its clean backdrop.
++    bool coverScreen() const;
+     sleep::Snapshot powerSnapshot(State state, bool savingExit);
+     void captureExit(State state, bool poweredOff);
+ 
 diff --git a/src/app/reader/sleep/sleep_design_style.cpp b/src/app/reader/sleep/sleep_design_style.cpp
 index b8fec50..ff54deb 100644
 --- a/src/app/reader/sleep/sleep_design_style.cpp
@@ -2083,7 +2130,7 @@ index 0000000..8d78832
 +
 +} // namespace kobalt::reader
 diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
-index 4087f6f..6e9e7fa 100644
+index 4087f6f..49d72b2 100644
 --- a/src/app/reader/window/reader.cpp
 +++ b/src/app/reader/window/reader.cpp
 @@ -31,6 +31,7 @@
@@ -2146,7 +2193,7 @@ index 4087f6f..6e9e7fa 100644
      const auto groups = preferences.value("chapter_groups").toString();
      choices->showChoices(session->title(), std::move(items), current, ChoiceScreen::Mode::Chapters,
                           groups == "off"           ? ChapterGroups::Off
-@@ -3220,6 +3223,12 @@ void Reader::prepareExit()
+@@ -3220,6 +3223,11 @@ void Reader::prepareExit()
      resumeReloadFreeze();
      if (sleepController->privateScreen())
          sleepController->captureExit(sleepState(), true);
@@ -2155,11 +2202,10 @@ index 4087f6f..6e9e7fa 100644
 +        // persist a reading page when the selected cover is unavailable.
 +        sleepController->captureExit(sleepState(), false);
 +    }
-+    exportRunning = true;
      dismissProgressChoice();
  #ifdef KOBALT_SCENARIO_PLAYER
      if (services.diagnostics.sleepMode()) {
-@@ -3372,6 +3381,7 @@ void Reader::describe(QJsonObject &state)
+@@ -3372,6 +3380,7 @@ void Reader::describe(QJsonObject &state)
      state["reading_chrome_font"] = QFontInfo(page->font()).family();
      state["session_reading_ms"] = double(book->sessionReadingMilliseconds());
      state["menu_session_text"] = menuSession->text();
@@ -2168,30 +2214,38 @@ index 4087f6f..6e9e7fa 100644
      state["menu_battery_font"] = QFontInfo(menuBattery->font()).family();
      state["ui_icon_set"] = QStringLiteral("Phosphor");
 diff --git a/src/app/reader/window/reader_annotations.cpp b/src/app/reader/window/reader_annotations.cpp
-index c1fa584..e117619 100644
+index c1fa584..de4d8cb 100644
 --- a/src/app/reader/window/reader_annotations.cpp
 +++ b/src/app/reader/window/reader_annotations.cpp
-@@ -40,6 +40,19 @@ const char *exportFormatName(AnnotationExportFormat format)
-     return format == AnnotationExportFormat::Markdown ? "Markdown" : "HTML";
- }
- 
-+QByteArray exportFont(const EngineFontInputs &fonts)
-+{
-+    for (const auto &path : fonts.sources.bundled) {
-+        if (!path.endsWith(strings::locale() == strings::Locale::Russian
-+                                   ? "/NV_Literata-Regular.ttf" : "/Libron-Regular.ttf"))
-+            continue;
-+        QFile font(path);
-+        if (!font.open(QIODevice::ReadOnly))
-+            return {};
-+        return font.readAll();
-+    }
-+    return {};
-+}
- } // namespace
- 
- void Reader::openMarksActions()
-@@ -346,6 +359,7 @@ void Reader::annotationActionsFor(const QVector<AnnotationAction> &actions, QRec
+@@ -4,6 +4,7 @@
+ #include "ui/dialogs/modal_overlay.h"
+ #include "ui/dialogs/choice_modal.h"
+ #include "ui/controls/labels/private_text_label.h"
++#include "ui/controls/labels/interface_label.h"
+ #include "platform/api/reader_refresh.h"
+ #include "ui/controls/highlights/highlight_palette.h"
+ #include "ui/controls/highlights/highlight_style_picker.h"
+@@ -338,6 +339,19 @@ void Reader::annotationActionsFor(const QVector<AnnotationAction> &actions, QRec
+         rows->addWidget(noteRow);
+         desiredWidth = qMax(desiredWidth, ui::px(700));
+     }
++    const auto section = [card, rows](const char *name, const char *key, bool divider = false) {
++        auto *header = new ui::Panel(card);
++        header->setDividers(ui::Edges(Qt::BottomEdge)
++                            | (divider ? ui::Edges(Qt::TopEdge) : ui::Edges{}));
++        header->setObjectName(name);
++        header->setFixedHeight(ui::px(40));
++        auto *layout = new QHBoxLayout(header);
++        layout->setContentsMargins(metrics::chrome::inset, 0, metrics::chrome::inset, 0);
++        auto *label = new ui::InterfaceLabel(strings::get(key), header);
++        ui::captionLabel(label);
++        layout->addWidget(label);
++        rows->addWidget(header);
++    };
+     if ((hasColorDisplay() || highlights->syncPolicy.syncColors) && colorChanged) {
+         auto *palette = new ui::HighlightPalette(paletteColor, colorChanged, card);
+         palette->setProperty("grayscaleNames", !hasColorDisplay());
+@@ -346,6 +360,7 @@ void Reader::annotationActionsFor(const QVector<AnnotationAction> &actions, QRec
          desiredWidth = qMax(desiredWidth, ui::px(700));
      }
      if (styleChanged) {
@@ -2199,7 +2253,7 @@ index c1fa584..e117619 100644
          rows->addWidget(new ui::HighlightStylePicker(selectedStyle, styleChanged, card));
          desiredWidth = qMax(desiredWidth, ui::px(700));
      }
-@@ -357,7 +371,7 @@ void Reader::annotationActionsFor(const QVector<AnnotationAction> &actions, QRec
+@@ -357,7 +372,7 @@ void Reader::annotationActionsFor(const QVector<AnnotationAction> &actions, QRec
          menuActions.append(
                  { "annotationCancel",
                    adjusting ? ui::ControlIcon::Undo : ui::ControlIcon::ClearSelection,
@@ -2208,7 +2262,7 @@ index c1fa584..e117619 100644
                    [this] { clearAnnotationDraft(); } });
      }
      if (selectionMenu && annotation->mode() && minimalAnnotationMode() && !quickAnnotations()) {
-@@ -716,7 +730,7 @@ void Reader::showAnnotationActions()
+@@ -716,7 +731,7 @@ void Reader::showAnnotationActions()
          bounds = topControls->geometry();
      if (!annotation->mode()) {
          QVector<AnnotationAction> actions{ { "selectionLookup", ui::ControlIcon::Dictionary,
@@ -2217,7 +2271,7 @@ index c1fa584..e117619 100644
                                                   annotationOverlays.popover.hideIfBuilt();
                                                   lookupSelection();
                                               } } };
-@@ -752,7 +766,7 @@ void Reader::showAnnotationActions()
+@@ -752,7 +767,7 @@ void Reader::showAnnotationActions()
          // selection. Both leave annotation mode first, as the hold had not
          // entered it in toggleable mode.
          actions.append({ "selectionLookup", ui::ControlIcon::Dictionary,
@@ -3571,143 +3625,6 @@ index 0000000..5fa2a87
 +void comicsGeometry(QPainterPath &path);
 +void darkThemeGeometry(QPainterPath &path);
 +} // namespace kobalt::ui::forkicons
-diff --git a/src/ui/controls/highlights/highlight_palette.h b/src/ui/controls/highlights/highlight_palette.h
-index fb79fe1..7ac0162 100644
---- a/src/ui/controls/highlights/highlight_palette.h
-+++ b/src/ui/controls/highlights/highlight_palette.h
-@@ -11,6 +11,7 @@
- #include <functional>
- 
- #include "highlight_swatch.h"
-+#include "ui/controls/buttons/button.h"
- 
- namespace kobalt::ui {
- // Presentation only: the owner supplies selection and handles persistence.
-@@ -49,4 +50,124 @@ protected:
- public:
-     void syncRepairBounds();
- };
-+
-+class HighlightStyleSample : public Button
-+{
-+public:
-+    HighlightStyleSample(const QString &style, const QString &label, bool last, QWidget *parent)
-+        : Button(parent), style(style), label(label), last(last)
-+    {
-+        setObjectName("annotationStyle_" + style);
-+        setAccessibleName(label);
-+        setCheckable(true);
-+        setPaintMode(ButtonPaintMode::ToolbarCell);
-+        setFixedHeight(px(104));
-+        setMinimumWidth(0);
-+        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-+        setFont(interfaceFont(px(23)));
-+        setTreeLook(this, looks::font(px(23)));
-+    }
-+
-+    void setColor(const QString &key)
-+    {
-+        color = render::highlightTint(key);
-+        update();
-+    }
-+
-+protected:
-+    void paintEvent(QPaintEvent *) override
-+    {
-+        QPainter p(this);
-+        p.fillRect(rect(), isDown() ? sectionColor(this) : palette().color(QPalette::Window));
-+        const auto ink = palette().color(QPalette::WindowText);
-+        const QRect sample((width() - px(90)) / 2, px(8), px(90), px(44));
-+        p.setFont(interfaceFont(px(32)));
-+        p.setPen(ink);
-+        drawInterfaceText(p, sample, QStringLiteral("Abc"), Qt::AlignCenter);
-+        render::paintHighlightMark(p, { sample }, QRegion(sample), color, style, darkTheme(this));
-+        p.setFont(font());
-+        drawInterfaceText(p, QRect(px(6), px(62), width() - px(12), px(30)), label,
-+                          Qt::AlignCenter);
-+        if (isChecked()) {
-+            const QRect check(width() - px(40), px(10), px(24), px(24));
-+            p.setRenderHint(QPainter::Antialiasing);
-+            p.setPen(QPen(ink, px(3), Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin));
-+            QPolygonF mark;
-+            mark << check.topLeft() + QPointF(check.width() * .18, check.height() * .5)
-+                 << check.topLeft() + QPointF(check.width() * .42, check.height() * .75)
-+                 << check.topLeft() + QPointF(check.width() * .82, check.height() * .22);
-+            p.drawPolyline(mark);
-+        }
-+        paintEdges(p, rect(), last ? Edges{} : Edges(Qt::RightEdge), dividerColor(this));
-+    }
-+
-+private:
-+    QString style, label;
-+    QColor color = render::highlightTint("gray");
-+    bool last;
-+};
-+
-+class HighlightStylePicker : public QWidget
-+{
-+public:
-+    HighlightStylePicker(const QString &selected, std::function<void(QString)> changed,
-+                         QWidget *parent)
-+        : QWidget(parent)
-+    {
-+        setObjectName("annotationStyles");
-+        auto *layout = new QVBoxLayout(this);
-+        layout->setContentsMargins(0, 0, 0, 0);
-+        layout->setSpacing(0);
-+        auto *row = new QHBoxLayout;
-+        layout->addLayout(row);
-+        row->setContentsMargins(0, 0, 0, 0);
-+        row->setSpacing(0);
-+        for (const auto &style : { "shaded", "underline", "dotted" }) {
-+            const auto label = QString(style) == "shaded" ? strings::get("annotations.style_shaded")
-+                    : QString(style) == "underline" ? strings::get("annotations.style_underline")
-+                                                    : strings::get("annotations.style_dotted");
-+            auto *button = new HighlightStyleSample(style, label, QString(style) == "dotted", this);
-+            button->setChecked(selected == style);
-+            row->addWidget(button);
-+            connect(button, &QAbstractButton::clicked, this, [this, changed, style] {
-+                setSelectedStyle(QString::fromLatin1(style));
-+                changed(QString::fromLatin1(style));
-+            });
-+        }
-+        error = new kobalt::ui::InterfaceLabel(this);
-+        error->setObjectName("annotationStyleError");
-+        error->setFont(interfaceFont(px(23)));
-+        error->setWordWrap(true);
-+        error->setContentsMargins(px(20), px(4), px(20), px(12));
-+        layout->addWidget(error);
-+        error->hide();
-+        setFixedHeight(px(104));
-+    }
-+
-+    void setSelectedStyle(const QString &selected)
-+    {
-+        for (auto *button : findChildren<QAbstractButton *>())
-+            button->setChecked(button->objectName() == "annotationStyle_" + selected);
-+    }
-+
-+    void setColor(const QString &color)
-+    {
-+        for (auto *button : findChildren<QAbstractButton *>())
-+            if (auto *sample = dynamic_cast<HighlightStyleSample *>(button))
-+                sample->setColor(color);
-+    }
-+
-+    void setError(const QString &message, const QString &selected)
-+    {
-+        setSelectedStyle(selected);
-+        error->setText(message);
-+        error->show();
-+        setFixedHeight(px(104)
-+                       + qMax(error->sizeHint().height(), error->heightForWidth(qMax(1, width()))));
-+    }
-+
-+private:
-+    QLabel *error = nullptr;
-+};
-+
- } // namespace kobalt::ui
 diff --git a/src/ui/controls/icons.cpp b/src/ui/controls/icons.cpp
 index 1ef479e..d05beb9 100644
 --- a/src/ui/controls/icons.cpp
