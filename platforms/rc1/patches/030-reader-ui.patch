@@ -1383,6 +1383,27 @@ index 49ad34c..83ddac5 100644
      ui::DescribedOption *slowRadiosOption = nullptr;
  };
  } // namespace reader
+diff --git a/src/app/reader/settings/settings_draft.cpp b/src/app/reader/settings/settings_draft.cpp
+index a016c01..b14ea3d 100644
+--- a/src/app/reader/settings/settings_draft.cpp
++++ b/src/app/reader/settings/settings_draft.cpp
+@@ -1,4 +1,5 @@
+ #include "settings_draft.h"
++#include "reading/locale_font_roles.h"
+ #include "engine/font_defaults.h"
+ #include "support/strings.h"
+ #include "ui/style/fonts.h"
+@@ -256,8 +257,8 @@ appearance::Patch SettingsDraft::bookPatch(const QJsonObject &preferences,
+ 
+ QStringList fallbackFontDefaults(const QStringList &families)
+ {
+-    return { QString(defaultFontFace),
+-             families.contains(publisherSansFontFace) ? QString(publisherSansFontFace)
++    return { QString(localeDefaultFontFace()),
++             families.contains(localePublisherSansFontFace()) ? QString(localePublisherSansFontFace())
+                                                       : QString("IBM Plex Sans"),
+              QString(monospaceFontFace) };
+ }
 diff --git a/src/app/reader/settings/settings_panel.cpp b/src/app/reader/settings/settings_panel.cpp
 index 906f949..97f6a6e 100644
 --- a/src/app/reader/settings/settings_panel.cpp
@@ -2508,7 +2529,7 @@ index 9d2f120..4fcf283 100644
      {
          return preferences.value(secondaryNumberKey).toString(secondaryNumberStyles().first());
 diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
-index 4c54582..b820a53 100644
+index 4c54582..2908bbd 100644
 --- a/src/app/reader/window/reader_refresh.cpp
 +++ b/src/app/reader/window/reader_refresh.cpp
 @@ -3,6 +3,7 @@
@@ -2615,7 +2636,7 @@ index 4c54582..b820a53 100644
      }
      syncBookmarks();
      navigationController->finishSearchHit(*page);
-@@ -365,6 +401,13 @@ bool Reader::syncFontPicker()
+@@ -365,6 +401,15 @@ bool Reader::syncFontPicker()
  // footer's place until it clears.
  void Reader::showChapterText()
  {
@@ -2624,21 +2645,28 @@ index 4c54582..b820a53 100644
 +    if (page->comicsMode != comics) {
 +        page->comicsMode = comics;
 +        header->setVisible(page->showHeader());
-+        resizeText();
++        // A draft page draws its own comics mode; asking it again here loops.
++        if (!appearanceEdit->preview())
++            resizeText();
 +    }
      platform::requestRefresh(page, platform::RefreshIntent::ReadingPage);
      page->notice = session->notice();
      page->stripPageMargin = session->margin();
-@@ -445,13 +488,11 @@ void Reader::syncAppearancePreview()
+@@ -444,14 +489,20 @@ void Reader::syncAppearancePreview()
+     content.page = page->size();
      content.bodyTop = page->topHeight();
      content.bodyHeight = bodySize().height();
++    // Compose draft chrome using draft geometry, not the applied book mode.
++    auto *settings = appearanceEdit->current();
++    const bool comics =
++            settings->requestedAppearance().fields().value(appearance::comicsModeKey).toBool(false);
++    QScopedValueRollback<bool> mode(page->comicsMode);
++    page->comicsMode = comics;
      if (!textOpen) {
--        content.header =
--                page->showHeader() || page->progressAtTop() ? page->headerImage() : QImage();
--        content.footer =
--                page->showFooter() || page->progressAtBottom() ? page->footerImage() : QImage();
-+        content.header = page->headerImage();
-+        content.footer = page->footerImage();
+         content.header =
+                 page->showHeader() || page->progressAtTop() ? page->headerImage() : QImage();
+         content.footer =
+                 page->showFooter() || page->progressAtBottom() ? page->footerImage() : QImage();
      }
 -    content.horizontalMargin = side;
 -    content.verticalMargin = vertical;
@@ -2647,7 +2675,7 @@ index 4c54582..b820a53 100644
      content.axis = appearancePreviewAxis;
      content.text = textOpen;
      const bool dragging = appearancePanel->adjustingMargins();
-@@ -671,6 +712,7 @@ void Reader::syncReadingControls()
+@@ -671,6 +722,7 @@ void Reader::syncReadingControls()
      toolbarComposition.showActions(settingsOpen, zenMode(), usesAnnotationToggle(),
                                     bookmarksShown || annotationsShown || wordsShown,
                                     session->formattingWarning(), memoryWarning);
@@ -2655,7 +2683,7 @@ index 4c54582..b820a53 100644
      if (chapterGraph.shown())
          updateGraph();
      updateOrientationBlock();
-@@ -851,12 +893,15 @@ void Reader::updateMenuStatus(bool refreshDevice)
+@@ -851,12 +903,15 @@ void Reader::updateMenuStatus(bool refreshDevice)
  void Reader::updateMenuSession()
  {
      QString label;
@@ -2673,7 +2701,7 @@ index 4c54582..b820a53 100644
          const auto mode = preferences.value(appearance::menuReadingTimeKey).toString();
          const bool today = mode == "today";
          if (mode != "off") {
-@@ -870,6 +915,12 @@ void Reader::updateMenuSession()
+@@ -870,6 +925,12 @@ void Reader::updateMenuSession()
      if (menuSession->text() != label)
          menuSession->setText(label);
      menuSession->setVisible(!hideNativeStatus() && !zenMode() && (counting || !label.isEmpty()));
@@ -2687,17 +2715,10 @@ index 4c54582..b820a53 100644
  
  // Stats and the reading strips use the same platform or session estimates.
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
-index 77ac6fa..77f4503 100644
+index 77ac6fa..f4e2f99 100644
 --- a/src/app/reader/window/reader_settings.cpp
 +++ b/src/app/reader/window/reader_settings.cpp
-@@ -1,4 +1,6 @@
- #include "app/reader/settings/dialogs/control_choice.h"
-+#include <QScopedValueRollback>
-+#include <QKeyEvent>
- #include "reading/remaining_time.h"
- #include "settings/preferences.h"
- #include "render/page_content.h"
-@@ -27,6 +29,7 @@
+@@ -27,6 +27,7 @@
  #include "app/reader/settings/sleep_editor.h"
  #include "app/reader/settings/sleep_gallery.h"
  #include "assets/bundled_fonts.h"
@@ -2705,215 +2726,7 @@ index 77ac6fa..77f4503 100644
  #include <QCoreApplication>
  #include <QFontDatabase>
  
-@@ -37,6 +40,52 @@ using kobalt::platform::textRefresh;
- using kobalt::ui::buttonIcon;
- using kobalt::ui::ControlIcon;
- 
-+namespace {
-+// A user changed these reader settings. Each changed key is one
-+// `setting-changed` event, so a surprising behavior can be traced back to a
-+// tap. Values are logged for true/false, numbers and short lowercase choice
-+// tokens such as "bold" or "smart". Other text, such as font names, is logged
-+// by key only: logs keep no input text. Text the user types, such as the
-+// sleep greeting, is logged by key only even when it looks like a token. A key the file did not hold yet is
-+// skipped: the first save of Settings writes every key, mostly defaults the
-+// reader never touched. Later saves compare every key.
-+void logSettingChanges(const QJsonObject &previous, const QJsonObject &next, bool defaults = false)
-+{
-+    const auto loggable = [](const QJsonValue &value) {
-+        static const QRegularExpression token(QStringLiteral("^[a-z0-9_-]{1,32}$"));
-+        return value.isBool() || value.isDouble()
-+                || (value.isString() && token.match(value.toString()).hasMatch());
-+    };
-+    const QStringList typed = { QString::fromLatin1(kobalt::sleep::greetingKey) };
-+    for (auto it = next.begin(); it != next.end(); ++it) {
-+        const auto before = previous.value(it.key());
-+        const auto after = it.value();
-+        if (before == after)
-+            continue;
-+        if (before.isUndefined())
-+            continue;
-+        QJsonObject fields;
-+        fields["setting"] = it.key();
-+        const bool values = !typed.contains(it.key());
-+        if (values && loggable(before))
-+            fields["previous"] = before;
-+        if (values && loggable(after))
-+            fields["value"] = after;
-+        if (defaults)
-+            fields["restore_defaults"] = true;
-+        kobalt::diagnostic("setting-changed", fields, kobalt::DiagnosticSeverity::Activity);
-+    }
-+}
-+
-+QStringList fallbackFontDefaults(const QStringList &families)
-+{
-+    return { QString(localeDefaultFontFace()),
-+             families.contains(localePublisherSansFontFace()) ? QString(localePublisherSansFontFace())
-+                                                      : QString("IBM Plex Sans"),
-+             QString(monospaceFontFace) };
-+}
-+} // namespace
-+
- kobalt::headerfooter::Values Reader::chromeValues(ChromeFields fields)
- {
-     kobalt::headerfooter::Values values;
-@@ -554,6 +603,154 @@ void Reader::showAdvancedText(int changed)
-     panel->invalidateStylingSamples(changed);
- }
- 
-+void Reader::cancelStylingSamples()
-+{
-+    for (auto &render : stylingSampleRenders)
-+        if (render)
-+            render->store(true);
-+}
-+
-+void Reader::renderStylingSamples(int requested)
-+{
-+    auto *panel = general;
-+    if (!settingsVisible() || panel->settingsPages->currentIndex() != int(SettingsPage::Styling)
-+        || page->image.isNull())
-+        return;
-+    using Feature = SettingsPanel::AdvancedText;
-+    // The sample uses the book's typography with the Styling choices made so
-+    // far, which are applied to the book only when Settings closes.
-+    auto settings = styleSampleSettings(session->state());
-+    settings["dark_mode"] = darkOption.checked();
-+    const auto &stylingDraft = panel->stylingPage.draft();
-+    stylingDraft.applyToSample(settings);
-+    for (const auto *key : appearance::fallbackFontKeys)
-+        settings[key] = settingsFontFaces.value(key).toString();
-+    const auto size = page->image.size();
-+    const int margin = settings.value("margin_pixels").toInt();
-+    const auto textPage = panel->stylingTextPageSize(size, margin);
-+    // Crops keep a little paper beside the text.
-+    const int side = qMin(margin, int(ui::px(16)));
-+    const int top = settings.value("top_margin_pixels").toInt();
-+    auto crop = panel->stylingCropSize(textPage, margin);
-+    crop = QSize(qMin(textPage.width(), crop.width() + 2 * side),
-+                 qMin(textPage.height() - top, crop.height()));
-+    const QPoint cropOrigin(margin - side, top);
-+
-+    const struct
-+    {
-+        Feature feature;
-+        const char *key;
-+        QVector<QJsonValue> values;
-+    } requests[] = {
-+        { Feature::WordSpacing, "word_spacing", { stylingDraft.wordSpacing } },
-+        { Feature::ParagraphSpacing, "paragraph_spacing", { stylingDraft.paragraphSpacing } },
-+        { Feature::Tracking, "justification_tracking", { 0, 5, 15 } },
-+        { Feature::HangingPunctuation, "hanging_punctuation", { false, true } },
-+        { Feature::Pagination,
-+          "widows_orphans",
-+          { QStringLiteral("publisher"), QStringLiteral("avoid"), QStringLiteral("allow") } },
-+        { Feature::VerticalSpacing,
-+          "vertical_justification",
-+          { QStringLiteral("off"), QStringLiteral("center"), QStringLiteral("expand") } },
-+    };
-+
-+    registerPickerFonts(QString::fromLatin1(localeDefaultFontFace()));
-+    for (const auto &entry : requests) {
-+        const int feature = int(entry.feature);
-+        if (feature != requested)
-+            continue;
-+        const bool spacing = entry.feature == Feature::WordSpacing
-+                || entry.feature == Feature::Tracking
-+                || entry.feature == Feature::HangingPunctuation;
-+        StyleSampleRequest request;
-+        request.key = entry.key;
-+        request.values = entry.values;
-+        const bool vertical = entry.feature == Feature::VerticalSpacing;
-+        if (spacing) {
-+            // Spacing depends on the font, so these samples use the book's typography.
-+            request.settings = settings;
-+            // Tracking only acts on justified lines, so its sample is justified.
-+            if (entry.feature == Feature::Tracking)
-+                request.settings["text_alignment"] = QStringLiteral("justify");
-+            request.page = textPage;
-+        } else {
-+            request.settings = styleSamplePageSettings(settings);
-+            request.page = styleSamplePageSize();
-+        }
-+        if (entry.feature == Feature::ParagraphSpacing) {
-+            // Use the layout sample's opening paragraphs with room beside
-+            // the text to see first-line indentation and continuation lines.
-+            request.settings["font_pixels"] = readingPixels(30);
-+            request.settings["paragraph_indent"] = stylingDraft.paragraphIndent;
-+            request.settings["paragraph_indent_skip_opening"] = stylingDraft.skipOpeningIndent;
-+            const int margin = readingPixels(96), paper = readingPixels(64);
-+            request.settings["margin_pixels"] = margin;
-+            request.cropOrigin = { margin - paper, styleSampleReadingArea().top() };
-+            request.crop = { request.page.width() - 2 * margin + 2 * paper, readingPixels(640) };
-+        }
-+        if (entry.feature == Feature::HangingPunctuation) {
-+            // A fixed sample includes hyphens and closing quotes at the text edge.
-+            // Keep both guides and enough paper to show the overhang.
-+            const qreal ratio = qMax<qreal>(1, panel->devicePixelRatio());
-+            const auto samplePixels = [ratio](int pixels) {
-+                return qRound(readingPixels(pixels) * ratio);
-+            };
-+            request.settings["text_alignment"] = QStringLiteral("justify");
-+            request.settings["hyphenation"] = QStringLiteral("on");
-+            request.settings["font_face"] = QString(localeDefaultFontFace());
-+            request.settings["font_pixels"] = samplePixels(40);
-+            request.settings["line_spacing"] = 130;
-+            request.settings["line_spacing_version"] = 1;
-+            request.settings["margin_pixels"] = samplePixels(48);
-+            request.settings["top_margin_pixels"] = 0;
-+            request.page = { samplePixels(650), samplePixels(1000) };
-+            request.cropOrigin = { 0, 0 };
-+            request.crop = { request.page.width(), samplePixels(300) };
-+            request.marginGuides = true;
-+            request.cropRatio = ratio;
-+        }
-+        if (entry.feature != Feature::Tracking)
-+            request.thumbnail = panel->stylingPageSize(request.page, vertical);
-+        if (vertical) {
-+            request.readingArea = styleSampleReadingArea();
-+            request.detail = panel->stylingEdgeSize(request.page);
-+        }
-+        if (spacing && entry.feature != Feature::HangingPunctuation) {
-+            request.crop = crop;
-+            request.cropOrigin = cropOrigin;
-+        }
-+        if (entry.feature == Feature::Pagination || vertical) {
-+            panel->setStylingSample(entry.feature, drawStyleIllustration(request));
-+            continue;
-+        }
-+        auto &render = stylingSampleRenders[feature];
-+        if (render)
-+            render->store(true);
-+        // The same request in the same orientation shows its earlier result
-+        // at once, without the engine.
-+        const bool landscape = width() > height();
-+        const auto key = styleSampleKey(session->fontInputs(), request);
-+        StyleSample cached;
-+        if (stylingSampleCache.find(landscape, key, &cached)) {
-+            render.reset();
-+            panel->setStylingSample(entry.feature, cached);
-+            continue;
-+        }
-+        panel->setStylingSample(entry.feature, {});
-+        render = request.cancelled = std::make_shared<std::atomic_bool>(false);
-+        ++stylingSamplesPending;
-+        renderStyleSample(session->fontInputs(), request, this,
-+                          [this, panel, entry = entry.feature, cancelled = render, landscape,
-+                           key](StyleSample sample) {
-+                              --stylingSamplesPending;
-+                              if (cancelled->load() || !sample.valid())
-+                                  return;
-+                              stylingSampleCache.insert(landscape, key, sample);
-+                              panel->setStylingSample(entry, sample);
-+                          });
-+    }
-+}
-+
- void Reader::fitSettings(bool opening)
- {
-     if (!general || (!opening && !settingsVisible()))
-@@ -1098,9 +1295,9 @@ QString Reader::bookFace()
+@@ -1098,9 +1099,9 @@ QString Reader::bookFace()
      for (const auto &font : session->fontCatalog())
          loadable |= font.family == face;
      if (!loadable) {
@@ -2925,7 +2738,7 @@ index 77ac6fa..77f4503 100644
      }
      registerPickerFonts(face);
      return face;
-@@ -1127,7 +1324,7 @@ void Reader::registerPickerFonts(const QString &family)
+@@ -1127,7 +1128,7 @@ void Reader::registerPickerFonts(const QString &family)
              const auto requested = appearanceEdit->settingsAppearance();
              if (font.family != supplementalFontFamily(session->state().value("language").toString())
                  && font.family
