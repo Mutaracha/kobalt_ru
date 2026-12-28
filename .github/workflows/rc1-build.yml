@@ -47,16 +47,20 @@ jobs:
       - name: Prepare the RC1 candidate worktree
         run: |
           set -euo pipefail
-          commit=$(python3 -c "import json;print(json.load(open('fork/upstream.lock.json'))['versions']['rc1']['commit'])")
-          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git "$commit"
-          git worktree add --detach ../candidate FETCH_HEAD
-          cd ../candidate
-          for patch in 010-ru-localization 020-build-integration 030-reader-ui; do
-            git apply "$GITHUB_WORKSPACE/fork/platforms/rc1/patches/$patch.patch"
-            echo "applied $patch"
-          done
-          git -c user.email=ci@example.invalid -c user.name=rc1-ci add -A
-          git -c user.email=ci@example.invalid -c user.name=rc1-ci commit -qm "rc1 candidate: 010 + 020 + 030"
+          {
+            commit=$(python3 -c "import json;print(json.load(open('$GITHUB_WORKSPACE/fork/upstream.lock.json'))['versions']['rc1']['commit'])")
+            echo "rc1 commit: $commit"
+            git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git "$commit"
+            git worktree add --detach ../candidate FETCH_HEAD
+            cd ../candidate
+            for patch in 010-ru-localization 020-build-integration 030-reader-ui; do
+              git apply "$GITHUB_WORKSPACE/fork/platforms/rc1/patches/$patch.patch"
+              echo "applied $patch"
+            done
+            git -c user.email=ci@example.invalid -c user.name=rc1-ci add -A
+            git -c user.email=ci@example.invalid -c user.name=rc1-ci commit -qm "rc1 candidate: 010 + 020 + 030"
+            echo "candidate ready at $(pwd) ($(git rev-parse --short HEAD))"
+          } 2>&1 | tee "$RUNNER_TEMP/rc1-prepare.log"
       - name: Cache dependency sets and the font table
         uses: actions/cache@v5
         with:
@@ -88,10 +92,13 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           import os, re
-          path = Path(os.environ['RUNNER_TEMP']) / 'rc1-build.log'
-          lines = path.read_text(errors='replace').splitlines() if path.exists() else []
+          lines = []
+          for name in ('rc1-prepare.log', 'rc1-build.log'):
+              path = Path(os.environ['RUNNER_TEMP']) / name
+              if path.exists():
+                  lines += path.read_text(errors='replace').splitlines()
           errors = [line.strip() for line in lines
-                    if re.search(r'\berror:|CMake Error|undefined reference|FAILED:', line)]
+                    if re.search(r'\berror:|CMake Error|undefined reference|FAILED:|fatal:|error', line)]
           seen, unique = set(), []
           for line in errors:
               if line not in seen:
@@ -106,6 +113,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: rc1-build-log-${{ github.sha }}
-          path: ${{ runner.temp }}/rc1-build.log
+          path: |
+            ${{ runner.temp }}/rc1-prepare.log
+            ${{ runner.temp }}/rc1-build.log
           if-no-files-found: warn
           retention-days: 7
