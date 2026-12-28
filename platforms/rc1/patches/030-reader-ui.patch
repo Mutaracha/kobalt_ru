@@ -2281,7 +2281,7 @@ index c1fa584..de4d8cb 100644
                               annotation->setMode(false);
                               annotation->resetAppearance();
 diff --git a/src/app/reader/window/reader_build.cpp b/src/app/reader/window/reader_build.cpp
-index ae9b7d9..ab551b7 100644
+index ae9b7d9..b2b0347 100644
 --- a/src/app/reader/window/reader_build.cpp
 +++ b/src/app/reader/window/reader_build.cpp
 @@ -38,6 +38,7 @@
@@ -2335,7 +2335,7 @@ index ae9b7d9..ab551b7 100644
  }
  
  // A hidden widget belongs to the host until a book needs it. Once bound, its
-@@ -1268,6 +1284,19 @@ void Reader::buildToolbar()
+@@ -1268,6 +1284,17 @@ void Reader::buildToolbar()
      menuBattery = toolbarComposition.battery;
      menuBluetooth = toolbarComposition.bluetooth;
      menuWifi = toolbarComposition.wifi;
@@ -2346,16 +2346,14 @@ index ae9b7d9..ab551b7 100644
 +        toolbarComposition.statusToggle = menuStatusButton;
 +    }
 +    connect(menuStatusButton, &QAbstractButton::clicked, this, [this] {
-+        savePreferences(menustatus::toggledPreferences(preferences), [this](bool saved) {
-+            updateMenuStatus();
-+            if (saved)
-+                navigation->updateSessionGeometry();
-+        });
++        applyPreferences(menustatus::toggledPreferences(preferences));
++        updateMenuStatus();
++        navigation->updateSessionGeometry();
 +    });
      updateMenuStatus();
      connect(toolbarComposition.exitAction, &QPushButton::clicked, this, [this] {
          const auto &library = services.integrations.showKobaltLibrary;
-@@ -1297,6 +1326,13 @@ void Reader::buildToolbar()
+@@ -1297,6 +1324,13 @@ void Reader::buildToolbar()
          return navigation ? navigation->contentBottom(size()) - navigation->toolbarHeight()
                            : height() - 2 * int(metrics::panel::toolbarHeight);
      };
@@ -2369,7 +2367,7 @@ index ae9b7d9..ab551b7 100644
      connect(toolbarComposition.search, &QPushButton::clicked, this,
              [this] { activateNavigation(kobalt::NavigationDestination::Search); });
      connect(toolbarComposition.sync, &QPushButton::clicked, this,
-@@ -2289,11 +2325,11 @@ void Reader::showFontPicker()
+@@ -2289,11 +2323,11 @@ void Reader::showFontPicker()
                               strings::get("reader.recommended_fonts") } };
      pickerNativeFamilies = services.display.fontFamilies();
      const auto state = settings->state();
@@ -2383,7 +2381,7 @@ index ae9b7d9..ab551b7 100644
              items[0].fontFiles = font.files;
      for (int row = fonts.size() - 1; row >= 0; --row) {
          const auto &font = fonts[row];
-@@ -2323,13 +2359,13 @@ void Reader::showFontPicker()
+@@ -2323,13 +2357,13 @@ void Reader::showFontPicker()
          if (items[i].value == defaultFace)
              defaultIndex = i;
      if (defaultIndex < 0 && !settings->fontFaces().contains(defaultFace)) {
@@ -2399,7 +2397,7 @@ index ae9b7d9..ab551b7 100644
      items[personalCount].detail = embedded > 0
              ? (embedded == 1 ? strings::get("reader.one_embedded_font")
                               : strings::get("reader.embedded_fonts").arg(embedded))
-@@ -2347,7 +2383,7 @@ void Reader::showFontPicker()
+@@ -2347,7 +2381,7 @@ void Reader::showFontPicker()
      slot.placeholder = true;
      // The Publisher fonts row samples Libron to fit its two-line caption.
      // Without this registration the sample can measure a fallback face.
@@ -3826,6 +3824,24 @@ index 9bb9baf..469f57a 100644
  {
      QFETCH(QString, mode);
      QFETCH(bool, dark);
+diff --git a/tests/integration/lifecycle/status.cpp b/tests/integration/lifecycle/status.cpp
+index 0b568c3..d0e7b0e 100644
+--- a/tests/integration/lifecycle/status.cpp
++++ b/tests/integration/lifecycle/status.cpp
+@@ -981,9 +981,10 @@ void ReaderLifecycleTests::readingMenuStatusToggle()
+             QVERIFY(click(canvas, hit));
+             const bool pageMode = opening ? tap == 1 : tap == 0;
+             QCOMPARE(hit->isChecked(), pageMode);
+-            QCOMPARE(storage::readPreferences(paths.preferences()).object
+-                             .value("reading_menu_status").toString(),
+-                     pageMode ? QStringLiteral("book_page") : QStringLiteral("session"));
++            QTRY_COMPARE_WITH_TIMEOUT(
++                    storage::readPreferences(paths.preferences()).object
++                            .value("reading_menu_status").toString(),
++                    pageMode ? QStringLiteral("book_page") : QStringLiteral("session"), 30000);
+             if (pageMode) {
+                 QVERIFY(label->isVisible());
+                 QVERIFY(!label->text().isEmpty());
 diff --git a/tests/integration/lifecycle/suite.h b/tests/integration/lifecycle/suite.h
 index 03e929b..a122cdb 100644
 --- a/tests/integration/lifecycle/suite.h
