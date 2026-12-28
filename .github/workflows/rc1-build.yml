@@ -74,7 +74,9 @@ jobs:
           CI: 'true'
           JOBS: '4'
           KOBALT_CI_FONT_CACHE_HIT: ${{ hashFiles('candidate/build/font-metadata/bundled_font_data.inc') != '' && 'true' || 'false' }}
-        run: bash tools/ci/build.sh qt5 2>&1 | tee "$RUNNER_TEMP/rc1-build.log"
+        run: |
+          set -o pipefail
+          bash tools/ci/build.sh qt5 2>&1 | tee "$RUNNER_TEMP/rc1-build.log"
       - name: Collect the device package
         if: always()
         run: |

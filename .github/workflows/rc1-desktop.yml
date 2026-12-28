@@ -75,7 +75,9 @@ jobs:
         env:
           CI: 'true'
           KOBALT_TEST_SHARDS: '3'
-        run: bash tools/ci/native-tests.sh build 2>&1 | tee "$RUNNER_TEMP/rc1-desktop-build.log"
+        run: |
+          set -o pipefail
+          bash tools/ci/native-tests.sh build 2>&1 | tee "$RUNNER_TEMP/rc1-desktop-build.log"
       - name: Run the whole CTest suite
         working-directory: fork/../candidate
         env:
@@ -84,7 +86,9 @@ jobs:
           KOBALT_TEST_SHARDS: '1'
           KOBALT_USE_SHARD_PLAN: '0'
           QT_QPA_PLATFORM: offscreen
-        run: bash tools/ci/native-tests.sh test 2>&1 | tee "$RUNNER_TEMP/rc1-desktop-test.log"
+        run: |
+          set -o pipefail
+          bash tools/ci/native-tests.sh test 2>&1 | tee "$RUNNER_TEMP/rc1-desktop-test.log"
       - name: Summarise the CTest results
         if: always()
         run: |
