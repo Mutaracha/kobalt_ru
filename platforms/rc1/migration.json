@@ -181,8 +181,8 @@
         "id": "020-build-integration",
         "from_beta12": "060-build-integration",
         "path": "platforms/rc1/patches/020-build-integration.patch",
-        "bytes": 23335,
-        "sha256": "b041a1bd31be98ba8bb35973beb1ca83f1e5898d8acbd35b5892aaa64abaf724",
+        "bytes": 25473,
+        "sha256": "162defef160da53ec73fa4eeb6349624468a2c5113e127d2638452d03f612515",
         "status": "prepared"
       },
       {

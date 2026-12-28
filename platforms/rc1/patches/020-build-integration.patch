@@ -418,10 +418,35 @@ index 8ef0ac2..0b568c3 100644
 +    }
 +}
 diff --git a/tests/regressions.cmake b/tests/regressions.cmake
-index 498c78e..b9b361d 100644
+index 498c78e..a5a4484 100644
 --- a/tests/regressions.cmake
 +++ b/tests/regressions.cmake
-@@ -329,7 +329,8 @@ kobalt_regressions(platform
+@@ -150,6 +150,24 @@ function(kobalt_regressions group)
+             target_link_libraries(kobalt-${name}-tests PRIVATE kobalt_model)
+         elseif(check STREQUAL "qt_compat")
+             target_link_libraries(kobalt-${name}-tests PRIVATE kobalt_support)
++        elseif(check STREQUAL "fork_update_guard")
++            target_sources(kobalt-${name}-tests PRIVATE "${KOBALT_ROOT}/src/hosts/kobo/update/download.cpp"
++                "${KOBALT_ROOT}/src/hosts/kobo/update/transaction.cpp"
++                "${KOBALT_ROOT}/src/hosts/kobo/update/manifest.cpp"
++                "${KOBALT_ROOT}/src/hosts/kobo/update/stage.cpp"
++                "${KOBALT_ROOT}/src/hosts/kobo/update/storage_check.cpp"
++                "${KOBALT_ROOT}/src/hosts/kobo/update/reader_image.cpp"
++                "${KOBALT_ROOT}/src/publication/zip_resource.cpp")
++            target_include_directories(kobalt-${name}-tests PRIVATE "${KOBALT_ROOT}" "${source}")
++            # An empty API keeps hasUpdateApi() false: the guard test asserts the
++            # fork refuses upstream updates even when an API slot is configured.
++            target_compile_definitions(kobalt-${name}-tests PRIVATE KOBALT_FORK_DISABLE_UPSTREAM_UPDATES
++                KOBALT_UPDATE_API_URL="")
++            if(NOT DEFINED KOBALT_QT_MAJOR)
++                # The desktop lane finds Qt6; a kobo qt5 value stays honored.
++                set(KOBALT_QT_MAJOR 6)
++            endif()
++            target_link_libraries(kobalt-${name}-tests PRIVATE Qt${KOBALT_QT_MAJOR}::Core Qt${KOBALT_QT_MAJOR}::Network z)
+         elseif(group STREQUAL "component" OR check STREQUAL "reader_orientation")
+             target_link_libraries(kobalt-${name}-tests PRIVATE kobalt-desktop kobalt-core)
+         else()
+@@ -329,7 +347,8 @@ kobalt_regressions(platform
      hosts/kobo/providers hosts/kobo/nickel_session_volume hosts/kobo/nickel_book_menu hosts/kobo/nickel_font_scale
      hosts/kobo/native_progress hosts/kobo/native_sync_network hosts/kobo/native_dialog_overlay
      hosts/kobo/native_lifecycle hosts/kobo/standby_input hosts/kobo/standby_diagnostics hosts/kobo/battery_tracker
@@ -431,12 +456,16 @@ index 498c78e..b9b361d 100644
  kobalt_regressions(engine
      engine/epub_compatibility engine/large_toc engine/ncx_time_estimates engine/vertical_spacing
      engine/source_index engine/location_round_trip engine/engine_contract engine/text_sample
-@@ -345,3 +346,4 @@
+@@ -343,7 +362,8 @@ kobalt_regressions(engine
+     engine/local_reader engine/document_word_count engine/document_cache engine/large_book_storage
+     engine/image_decode_cache engine/spine_item_rows engine/alternate_layout)
  kobalt_regressions(component
 -    ui/ui ui/controls/text_field app/about/acknowledgments app/reader/settings/kosync_ui)
 +    ui/ui ui/controls/text_field app/about/acknowledgments app/reader/settings/kosync_ui
 +    ui/ru_control_ui support/debug_language_ui ui/fork_presentation ui/reader_controls)
  target_sources(kobalt-page-animation-tests PRIVATE "${KOBALT_ROOT}/src/hosts/kobo/display/page_animation.cpp")
+ target_include_directories(kobalt-page-animation-tests PRIVATE "${KOBALT_ROOT}" "${source}")
+ foreach(target kobalt-reader-ui-tests kobalt-reader-lifecycle-tests kobalt-ui-tests
 diff --git a/tests/unit/hosts/kobo/fork_update_guard.cpp b/tests/unit/hosts/kobo/fork_update_guard.cpp
 new file mode 100644
 index 0000000..fadacdf
