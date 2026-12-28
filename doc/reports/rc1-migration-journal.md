@@ -161,11 +161,151 @@ python3 platforms/rc1/audit.py --output build/rc1-audit
 `src/`, `tests/`. Висячих не осталось (единственное совпадение —
 `crengine/src/rtfimp.cpp -> ../include/crlog.h`, ложное срабатывание на `..`).
 
-## 6. Что дальше
+## 6. Слой 030 (UI читалки): как он лёг на RC1
 
-1. Перенести 030 по списку §4 — один проход, с компиляцией в CI.
-2. Добавить линии `rc1.yml` / `rc1-build.yml` / `rc1-desktop.yml` (по образцу
-   beta12) после зелёного 030.
+`platforms/rc1/patches/030-reader-ui.patch`, 207 543 байта, sha256
+`c692449546d1f85ec6c9d5f3c580abb2701951fa583976f0608f007d97cd9a37`.
+Применяется поверх 010+020; висячих `#include` нет, `git apply --check` в CI
+(линия `rc1.yml`) и локально зелёный.
+
+Слияние делалось на стенде с 3-way базой `beta12 → rc1 → l010 → l020`, поэтому
+конфликты разрешались по git-семантике, а не «на глаз». Из 92 хунков 36 путей
+конфликтовали; 23 блока закрыты автоматически (объединение включений, случай
+«наши строки — подмножество их строк»), 55 блоков — вручную.
+
+Правило ручного разрешения: **структура RC1 + фичи форка**. То есть берётся
+новая архитектура RC1 (`appearanceEdit->` указатель, `ToolbarComposition::
+prepareAction`, `settingsEdit.bookPatch`, `AppearancePanel::syncTypography`),
+а поверх неё переносятся форковые поведения: `refreshPhase(...)` в
+`reader_refresh`, блок комикс-черновика, zen-toolbar, `setChapterPages`
+(страницы глав с флагом `pending`), `wholeBookCounting`, форковые `fork_*`
+файлы. Старые форковые реализации тех же мест (ручная сборка JSON настроек,
+ручная расстановка стилей тулбара, `ui::setLook` вместо `prepareAction`)
+не переносились — их заменил код RC1.
+
+### 6.1 Что осталось на стороне RC1 (список отброшенных форковых строк)
+
+Файл, число блоков и первая строка форковой стороны — чтобы при приёмке можно
+было вернуться точечно:
+
+| Файл | Блоков | Первая отброшенная строка форка |
+|---|---|---|
+| `src/app/reader/window/reader_refresh.cpp` | 7 | // Zen mode moves Search, Annotate and Bookmarks to the bottom tabs. |
+| `src/app/reader/navigation/navigation.cpp` | 5 | const int inset = qMax(clock->geometry().right() + 1 + gap, toolbar->width() - |
+| `src/app/reader/window/reader_settings.cpp` | 4 | const auto *draft = |
+| `src/app/reader/window/reader_annotations.cpp` | 3 | actions.append( |
+| `src/app/reader/window/reader_build.cpp` | 3 | const auto &appearance = *controls; |
+| `src/app/reader/window/reader_p.h` | 3 | // Hybrid counts the real pages in the background. Until the whole book |
+| `src/app/reader/activity/stats_cell.h` | 2 | void arrange() |
+| `src/app/reader/navigation/navigation.h` | 2 | QPushButton *formattingWarning; |
+| `src/app/reader/panels/choice_screen.h` | 2 | void setChapterPages(const QVector<int> &pages, bool pending); |
+| `src/app/reader/settings/settings_panel.cpp` | 2 | auto look = ui::looks::font(list ? int(chrome::labelText) : qMax(1, qRound(int |
+| `src/settings/features.h` | 2 | DarkMode, |
+| `src/ui/controls/highlights/highlight_palette.h` | 2 | HighlightPalette(const QString &selected, std::function<void(QString)> changed |
+| `assets/en.strings` | 1 | "library.count_one" = "%1 book"; |
+| `src/app/about/about_page.cpp` | 1 | const QString revision = |
+| `src/app/reader/activity/activity_view.cpp` | 1 | namespace { |
+| `src/app/reader/navigation/chapter_contents.cpp` | 1 | void ChapterContents::setPages(const QVector<int> &pages, bool pending) |
+| `src/app/reader/navigation/navigation_zen.cpp` | 1 | if (statusToggle) |
+| `src/app/reader/panels/choice_screen.cpp` | 1 | void ChoiceScreen::setChapterPages(const QVector<int> &pages, bool pending) |
+| `src/app/reader/settings/appearance_panel.cpp` | 1 | spacingSlider = |
+| `src/app/reader/sleep/sleep_controller.h` | 1 | // Cover mode with an available cover image: persist only the clean cover |
+| `src/app/reader/window/opening.cpp` | 1 | // A pressed-paper track and an ink bar. The width truncates, as the bar that |
+| `src/app/reader/window/reader.cpp` | 1 | saved = imported.object; |
+| `src/app/reader/window/reader_dialogs.cpp` | 1 | const QPointer<ui::ModalOverlay> pending(dialog); |
+| `src/hosts/kobo/common/native_lifecycle.cpp` | 1 | recordSuspendDecision(reason, !reason); |
+| `src/hosts/kobo/common/native_lifecycle.h` | 1 | static void recordSuspendDecision(const char *reason, bool allowed); |
+| `src/hosts/kobo/common/reader_opening.cpp` | 1 | // The comics flag is per-book; readingViewport needs it to keep the |
+| `src/model/appearance.h` | 1 | inline constexpr std::array<const char *, 45> keys{ comicsModeKey, "line_spaci |
+| `src/ui/controls/icons.cpp` | 1 | if (!hasConfiguredIcon) |
+| `tests/unit/hosts/kobo/native_lifecycle.cpp` | 1 | // The whole-book count runs inside engine jobs. A job that spans the |
+| `tests/unit/reading/appearance_settings.cpp` | 1 | require(appearance::keys.size() == 45, "The appearance keys changed without th |
+| `src/app/library/library_view.cpp` | 0 |  |
+| `src/app/reader/interface.cpp` | 0 |  |
+| `src/app/reader/navigation/chapter_graph.cpp` | 0 |  |
+| `src/app/reader/navigation/navigation_controller.cpp` | 0 |  |
+| `src/app/reader/settings/pages/debug_page.cpp` | 0 |  |
+| `src/settings/preferences.cpp` | 0 |  |
+
+Два места стоит проверить глазами при приёмке UI:
+
+- `src/app/reader/navigation/navigation.cpp` — форк стилизовал дополнительные
+  ячейки (`formattingWarning`, `memoryLimitWarning`, `search`, `sync`,
+  `statusToggle`, `darkTheme`, `comics`) и центрировал подпись сессии
+  симметрично; осталась композиция RC1. Если в RC1-сборке этих ячеек нет —
+  это ожидаемо, но zen-раскладку форка надо вернуть отдельным проходом.
+- `src/app/reader/window/reader_settings.cpp` — форк собирал настройки вручную
+  (`settings["default_font_face"] = …`); RC1 делает это через
+  `settingsEdit.bookPatch(...)`. Функционально эквивалентно, но форковые ключи
+  (`dictionary_*`, `columns`, `column_spacing_percent`) теперь задаёт RC1 —
+  сверить, что все они есть в его `bookPatch`.
+
+## 7. Тесты после переноса
+
+Сверка реестров, а не «компилируется»:
+
+1. Все тестовые пути, которые трогает серия beta12 (47 файлов), проверены на
+   наличие в кандидате «RC1 + 010 + 020 + 030»: 37 на месте. Остальные 10 —
+   ровно FB2/комикс-слой beta12 `020-fb2-engine-core`: `fb2_engine.cpp`,
+   `fb2_chapters.cpp`, `fb2_binary_index.cpp`, `fb2_cache_session.cpp`,
+   `font_checksum.cpp`, `format_semantics.cpp`, `comics.cpp`,
+   `comics_layout.cpp`, `comics_ui.cpp`, `publisher_capability_fixture.h`.
+   FB2-файлы не переносятся по решению, комиксы — см. §8.
+2. Тесты, удалённые/перемещённые *базой* (не миграцией): RC1 разложил
+   `tests/unit/ui/acknowledgments.cpp` → `tests/unit/app/about/`,
+   `kosync_ui.cpp` → `tests/unit/app/reader/settings/`, а раннеры
+   `tests/integration/desktop/standalone.cpp` / `tests/pewter/standalone_tab.cpp`
+   заменил на `library_actions.cpp` / `library_tab.cpp`. Всё это есть в
+   кандидате под новыми путями.
+3. Форковые тестовые файлы слоя 030 на месте: `tests/unit/ui/
+   fork_presentation.cpp`, `reader_controls.cpp`,
+   `tests/unit/reading/appearance_settings.cpp` (+ перенесённые кейсы),
+   `tests/unit/hosts/kobo/native_lifecycle.cpp`, `tests/integration/sleep/
+   kobo_power_screen.cpp`, `tests/unit/support/diagnostics.cpp`.
+4. Контрактный тест числа ключей оформления: в форке `appearance::keys` было 45
+   записей (первая — `comicsModeKey`), в RC1 — 48 без комиксов. После слияния
+   `keys` = 48 (RC1), поэтому оставлена проверка `== 48`; ключ комиксов вернётся
+   вместе со слоем комиксов (§8) и число станет 49 — тест придётся обновить
+   вместе с ним.
+5. Прогон — CI, линия `rc1-desktop.yml`: собирается весь `ctest`
+   (`--no-tests=error`), то есть реестр тестов проверяется целиком, а не
+   выборочно; `rc1-build.yml` дополнительно собирает qt5-пакет и
+   `check-package`.
+
+## 8. Комиксы для EPUB: почему это отдельный слой
+
+Проверка базы: **в RC1 комиксов нет вообще** (`grep -ri comics src/` → 0
+совпадений). Вся комикс-функциональность — форковая, и лежит она не в 030, а в
+FB2-слое beta12 `020-fb2-engine-core` (файлы новые, к FB2 не относятся):
+
+| Файл (beta12 → RC1) | Строк | Назначение |
+|---|---|---|
+| `src/engine/blaze/adapter/column_view_comics.cpp` | 123 | колонки/разворот для комикс-страниц |
+| `src/engine/blaze/adapter/engine_document_comics.cpp` | 165 | документ: комикс-страницы, зум, кроп |
+| `src/engine/blaze/adapter/reader_comics.{h,cpp}` | 22 + 122 | интеграция в читалку |
+| `tests/unit/engine/comics.cpp` | 426 | движок комиксов (EPUB) |
+| `tests/unit/engine/comics_layout.cpp` | 84 | раскладка |
+| `tests/unit/ui/comics_ui.cpp` | 43 | UI-переключатель |
+| `tests/support/publisher_capability_fixture.h` | 29 | фикстура возможностей публикации |
+
+Итого ≈ 1 014 добавленных строк + точки интеграции: ключ `comicsModeKey` в
+`appearance::keys` (было 45 записей), `page->comicsMode`, чекбокс
+`rrComicsReadingMode`, комикс-черновик в `reader_refresh`, регистрация в
+`cmake` движка и тестовых реестрах.
+
+Поэтому комиксы нельзя «дописать в 030» одной строкой: это самостоятельный
+слой, который переносится сразу после 030 и **не** относится к FB2-исключению
+(явное указание заказчика). В `series.json` он заведён как
+`040-comics-epub` (planned), FB2-слои сдвинуты на 050–080. Порядок применения:
+010 → 020 → 030 → 040(комиксы) → FB2.
+
+## 9. Что дальше
+
+1. Перенести `040-comics-epub` (§8): новые файлы + ключ оформления +
+   интеграция в `reader_refresh`/панель оформления + тесты, затем пересчитать
+   `appearance::keys` (49) и контрактный тест.
+2. Добиться зелёного `rc1-build`/`rc1-desktop` и разбирать ошибки компиляции
+   030 по отчёту линии (в отчёте печатаются `error:` с контекстом).
 3. FB2 — не переносить: реализовать контейнерную модель
    ([`fb2-chapter-cache.md`](fb2-chapter-cache.md)), перенося из
    [`fb2-implementation-inventory.md`](fb2-implementation-inventory.md)

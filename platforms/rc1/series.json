@@ -24,30 +24,39 @@
       "id": "030-reader-ui",
       "status": "prepared",
       "scope": "UI-слой форка на RC1: тёмная тема/палитры, оформление панелей и контролов, статус-строка и меню, навигация/содержание, часы/батарея, диалоги читалки, fork_* файлы (about/navigation/reader actions/icon geometry), включая комикс-режим чтения (в т.ч. для EPUB: appearance::comicsModeKey, page->comicsMode, чекбокс rrComicsReadingMode) — комикс-функциональность перенесена и сохранена, изъятие касается только FB2.",
-      "validation": "Применяется поверх 010+020 на чистом v1.0-RC.1 (git apply --check, 3-way база beta12→rc1→010→020). Слияние: 92 хунка, 36 конфликтных путей; include-объединения и взаимо-включающие блоки разрешены автоматически (23), остальные 55 блоков — вручную с приоритетом RC1-архитектуры (appearanceEdit указатель, ToolbarComposition::prepareAction, settingsEdit.bookPatch, syncTypography) и переносом форковых фич (refreshPhase, комикс-черновик, zen-toolbar, setChapterPages); список отброшенных форковых строк зафиксирован в doc/reports/rc1-migration-journal.md §7. Раскладка include сверена с RC1 (rows/*, buttons/*, panel.h, settings/connections.h, window/opening.h) — висячих include нет. FB2-части не переносились. Компиляция/тесты не проверялись локально: гейт — CI-линия rc1.",
+      "validation": "Применяется поверх 010+020 на чистом v1.0-RC.1 (git apply --check, 3-way база beta12→rc1→010→020). Слияние: 92 хунка, 36 конфликтных путей; include-объединения и взаимо-включающие блоки разрешены автоматически (23), остальные 55 блоков — вручную с приоритетом RC1-архитектуры (appearanceEdit указатель, ToolbarComposition::prepareAction, settingsEdit.bookPatch, syncTypography) и переносом форковых фич (refreshPhase, комикс-черновик, zen-toolbar, setChapterPages); список отброшенных форковых строк зафиксирован в doc/reports/rc1-migration-journal.md §7. Раскладка include сверена с RC1 (rows/*, buttons/*, panel.h, settings/connections.h, window/opening.h) — висячих include нет. FB2-части не переносились. Компиляция/тесты не проверялись локально: гейт — CI-линия rc1. Комикс-клавиша appearance::comicsModeKey внесена в appearance::keys (49 записей) и features::Comics/DarkMode — в features.h; контрактный тест tests/unit/reading/appearance_settings.cpp обновлён на 49.",
       "path": "platforms/rc1/patches/030-reader-ui.patch",
-      "sha256": "c692449546d1f85ec6c9d5f3c580abb2701951fa583976f0608f007d97cd9a37"
+      "sha256": "469a98d218e131c7b3b8f38e952aef5c549c0a1eb7decc9d9e740d00ef3297fc"
     },
     {
-      "id": "040-fb2-engine-core",
+      "id": "040-comics-epub",
+      "status": "planned",
+      "path": null,
+      "scope": "Комиксы для EPUB (не FB2): перенос форковых файлов движка src/engine/blaze/adapter/{column_view_comics.cpp,engine_document_comics.cpp,reader_comics.h,reader_comics.cpp} (≈432 строки), ключ appearance::comicsModeKey в appearance::keys, page->comicsMode, чекбокс rrComicsReadingMode, комикс-черновик в reader_refresh, комикс-значения в reader_opening/readingViewport; тесты tests/unit/engine/{comics.cpp,comics_layout.cpp}, tests/unit/ui/comics_ui.cpp, tests/support/publisher_capability_fixture.h. ВАЖНО: в v1.0-RC.1 комиксов нет вообще — это чисто форковая функциональность, переносится сразу после 030.",
+      "validation": "Ещё не перенесён. Инвентарь и обоснование отдельного слоя — doc/reports/rc1-migration-journal.md §8. После переноса appearance::keys станет 49 записей, контрактный тест tests/unit/reading/appearance_settings.cpp обновить вместе со слоем."
+    },
+    {
+      "id": "050-fb2-engine-core",
       "status": "planned",
       "scope": "FB2-ядро (beta12-слой 020). Не переносится на RC1: FB2 переходит на контейнерную модель (doc/reports/fb2-chapter-cache.md), наработки зафиксированы в doc/reports/fb2-implementation-inventory.md."
     },
     {
-      "id": "050-fb2-binary-access",
+      "id": "060-fb2-binary-access",
       "status": "planned",
       "scope": "Бинарный доступ FB2 (beta12-слой 040). См. 040: переносится в контейнерную модель вместе с индексом."
     },
     {
-      "id": "060-fb2-gate-telemetry",
+      "id": "070-fb2-gate-telemetry",
       "status": "planned",
       "scope": "Диагностика/телеметрия шлюза FB2 (beta12-слой 050). См. 040."
     },
     {
-      "id": "070-fb2-optimizations",
+      "id": "080-fb2-optimizations",
       "status": "planned",
       "scope": "Срезы и окна FB2 (beta12-слой 070, v14). Срезы заменяет окно spine-элементов; код остаётся на beta 12 до приёмки контейнерной модели."
     }
   ],
-  "note": "Профиль RC1: два слоя перенесены и проверены на применимость (010, 020), остальные planned. Нумерация RC1 — своя: 020-build-integration = beta12-слой 060, 040..070 соответствуют beta12-слоям 020/040/050/070. Порядок обязателен: prepared-слои идут упорядоченным префиксом (load_series). Сборка не проверена: тулчейна в окружении нет; см. doc/reports/rc1-migration-journal.md."
+  "note": "Профиль RC1: два слоя перенесены и проверены на применимость (010, 020), остальные planned. Нумерация RC1 — своя: 020-build-integration = beta12-слой 060, 040..070 соответствуют beta12-слоям 020/040/050/070. Порядок обязателен: prepared-слои идут упорядоченным префиксом (load_series). Сборка не проверена: тулчейна в окружении нет; см. doc/reports/rc1-migration-journal.md.",
+  "status_change_note": "2026-12-28: 030-prepared; комиксы вынесены в отдельный слой 040-comics-epub (в RC1 комиксов нет), FB2-слои переномерованы 040→050, 050→060, 060→070, 070→080.",
+  "version": "v1.0-RC.1"
 }

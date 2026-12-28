@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Export the RC1 tree from the pinned upstream commit (base profile).
 
-The RC1 profile is registered as a *base*: ``platforms/rc1/series.json`` pins
-``v1.0-RC.1`` and lists all seven layers as ``planned``, because none of the
-beta.12 patches applies to the RC1 tree yet. This script extracts the pristine
-RC1 source and applies only the layers that are ``ready``/``prepared`` (none,
-today), then writes a provenance file that says exactly that. It never claims a
-candidate.
+``platforms/rc1/series.json`` pins ``v1.0-RC.1`` and lists the fork layers in
+apply order. This script extracts the pristine RC1 source, applies the layers
+that are ``ready``/``prepared`` (an ordered prefix) and writes provenance. It
+never claims a candidate.
+
+The export is not a Git checkout, so ``cmake/release-version.cmake`` would stop
+with "Kobalt versioning requires a Git checkout or source-info.json". The export
+therefore writes ``source-info.json`` itself (version from the series, commit of
+this repository, build number from ``GITHUB_RUN_NUMBER`` when CI provides it).
 
 Re-targeting order: ``doc/reports/rc1-migration-plan.md`` — 010 first, then
 020..070, each regenerated against "RC1 + preceding layers".
@@ -17,6 +20,16 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+
+def source_info(root, series):
+    import os
+    return {
+        'commit': subprocess.check_output(
+            ['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip(),
+        'version': series.get('version', 'v1.0-RC.1'),
+        'buildNumber': int(os.environ.get('GITHUB_RUN_NUMBER') or 1),
+    }
 
 
 def prepare(root, output):
@@ -48,5 +61,6 @@ def prepare(root, output):
                  if not ready else 'Partial RC1 series; not a candidate.',
             updater='disabled')
         (source / 'series-provenance.json').write_text(json.dumps(provenance, indent=2) + '\n')
+        (source / 'source-info.json').write_text(json.dumps(source_info(root, series)) + '\n')
         shutil.copytree(source, output)
     print('Exported RC1 source tree (%d layers applied); hardware UNVERIFIED' % len(ready))

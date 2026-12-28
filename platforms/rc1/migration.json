@@ -178,11 +178,14 @@
       {
         "id": "030-reader-ui",
         "path": "platforms/rc1/patches/030-reader-ui.patch",
-        "bytes": 207543,
-        "sha256": "c692449546d1f85ec6c9d5f3c580abb2701951fa583976f0608f007d97cd9a37",
+        "bytes": 209300,
+        "sha256": "469a98d218e131c7b3b8f38e952aef5c549c0a1eb7decc9d9e740d00ef3297fc",
         "status": "prepared"
       }
     ],
-    "status": "three-layers-migrated-010-020-030"
-  }
+    "status": "three-layers-migrated-010-020-030",
+    "comics": "RC1 has no comics at all; the fork EPUB comics reader is layer 040-comics-epub (planned). Inventory: doc/reports/rc1-migration-journal.md §8.",
+    "tests": "Registry check: 37 of the 47 test paths touched by the beta12 series exist in the RC1 candidate; the 10 missing are exactly the FB2+comics files of beta12 020. Paths moved by the base itself are present under new paths."
+  },
+  "numbering": "010 RU, 020 build, 030 reader UI, 040 comics (EPUB, no beta12 counterpart), 050-080 FB2 (= beta12 020/040/050/070)"
 }

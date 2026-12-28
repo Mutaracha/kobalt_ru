@@ -2776,17 +2776,21 @@ index 5f46cbe..9f38acb 100644
  void standbyTouchAcquired();
  
 diff --git a/src/model/appearance.h b/src/model/appearance.h
-index 9668362..d0f1c01 100644
+index 9668362..676edc1 100644
 --- a/src/model/appearance.h
 +++ b/src/model/appearance.h
-@@ -19,6 +19,7 @@ namespace appearance {
+@@ -19,9 +19,10 @@ namespace appearance {
  inline constexpr std::array<const char *, 3> fallbackFontKeys{ "serif_font_face", "sans_font_face",
                                                                 "monospace_font_face" };
  
 +inline constexpr auto comicsModeKey = "comics_reading_mode";
  // The saved settings that decide how the book is laid out and drawn. A
  // retained layout is reused only when all of them match.
- inline constexpr std::array<const char *, 48> keys{ "line_spacing_version",
+-inline constexpr std::array<const char *, 48> keys{ "line_spacing_version",
++inline constexpr std::array<const char *, 49> keys{ comicsModeKey, "line_spacing_version",
+                                                     "font_pixels",
+                                                     "line_spacing",
+                                                     "paragraph_spacing",
 diff --git a/src/reading/appearance_settings.cpp b/src/reading/appearance_settings.cpp
 index 3153f2a..696c533 100644
 --- a/src/reading/appearance_settings.cpp
@@ -2866,6 +2870,32 @@ index 0000000..93c2280
 +            : QString();
 +}
 +} // namespace kobalt::menustatus
+diff --git a/src/settings/features.h b/src/settings/features.h
+index 157378e..f7c5d1a 100644
+--- a/src/settings/features.h
++++ b/src/settings/features.h
+@@ -6,7 +6,9 @@ inline constexpr const char *keys[] = {
+     "disable_navigate",        "disable_stats",    "disable_annotations",
+     "disable_bookmarks",       "disable_kosync",   "disable_words",
+     "disable_highlight_links", "disable_activity", "disable_menu_book_progress",
+-    "disable_recent_books"
++    "disable_recent_books",
++    "disable_dark_mode",
++    "disable_comics"
+ };
+ 
+ enum Feature {
+@@ -19,7 +21,9 @@ enum Feature {
+     HighlightLinks,
+     Activity,
+     MenuBookProgress,
+-    RecentBooks
++    RecentBooks,
++    DarkMode,
++    Comics
+ };
+ 
+ // Settings > System > Developer. Debug mode shows the Debug tab, the debug
 diff --git a/src/settings/preferences.cpp b/src/settings/preferences.cpp
 index 68f0a2f..449360e 100644
 --- a/src/settings/preferences.cpp
@@ -3406,7 +3436,7 @@ index dc4dd57..900be4d 100644
 +
  }
 diff --git a/tests/unit/reading/appearance_settings.cpp b/tests/unit/reading/appearance_settings.cpp
-index 28678b1..f1944fc 100644
+index 28678b1..9c3ce17 100644
 --- a/tests/unit/reading/appearance_settings.cpp
 +++ b/tests/unit/reading/appearance_settings.cpp
 @@ -8,19 +8,143 @@
@@ -3553,6 +3583,15 @@ index 28678b1..f1944fc 100644
      {
          const auto original = qt::object({ { "font_pixels", 40 },
                                             { "line_spacing", 150 },
+@@ -632,7 +756,7 @@ int main()
+             "Dictionary UI preferences invalidated the book layout");
+     // Appearance settings decide the layout. The list must stay complete, because a
+     // missing key would let a retained layout survive a changed setting.
+-    require(appearance::keys.size() == 48, "The appearance keys changed without this check");
++    require(appearance::keys.size() == 49, "The appearance keys changed without this check");
+     require(appearance::bookDefaults({}).value("paragraph_indent").toInt() == -1,
+             "Paragraph indentation no longer defaults to Publisher");
+     for (int percent : { -1, 0, 100, 300 }) {
 @@ -1601,6 +1725,46 @@ int main()
          ui::setLargeText(1);
          ui::setInterfaceTextSize(0);
