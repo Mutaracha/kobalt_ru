@@ -433,7 +433,8 @@ index 498c78e..b9b361d 100644
      engine/source_index engine/location_round_trip engine/engine_contract engine/text_sample
 @@ -345,3 +346,4 @@
  kobalt_regressions(component
-     ui/ui ui/controls/text_field app/about/acknowledgments app/reader/settings/kosync_ui)
+-    ui/ui ui/controls/text_field app/about/acknowledgments app/reader/settings/kosync_ui)
++    ui/ui ui/controls/text_field app/about/acknowledgments app/reader/settings/kosync_ui
 +    ui/ru_control_ui support/debug_language_ui ui/fork_presentation ui/reader_controls)
  target_sources(kobalt-page-animation-tests PRIVATE "${KOBALT_ROOT}/src/hosts/kobo/display/page_animation.cpp")
 diff --git a/tests/unit/hosts/kobo/fork_update_guard.cpp b/tests/unit/hosts/kobo/fork_update_guard.cpp
