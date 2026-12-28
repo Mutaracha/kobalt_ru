@@ -2,7 +2,7 @@
 ## Round 10 (17.12.2026, логи 973b5f0: B1–B4 + дефект поворота комиксов)
 
 ### Логи
-Коммит `973b5f0` (пользователь): `external/reports/29a3422/diagnosticsB{1..4}.zip`
+Коммит `973b5f0` (пользователь): `external/reports/archive/beta12/29a3422/diagnosticsB{1..4}.zip`
 — блоки плана тестирования B1–B4. Восстановление git после wipe #6
 (mixed reset на 8419a4c): `reset --mixed 973b5f0` + `checkout --` зипов.
 /tmp снова wiped — экспорт /tmp/kw1 пересобран (upstream fetch + apply.py).
@@ -693,7 +693,7 @@ content_ms в `fb2-binary-index` покажет эффект LUT.
 
 ## Раунд 22 — прогон 15e1ccf: фикс dangling-пробы подтверждён (2026-12-20)
 
-**Логи:** `external/reports/15e1ccf/diagnostics.zip` (коммит `e3633bd`),
+**Логи:** `external/reports/archive/beta12/15e1ccf/diagnostics.zip` (коммит `e3633bd`),
 книга I18 (212 МиБ raw), 4 сессии, краш-отчётов нет.
 
 - Verify: build 9466 мс (content 3323) → **verify 39 201 мс, `verify_error: 0`,

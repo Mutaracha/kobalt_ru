@@ -183,7 +183,7 @@ sha256 `802b7fed…`). Номер сборки и артефакт — в соо
 
 ## Прогон `d290944` (сборка `e06005df`): что уже закрыто
 
-Журнал — `external/reports/e06005d/diagnostics.zip`, разбор —
+Журнал — `external/reports/archive/beta12/e06005d/diagnostics.zip`, разбор —
 [журналы поворота: режимы](beta12-log-rotation-modes.md).
 
 | Сцена | Результат | Статус |

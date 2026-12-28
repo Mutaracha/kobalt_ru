@@ -20,18 +20,23 @@ CI-вход FB2-034 перенесён в `examples/fb2-034/`; историче�
 
 ## reports/ — актуальные vs архивные
 
-Финальные логи device-приёмки серии beta11 (оставлены на верхнем уровне):
+Раскладка по версиям серии (`git mv`, байты файлов не менялись):
 
-| Папка | Сборка | Назначение |
+| Где | Что | Пометка версии |
 |---|---|---|
-| `35323c9/` | 35323c99 (072) | Финал: `diagnostics.zip` (072 PASS, cold 38.6с) + `damp.zip` (pre-072) |
-| `aab9e83/` | aab9e83 (071) | 071 baseline для сравнения |
-| `880c68b/` | 880c68b (066a) | 066a device dump |
-| `b872f7a5/` | b872f7a5 (069) | 069 device diagnostics (B2 fix) |
-| `session-83c6bb75/` | — | Оригинальные uploads (шрифты, скриншоты) |
-| `large-fb2/` | — | Тестовая книга 203МБ |
-| `legacy-diagnostics/` | — | Исторические материалы (beta10 и старше) |
-| `kobrowse-sleep/` | — | Расследование standby |
+| `reports/archive/beta12/` | все device-прогоны сборок beta 12 (36 папок + `search-run`) | [`README.md`](reports/archive/beta12/README.md) — **beta 12**, серия `010`→`070`, upstream `288a2bdb…` |
+| `reports/archive/` | прогоны beta 11 и старше, crash-репорты, `kobrowse-sleep/`, `large-fb2/`, `legacy-diagnostics/` | общий архив без разделения по датам |
+| верхний уровень `reports/` | материалы, не названные ни в одном отчёте `doc/reports/beta12-*` (uploads до beta 12): `18df075`, `1ebc348`, `4a69e10`, `54ca6e78`, `5bca2da`, `6287fc9`, `70f790f5`, `8824b3a`, `88d334e2`, `af54f94`, `b05a179`, `b24d951`, `ecb1d11`, `session-83c6bb75/` | — |
 
-Все прочие device-прогоны (29 папок по commit-хэшу) перенесены в `reports/archive/`.
-Статус серии: [`doc/reports/beta11-series-status.md`](../doc/archive/beta11/beta11-series-status.md).
+Правило: папка принадлежит версии, если её сборка названа в отчётах этой версии
+(`doc/reports/beta12-*.md` для beta 12). Ссылки в документах указывают на
+архивный путь, например
+`external/reports/archive/beta12/cf93698d/dump.zip`.
+
+Самый свежий разбор beta 12 — [`beta12-run-cf93698d.md`](../doc/reports/beta12-run-cf93698d.md)
+(назад в «Примечания» и 0 %; исправлено в патче 070 v14, на устройстве не
+проверено). Состояние устройства beta 12 — в
+[`FB2_FORK_PLAN.md`](../FB2_FORK_PLAN.md), статус серии beta 11 —
+[`doc/archive/beta11/beta11-series-status.md`](../doc/archive/beta11/beta11-series-status.md).
+
+Дампы устройства не входят в CI-вход: ни один workflow их не читает.

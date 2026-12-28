@@ -72,7 +72,7 @@ not).
 **Hypothesis.** On a fresh heap the read most likely yields null → the status
 toggle is silently absent (no crash). Non-zero garbage would call
 `setGeometry`/`setVisible` on an invalid `QWidget*`, which matches the
-observed stacks in `external/reports/6e242c9` (`QWidget::setGeometry`,
+observed stacks in `external/reports/archive/beta12/6e242c9` (`QWidget::setGeometry`,
 `QWidget::setAttribute` from `kobalt.so`) — but that member is present in both
 the crashing build and the launching `8419a4c`/`f995eb9`, so it is **not**
 the differentiator of the crash; treat the crash attribution as unconfirmed
@@ -514,11 +514,11 @@ formatting (all re-checked against pristine trees this session):
 
 - `8419a4c` **launches** on device (user-stated). Not device-accepted; no
   behavior sign-off beyond launch. CI green (§2) is not device acceptance.
-- Crash reports: `external/reports/6e242c9/` — `stack_02.log`
+- Crash reports: `external/reports/archive/beta12/6e242c9/` — `stack_02.log`
   (SEGV_MAPERR `QWidget::setGeometry` from `kobalt.so`), `stack_00.log`
   (SEGV_ACCERR `QWidget::setAttribute`), nickel SIGSEGV device-local
   2026-12-15 00:57:39 / 00:59:59, `.previous = f995eb9`;
-  `external/reports/71516ea/events.jsonl` — 122 events, 3 clean opens.
+  `external/reports/archive/beta12/71516ea/events.jsonl` — 122 events, 3 clean opens.
 - Chain: `6e242c9` (added toolbar buttons + return title + comics sync) →
   `71516ea` (revert comics sync) → `8419a4c` (revert toolbar buttons +
   return title).

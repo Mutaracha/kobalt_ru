@@ -230,9 +230,9 @@ tuning принимаются по доминирующей фазе, а не п
 
 ## Блок 3 (пункт 11): числа сняты
 
-Журнал `external/reports/99cd5e8/diagnostics.zip` (большая книга
+Журнал `external/reports/archive/beta12/99cd5e8/diagnostics.zip` (большая книга
 `Cat_Cat — Техногенные катастрофы I120.fb2`) и блок 3 из
-`external/reports/d41ccff/diagnostics_2.zip`:
+`external/reports/archive/beta12/d41ccff/diagnostics_2.zip`:
 
 | Что | Число |
 | --- | --- |
@@ -257,7 +257,7 @@ tuning принимаются по доминирующей фазе, а не п
 Блок пройден дважды: `dcd8d083` (остаток 2,3 с — правило тишины) и
 `ab9b783c` (правило снято, 2,85 с). Таблицы ниже:
 
-Прогон `dcd8d083` (журнал `external/reports/dcd8d083/`) — блок пройден:
+Прогон `dcd8d083` (журнал `external/reports/archive/beta12/dcd8d083/`) — блок пройден:
 
 | Что искать | Норма | `6c1488a` (было) | `dcd8d08` (стало) |
 | --- | --- | --- | --- |
@@ -279,7 +279,7 @@ tuning принимаются по доминирующей фазе, а не п
 экран закрыт заглушкой смены размера; остаток назовёт `full-document-wait`.
 Проверка — тот же поворот, ожидаемо ≈2,8 с вместо 4,99 с.
 
-Прогон `ab9b783c` (журнал `external/reports/ab9b783c/`, §7
+Прогон `ab9b783c` (журнал `external/reports/archive/beta12/ab9b783c/`, §7
 [журналов поворота](beta12-log-rotation-landscape.md)) — ожидание выполнено:
 
 | Что искать | Норма | `dcd8d08` | `ab9b783c` |

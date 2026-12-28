@@ -1,6 +1,6 @@
 # Прогон `6394cba2`: время открытия после поворота раскладки
 
-Дамп `external/reports/6394cba/diagnostics.zip` (журнал 2 396 строк, 152,9 с),
+Дамп `external/reports/archive/beta12/6394cba/diagnostics.zip` (журнал 2 396 строк, 152,9 с),
 `source_commit 6394cba2`, Qt 5.2.1, прошивка 4.38.23852, большая FB2
 (443 страницы в портрете, 561 в альбоме).
 

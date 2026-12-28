@@ -103,3 +103,12 @@ duplicate durable rules here.
   tested binary.
 - Open-time comparison diagnostics (EPUB / large FB2 / regular FB2):
   [doc/reviews/open-time-diagnostics.md](doc/reviews/open-time-diagnostics.md).
+- Device dumps of this series: `external/reports/archive/beta12/` (index,
+  version note and the list of builds:
+  [README](external/reports/archive/beta12/README.md)). New runs add a
+  directory there, not on the top level. Reports name the build they came from
+  (`doc/reports/beta12-*.md`).
+- Next source: `v1.0-RC.1` = `8fe1ec9f…` (869 commits after beta.12). Nothing is
+  re-based yet; the audit of the series against the RC1 tree, the work order and
+  the risks are in [doc/reports/rc1-migration-plan.md](doc/reports/rc1-migration-plan.md).
+  beta.12 stays the device baseline until RC1 passes its own acceptance.

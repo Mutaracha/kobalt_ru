@@ -5,7 +5,7 @@
 поправками); правка внесена как обычный кодовый шаг, поэтому нужен полный
 прогон (audit + desktop fork tests + qt5 package), а не docs-only.
 
-**Зачем.** По скриншотам beta12 (`external/reports/22e866e/scr.zip`,
+**Зачем.** По скриншотам beta12 (`external/reports/archive/beta12/22e866e/scr.zip`,
 117 снимков настроек) заголовок «Мелкие настройки» и часть описаний выглядели
 урезанными. Причина — три разных класса расхождений, которых не видит
 CI-гейт: `kobalt_check_string_parity` (`cmake/strings.cmake`) сверяет только
@@ -20,7 +20,7 @@ CI-гейт: `kobalt_check_string_parity` (`cmake/strings.cmake`) сверяет
 | Английский beta11 | `assets/en.strings` апстрима `9f74370…` |
 | Русский beta11 | `assets/ru.strings` из `platforms/beta11/patches/010-ru-localization.patch` |
 | Согласованный текст ревью | [beta12-strings-translation.md](beta12-strings-translation.md) |
-| Визуальная сверка | `external/reports/22e866e/scr.zip` (117 снимков), `external/reports/3027d8f/` (комиксы) |
+| Визуальная сверка | `external/reports/archive/beta12/22e866e/scr.zip` (117 снимков), `external/reports/archive/beta12/3027d8f/` (комиксы) |
 
 Сравнивать нужно **собранное** дерево, а не только patch 010: 26 ключей,
 которые сначала выглядели «мёртвыми» (снятыми апстримом), на самом деле
@@ -165,7 +165,7 @@ Android»).
 1. CI: `beta12.yml` (audit), `beta12-desktop.yml` (fork-тесты, включая
    `strings_locale`), `beta12-build.yml` (qt5-пакет) — правка меняет payload
    ассетов.
-2. Device: сверить те же экраны настроек с `external/reports/22e866e/scr.zip`
+2. Device: сверить те же экраны настроек с `external/reports/archive/beta12/22e866e/scr.zip`
    и проверить перенос удлинённых описаний на 6″/7″ (разрывы строк, высота
    строк, пагинация страниц настроек).
 3. Отдельное решение: подключить `strings-audit.py` к аудит-линии CI

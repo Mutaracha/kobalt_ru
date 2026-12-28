@@ -1,6 +1,6 @@
 # Прогон 88825b6: что показали четыре дампа
 
-Дампы из `external/reports/88825b6/`: `dump a.zip` (848 823 б), `dump b c.zip`
+Дампы из `external/reports/archive/beta12/88825b6/`: `dump a.zip` (848 823 б), `dump b c.zip`
 (809 609 б), `dump d.zip` (1 102 298 б), `dump e.zip` (2 696 460 б). В каждом
 `diagnostics/events.jsonl` и `userdata/`. Сборка — `88825b64`, кандидат
 50 493 727 б.

@@ -2,7 +2,7 @@
 
 Разбор `events.json` (7 659 событий, один процесс `pid 215`) с устройства,
 книга `file:///mnt/onboard/118-1-HYBRID-A15.fb2`, режим рендеринга «Гибридный».
-Журнал и снимки приложены: `external/reports/search-run/` (`events.jsonl`,
+Журнал и снимки приложены: `external/reports/archive/beta12/search-run/` (`events.jsonl`,
 `screen-wait.png` — ожидание счёта, `screen-results.png` — пять строк с
 номерами страниц, `screen-settings.png` — боковое меню настроек).
 Время в разборе — `monotonic_ms` в секундах (монотонные часы загрузки

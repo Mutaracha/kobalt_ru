@@ -1,7 +1,7 @@
 # «Гибридный»: примерное число страниц вместо «Расчёт…» после поворота
 
 Сборка-источник: `09c1fd88` (v1.0-beta.12, прошивка 4.38.23852, Qt 5.2.1,
-`source_modified:false`), журнал `external/reports/09c1fd8/diagnostics.zip`.
+`source_modified:false`), журнал `external/reports/archive/beta12/09c1fd8/diagnostics.zip`.
 Правка — в патче 070 (`b5ed62ee…`, 30 файлов, 204 530 байт). На устройстве
 **не проверялась**.
 

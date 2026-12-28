@@ -2,7 +2,7 @@
 
 **Статус: 2.2 инструментировано, ждёт device-прогона; 2.3 по имеющимся данным
 изменений не требует (с оговоркой); 2.4 закрыто анализом кода без правок.**
-Основа — `external/reports/15e1ccf/diagnostics1.zip` (сборка `15e1ccf`,
+Основа — `external/reports/archive/beta12/15e1ccf/diagnostics1.zip` (сборка `15e1ccf`,
 Qt 5.2.1, Libra 2) плюс код серии beta12.
 
 Правило фазы 2 из [roadmap](beta12-fb2-comics-roadmap.md): не оптимизировать
