@@ -189,8 +189,8 @@
         "id": "030-reader-ui",
         "from_beta12": "030-reader-ui",
         "path": "platforms/rc1/patches/030-reader-ui.patch",
-        "bytes": 250958,
-        "sha256": "0336f8a3af4ffa837567768515d401f1d8bf94ccaa5a7e8cc48f4acca5e1a133",
+        "bytes": 246876,
+        "sha256": "6bc6f60c9b13bac64e249f0db039a4a6e5fe379daf3fc5dca9df45b9febeb17e",
         "status": "prepared"
       }
     ],
