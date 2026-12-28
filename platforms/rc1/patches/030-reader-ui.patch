@@ -197,326 +197,6 @@ index a097f82..7b4d709 100644
  blockquote p { margin: 0; white-space: pre-line; }
  blockquote p + p { margin-top: 10px; }
  .passage-mark { -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-diff --git a/assets/ru.strings b/assets/ru.strings
-index 419ab53..b1b3feb 100644
---- a/assets/ru.strings
-+++ b/assets/ru.strings
-@@ -986,7 +986,7 @@
- "library.remove" = "Удалить";
- "library.remove_book" = "Убрать из библиотеки";
- "library.remove_book_description" = "Файл книги и прогресс чтения не будут удалены. Если книга находится в папке библиотеки, она появится снова при следующем сканировании этой папки.";
--"library.remove_book_title" = "Убрать из библиотеки?";
-+"library.remove_book_title" = "Убрать «%1» из библиотеки?";
- "library.remove_copy_description" = "Удаляет книгу из библиотеки и её копию в Kobalt. Исходный EPUB и прогресс чтения сохранятся.";
- "library.remove_folder" = "Удалить папку";
- "library.rescan" = "Пересканировать все папки";
-@@ -1237,7 +1237,7 @@
- "reader_controller.native_authorization_is_unavailable" = "Системная авторизация недоступна";
- "reader_controller.native_publication_does_not_match_the_opening_request" = "Системная публикация не соответствует запросу на открытие";
- "reader_controller.native_publication_service_closed" = "Служба системной публикации закрыта";
--"recovery.backups" = "Исходные файлы находятся в %1.";
-+"recovery.backups" = "Сохранённые данные скопированы в резервную копию.";
- "recovery.database" = "Kobalt не удалось прочитать базу данных с позициями чтения, закладками и аннотациями, поэтому была создана новая пустая база.";
- "recovery.settings" = "К сожалению, Kobalt не удалось прочитать файл настроек, поэтому параметры сброшены к значениям по умолчанию.";
- "recovery.sync_account" = "Kobalt не удалось прочитать данные учётной записи синхронизации. Войдите заново, чтобы продолжить синхронизацию.";
-@@ -1727,7 +1727,7 @@
- "sleep.state_with_battery" = "%1 (%2)";
- "sleep.status_none" = "Нет";
- "sleep.status_random" = "Случайный вариант";
--"sleep.step_count" = "%1 из %2";
-+"sleep.step_count" = "%1 (%2 из %3)";
- "sleep.time_left" = "осталось %1";
- "sleep.time_remaining_in_book" = "Осталось времени\nв этой книге";
- "sleep.today" = "Сегодня";
-@@ -2174,3 +2174,288 @@
- "swipe_limits.lowest_warmth" = "Минимальная теплота";
- "swipe_limits.set" = "Задать";
- "swipe_limits.title" = "Диапазон значений";
-+/* PENDING RU TRANSLATION: values copied from en.strings for keys added in v1.0-RC.1. */
-+"about.automatic_updates_short" = "Automatic update checks";
-+"about.channel_trial" = "Trial";
-+"about.ota_trial" = "OTA TRIAL";
-+"about.pocketbook_update_offer" = "Update to Kobalt %1? Kobalt will save your progress and restart automatically.";
-+"about.providers" = "Providers";
-+"about.reader_restart_offer" = "Update to Kobalt %1? Kobalt will save your progress and reopen automatically.";
-+"about.reader_restarting" = "Restarting Kobalt…";
-+"about.reader_update_failed" = "Kobalt couldn't prepare the update. Check your connection and free space, then try again.";
-+"about.reader_update_offer" = "Download Kobalt %1? You'll need to quit and reopen Kobalt to finish the update.";
-+"about.reader_update_ready" = "The update is ready. Exit Kobalt and open it again to finish the update.";
-+"about.reader_update_success" = "Kobalt has been updated to %1.";
-+"about.reader_update_success_title" = "Update successful";
-+"about.update_recovery" = "Kobalt stopped the update and won't restart your device. Back up your books and check the storage before restarting.";
-+"about.update_save_failed" = "Could not save update settings. Try again.";
-+"about.update_space" = "There isn't enough space for the update and a backup. Free up some space and try again.";
-+"about.update_storage" = "Checking device storage…";
-+"about.update_storage_failed" = "Kobalt couldn't verify your device's storage. Back up your books and check the storage before trying again.";
-+"annotations.discard_note_prompt" = "Discard changes to this note?";
-+"annotations.keep_editing" = "Keep editing";
-+"annotations.quick_empty_hint" = "Hold a word and drag to select a passage.";
-+"annotations.remove_noted_prompt" = "Delete this highlight and its note?";
-+"benchmark.checks" = "Checks: %1 passed, %2 failed, %3 skipped.";
-+"benchmark.start_again" = "Start again";
-+"benchmark.stopped" = "The last run stopped before it could save all results. A new run will replace them.";
-+"benchmark.stopped_in" = "The last run stopped during %1, so its results are incomplete. A new run will replace them.";
-+"benchmark.timings" = "Timings: %1 measured, %2 failed, %3 skipped.";
-+"closing.retry_failed" = "Still couldn't save your progress";
-+"common.continue" = "Continue";
-+"crosspoint.account" = "Sign in to CrossPoint Sync first.";
-+"crosspoint.busy" = "Annotations changed or could not be read. Try syncing again.";
-+"crosspoint.choose_name" = "Which bookmark name do you want to keep?";
-+"crosspoint.choose_note" = "Which note do you want to keep?";
-+"crosspoint.compare" = "Compare full versions";
-+"crosspoint.confirm" = "Highlights, notes and bookmarks in sideloaded EPUB and KEPUB books will sync both ways, including deletions. Underlines will appear as highlights on other readers, and pin icons stay in Kobalt.";
-+"crosspoint.conflict" = "Skipped %1 items with conflicting edits. Compare versions in Review changes.";
-+"crosspoint.conflict_one" = "Skipped 1 item with conflicting edits. Compare versions in Review changes.";
-+"crosspoint.description" = "Edits and deletions sync both ways.";
-+"crosspoint.diverged" = "Skipped %1 items because they moved or were deleted. Check this device and the server for unsynced edits.";
-+"crosspoint.diverged_one" = "Skipped 1 item because it moved or was deleted. Check this device and the server for unsynced edits.";
-+"crosspoint.empty" = "(Empty)";
-+"crosspoint.enable" = "Enable sync";
-+"crosspoint.fallback" = "Kobalt couldn't sync annotations. Only reading progress will sync now. To try again, choose CrossPoint Sync in Settings > Sync > Account > Server type.";
-+"crosspoint.fallback_title" = "Switched to standard KOSync";
-+"crosspoint.include" = "Sync highlights, notes and bookmarks";
-+"crosspoint.keep" = "Keep";
-+"crosspoint.keep_local" = "Keep mine";
-+"crosspoint.keep_server" = "Keep server copy";
-+"crosspoint.later" = "Decide later";
-+"crosspoint.local" = "On this device";
-+"crosspoint.mixed" = "Skipped %1 items: %2.";
-+"crosspoint.mixed_compare" = "Compare versions in Review changes.";
-+"crosspoint.mixed_conflicts" = "%1 with conflicting edits";
-+"crosspoint.mixed_diverged" = "%1 moved or deleted";
-+"crosspoint.mixed_unsupported" = "%1 too long or not matching this book";
-+"crosspoint.name_size" = "Shorten this name to sync the bookmark. You can still save it here.";
-+"crosspoint.partial" = "Reading progress synced. %1";
-+"crosspoint.quoted" = "“%1”";
-+"crosspoint.result" = "Skipped %1 items. Check for long notes, names or passages that don't match this book.";
-+"crosspoint.result_one" = "Skipped 1 item. Check for long notes, names or passages that don't match this book.";
-+"crosspoint.review" = "Review changes";
-+"crosspoint.review_notice" = "Review changes in Settings > Sync";
-+"crosspoint.server" = "On the server";
-+"crosspoint.size" = "This annotation will only be saved here. Shorten the passage or note to sync it.";
-+"crosspoint.stale" = "This note changed on the server, so your edit wasn't overwritten. Tap Sync now to compare both versions.";
-+"crosspoint.success" = "Reading progress and annotations are up to date.";
-+"crosspoint.system" = "CrossPoint Sync";
-+"crosspoint.title" = "Sync annotations?";
-+"crosspoint.unsupported" = "Only available with a CrossPoint Sync server.";
-+"debug.battery_ago" = "%1 ago";
-+"debug.battery_builtin" = "Built-in reader";
-+"debug.battery_builtin_detail" = "Time in Kobo's built-in reader. Books you open with Kobalt count under Kobalt.";
-+"debug.battery_daily" = "%1 per day";
-+"debug.battery_day" = "48 hours";
-+"debug.battery_days" = "%1d %2h";
-+"debug.battery_empty" = "Waiting for more readings";
-+"debug.battery_estimate_detail" = "If you use your Kobo like you did over the last %1, you have about %2 left. That includes %3 of reading.";
-+"debug.battery_estimate_empty" = "Not enough time has elapsed for accurate estimates.";
-+"debug.battery_estimate_intro" = "If you use your Kobo like you did over the last…";
-+"debug.battery_estimates" = "Battery estimates";
-+"debug.battery_history" = "Overall battery usage";
-+"debug.battery_home" = "Home screen";
-+"debug.battery_home_detail" = "Time on your Kobo's Home screen, including time spent browsing recent books and recommendations.";
-+"debug.battery_hours" = "%1h";
-+"debug.battery_kobalt_detail" = "Time in Kobalt's reader, Library and settings includes standby while the screen stays visible. A dash means Kobalt couldn't measure a drop for this activity.";
-+"debug.battery_left" = "%1 left";
-+"debug.battery_less_than" = "<%1";
-+"debug.battery_mixed" = "Mixed use";
-+"debug.battery_mixed_detail" = "If no single activity accounts for at least 95% of the time between battery drops, Kobalt counts the drop here. The time still counts under each activity.";
-+"debug.battery_month" = "30 days";
-+"debug.battery_now" = "Now";
-+"debug.battery_observations" = "%1 on battery · %2 per day";
-+"debug.battery_observed" = "On battery";
-+"debug.battery_other" = "Other";
-+"debug.battery_other_detail" = "Time in other parts of Kobo's interface, such as My Books and Settings. This also includes screens Kobalt can't identify.";
-+"debug.battery_overall" = "Overall";
-+"debug.battery_per_hour" = "Per hour";
-+"debug.battery_period" = "Last %1";
-+"debug.battery_period_drop" = "%1 · %2 used";
-+"debug.battery_period_usage" = "%1 · %2 used in %3";
-+"debug.battery_previous" = "Previous sessions";
-+"debug.battery_reading_detail" = "Reading includes time with a book open in either reader, even during standby between page turns. Sleep and charging don't count as reading.";
-+"debug.battery_reading_left" = "%1 of reading";
-+"debug.battery_runtime_detail" = "If you use your Kobo like you did over the last %1, you have about %2 left. Kobalt needs more reading time to estimate how much of that you'll spend reading.";
-+"debug.battery_since_start" = "Since startup";
-+"debug.battery_since_unplug" = "Since unplugging";
-+"debug.battery_sleep" = "Sleep";
-+"debug.battery_sleep_detail" = "Time from entering the sleep screen until waking up. This includes any standby during sleep, so it only counts once.";
-+"debug.battery_standby" = "Standby";
-+"debug.battery_standby_detail" = "Your Kobo can pause between page turns while the page stays visible. That time and battery use count toward the screen you were using. Older records counted standby separately.";
-+"debug.battery_store" = "Store";
-+"debug.battery_store_detail" = "Time browsing the Kobo Store or Discover. If Kobalt can't identify a store screen, it counts under Other.";
-+"debug.battery_timeline" = "Last 24 hours";
-+"debug.battery_used" = "Used";
-+"debug.battery_week" = "7 days";
-+"dictionary_panel.built_in" = "Built-in";
-+"error.database_backup" = "Kobalt couldn't back up your reading data. Kobalt is disabled until you restart. A factory reset can erase your books and reading data. Seek help recovering your files before resetting this device.";
-+"error.database_fresh" = "Kobalt backed up your reading data but couldn't open a new database. Check your storage and try again.";
-+"error.database_write" = "Kobalt couldn't update your reading data. Check that you have free space and can save files, then try again.";
-+"features.recent_books" = "Recent books";
-+"features.recent_books_description" = "Hides the Recent books button from the reading menu without clearing your reading history.";
-+"kosync.account" = "Account";
-+"kosync.account_device" = "Account and device";
-+"kosync.advanced" = "Advanced";
-+"kosync.attention" = "Sync needs attention";
-+"kosync.auto_description" = "Check which sync features your server supports.";
-+"kosync.auto_detect" = "Auto-detect";
-+"kosync.automatic_description" = "Choose when Kobalt syncs and whether it jumps ahead.";
-+"kosync.automatic_short" = "Automatic";
-+"kosync.back" = "Sync";
-+"kosync.change" = "Change";
-+"kosync.choose" = "Choose a position";
-+"kosync.close_short" = "Close";
-+"kosync.compare_again" = "Tap Sync now to compare positions.";
-+"kosync.configuration" = "Configuration";
-+"kosync.connected" = "You're signed in";
-+"kosync.crosspoint_description" = "Use CrossPoint Sync even if Kobalt can't detect it.";
-+"kosync.finish" = "Finish setup";
-+"kosync.first_auto" = "Your first sync will start when you confirm. You can change the schedule later.";
-+"kosync.first_manual" = "Kobalt will only sync when you tap Sync now.";
-+"kosync.first_sync" = "Tap Sync now to sync for the first time.";
-+"kosync.included" = "Always included";
-+"kosync.jump_pending" = "Return to your book to jump ahead.";
-+"kosync.later" = "Finish later";
-+"kosync.manual" = "Fully manual";
-+"kosync.manual_description" = "Tap to sync. Kobalt asks before moving you forward or back.";
-+"kosync.manual_smart_sync" = "Manual with smart sync";
-+"kosync.manual_smart_sync_description" = "Tap to keep the furthest position, like CrossPoint.";
-+"kosync.manual_summary" = "Fully manual · Ask before moving";
-+"kosync.minutes_short" = "%1 min";
-+"kosync.mode" = "Sync mode";
-+"kosync.no_sync_yet" = "Not synced yet.";
-+"kosync.no_times" = "No automatic sync times selected";
-+"kosync.off_short" = "%1 off";
-+"kosync.open_short" = "Open";
-+"kosync.options" = "Device and sync options";
-+"kosync.page_short" = "Each page";
-+"kosync.paused" = "You're signed in as %1 on %2. Nothing will sync until you confirm.";
-+"kosync.progress" = "Reading progress";
-+"kosync.read_short" = "Reading";
-+"kosync.ready" = "Ready to sync";
-+"kosync.running" = "Syncing…";
-+"kosync.server_type" = "Server type";
-+"kosync.sleep_short" = "Sleep / wake";
-+"kosync.smart_summary" = "Manual with smart sync · Keep the furthest position";
-+"kosync.standard" = "Standard KOSync";
-+"kosync.standard_description" = "Sync reading progress only. This turns off annotation sync.";
-+"kosync.start" = "Start syncing";
-+"kosync.success" = "Last sync successful";
-+"kosync.undo_edit" = "Cancel changes";
-+"kosync.unfinished" = "Finish setting up sync";
-+"kosync.welcome" = "Sync your reading";
-+"kosync.whole_book_percent" = "Percentages are for the whole book, not the main text.";
-+"library.add_folder_description" = "Add a folder to find books in it and its subfolders.";
-+"library.browse_all" = "Browse all %1 books";
-+"library.browse_one" = "Browse 1 book";
-+"library.check_books" = "Check books";
-+"library.debug_mode_description" = "When you open a book, show the Debug tab, debug fields in the header and footer, and the Faster engine.";
-+"library.remove_copy_failed" = "Kobalt couldn't delete the imported copy. Try again.";
-+"library.restore_appearance_detail" = "Resets the theme, interface fonts and display preferences when you close Settings. Your books keep their saved text settings.";
-+"library.settings_hint" = "Some settings need an open book.";
-+"library.show_results" = "Show results";
-+"library.status_unavailable" = "Unavailable";
-+"library.sync_hint" = "Open a book to sync its progress.";
-+"library_tab.open" = "Open Library";
-+"library_tab.panel_body" = "Browse your books in Kobalt's Library. You can also open books from My Books.";
-+"library_tab.tab" = "Kobalt";
-+"link_panel.go_to_section" = "Go to section";
-+"link_panel.missing_anchor" = "The linked passage could not be found. This may be a formatting error in the book.\n\nWould you like to jump to the beginning of the section that should contain this passage?";
-+"link_panel.unavailable" = "Passage unavailable";
-+"native_ui.startup_message" = "Another mod may be interfering with Kobalt, or your Kobo's firmware may be incompatible.\n\nCheck that your version of Kobalt supports your firmware, then try disabling other mods and restarting your Kobo. If Kobalt still doesn't start, reinstall it. If your Kobo has Manage Mods in the More tab, you can also retry Kobalt there.";
-+"native_ui.startup_storage_message" = "Kobalt couldn't save its startup files. Check that your Kobo has free space, then restart it.";
-+"native_ui.validating" = "Checking Kobalt installation";
-+"native_ui.validating_wait" = "If this screen doesn't vanish after 2 minutes, restart your device.";
-+"native_ui.validation_book_failed" = "Kobalt couldn't open the sample book or draw its first page.";
-+"native_ui.validation_reinstall" = "Restart your Kobo to try again. If the problem continues, reinstall Kobalt.";
-+"native_ui.validation_restore" = "Your Kobo will restart and restore the previous version of Kobalt.";
-+"native_ui.validation_save_failed" = "Kobalt couldn't save the installation check. Check your Kobo's storage.";
-+"native_ui.validation_timeout" = "Kobalt couldn't finish checking the installation in time.";
-+"opening.backup_failed" = "Couldn't back up your reading data";
-+"opening.damaged" = "The file may be damaged or incomplete.";
-+"opening.resources_detail" = "Your device may be too busy to open this book. If a sync is running, let it finish and try again.";
-+"opening.unsupported_format" = "Kobalt can't open this file format.";
-+"pocketbook.change_library" = "To change this later, open More (⋯) > PocketBook integration in Kobalt's Library.";
-+"pocketbook.show_kobalt_library_description" = "Open Kobalt's Library from Applications and when you close a book.";
-+"pocketbook.starting" = "Starting Kobalt…";
-+"reader.close_recent_books" = "Close recent books";
-+"reader.discard_changes" = "Discard changes";
-+"reader.edge_light_short" = "Adjust light with edge swipes";
-+"reader.home" = "Home";
-+"reader.recent_books" = "Recent books";
-+"reader.recent_empty" = "No other books to show.";
-+"reader.recent_loading" = "Checking books…";
-+"reader.recent_remove" = "Remove";
-+"reader.recent_remove_detail" = "“%1” will remain in your Library at your current reading position.";
-+"reader.recent_remove_prompt" = "Remove from Recent books?";
-+"reader.tap_revealed_link_short" = "Tap a link";
-+"recovery.import" = "Some reading data from an early beta is damaged and couldn't be imported. Your other books aren't affected.";
-+"recovery.import_title" = "Some Data Not Imported";
-+"recovery.not_now" = "Not now";
-+"settings.battery_information" = "Battery information";
-+"settings.battery_information_description" = "See what uses your battery and how long it might last.";
-+"settings.dictionary_weight_custom" = "Uses the font weight from Main UI Typography.";
-+"settings.dictionary_weight_default" = "Uses your book font, matching your book's thickness or UI Font Weight, whichever is heavier.";
-+"settings.dictionary_weight_limit" = "Definitions and footnotes use your book's thickness of +%1. These options won't change their weight.";
-+"settings.dictionary_weight_minimum" = "Definitions and footnotes use your book's thickness of +%1. Choose a higher weight to make them heavier.";
-+"settings.fine_typography" = "More text size and line spacing options";
-+"settings.fine_typography_description" = "Change the text size in steps of 0.25 pt and set line spacing as low as 80%.";
-+"settings.footnote_detection" = "Footnote detection";
-+"settings.footnote_detection_description" = "Choose which links open in a popup.";
-+"settings.footnote_detection_more" = "Include more links";
-+"settings.footnote_detection_more_description" = "Also preview links to short passages, such as index entries and glossary definitions.";
-+"settings.footnote_detection_standard" = "Standard";
-+"settings.footnote_detection_standard_description" = "Preview notes marked by the publisher or indicated by a number, letter or symbol.";
-+"settings.never_ask_to_finish" = "Never ask whether the book is finished";
-+"settings.never_ask_to_finish_description" = "Keep all books marked as reading when you reach the last page or close the book.";
-+"settings.pagination" = "Hybrid engine pagination";
-+"settings.pagination_battery_efficient" = "Battery Efficient";
-+"settings.pagination_battery_efficient_description" = "Start after 60 seconds and at least 3 page turns.";
-+"settings.pagination_default" = "Default";
-+"settings.pagination_default_description" = "Wait 15 seconds or until you turn a page, whichever comes first.";
-+"settings.pagination_description" = "Choose when to recalculate page numbers after you change text settings or layout.";
-+"settings.pagination_quick" = "Quick";
-+"settings.pagination_quick_description" = "Start right away.";
-+"settings.power_battery" = "Battery";
-+"settings.power_optimizations" = "Power optimizations";
-+"settings.power_savings_description" = "Choose how Kobalt saves power while you read.";
-+"settings.power_standby" = "Standby";
-+"settings.reading_timeout" = "Keep screen awake";
-+"settings.reading_timeout_description" = "While reading, keep the screen on for this long after your last touch or button press. After that, Android controls when the screen turns off.";
-+"settings.reading_timeout_minutes" = "%1 minutes";
-+"settings.reading_timeout_system" = "Use system timeout";
-+"settings.ruled_lines" = "Lines below text";
-+"settings.ruled_lines_dotted" = "Dotted";
-+"settings.ruled_lines_off" = "Off";
-+"settings.ruled_lines_offset" = "Move down";
-+"settings.ruled_lines_offset_0" = "None";
-+"settings.ruled_lines_offset_1" = "+1 pt";
-+"settings.ruled_lines_offset_2" = "+2 pt";
-+"settings.ruled_lines_offset_3" = "+3 pt";
-+"settings.ruled_lines_shade" = "Shade";
-+"settings.ruled_lines_shade_black" = "Black";
-+"settings.ruled_lines_shade_dark" = "Dark";
-+"settings.ruled_lines_shade_light" = "Light";
-+"settings.ruled_lines_shade_lightest" = "Lightest";
-+"settings.ruled_lines_shade_medium" = "Medium";
-+"settings.ruled_lines_solid" = "Solid";
-+"settings.ruled_lines_style" = "Style";
-+"settings.ruled_lines_summary" = "Draw a line below each line of text, like on ruled paper.";
-+"settings.ruled_lines_width" = "Width";
-+"settings.ruled_lines_width_column" = "Margins";
-+"settings.ruled_lines_width_page" = "Page";
-+"settings.ruled_lines_width_text" = "Text";
-+"settings.search" = "Search settings";
-+"settings.search_hint" = "Type a word from a setting's name or description.";
-+"settings.search_marker" = "Here it is";
-+"settings.show_kobalt_library" = "Show Kobalt Library";
-+"settings.show_kobalt_library_description" = "Show the Kobalt tab and open the Library when you close a book.";
-+"settings.system_grayscale" = "Use grayscale across your Kobo";
-+"settings.system_grayscale_confirm" = "Use grayscale";
-+"settings.system_grayscale_description" = "Display books, covers, highlights and menus in shades of gray.";
-+"settings.system_grayscale_title" = "Use grayscale across your Kobo?";
-+"settings.system_grayscale_warning" = "Grayscale applies inside and outside Kobalt until you turn it off. This includes Home, My Books and book covers.\n\nYour books and saved highlight colors remain unchanged. The screen's physical color filter will still be visible.";
-+"sleep.edit_custom" = "Custom…";
-+
 diff --git a/cmake/kobo/syntax.cmake b/cmake/kobo/syntax.cmake
 index 7b85e52..789c5b6 100644
 --- a/cmake/kobo/syntax.cmake
@@ -751,7 +431,7 @@ index 8dd3902..d29b728 100644
  QColor mix(const QColor &paper, const QColor &ink, qreal amount);
  QColor levelColor(const QColor &paper, const QColor &ink, int value, bool strong);
 diff --git a/src/app/reader/activity/activity_view.cpp b/src/app/reader/activity/activity_view.cpp
-index 3e91255..335e7b9 100644
+index 3e91255..c37523c 100644
 --- a/src/app/reader/activity/activity_view.cpp
 +++ b/src/app/reader/activity/activity_view.cpp
 @@ -1,3 +1,4 @@
@@ -759,7 +439,15 @@ index 3e91255..335e7b9 100644
  #include "activity_view.h"
  #include "activity_calendar.h"
  #include "activity_style.h"
-@@ -250,7 +251,7 @@ void ActivityView::updateCopies(bool firstPage)
+@@ -28,7 +29,6 @@
+ namespace kobalt {
+ namespace chrome = ui::metrics::chrome;
+ 
+-using activity_ui::english;
+ 
+ ActivityView::ActivityView(QWidget *parent, bool colorDisplay) : ui::Panel(parent)
+ {
+@@ -250,7 +250,7 @@ void ActivityView::updateCopies(bool firstPage)
      for (int i = 0; i < copies.books.size(); ++i) {
          const auto &copy = copies.books[i];
          const auto date =
@@ -768,6 +456,144 @@ index 3e91255..335e7b9 100644
          const auto number = QString::number(i + 1) + QStringLiteral(" · ");
          const auto source = labels.value(sources[i]);
          copiesPage->copyCaptions.insert(
+diff --git a/src/app/reader/activity/charts/month_grid.cpp b/src/app/reader/activity/charts/month_grid.cpp
+index 0d25e47..f680ec2 100644
+--- a/src/app/reader/activity/charts/month_grid.cpp
++++ b/src/app/reader/activity/charts/month_grid.cpp
+@@ -36,7 +36,7 @@ void MonthGrid::setMonth(const QDate &first, const QMap<QDate, qint64> &values,
+     month = first;
+     days = values;
+     today = now;
+-    setAccessibleName(english().toString(month, QStringLiteral("MMMM yyyy")));
++    setAccessibleName(strings::formatLocale().toString(month, QStringLiteral("MMMM yyyy")));
+     setAccessibleDescription(since.isValid()
+                                      ? dailyValues(days, qMax(month, since),
+                                                    qMin(now, month.addMonths(1).addDays(-1)))
+@@ -63,7 +63,7 @@ void MonthGrid::paintEvent(QPaintEvent *)
+     painter.fillRect(0, 0, width(), ui::metrics::control::border, colors.theme.divider);
+     for (int column = 0; column < 7; ++column)
+         drawCaption(painter, QRect(chrome::inset + inner * column / 7, 0, inner / 7, head),
+-                    english().dayName(column + 1, QLocale::ShortFormat), Qt::AlignCenter, ink);
++                    strings::formatLocale().dayName(column + 1, QLocale::ShortFormat), Qt::AlignCenter, ink);
+     const QDate first = activity::weekStart(month);
+     const int rowHeight = (height() - head) / 6;
+     const QFont numeral(ui::captionFont());
+diff --git a/src/app/reader/activity/charts/week_bars.cpp b/src/app/reader/activity/charts/week_bars.cpp
+index 9239b72..d9c5e31 100644
+--- a/src/app/reader/activity/charts/week_bars.cpp
++++ b/src/app/reader/activity/charts/week_bars.cpp
+@@ -37,7 +37,7 @@ void WeekBars::setWeek(const QVector<qint64> &values, int todayIndex)
+     QStringList entries;
+     for (int i = 0; i < week.size(); ++i)
+         if (week[i] >= 0)
+-            entries << chartValue(english().dayName(i + 1, QLocale::ShortFormat),
++            entries << chartValue(strings::formatLocale().dayName(i + 1, QLocale::ShortFormat),
+                                   chartDuration(week[i]));
+     setAccessibleDescription(entries.join(QStringLiteral(". ")));
+     update();
+@@ -69,7 +69,7 @@ void WeekBars::paintEvent(QPaintEvent *)
+         const int left = center - barWidth / 2;
+         // Today keeps its day name in a narrow column; the underline
+         // still marks it.
+-        const auto dayName = english().dayName(index + 1, QLocale::ShortFormat);
++        const auto dayName = strings::formatLocale().dayName(index + 1, QLocale::ShortFormat);
+         const QString name = index == today
+                         && ui::interfaceTextWidth(strings::get("activity.today").toUpper(), label)
+                                 <= columnWidth - ui::px(4)
+diff --git a/src/app/reader/activity/charts/year_strip.cpp b/src/app/reader/activity/charts/year_strip.cpp
+index c197510..2074ca0 100644
+--- a/src/app/reader/activity/charts/year_strip.cpp
++++ b/src/app/reader/activity/charts/year_strip.cpp
+@@ -53,7 +53,7 @@ int YearStrip::setYear(const QMap<QDate, qint64> &values, const QDate &now, cons
+         for (; it != values.cend() && it.key() <= last; ++it)
+             read += level(it.value()) > 0;
+         readingDays += read;
+-        entries << chartValue(english().monthName(start.month()),
++        entries << chartValue(strings::formatLocale().monthName(start.month()),
+                               plural("activity.day_read", "activity.days_read_count", read));
+         start = last.addDays(1);
+     }
+@@ -105,7 +105,7 @@ void YearStrip::paintEvent(QPaintEvent *)
+         const int week = int(start.daysTo(QDate(today.year(), month, 1))) / 7;
+         drawCaption(
+                 painter, QRect(left + week * step, top + 7 * step + ui::px(4), step * 4, labels),
+-                english().monthName(month, QLocale::ShortFormat).left(1),
++                strings::formatLocale().monthName(month, QLocale::ShortFormat).left(1),
+                 Qt::AlignLeft | Qt::AlignTop, colors.theme.secondaryInk, chrome::captionLabelText);
+     }
+ }
+diff --git a/src/app/reader/activity/pages/activity_book_page.cpp b/src/app/reader/activity/pages/activity_book_page.cpp
+index 2f9a253..2cae633 100644
+--- a/src/app/reader/activity/pages/activity_book_page.cpp
++++ b/src/app/reader/activity/pages/activity_book_page.cpp
+@@ -33,7 +33,6 @@ using activity_ui::day;
+ using activity_ui::drawCaption;
+ using activity_ui::drawText;
+ using activity_ui::duration;
+-using activity_ui::english;
+ using activity_ui::minute;
+ using activity_ui::prepareRows;
+ using activity_ui::rowHeight;
+@@ -241,7 +240,7 @@ void ActivityBookPage::setProgress(const ActivityOpenBook &open, const ActivityR
+         lastCell->caption->setText(strings::get("activity.last_read"));
+         const auto last = total.last ? activity::localDate(total.last) : QDate();
+         lastCell->set(last.isValid() ? QString::number(last.day()) : QString(),
+-                      last.isValid() ? english().monthName(last.month(), QLocale::ShortFormat)
++                      last.isValid() ? strings::formatLocale().monthName(last.month(), QLocale::ShortFormat)
+                                      : QString(),
+                       last.isValid() && last.year() != today.year() ? QString::number(last.year())
+                               : last == today                       ? strings::get("activity.today")
+@@ -353,7 +352,7 @@ void ActivityBookPage::showSessions(int target)
+                 ? strings::get("activity.today_at").arg(clock(session.started))
+                 : date == today.addDays(-1)
+                 ? strings::get("activity.yesterday_at").arg(clock(session.started))
+-                : english().toString(date, QStringLiteral("ddd d MMM")) + QStringLiteral(", ")
++                : strings::formatLocale().toString(date, QStringLiteral("ddd d MMM")) + QStringLiteral(", ")
+                         + clock(session.started);
+         QString range;
+         if (extras.ranges.contains(session.started)) {
+diff --git a/src/app/reader/activity/pages/activity_books.cpp b/src/app/reader/activity/pages/activity_books.cpp
+index 793b7ee..bcee486 100644
+--- a/src/app/reader/activity/pages/activity_books.cpp
++++ b/src/app/reader/activity/pages/activity_books.cpp
+@@ -36,7 +36,6 @@ using activity_ui::drawCaption;
+ using activity_ui::drawFigure;
+ using activity_ui::drawText;
+ using activity_ui::duration;
+-using activity_ui::english;
+ using activity_ui::levelColor;
+ using activity_ui::plural;
+ using activity_ui::prepareRows;
+@@ -318,7 +317,7 @@ void ActivityBooks::showPage(int target)
+                 auto *header = bands[bandsUsed++];
+                 setBand(header,
+                         month.month.isValid()
+-                                ? english().toString(month.month, QStringLiteral("MMMM yyyy"))
++                                ? strings::formatLocale().toString(month.month, QStringLiteral("MMMM yyyy"))
+                                 : strings::get("activity.hidden"),
+                         (showCopySource
+                                  ? strings::get("activity.copies_count").arg(month.books.size())
+diff --git a/src/app/reader/activity/pages/activity_records_page.cpp b/src/app/reader/activity/pages/activity_records_page.cpp
+index 2212ac1..66dbea7 100644
+--- a/src/app/reader/activity/pages/activity_records_page.cpp
++++ b/src/app/reader/activity/pages/activity_records_page.cpp
+@@ -31,7 +31,6 @@ using activity_ui::drawCaption;
+ using activity_ui::drawFigure;
+ using activity_ui::drawText;
+ using activity_ui::duration;
+-using activity_ui::english;
+ using activity_ui::HourBars;
+ using activity_ui::plural;
+ using activity_ui::rowHeight;
+@@ -175,7 +174,7 @@ void ActivityRecordsPage::setSummary(const activity::Summary &summary, const Act
+                           summary.longestSession);
+     records[1]->setRecord(
+             strings::get("activity.most_in_day"),
+-            summary.bestDay ? english().toString(summary.bestDayDate, QStringLiteral("ddd d MMM"))
++            summary.bestDay ? strings::formatLocale().toString(summary.bestDayDate, QStringLiteral("ddd d MMM"))
+                             + QStringLiteral(" · ")
+                             + plural("activity.book_count", "activity.books_count",
+                                      summary.bestDayBooks)
 diff --git a/src/app/reader/activity/stats_cell.h b/src/app/reader/activity/stats_cell.h
 index 7998164..5e1b3ab 100644
 --- a/src/app/reader/activity/stats_cell.h
@@ -2398,7 +2224,7 @@ index c1fa584..e117619 100644
                               annotation->setMode(false);
                               annotation->resetAppearance();
 diff --git a/src/app/reader/window/reader_build.cpp b/src/app/reader/window/reader_build.cpp
-index ae9b7d9..16a98d1 100644
+index ae9b7d9..e31b6be 100644
 --- a/src/app/reader/window/reader_build.cpp
 +++ b/src/app/reader/window/reader_build.cpp
 @@ -38,6 +38,7 @@
@@ -2409,107 +2235,18 @@ index ae9b7d9..16a98d1 100644
  #include "settings/page_navigation.h"
  #include "render/tap_zones.h"
  #include <QApplication>
-@@ -50,6 +51,8 @@
- #include <QScopedValueRollback>
- #include <QVBoxLayout>
- #include <utility>
-+#include "ui/controls/return_title_text.h"
-+#include <QScopedValueRollback>
- 
- namespace kobalt::reader {
- namespace strings = kobalt::strings;
-@@ -65,6 +68,78 @@ template <class T, class... Args>
- static T *takeControl(T *&prepared, QWidget *reader, Args &&...args);
- 
- namespace {
-+class BookmarkTray final : public ui::Panel
-+{
-+public:
-+    explicit BookmarkTray(QWidget *parent) : ui::Panel(parent)
-+    {
-+        setAttribute(Qt::WA_OpaquePaintEvent, false);
-+    }
-+
-+protected:
-+    void paintEvent(QPaintEvent *) override
-+    {
-+        QPainter painter(this);
-+        if (testAttribute(Qt::WA_OpaquePaintEvent)) {
-+            painter.fillRect(rect(), ui::themeColors(this).paper);
-+            ui::paintEdges(painter, rect(), ui::Edges(Qt::LeftEdge),
-+                           palette().color(QPalette::WindowText), metrics::control::border);
-+        }
-+        painter.setRenderHint(QPainter::Antialiasing);
-+        const int padding = ui::px(12);
-+        QMap<int, QVector<QRect>> columns;
-+        for (auto *button : findChildren<QPushButton *>(QString(), Qt::FindDirectChildrenOnly))
-+            if (!button->isHidden())
-+                columns[button->x()].append(button->geometry());
-+        for (const auto &buttons : columns) {
-+            QRect content;
-+            for (const auto &button : buttons)
-+                content |= button;
-+            const qreal inset = int(metrics::control::border) / 2.0;
-+            const auto bounds =
-+                    QRectF(content.adjusted(-padding, -2 * padding, padding, 2 * padding))
-+                            .adjusted(inset, inset, -inset, -inset);
-+            painter.setPen(QPen(palette().color(QPalette::WindowText), metrics::control::border));
-+            painter.setBrush(ui::themeColors(this).paper);
-+            painter.drawRoundedRect(bounds, bounds.width() / 2, bounds.width() / 2);
-+            painter.setPen(QPen(ui::dividerColor(this), metrics::control::border));
-+            const qreal dividerInset = bounds.width() / 4;
-+            for (int row = 1; row < buttons.size(); ++row) {
-+                const qreal y = (buttons[row - 1].bottom() + 1 + buttons[row].top()) / 2.0;
-+                painter.drawLine(QPointF(bounds.left() + dividerInset, y),
-+                                 QPointF(bounds.right() - dividerInset, y));
-+            }
-+        }
-+    }
-+};
-+
-+class ReturnTitle final : public ui::InterfaceLabel
-+{
-+public:
-+    using ui::InterfaceLabel::InterfaceLabel;
-+    QSize sizeHint() const override { return ui::returnTitleSizeHint(*this); }
-+    QSize minimumSizeHint() const override { return sizeHint(); }
-+
-+protected:
-+    void paintEvent(QPaintEvent *) override
-+    {
-+        const auto *button = qobject_cast<QPushButton *>(parentWidget());
-+        // A large interface scale can leave the button only the arrow's cell.
-+        if (button && button->width() <= int(metrics::chrome::cellWidth))
-+            return;
-+        QPainter painter(this);
-+        painter.setFont(font());
-+        const bool pressed = button && button->isEnabled() && button->isDown();
-+        const auto colors = button ? button->palette() : palette();
-+        painter.setPen(!isEnabled()
-+                               ? ui::labelInk(this)
-+                               : colors.color(pressed ? QPalette::Window : QPalette::WindowText));
-+        const auto bounds = contentsRect().adjusted(margin(), margin(), -margin(), -margin());
-+        // Font line boxes include padding above and below the visible letters.
-+        ui::paintReturnTitle(painter, bounds, *this);
-+    }
-+};
-+
- kobalt::ui::Button *iconButton(QWidget *parent, QBoxLayout *layout, const char *name,
-                                const QString &label, ControlIcon icon)
- {
-@@ -960,6 +1035,19 @@ static void prepareToolbar(PreparedControls &controls)
+@@ -629,6 +630,7 @@ void Reader::tearDownOverlay(PreparedControls *keep)
+     toolbarComposition = {};
+     menuClock = nullptr;
+     menuSession = nullptr;
++    menuStatusButton = nullptr;
+     menuBattery = nullptr;
+     menuBluetooth = nullptr;
+     menuWifi = nullptr;
+@@ -960,6 +962,10 @@ static void prepareToolbar(PreparedControls &controls)
      top->addWidget(back);
      back->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
      top->addStretch(1);
-+    controls.lightButton =
-+            iconButton(topControls, top, "readingMenuLight",
-+                       strings::get("reader.brightness_and_warmth"), ControlIcon::Light);
-+    controls.typeButton = iconButton(topControls, top, "readingMenuTypography",
-+                                     strings::get("reader.typography"), ControlIcon::Typography);
-+    controls.layoutButton = iconButton(topControls, top, "readingMenuLayout",
-+                                       strings::get("reader.page_layout"), ControlIcon::Layout);
-+    controls.graphButton = iconButton(topControls, top, "readingMenuGraph",
-+                                      strings::get("reader.chapter_lengths"), ControlIcon::Graph);
 +    toolbarComposition.darkTheme = iconButton(topControls, top, "rrDarkTheme",
 +            strings::get("settings.dark_mode"), ControlIcon::DarkTheme);
 +    toolbarComposition.comics = iconButton(topControls, top, "rrComicsToggle",
@@ -2517,15 +2254,10 @@ index ae9b7d9..16a98d1 100644
      toolbarComposition.search = iconButton(topControls, top, "readingMenuSearchOpen",
                                             strings::get("reader.search_book"), ControlIcon::Search);
      toolbarComposition.sync = iconButton(topControls, top, "readingMenuKosyncManual",
-@@ -1268,6 +1356,23 @@ void Reader::buildToolbar()
+@@ -1268,6 +1274,18 @@ void Reader::buildToolbar()
      menuBattery = toolbarComposition.battery;
      menuBluetooth = toolbarComposition.bluetooth;
      menuWifi = toolbarComposition.wifi;
-+    topActions = std::move(prepared.topActions);
-+    auto *back = toolbarComposition.exitAction;
-+    auto *lightButton = prepared.lightButton;
-+    toolbarButtons = { lightButton, prepared.typeButton, prepared.layoutButton,
-+                       toolbarComposition.settings, prepared.graphButton };
 +    menuStatusButton = new MenuStatusButton(topControls);
 +    menuStatusButton->setObjectName("rrMenuStatusToggle");
 +    menuStatusButton->setFocusPolicy(Qt::StrongFocus);
@@ -2541,13 +2273,10 @@ index ae9b7d9..16a98d1 100644
      updateMenuStatus();
      connect(toolbarComposition.exitAction, &QPushButton::clicked, this, [this] {
          const auto &library = services.integrations.showKobaltLibrary;
-@@ -1297,6 +1402,16 @@ void Reader::buildToolbar()
+@@ -1297,6 +1315,13 @@ void Reader::buildToolbar()
          return navigation ? navigation->contentBottom(size()) - navigation->toolbarHeight()
                            : height() - 2 * int(metrics::panel::toolbarHeight);
      };
-+    connect(prepared.typeButton, &QPushButton::clicked, this, [this] { selectPanel(0); });
-+    connect(prepared.layoutButton, &QPushButton::clicked, this, [this] { selectPanel(1); });
-+    connect(prepared.graphButton, &QPushButton::clicked, this, [this] { toggleGraph(); });
 +    connect(toolbarComposition.darkTheme, &QPushButton::clicked, this, [this] {
 +        applyDarkMode(!preferences.value("dark_mode").toBool(false));
 +    });
@@ -2558,7 +2287,7 @@ index ae9b7d9..16a98d1 100644
      connect(toolbarComposition.search, &QPushButton::clicked, this,
              [this] { activateNavigation(kobalt::NavigationDestination::Search); });
      connect(toolbarComposition.sync, &QPushButton::clicked, this,
-@@ -2289,11 +2404,11 @@ void Reader::showFontPicker()
+@@ -2289,11 +2314,11 @@ void Reader::showFontPicker()
                               strings::get("reader.recommended_fonts") } };
      pickerNativeFamilies = services.display.fontFamilies();
      const auto state = settings->state();
@@ -2572,7 +2301,7 @@ index ae9b7d9..16a98d1 100644
              items[0].fontFiles = font.files;
      for (int row = fonts.size() - 1; row >= 0; --row) {
          const auto &font = fonts[row];
-@@ -2323,13 +2438,13 @@ void Reader::showFontPicker()
+@@ -2323,13 +2348,13 @@ void Reader::showFontPicker()
          if (items[i].value == defaultFace)
              defaultIndex = i;
      if (defaultIndex < 0 && !settings->fontFaces().contains(defaultFace)) {
@@ -2588,7 +2317,7 @@ index ae9b7d9..16a98d1 100644
      items[personalCount].detail = embedded > 0
              ? (embedded == 1 ? strings::get("reader.one_embedded_font")
                               : strings::get("reader.embedded_fonts").arg(embedded))
-@@ -2347,7 +2462,7 @@ void Reader::showFontPicker()
+@@ -2347,7 +2372,7 @@ void Reader::showFontPicker()
      slot.placeholder = true;
      // The Publisher fonts row samples Libron to fit its two-line caption.
      // Without this registration the sample can measure a fallback face.
@@ -2628,7 +2357,7 @@ index fc8e855..c7894a1 100644
          instructions || alreadyDefault ? strings::get("reader.your_default_font")
                                         : strings::get("reader.make_default_font").arg(label),
 diff --git a/src/app/reader/window/reader_p.h b/src/app/reader/window/reader_p.h
-index 9d2f120..3c66e80 100644
+index 9d2f120..42f447e 100644
 --- a/src/app/reader/window/reader_p.h
 +++ b/src/app/reader/window/reader_p.h
 @@ -30,6 +30,7 @@
@@ -2639,7 +2368,32 @@ index 9d2f120..3c66e80 100644
  #include "support/strings.h"
  // Private to the reader window: its declaration and the widgets only it uses.
  // Include it only from the reader's own translation units.
-@@ -678,6 +679,9 @@ private:
+@@ -122,6 +123,16 @@ class SleepEditor;
+ 
+ class Reader;
+ 
++// Transparent hit target over the existing status row. QAbstractButton
++// supplies the normal release, cancellation and keyboard semantics.
++class MenuStatusButton final : public QAbstractButton
++{
++public:
++    using QAbstractButton::QAbstractButton;
++protected:
++    void paintEvent(QPaintEvent *) override { }
++};
++
+ struct PreparedWidgets
+ {
+     BookmarkTray *pins = nullptr;
+@@ -237,6 +248,7 @@ struct ReaderBookState
+     bool clockUsesDesktopFill = false;
+     QLabel *menuClock = nullptr;
+     MenuSessionLabel *menuSession = nullptr;
++    MenuStatusButton *menuStatusButton = nullptr;
+     kobalt::ui::BatteryIndicator *menuBattery = nullptr;
+     kobalt::ui::BluetoothIndicator *menuBluetooth = nullptr;
+     kobalt::ui::WifiIndicator *menuWifi = nullptr;
+@@ -678,6 +690,9 @@ private:
      kobalt::reader::Connections &radioConnections();
      void buildSleepController();
      SleepController::State sleepState() const;
@@ -2649,7 +2403,7 @@ index 9d2f120..3c66e80 100644
      void buildToolbar();
      void buildScrubber();
      kobalt::reader::AppearanceLayout buildMenu();
-@@ -776,6 +780,12 @@ private:
+@@ -776,6 +791,12 @@ private:
      QTimer renderNoticeTimer, resizeTimer, rotationTimer;
      void presentRotation();
      void cancelRotation();
@@ -3972,10 +3726,10 @@ index ee3c9eb..5d94a55 100644
  
 diff --git a/src/ui/controls/return_title_text.h b/src/ui/controls/return_title_text.h
 new file mode 100644
-index 0000000..821fbf1
+index 0000000..bd45e2b
 --- /dev/null
 +++ b/src/ui/controls/return_title_text.h
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,79 @@
 +#pragma once
 +#include "ui/controls/text.h"
 +#include "ui/style/fonts.h"
@@ -4033,7 +3787,8 @@ index 0000000..821fbf1
 +        advance += interfaceTextWidth(run.first, run.second);
 +    }
 +    const int x = bounds.center().x() - ink.center().x();
-+    const int baseline = bounds.center().y() - ink.center().y() + int(metrics::chrome::returnTitleOffset);
++    // RC1 centers the visible ink; the beta12 toolbar offset is not a metric.
++    const int baseline = bounds.center().y() - ink.center().y();
 +    painter.setClipRect(bounds);
 +    advance = 0;
 +    for (const auto &run : runs) {
@@ -4481,7 +4236,7 @@ index 5a79045..1ca9c34 100644
      QJsonObject startedOperation, endedOperation;
 diff --git a/tests/unit/ui/fork_presentation.cpp b/tests/unit/ui/fork_presentation.cpp
 new file mode 100644
-index 0000000..1342385
+index 0000000..b2df78e
 --- /dev/null
 +++ b/tests/unit/ui/fork_presentation.cpp
 @@ -0,0 +1,460 @@
@@ -4531,7 +4286,7 @@ index 0000000..1342385
 +                    preset.id = QString::fromLatin1(name.id);
 +                    preset.name = QString::fromUtf8(savedName);
 +                    preset.example = true;
-+                    preset.halfPoints = 37;
++                    preset.quarterPoints = 74;
 +                    preset.fontFace = QStringLiteral("User font");
 +                    const auto before = preset;
 +                    require(strings::matchesTranslation(key.constData(), preset.name),

@@ -173,8 +173,8 @@
         "id": "010-ru-localization",
         "from_beta12": "010-ru-localization",
         "path": "platforms/rc1/patches/010-ru-localization.patch",
-        "bytes": 1430799,
-        "sha256": "07cf0be6795aeb68378986c330c14533f4e0b8b33b9a79e6c757607e294d73db",
+        "bytes": 1463770,
+        "sha256": "551c6f573372a76a8362fdcd370436d97337e0fe8f867bf7f6f0a731b0dd75aa",
         "status": "prepared"
       },
       {
@@ -189,15 +189,15 @@
         "id": "030-reader-ui",
         "from_beta12": "030-reader-ui",
         "path": "platforms/rc1/patches/030-reader-ui.patch",
-        "bytes": 261625,
-        "sha256": "f6dde6877dbbfaf5bb4a4554d58c33c17d20850491b7e758f1042228220403c6",
+        "bytes": 242391,
+        "sha256": "f4b4dd4403515dd55f9b2ebe28c641e89927b55d586ae6a30d517d1311939f96",
         "status": "prepared"
       }
     ],
     "status": "three-layers-prepared-prefix-verified",
     "comics": "RC1 has no comics at all; the fork EPUB comics reader is layer 040-comics-epub (planned). Inventory: doc/reports/rc1-migration-journal.md §8.",
     "tests": "Historical registry inventory only: 37 of the 47 test paths touched by the beta12 series were recorded in the RC1 candidate; this is not a native test run or current CI result.",
-    "strings": "Historical 030 inventory recorded en/ru parity and PENDING RU TRANSLATION values; current native/CI string validation is not run."
+    "strings": "010 owns the complete 2405-key RU table: 279 supplied translations and 57 corrections applied; four format/brand keys intentionally remain English. 030 no longer touches ru.strings. Apply-chain and local key/placeholder checks passed; native CI is being rerun."
   },
   "historical_snapshot": {
     "note": "Earlier migration records contained superseded patch hashes. Keep them only as historical evidence; current hashes are in migrated.patches and series.json.",

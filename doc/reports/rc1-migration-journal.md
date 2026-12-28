@@ -317,7 +317,7 @@ FB2-слое beta12 `020-fb2-engine-core` (файлы новые, к FB2 не о
 |---|---|---|
 | `Kobalt versioning requires a Git checkout or source-info.json` | экспорт не git-репозиторий | `prepare_candidate.py` пишет `source-info.json` (версия из `series.json`, buildNumber из `GITHUB_RUN_NUMBER`) |
 | `Missing UI string reader.typography` | форковый код ссылается на ключи, которых нет в RC1-таблице | ключи добавлены в `en.strings` (значения из таблицы beta12) |
-| паритет en/ru | RC1 добавил 283 ключа, форк 46 своих | `en` = 2405, `ru` = 2405, слоты `%n` сведены; 283 новых ключа помечены `PENDING RU TRANSLATION` (030) |
+| паритет en/ru | RC1 добавил 283 ключа, форк 46 своих | `en` = 2405, `ru` = 2405, слоты `%n` сведены; полный RU-таблица перенесена в 010, 279 переводов и 57 исправлений из вложений применены, `PENDING RU TRANSLATION` убран |
 | `Test platform.fork-update-guard has no area label` (FATAL) | RC1 требует метку области для каждого теста | метки для форковых тестов в `tests/areas.cmake` (030) |
 | `duplicate target kobalt-strings` | две таблицы строк, одна цель | stamp и цель на таблицу + агрегатная `kobalt-strings` (030) |
 | `redefinition of struct strings::Entry` / `entries()` | RC1 объявлял в `strings.h`, 010 — в `string_table.h` | одно объявление, `strings.cpp` — пустой TU (030) |
