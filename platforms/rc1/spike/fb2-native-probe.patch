@@ -2,7 +2,7 @@ diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -0,0 +1,814 @@
+@@ -0,0 +1,820 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "engine_fixtures.h"
@@ -425,17 +425,23 @@ new file mode 100644
 +    configure(original);
 +    const bool loaded = load(original, bytes);
 +    bool pageSelected = false;
++    int targetPosition = 0;
 +    if (loaded) {
 +        original.Render();
-+        // With two visible pages, goToPage(1) is regulated back to page 0.
-+        // Select an even, nonzero page and verify the resulting position.
-+        pageSelected = original.goToPage(2);
-+        original.checkPos();
++        // Use the rendered page's document offset directly. External page
++        // numbers and two-page regulation can otherwise map this back to 0.
++        if (const auto *pages = original.getPageList(); pages && pages->length() > 2)
++            targetPosition = pages->get(2)->start;
++        if (targetPosition > 0) {
++            original.SetPos(targetPosition);
++            original.checkPos();
++        }
++        pageSelected = targetPosition > 0 && original.GetPos() > 0;
 +    }
 +    const int savedPosition = loaded ? original.GetPos() : 0;
 +    observe("SPIKE7-OBS §7.4 source page/position",
-+            QStringLiteral("selected=%1 page=%2 position=%3")
-+                    .arg(boolean(pageSelected)).arg(loaded ? original.getCurPage() : -1)
++            QStringLiteral("selected=%1 internalPage=%2 position=%3")
++                    .arg(boolean(pageSelected)).arg(loaded ? original.getCurPage(true) : -1)
 +                    .arg(savedPosition));
 +    const auto saved = original.getBookmark().toString();
 +    const lString8 savedUtf8 = UnicodeToUtf8(saved);
