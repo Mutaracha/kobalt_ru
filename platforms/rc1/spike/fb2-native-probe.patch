@@ -132,7 +132,7 @@ new file mode 100644
 +
 +    LVDocView flat;
 +    configure(flat);
-+    auto flatSource = R"(<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>Flat</book-title><lang>en</lang></title-info></description><body><p>Flat one</p><p>Flat two</p></body></FictionBook>)";
++    QByteArray flatSource = R"(<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>Flat</book-title><lang>en</lang></title-info></description><body><p>Flat one</p><p>Flat two</p></body></FictionBook>)";
 +    observe("flat FB2 load", boolean(load(flat, flatSource)));
 +    observe("flat FB2 pages", QString::number(flat.getPageCount()));
 +}
