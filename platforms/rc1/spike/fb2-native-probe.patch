@@ -2,10 +2,13 @@ diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -0,0 +1,105 @@
+@@ -0,0 +1,214 @@
 +#include "check.h"
++#include "epub_fixture.h"
++#include "engine_fixtures.h"
 +#include "reader_inputs.h"
 +#include "engine/blaze/adapter/engine_document.h"
++#include "engine/blaze/adapter/column_view.h"
 +#include <QGuiApplication>
 +#include <cstdio>
 +#include <lvdocview.h>
@@ -13,6 +16,16 @@ new file mode 100644
 +#include <lvtinydom.h>
 +
 +using namespace kobalt;
++
++namespace kobalt {
++struct ReaderLocationProbe
++{
++    static ldomDocument *dom(EngineDocument &model)
++    {
++        return model.engine_ ? model.engine_->getDocument() : nullptr;
++    }
++};
++} // namespace kobalt
 +
 +namespace {
 +QByteArray fictionBook()
@@ -30,12 +43,18 @@ new file mode 100644
 +</section></body>
 +<body name="notes"><section id="note-one"><title><p>1</p></title>
 +<p>FB2 note text.</p></section></body>
++<binary id="cover.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==</binary>
 +</FictionBook>)";
 +}
 +
 +QString text(const lString32 &value)
 +{
 +    return QString::fromUtf8(UnicodeToUtf8(value).c_str());
++}
++
++QString boolean(bool value)
++{
++    return value ? QStringLiteral("true") : QStringLiteral("false");
 +}
 +
 +void check(const char *name, bool condition)
@@ -51,25 +70,87 @@ new file mode 100644
 +{
 +    std::printf("SPIKE %s: %s\n", name, qPrintable(value));
 +}
++
++void configure(LVDocView &view)
++{
++    view.setShowCover(false);
++    view.setViewMode(DVM_PAGES, 1);
++    view.Resize(600, 800);
++}
++
++bool load(LVDocView &view, QByteArray &bytes)
++{
++    auto stream = LVCreateMemoryStream(bytes.data(), bytes.size(), false, LVOM_READ);
++    return view.LoadDocument(stream, false, LVContainerRef(), doc_format_fb2);
++}
++
++void checkEpubReference()
++{
++    const auto files = test::publisherPackage(
++            "en", "EPUB reference",
++            { { "chapter.xhtml", test::publisherHtml("<p>Alpha chapter text.</p>") } },
++            "<itemref idref=\"chapter.xhtml\"/>");
++    EngineDocument model(test::readerFonts());
++    QString error;
++    check("EPUB reference opens",
++          model.openResources(test::memoryResources(files), test::resourceSizes(files),
++                              { 600, 800 }, {}, &error));
++    auto *document = ReaderLocationProbe::dom(model);
++    observe("EPUB body", document && document->nodeFromXPath(U"/body") ? "present" : "absent");
++    observe("EPUB DocFragment", document && document->nodeFromXPath(U"/body/DocFragment[1]")
++                                      ? "present" : "absent");
++}
++
++void countId(ldomNode *node, const lString32 &id, int &count)
++{
++    if (!node)
++        return;
++    if (node->isElement() && node->getAttributeValue(U"id") == id)
++        ++count;
++    for (int i = 0; i < node->getChildCount(); ++i)
++        countId(node->getChildNode(i), id, count);
++}
++
++void optionalCases(QByteArray &source)
++{
++    QByteArray malformed =
++            R"(<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><body><section><p>broken</section></body></FictionBook>)";
++    LVDocView bad;
++    configure(bad);
++    observe("malformed XML load", boolean(load(bad, malformed)));
++    observe("malformed XML format", QString::number(int(bad.getDocFormat())));
++
++    auto duplicate = source;
++    duplicate.replace("id=\"note-one\"", "id=\"chapter-one\"");
++    LVDocView duplicated;
++    configure(duplicated);
++    observe("duplicate ID load", boolean(load(duplicated, duplicate)));
++    int duplicates = 0;
++    if (duplicated.getDocument())
++        countId(duplicated.getDocument()->getRootNode(), lString32(U"chapter-one"), duplicates);
++    observe("duplicate ID count", QString::number(duplicates));
++
++    LVDocView flat;
++    configure(flat);
++    auto flatSource = R"(<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>Flat</book-title><lang>en</lang></title-info></description><body><p>Flat one</p><p>Flat two</p></body></FictionBook>)";
++    observe("flat FB2 load", boolean(load(flat, flatSource)));
++    observe("flat FB2 pages", QString::number(flat.getPageCount()));
++}
 +} // namespace
 +
 +int main(int argc, char **argv)
 +{
 +    QGuiApplication app(argc, argv);
-+    // Initialize the same reader font manager as the desktop tests. The probe
-+    // deliberately uses LVDocView directly: EngineDocument::open() is an EPUB
-+    // archive boundary in this RC1 export, not an FB2 provider.
++    // EngineDocument::open() is an EPUB archive boundary in this RC1 export.
++    // Use LVDocView directly for the raw-FB2 engine spike.
 +    EngineDocument fontHost(test::readerFonts());
 +    check("reader fonts initialize", fontHost.initializeFonts());
++    checkEpubReference();
 +
 +    auto bytes = fictionBook();
 +    LVDocView view;
-+    view.setShowCover(false);
-+    view.setViewMode(DVM_PAGES, 1);
-+    view.Resize(600, 800);
-+    auto stream = LVCreateMemoryStream(bytes.data(), bytes.size(), false, LVOM_READ);
-+    check("raw FB2 loads in the RC1 engine",
-+          view.LoadDocument(stream, false, LVContainerRef(), doc_format_fb2));
++    configure(view);
++    check("raw FB2 loads in the RC1 engine", load(view, bytes));
 +    view.Render();
 +
 +    auto *document = view.getDocument();
@@ -83,6 +164,11 @@ new file mode 100644
 +    check("source note id survives", document && document->getElementById(U"note-one") != nullptr);
 +    observe("format", QString::number(int(view.getDocFormat())));
 +    observe("pages", QString::number(view.getPageCount()));
++    observe("native DocFragment", document && document->nodeFromXPath(U"/body/DocFragment[1]")
++                                            ? "present" : "absent");
++    observe("note text", document && document->nodeFromXPath(U"/FictionBook/body[2]/section[1]")
++                                    ? text(document->nodeFromXPath(U"/FictionBook/body[2]/section[1]")->getText())
++                                    : QStringLiteral("missing"));
 +
 +    auto *toc = view.getToc();
 +    int entries = 0;
@@ -93,18 +179,41 @@ new file mode 100644
 +    }
 +    check("FB2 TOC has entries", entries > 0);
 +
-+    observe("chapter bookmark", text(view.getBookmark().toString()));
++    auto *binary = document ? document->nodeFromXPath(U"/FictionBook/binary[1]") : nullptr;
++    auto binaryStream = binary ? binary->createBase64Stream() : LVStreamRef();
++    observe("binary stream", boolean(!binaryStream.isNull()));
++    if (!binaryStream.isNull()) {
++        observe("binary decoded bytes", QString::number(binaryStream->GetSize()));
++        char prefix[8] = {};
++        lvsize_t read = 0;
++        const auto status = binaryStream->Read(prefix, sizeof(prefix), &read);
++        observe("binary prefix read", QString::number(int(status)) + "/" + QString::number(read));
++    }
++
++    const auto savedBookmark = view.getBookmark().toString();
++    observe("chapter bookmark", text(savedBookmark));
 +    observe("chapter middle", text(view.getCurrentPageMiddleParagraph().toString()));
 +    const bool linked = view.goLink(lString32(U"#note-one"));
-+    observe("link result", QString::number(int(linked)));
++    observe("link result", boolean(linked));
 +    observe("note bookmark", text(view.getBookmark().toString()));
 +    observe("note middle", text(view.getCurrentPageMiddleParagraph().toString()));
 +    observe("note page", QString::number(view.getCurPage()));
 +    const bool back = view.goBack();
-+    observe("back result", QString::number(int(back)));
++    observe("back result", boolean(back));
 +    observe("returned bookmark", text(view.getBookmark().toString()));
 +    observe("returned middle", text(view.getCurrentPageMiddleParagraph().toString()));
 +
++    LVDocView reopened;
++    configure(reopened);
++    observe("reopen load", boolean(load(reopened, bytes)));
++    if (reopened.getDocument() && !savedBookmark.empty()) {
++        reopened.goToBookmark(reopened.getDocument()->createXPointer(savedBookmark));
++        reopened.Resize(800, 600);
++        reopened.checkRender();
++        observe("reopened rotated bookmark", text(reopened.getBookmark().toString()));
++    }
++
++    optionalCases(bytes);
 +    std::puts("PASS: RC1 raw FB2 native engine probe completed");
 +    return 0;
 +}
