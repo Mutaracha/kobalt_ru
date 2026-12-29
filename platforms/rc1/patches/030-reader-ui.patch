@@ -594,6 +594,30 @@ index 2212ac1..66dbea7 100644
                              + QStringLiteral(" · ")
                              + plural("activity.book_count", "activity.books_count",
                                       summary.bestDayBooks)
+diff --git a/src/app/reader/activity/stats_cell.cpp b/src/app/reader/activity/stats_cell.cpp
+index 8083083..3359a94 100644
+--- a/src/app/reader/activity/stats_cell.cpp
++++ b/src/app/reader/activity/stats_cell.cpp
+@@ -16,7 +16,9 @@ StatsCell::StatsCell(QWidget *parent, const QString &prefix, const QString &titl
+     figure = new ui::InterfaceLabel(this);
+     figure->setObjectName(prefix + "Figure");
+     figure->setTextFormat(Qt::PlainText);
+-    ui::setTreeLook(figure, ui::looks::brand(ui::metrics::chapters::figureText).transparent());
++    ui::setTreeLook(figure,
++                    ui::looks::brand(ui::localeStatisticPixels(ui::metrics::chapters::figureText))
++                            .transparent());
+     unit = new ui::InterfaceLabel(this);
+     unit->setObjectName(prefix + "Unit");
+     detail = new ui::InterfaceLabel(this);
+@@ -68,7 +70,7 @@ void StatsCell::arrange()
+ {
+     const int inner = qMax(1, width() - 2 * ui::metrics::chrome::inset);
+     const QFont captionMetrics(ui::captionFont()),
+-            figureMetrics(ui::brandFont(ui::metrics::chapters::figureText)),
++            figureMetrics(ui::statisticFont(ui::metrics::chapters::figureText)),
+             unitMetrics(ui::interfaceFont(ui::metrics::chapters::unitText));
+     const int shift = compact ? compactShift() : 0;
+     const int top = ui::metrics::chapters::cellPadding - shift;
 diff --git a/src/app/reader/activity/stats_cell.h b/src/app/reader/activity/stats_cell.h
 index 7998164..5e1b3ab 100644
 --- a/src/app/reader/activity/stats_cell.h
@@ -4050,7 +4074,7 @@ index 5a79045..1ca9c34 100644
      QJsonObject startedOperation, endedOperation;
 diff --git a/tests/unit/ui/fork_presentation.cpp b/tests/unit/ui/fork_presentation.cpp
 new file mode 100644
-index 0000000..fb81f71
+index 0000000..eac39bc
 --- /dev/null
 +++ b/tests/unit/ui/fork_presentation.cpp
 @@ -0,0 +1,485 @@
@@ -4494,8 +4518,8 @@ index 0000000..fb81f71
 +        AboutPage about;
 +        auto *aboutWordmark = about.findChild<QLabel *>("aboutWordmark");
 +        require(aboutWordmark
-+                        && aboutWordmark->property("reader_style").toString().contains("Instrument Serif")
-+                        && !aboutWordmark->property("reader_style").toString().contains("Monotype Corsiva"),
++                        && ui::ownLook(aboutWordmark).family.contains("Instrument Serif")
++                        && !ui::ownLook(aboutWordmark).family.contains("Monotype Corsiva"),
 +                "About wordmark inherited the localized heading font");
 +        aboutWordmark->ensurePolished();
 +        require(aboutWordmark->font().family() == QStringLiteral("Instrument Serif")
