@@ -4074,10 +4074,10 @@ index 5a79045..1ca9c34 100644
      QJsonObject startedOperation, endedOperation;
 diff --git a/tests/unit/ui/fork_presentation.cpp b/tests/unit/ui/fork_presentation.cpp
 new file mode 100644
-index 0000000..eac39bc
+index 0000000..2ccaedc
 --- /dev/null
 +++ b/tests/unit/ui/fork_presentation.cpp
-@@ -0,0 +1,485 @@
+@@ -0,0 +1,490 @@
 +#include "check.h"
 +#include "app/reader/activity/stats_cell.h"
 +#include "app/reader/sleep/sleep_letter_text.h"
@@ -4433,8 +4433,8 @@ index 0000000..eac39bc
 +        if (locale == strings::Locale::Russian) {
 +            for (auto key : {"debug.evict_cache_description", "debug.evict_cache_confirm_description",
 +                             "debug.clear_caches_description", "debug.clear_caches_confirm_description"})
-+                require(strings::get(key).contains(QStringLiteral("Kobalt")),
-+                        "Cache eviction must identify Kobalt as the application being closed");
++                require(strings::get(key).toLower().contains(QStringLiteral("книг")),
++                        "Cache eviction must identify the book being closed");
 +        }
 +        // Compare actual signature pixels across locales, not only QFont metadata.
 +        // English is the original Instrument Serif reference; localized prose is
@@ -4490,10 +4490,14 @@ index 0000000..eac39bc
 +        ui::InterfaceLabel exitTitle(strings::get("reader.exit"));
 +        exitTitle.setFont(ui::interfaceFont(36));
 +        const auto runs = ui::returnTitleRuns(exitTitle);
-+        require(runs.size() == 2 && !runs[0].second.italic()
-+                        && runs[0].second.family() == ui::brandFont(36, false).family()
-+                        && runs[1].second.family() == QStringLiteral("Instrument Serif")
-+                        && !runs[1].second.italic(), "return title mixed interface/wordmark roles");
++        const bool hasWordmark = exitTitle.text().contains(QStringLiteral("Kobalt"), Qt::CaseInsensitive);
++        require(runs.size() == (hasWordmark ? 2 : 1) && !runs[0].second.italic()
++                        && runs[0].second.family() == ui::brandFont(36, false).family(),
++                "return title interface role changed");
++        if (hasWordmark)
++            require(runs[1].second.family() == QStringLiteral("Instrument Serif")
++                            && !runs[1].second.italic(),
++                    "return title mixed interface/wordmark roles");
 +        require(ui::looks::brand(36).italic == 0, "heading inherited italics");
 +        require(ui::brandFont(36, true).italic(), "original beta10 italic request lost");
 +        if (locale == strings::Locale::Russian) {
@@ -4512,8 +4516,9 @@ index 0000000..eac39bc
 +        exitTitle.setFont(ui::brandFont(100));
 +        exitTitle.setProperty("wordmark_pixels", 100);
 +        const auto scaledRuns = ui::returnTitleRuns(exitTitle);
-+        require(scaledRuns[0].second.pixelSize() == (locale == strings::Locale::Russian ? 90 : 100)
-+                        && scaledRuns[1].second.pixelSize() == 100,
++        require(scaledRuns.size() == (hasWordmark ? 2 : 1)
++                        && scaledRuns[0].second.pixelSize() == (locale == strings::Locale::Russian ? 90 : 100)
++                        && (!hasWordmark || scaledRuns[1].second.pixelSize() == 100),
 +                "exit prefix double-scaled or Kobalt resized");
 +        AboutPage about;
 +        auto *aboutWordmark = about.findChild<QLabel *>("aboutWordmark");
