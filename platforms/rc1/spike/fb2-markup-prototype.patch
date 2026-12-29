@@ -2,7 +2,7 @@ diff --git a/tests/unit/engine/fb2_markup.cpp b/tests/unit/engine/fb2_markup.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_markup.cpp
-@@ -0,0 +1,1005 @@
+@@ -0,0 +1,1027 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "reader_inputs.h"
@@ -913,40 +913,62 @@ new file mode 100644
 +        std::puts("SPIKE8-NATIVE-GATE NOT_PASSED");
 +        return;
 +    }
++    auto showWindow = [&](int item, const char *name) {
++        QString windowError;
++        const bool shown = model.showSpineItems(item, item, &windowError);
++        observe(name, shown ? QStringLiteral("true") : windowError);
++        return shown;
++    };
++    // The fixture deliberately exercises chapter windows. The notes file is
++    // loaded only for its own control window, not by a hidden full-book open.
++    if (!showWindow(1, "chapter window")) {
++        std::puts("SPIKE8-NATIVE-GATE NOT_PASSED");
++        return;
++    }
 +    auto *document = ReaderLocationProbe::dom(model);
 +    auto *chapterNode = document ? findId(document->getRootNode(), QStringLiteral("chapter-one"))
 +                                 : nullptr;
-+    auto *noteNode = document ? findId(document->getRootNode(), QStringLiteral("note-one"))
-+                              : nullptr;
 +    const bool fragment = document && document->nodeFromXPath(U"/body/DocFragment[1]");
 +    const bool chapter = chapterNode != nullptr;
-+    const bool note = noteNode != nullptr;
 +    const QString chapterId = chapterNode ? nativeText(chapterNode->getAttributeValue(U"id")) : QString();
-+    const QString noteId = noteNode ? nativeText(noteNode->getAttributeValue(U"id")) : QString();
 +    const QString language = document
 +            ? nativeText(document->getProps()->getStringDef(DOC_PROP_LANGUAGE)) : QString();
 +    const int entries = document ? tocEntries(document->getToc()) : 0;
 +    const int pages = model.pages();
 +    const int spineCount = model.spineItems().size();
-+    observe("fragment", fragment ? QStringLiteral("present") : QStringLiteral("absent"));
-+    observe("ids", QStringLiteral("chapter=%1 note=%2; chapterId=%3 noteId=%4")
-+            .arg(chapter ? 1 : 0).arg(note ? 1 : 0).arg(chapterId).arg(noteId));
-+    observe("language/toc/pages/spine", QStringLiteral("%1/%2/%3/%4")
-+            .arg(language).arg(entries).arg(pages).arg(spineCount));
-+
-+    QString href, backHref;
++    QString href;
 +    if (document) {
 +        auto *reference = findId(document->getRootNode(), QStringLiteral("fb2-ref-1"));
 +        if (!reference)
 +            reference = findLink(document->getRootNode(), QStringLiteral("link-footnote"));
 +        if (reference)
 +            href = nativeText(reference->getAttributeValue(U"href"));
++    }
++    if (!showWindow(3, "notes window")) {
++        std::puts("SPIKE8-NATIVE-GATE NOT_PASSED");
++        return;
++    }
++    document = ReaderLocationProbe::dom(model);
++    auto *noteNode = document ? findId(document->getRootNode(), QStringLiteral("note-one")) : nullptr;
++    const bool note = noteNode != nullptr;
++    const QString noteId = noteNode ? nativeText(noteNode->getAttributeValue(U"id")) : QString();
++    QString backHref;
++    if (document)
 +        if (auto *backlink = findLink(document->getRootNode(), QStringLiteral("link-backlink")))
 +            backHref = nativeText(backlink->getAttributeValue(U"href"));
++    if (!showWindow(1, "return chapter window")) {
++        std::puts("SPIKE8-NATIVE-GATE NOT_PASSED");
++        return;
 +    }
++    observe("fragment", fragment ? QStringLiteral("present") : QStringLiteral("absent"));
++    observe("ids", QStringLiteral("chapter=%1 note=%2; chapterId=%3 noteId=%4")
++            .arg(chapter ? 1 : 0).arg(note ? 1 : 0).arg(chapterId).arg(noteId));
++    observe("language/toc/pages/spine", QStringLiteral("%1/%2/%3/%4")
++            .arg(language).arg(entries).arg(pages).arg(spineCount));
 +    const QString before = model.position();
 +    // EngineDocument::goTo() understands the merged-DOM _doc_fragment_N_
-+    // bridge. LVDocView::goLink() instead looks up only its legacy ID table.
++    // bridge and opens the required spine window. LVDocView::goLink() instead
++    // looks up only its legacy ID table.
 +    const bool linked = !href.isEmpty() && model.goTo(href);
 +    const bool back = linked && !backHref.isEmpty() && model.goTo(backHref);
 +    observe("note href/back href", href + QLatin1String(" / ") + backHref);
