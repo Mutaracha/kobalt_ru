@@ -2,7 +2,7 @@ diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -0,0 +1,214 @@
+@@ -0,0 +1,289 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "engine_fixtures.h"
@@ -12,6 +12,7 @@ new file mode 100644
 +#include <QGuiApplication>
 +#include <cstdio>
 +#include <lvdocview.h>
++#include <lvdocviewprops.h>
 +#include <lvstream.h>
 +#include <lvtinydom.h>
 +
@@ -57,6 +58,18 @@ new file mode 100644
 +    return value ? QStringLiteral("true") : QStringLiteral("false");
 +}
 +
++QString point(const ldomXPointer &pointer)
++{
++    const lvPoint value = pointer.toPoint();
++    return QStringLiteral("%1,%2").arg(value.x).arg(value.y);
++}
++
++QString history(LVDocView &view)
++{
++    auto &navigation = view.getNavigationHistory();
++    return QStringLiteral("%1/%2").arg(navigation.backCount()).arg(navigation.forwardCount());
++}
++
 +void check(const char *name, bool condition)
 +{
 +    if (!condition) {
@@ -76,6 +89,13 @@ new file mode 100644
 +    view.setShowCover(false);
 +    view.setViewMode(DVM_PAGES, 1);
 +    view.Resize(600, 800);
++}
++
++void enableNonlinearPageBreak(LVDocView &view)
++{
++    auto properties = LVCreatePropsContainer();
++    properties->setInt(PROP_NONLINEAR_PAGEBREAK, 1);
++    view.propsApply(properties);
 +}
 +
 +bool load(LVDocView &view, QByteArray &bytes)
@@ -190,18 +210,73 @@ new file mode 100644
 +        observe("binary prefix read", QString::number(int(status)) + "/" + QString::number(read));
 +    }
 +
++    auto *noteNode = document ? document->getElementById(U"note-one") : nullptr;
++    if (noteNode) {
++        const ldomXPointer notePointer(noteNode, 0);
++        observe("note target point", point(notePointer));
++        observe("note target page", QString::number(view.getBookmarkPage(notePointer)));
++    }
++    observe("history before link", history(view));
++    observe("can go back before link", boolean(view.canGoBack()));
++
 +    const auto savedBookmark = view.getBookmark().toString();
 +    observe("chapter bookmark", text(savedBookmark));
 +    observe("chapter middle", text(view.getCurrentPageMiddleParagraph().toString()));
 +    const bool linked = view.goLink(lString32(U"#note-one"));
++    view.checkPos();
 +    observe("link result", boolean(linked));
++    observe("note page after checkPos", QString::number(view.getCurPage()));
++    observe("history after link", history(view));
++    observe("can go back after link", boolean(view.canGoBack()));
 +    observe("note bookmark", text(view.getBookmark().toString()));
 +    observe("note middle", text(view.getCurrentPageMiddleParagraph().toString()));
 +    observe("note page", QString::number(view.getCurPage()));
 +    const bool back = view.goBack();
++    view.checkPos();
 +    observe("back result", boolean(back));
 +    observe("returned bookmark", text(view.getBookmark().toString()));
 +    observe("returned middle", text(view.getCurrentPageMiddleParagraph().toString()));
++    observe("history after back", history(view));
++    observe("can go forward after back", boolean(view.canGoForward()));
++
++    LVDocView nonlinearView;
++    configure(nonlinearView);
++    observe("nonlinear load", boolean(load(nonlinearView, bytes)));
++    enableNonlinearPageBreak(nonlinearView);
++    nonlinearView.Render();
++    observe("nonlinear pages", QString::number(nonlinearView.getPageCount()));
++    observe("nonlinear flows", boolean(nonlinearView.hasNonLinearFlows()));
++    observe("nonlinear flag", boolean(nonlinearView.getDocument()
++            && nonlinearView.getDocument()->getDocFlag(DOC_FLAG_NONLINEAR_PAGEBREAK)));
++    auto *nonlinearDocument = nonlinearView.getDocument();
++    auto *nonlinearNote = nonlinearDocument ? nonlinearDocument->getElementById(U"note-one") : nullptr;
++    ldomXPointer nonlinearTarget;
++    if (nonlinearNote) {
++        nonlinearTarget = ldomXPointer(nonlinearNote, 0);
++        observe("nonlinear target point", point(nonlinearTarget));
++        observe("nonlinear target page", QString::number(nonlinearView.getBookmarkPage(nonlinearTarget)));
++    }
++    observe("nonlinear chapter bookmark", text(nonlinearView.getBookmark().toString()));
++    observe("nonlinear history before link", history(nonlinearView));
++    const bool nonlinearLinked = nonlinearView.goLink(lString32(U"#note-one"));
++    nonlinearView.checkPos();
++    observe("nonlinear link result", boolean(nonlinearLinked));
++    observe("nonlinear note bookmark", text(nonlinearView.getBookmark().toString()));
++    observe("nonlinear note middle", text(nonlinearView.getCurrentPageMiddleParagraph().toString()));
++    observe("nonlinear note page", QString::number(nonlinearView.getCurPage()));
++    observe("nonlinear history after link", history(nonlinearView));
++    const bool nonlinearBack = nonlinearView.goBack();
++    nonlinearView.checkPos();
++    observe("nonlinear back result", boolean(nonlinearBack));
++    observe("nonlinear returned bookmark", text(nonlinearView.getBookmark().toString()));
++    observe("nonlinear returned middle", text(nonlinearView.getCurrentPageMiddleParagraph().toString()));
++    observe("nonlinear history after back", history(nonlinearView));
++    if (!nonlinearTarget.isNull()) {
++        nonlinearView.goToBookmark(nonlinearTarget);
++        nonlinearView.checkPos();
++        observe("nonlinear direct target bookmark", text(nonlinearView.getBookmark().toString()));
++        observe("nonlinear direct target page", QString::number(nonlinearView.getCurPage()));
++    }
 +
 +    LVDocView reopened;
 +    configure(reopened);
