@@ -2,7 +2,7 @@ diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -0,0 +1,802 @@
+@@ -0,0 +1,814 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "engine_fixtures.h"
@@ -424,11 +424,19 @@ new file mode 100644
 +    LVDocView original;
 +    configure(original);
 +    const bool loaded = load(original, bytes);
++    bool pageSelected = false;
 +    if (loaded) {
 +        original.Render();
-+        original.goToPage(1);
++        // With two visible pages, goToPage(1) is regulated back to page 0.
++        // Select an even, nonzero page and verify the resulting position.
++        pageSelected = original.goToPage(2);
 +        original.checkPos();
 +    }
++    const int savedPosition = loaded ? original.GetPos() : 0;
++    observe("SPIKE7-OBS §7.4 source page/position",
++            QStringLiteral("selected=%1 page=%2 position=%3")
++                    .arg(boolean(pageSelected)).arg(loaded ? original.getCurPage() : -1)
++                    .arg(savedPosition));
 +    const auto saved = original.getBookmark().toString();
 +    const lString8 savedUtf8 = UnicodeToUtf8(saved);
 +    const QByteArray savedBytes(savedUtf8.c_str());
@@ -461,16 +469,20 @@ new file mode 100644
 +    }
 +    const auto restoredMiddle = reopened.getDocument()
 +            ? text(reopened.getCurrentPageMiddleParagraph().toString()) : QString();
++    const int restoredPosition = reopenLoaded ? reopened.GetPos() : 0;
 +    if (reopened.getDocument()) {
 +        reopened.Resize(800, 600);
 +        reopened.checkRender();
 +        reopened.checkPos();
 +    }
-+    const bool rawRestored = loaded && reopenLoaded && writeOk && !saved.empty()
-+            && !restored.isNull() && !reopened.getBookmark().toString().empty();
++    const int rotatedPosition = reopenLoaded ? reopened.GetPos() : 0;
++    const bool rawRestored = loaded && reopenLoaded && pageSelected && writeOk && !saved.empty()
++            && savedPosition > 0 && !restored.isNull() && restoredPosition > 0
++            && !reopened.getBookmark().toString().empty();
 +    observe("SPIKE7-OBS §7.4 persisted bookmark", persisted);
-+    observe("SPIKE7-OBS §7.4 restored middle/position", restoredMiddle + "/"
-+                                                   + QString::number(reopened.GetPos()));
++    observe("SPIKE7-OBS §7.4 restored middle/positions", restoredMiddle + "/"
++                                                   + QString::number(restoredPosition) + "/"
++                                                   + QString::number(rotatedPosition));
 +    spike7Control("bookmark-disk-reopen-rotation-raw", rawRestored,
 +                  "raw XPath bookmark control; not chNNN.fb2 persistence");
 +    spike7Result(4, rawRestored ? "BLOCKED" : "FAIL",
