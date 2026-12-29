@@ -75,6 +75,19 @@ jobs:
               cmake --build --preset linux --parallel 4 --target kobalt-fb2-spike-tests
               QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux -V --output-on-failure --no-tests=error -R "^engine[.]fb2-spike$"
             ' 2>&1 | tee "$RUNNER_TEMP/rc1-fb2-spike.log"
+      - name: Report native probe observations
+        if: always()
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import os
+          path = Path(os.environ['RUNNER_TEMP']) / 'rc1-fb2-spike.log'
+          lines = path.read_text(errors='replace').splitlines() if path.exists() else []
+          for line in lines:
+              if line.startswith(('SPIKE ', 'PASS:', 'FAIL:')):
+                  escaped = line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                  print('::notice::' + escaped)
+          PYCODE
       - name: Report native probe failure details
         if: failure()
         run: |
