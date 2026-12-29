@@ -2,7 +2,7 @@ diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -0,0 +1,350 @@
+@@ -0,0 +1,365 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "engine_fixtures.h"
@@ -31,7 +31,7 @@ new file mode 100644
 +namespace {
 +QByteArray fictionBook()
 +{
-+    return R"(<?xml version="1.0" encoding="utf-8"?>
++    QByteArray source = R"(<?xml version="1.0" encoding="utf-8"?>
 +<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"
 +             xmlns:l="http://www.w3.org/1999/xlink">
 +<description><title-info>
@@ -46,6 +46,13 @@ new file mode 100644
 +<p>FB2 note text.</p></section></body>
 +<binary id="cover.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==</binary>
 +</FictionBook>)";
++    QByteArray paragraphs;
++    for (int i = 0; i < 48; ++i) {
++        paragraphs += "<p>Alpha chapter text " + QByteArray::number(i)
++                + " with additional words to make the chapter span several pages.</p>";
++    }
++    source.replace("<p>Alpha chapter text.</p>", paragraphs);
++    return source;
 +}
 +
 +QString text(const lString32 &value)
@@ -251,11 +258,13 @@ new file mode 100644
 +
 +    const auto savedBookmark = view.getBookmark().toString();
 +    observe("chapter bookmark", text(savedBookmark));
++    observe("chapter position", QString::number(view.GetPos()));
 +    observe("chapter middle", text(view.getCurrentPageMiddleParagraph().toString()));
 +    const bool linked = view.goLink(lString32(U"#note-one"));
 +    view.checkPos();
 +    observe("link result", boolean(linked));
 +    observe("note page after checkPos", QString::number(view.getCurPage()));
++    observe("note position", QString::number(view.GetPos()));
 +    observe("history after link", history(view));
 +    observe("can go back after link", boolean(view.canGoBack()));
 +    observe("note bookmark", text(view.getBookmark().toString()));
@@ -266,6 +275,7 @@ new file mode 100644
 +    observe("back result", boolean(back));
 +    observe("returned bookmark", text(view.getBookmark().toString()));
 +    observe("returned middle", text(view.getCurrentPageMiddleParagraph().toString()));
++    observe("returned position", QString::number(view.GetPos()));
 +    observe("history after back", history(view));
 +    observe("can go forward after back", boolean(view.canGoForward()));
 +
@@ -297,12 +307,14 @@ new file mode 100644
 +    observe("nonlinear note bookmark", text(nonlinearView.getBookmark().toString()));
 +    observe("nonlinear note middle", text(nonlinearView.getCurrentPageMiddleParagraph().toString()));
 +    observe("nonlinear note page", QString::number(nonlinearView.getCurPage()));
++    observe("nonlinear note position", QString::number(nonlinearView.GetPos()));
 +    observe("nonlinear history after link", history(nonlinearView));
 +    const bool nonlinearBack = nonlinearView.goBack();
 +    nonlinearView.checkPos();
 +    observe("nonlinear back result", boolean(nonlinearBack));
 +    observe("nonlinear returned bookmark", text(nonlinearView.getBookmark().toString()));
 +    observe("nonlinear returned middle", text(nonlinearView.getCurrentPageMiddleParagraph().toString()));
++    observe("nonlinear returned position", QString::number(nonlinearView.GetPos()));
 +    observe("nonlinear history after back", history(nonlinearView));
 +    if (!nonlinearTarget.isNull()) {
 +        nonlinearView.goToBookmark(nonlinearTarget);
@@ -325,18 +337,21 @@ new file mode 100644
 +    }
 +    observe("scroll chapter bookmark", text(scrollView.getBookmark().toString()));
 +    observe("scroll chapter point", point(scrollView.getBookmark()));
++    observe("scroll chapter position", QString::number(scrollView.GetPos()));
 +    observe("scroll history before link", history(scrollView));
 +    const bool scrollLinked = scrollView.goLink(lString32(U"#note-one"));
 +    scrollView.checkPos();
 +    observe("scroll link result", boolean(scrollLinked));
 +    observe("scroll note bookmark", text(scrollView.getBookmark().toString()));
 +    observe("scroll note point", point(scrollView.getBookmark()));
++    observe("scroll note position", QString::number(scrollView.GetPos()));
 +    observe("scroll history after link", history(scrollView));
 +    const bool scrollBack = scrollView.goBack();
 +    scrollView.checkPos();
 +    observe("scroll back result", boolean(scrollBack));
 +    observe("scroll returned bookmark", text(scrollView.getBookmark().toString()));
 +    observe("scroll returned point", point(scrollView.getBookmark()));
++    observe("scroll returned position", QString::number(scrollView.GetPos()));
 +    observe("scroll history after back", history(scrollView));
 +
 +    LVDocView reopened;
