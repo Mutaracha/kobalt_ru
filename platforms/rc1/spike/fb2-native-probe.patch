@@ -2,7 +2,7 @@ diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -0,0 +1,322 @@
+@@ -0,0 +1,350 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "engine_fixtures.h"
@@ -310,6 +310,34 @@ new file mode 100644
 +        observe("nonlinear direct target bookmark", text(nonlinearView.getBookmark().toString()));
 +        observe("nonlinear direct target page", QString::number(nonlinearView.getCurPage()));
 +    }
++
++    LVDocView scrollView;
++    configure(scrollView);
++    scrollView.setViewMode(DVM_SCROLL);
++    observe("scroll load", boolean(load(scrollView, bytes)));
++    scrollView.Render();
++    observe("scroll full height", QString::number(scrollView.GetFullHeight()));
++    auto *scrollDocument = scrollView.getDocument();
++    auto *scrollNote = scrollDocument ? scrollDocument->getElementById(U"note-one") : nullptr;
++    if (scrollNote) {
++        const ldomXPointer scrollTarget(scrollNote, 0);
++        observe("scroll target point", point(scrollTarget));
++    }
++    observe("scroll chapter bookmark", text(scrollView.getBookmark().toString()));
++    observe("scroll chapter point", point(scrollView.getBookmark()));
++    observe("scroll history before link", history(scrollView));
++    const bool scrollLinked = scrollView.goLink(lString32(U"#note-one"));
++    scrollView.checkPos();
++    observe("scroll link result", boolean(scrollLinked));
++    observe("scroll note bookmark", text(scrollView.getBookmark().toString()));
++    observe("scroll note point", point(scrollView.getBookmark()));
++    observe("scroll history after link", history(scrollView));
++    const bool scrollBack = scrollView.goBack();
++    scrollView.checkPos();
++    observe("scroll back result", boolean(scrollBack));
++    observe("scroll returned bookmark", text(scrollView.getBookmark().toString()));
++    observe("scroll returned point", point(scrollView.getBookmark()));
++    observe("scroll history after back", history(scrollView));
 +
 +    LVDocView reopened;
 +    configure(reopened);
