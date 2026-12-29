@@ -2,14 +2,21 @@ diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -0,0 +1,365 @@
+@@ -0,0 +1,797 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "engine_fixtures.h"
 +#include "reader_inputs.h"
 +#include "engine/blaze/adapter/engine_document.h"
 +#include "engine/blaze/adapter/column_view.h"
++#include "engine/blaze/adapter/document_cache.h"
++#include "publication/source_lease.h"
++#include <QDir>
++#include <QDirIterator>
++#include <QElapsedTimer>
++#include <QFile>
 +#include <QGuiApplication>
++#include <QTemporaryDir>
 +#include <cstdio>
 +#include <lvdocview.h>
 +#include <lvdocviewprops.h>
@@ -159,30 +166,454 @@ new file mode 100644
 +        countId(node->getChildNode(i), id, count);
 +}
 +
++struct OptionalCaseEvidence
++{
++    bool malformedLoaded = false;
++    bool duplicateLoaded = false;
++    int duplicateCount = 0;
++    bool flatLoaded = false;
++    int flatPages = 0;
++};
++
++OptionalCaseEvidence optionalEvidence;
++
 +void optionalCases(QByteArray &source)
 +{
 +    QByteArray malformed =
 +            R"(<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><body><section><p>broken</section></body></FictionBook>)";
 +    LVDocView bad;
 +    configure(bad);
-+    observe("malformed XML load", boolean(load(bad, malformed)));
++    optionalEvidence.malformedLoaded = load(bad, malformed);
++    observe("malformed XML load", boolean(optionalEvidence.malformedLoaded));
 +    observe("malformed XML format", QString::number(int(bad.getDocFormat())));
 +
 +    auto duplicate = source;
 +    duplicate.replace("id=\"note-one\"", "id=\"chapter-one\"");
 +    LVDocView duplicated;
 +    configure(duplicated);
-+    observe("duplicate ID load", boolean(load(duplicated, duplicate)));
-+    int duplicates = 0;
++    optionalEvidence.duplicateLoaded = load(duplicated, duplicate);
++    observe("duplicate ID load", boolean(optionalEvidence.duplicateLoaded));
 +    if (duplicated.getDocument())
-+        countId(duplicated.getDocument()->getRootNode(), lString32(U"chapter-one"), duplicates);
-+    observe("duplicate ID count", QString::number(duplicates));
++        countId(duplicated.getDocument()->getRootNode(), lString32(U"chapter-one"),
++                optionalEvidence.duplicateCount);
++    observe("duplicate ID count", QString::number(optionalEvidence.duplicateCount));
 +
 +    LVDocView flat;
 +    configure(flat);
 +    QByteArray flatSource = R"(<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>Flat</book-title><lang>en</lang></title-info></description><body><p>Flat one</p><p>Flat two</p></body></FictionBook>)";
-+    observe("flat FB2 load", boolean(load(flat, flatSource)));
-+    observe("flat FB2 pages", QString::number(flat.getPageCount()));
++    optionalEvidence.flatLoaded = load(flat, flatSource);
++    observe("flat FB2 load", boolean(optionalEvidence.flatLoaded));
++    observe("flat FB2 pages before render", QString::number(flat.getPageCount()));
++    if (optionalEvidence.flatLoaded) {
++        flat.Render();
++        optionalEvidence.flatPages = flat.getPageCount();
++        observe("flat FB2 pages after render", QString::number(optionalEvidence.flatPages));
++    }
++}
++
++int spike7Pass = 0;
++int spike7Fail = 0;
++int spike7Blocked = 0;
++
++void spike7Result(int number, const char *status, const QString &detail)
++{
++    const QString state = QString::fromLatin1(status);
++    if (state == QLatin1String("PASS"))
++        ++spike7Pass;
++    else if (state == QLatin1String("FAIL"))
++        ++spike7Fail;
++    else
++        ++spike7Blocked;
++    std::printf("SPIKE7.%d %s: %s\n", number, status, qPrintable(detail));
++}
++
++void spike7Control(const char *name, bool condition, const QString &detail)
++{
++    std::printf("SPIKE7-CONTROL %s %s: %s\n", name, condition ? "PASS" : "FAIL",
++                qPrintable(detail));
++}
++
++int fileCount(const QString &path)
++{
++    if (path.isEmpty())
++        return -1;
++    int count = 0;
++    QDirIterator iterator(path, QDir::Files, QDirIterator::Subdirectories);
++    while (iterator.hasNext()) {
++        iterator.next();
++        ++count;
++    }
++    return count;
++}
++
++int searchCount(ldomNode *node, const lString32 &query, lUInt32 flags, bool &found)
++{
++    if (!node) {
++        found = false;
++        return 0;
++    }
++    ldomXRange range(node, true);
++    ldomXRangeList ranges;
++    found = range.findText(query, true, false, ranges, 100, 0, -1, false, false, flags);
++    return ranges.length();
++}
++
++QByteArray searchBook()
++{
++    return R"(<?xml version="1.0" encoding="utf-8"?>
++<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
++<description><title-info><book-title>Search spike</book-title><lang>en</lang></title-info></description>
++<body><section id="chapter-a"><title><p>Chapter A</p></title>
++<p>Alpha <em>needle</em> across nodes.</p><p>Second chapter text.</p></section></body>
++<body name="notes"><section id="note-a"><title><p>1</p></title>
++<p>FB2 note text.</p></section></body>
++</FictionBook>)";
++}
++
++void auditChapterWrapper()
++{
++    QByteArray bytes = fictionBook();
++    LVDocView raw;
++    configure(raw);
++    const bool rawLoaded = load(raw, bytes);
++    if (rawLoaded)
++        raw.Render();
++    auto *rawDocument = raw.getDocument();
++    auto *rawParagraph = rawDocument
++            ? rawDocument->nodeFromXPath(U"/FictionBook/body[1]/section[1]/p[1]") : nullptr;
++    const bool rawFragment = rawDocument
++            && rawDocument->nodeFromXPath(U"/body/DocFragment[1]") != nullptr;
++    int rawTocEntries = 0;
++    if (auto *toc = raw.getToc()) {
++        for (int i = 0; i < toc->getChildCount(); ++i) {
++            if (toc->getChild(i))
++                ++rawTocEntries;
++        }
++    }
++
++    const auto files = test::publisherPackage(
++            "en", "EPUB reference",
++            { { "chapter.xhtml", test::publisherHtml("<p>Alpha chapter text.</p>") } },
++            "<itemref idref=\"chapter.xhtml\"/>");
++    EngineDocument reference(test::readerFonts());
++    QString error;
++    const bool referenceLoaded = reference.openResources(test::memoryResources(files),
++            test::resourceSizes(files), { 600, 800 }, {}, &error);
++    auto *referenceDocument = ReaderLocationProbe::dom(reference);
++    const bool referenceFragment = referenceDocument
++            && referenceDocument->nodeFromXPath(U"/body/DocFragment[1]") != nullptr;
++    auto *referenceParagraph = referenceDocument
++            ? referenceDocument->nodeFromXPath(U"/body/DocFragment[1]/p[1]") : nullptr;
++    int referenceTocEntries = 0;
++    if (referenceDocument) {
++        if (auto *toc = referenceDocument->getToc()) {
++            for (int i = 0; i < toc->getChildCount(); ++i) {
++                if (toc->getChild(i))
++                    ++referenceTocEntries;
++            }
++        }
++    }
++
++    const QString rawLanguage = rawDocument
++            ? text(rawDocument->getProps()->getStringDef(DOC_PROP_LANGUAGE)) : QString();
++    const QString referenceLanguage = referenceDocument
++            ? text(referenceDocument->getProps()->getStringDef(DOC_PROP_LANGUAGE)) : QString();
++    const bool rawStyle = rawParagraph && !rawParagraph->getStyle().isNull();
++    const bool referenceStyle = referenceParagraph && !referenceParagraph->getStyle().isNull();
++    observe("§7.1 raw fragment", boolean(rawFragment));
++    observe("§7.1 reference fragment", boolean(referenceFragment));
++    observe("§7.1 raw language/style/TOC", rawLanguage + "/" + boolean(rawStyle) + "/"
++                                                   + QString::number(rawTocEntries));
++    observe("§7.1 reference language/style/TOC", referenceLanguage + "/"
++                                                   + boolean(referenceStyle) + "/"
++                                                   + QString::number(referenceTocEntries));
++    spike7Control("chapter-wrapper-raw-dom", rawLoaded && rawDocument && rawTocEntries > 0,
++                  "raw FB2 DOM and TOC control");
++    const char *status = !rawLoaded || !referenceLoaded ? "FAIL"
++            : (rawFragment && referenceFragment ? "PASS" : "BLOCKED");
++    spike7Result(1, status,
++                 QStringLiteral("rawFragment=%1 referenceFragment=%2 rawLanguage=%3 "
++                                "referenceLanguage=%4; chapter wrapper comparison requires the "
++                                "DocFragment bridge")
++                         .arg(boolean(rawFragment)).arg(boolean(referenceFragment))
++                         .arg(rawLanguage).arg(referenceLanguage));
++}
++
++void auditNavigation()
++{
++    QByteArray bytes = fictionBook();
++    LVDocView view;
++    configure(view);
++    const bool loaded = load(view, bytes);
++    if (loaded)
++        view.Render();
++    const auto beforeBookmark = view.getBookmark().toString();
++    const int beforePage = view.getCurPage();
++    const bool linked = loaded && view.goLink(lString32(U"#note-one"));
++    view.checkPos();
++    const int notePage = view.getCurPage();
++    const bool back = linked && view.goBack();
++    view.checkPos();
++    const auto returnedBookmark = view.getBookmark().toString();
++    const bool rawNavigation = loaded && linked && back && notePage != beforePage
++            && returnedBookmark == beforeBookmark;
++    observe("§7.2 navigation", QStringLiteral("loaded=%1 linked=%2 back=%3 page=%4->%5 "
++                                               "bookmarkRestored=%6")
++                                      .arg(boolean(loaded)).arg(boolean(linked))
++                                      .arg(boolean(back)).arg(beforePage).arg(notePage)
++                                      .arg(boolean(returnedBookmark == beforeBookmark)));
++    spike7Control("chapter-note-link-back-raw", rawNavigation,
++                  "raw whole-book link/back control, not a chapter-window result");
++    auto *document = view.getDocument();
++    const bool wrapper = document && document->nodeFromXPath(U"/body/DocFragment[1]");
++    spike7Result(2, !rawNavigation ? "FAIL" : (wrapper ? "PASS" : "BLOCKED"),
++                 QStringLiteral("raw link/back=%1; notes flow/chapter wrapper=%2")
++                         .arg(boolean(rawNavigation)).arg(boolean(wrapper)));
++}
++
++void auditBinary()
++{
++    QTemporaryDir cacheDirectory;
++    DocumentCacheScope cache(cacheDirectory.path());
++    const int cacheBefore = fileCount(cacheDirectory.path());
++    QByteArray bytes = fictionBook();
++    LVDocView view;
++    configure(view);
++    const bool loaded = load(view, bytes);
++    if (loaded)
++        view.Render();
++    auto *document = view.getDocument();
++    auto *binary = document ? document->nodeFromXPath(U"/FictionBook/binary[1]") : nullptr;
++    auto stream = binary ? binary->createBase64Stream() : LVStreamRef();
++    bool rangeOk = false;
++    lvpos_t seekPosition = ~0;
++    lvsize_t rangeRead = 0;
++    lverror_t rangeStatus = LVERR_OK;
++    if (!stream.isNull()) {
++        observe("§7.3 decoded size", QString::number(stream->GetSize()));
++        seekPosition = stream->SetPos(8);
++        char range[8] = {};
++        rangeStatus = stream->Read(range, sizeof(range), &rangeRead);
++        rangeOk = seekPosition == 8 && rangeStatus == LVERR_OK && rangeRead == sizeof(range);
++    }
++    const int cacheAfter = fileCount(cacheDirectory.path());
++    observe("§7.3 ranged read", QStringLiteral("seek=%1 status=%2 read=%3")
++                                      .arg(QString::number(static_cast<qulonglong>(seekPosition)))
++                                      .arg(int(rangeStatus))
++                                      .arg(QString::number(static_cast<qulonglong>(rangeRead))));
++    observe("§7.3 cache", QStringLiteral("enabled=%1 files=%2->%3")
++                                 .arg(boolean(cache.enabled())).arg(cacheBefore).arg(cacheAfter));
++    spike7Control("binary-ranged-read", loaded && rangeOk,
++                  "raw base64 stream supports an offset read");
++    const bool cacheGrew = cache.enabled() && cacheBefore >= 0 && cacheAfter != cacheBefore;
++    spike7Result(3, !loaded || !rangeOk || cacheGrew ? "FAIL" : "BLOCKED",
++                 QStringLiteral("raw ranged read=%1; whole-book cache files=%2->%3; "
++                                "FB2 binary index/lazy container is not present")
++                         .arg(boolean(rangeOk)).arg(cacheBefore).arg(cacheAfter));
++}
++
++void auditPosition()
++{
++    QTemporaryDir directory;
++    QByteArray bytes = fictionBook();
++    LVDocView original;
++    configure(original);
++    const bool loaded = load(original, bytes);
++    if (loaded) {
++        original.Render();
++        original.goToPage(1);
++        original.checkPos();
++    }
++    const auto saved = original.getBookmark().toString();
++    const lString8 savedUtf8 = UnicodeToUtf8(saved);
++    const QByteArray savedBytes(savedUtf8.c_str());
++    QString persisted;
++    bool writeOk = false;
++    if (directory.isValid()) {
++        QFile output(directory.filePath(QStringLiteral("position.txt")));
++        writeOk = output.open(QIODevice::WriteOnly | QIODevice::Truncate)
++                && output.write(savedBytes) == savedBytes.size();
++        output.close();
++        QFile input(directory.filePath(QStringLiteral("position.txt")));
++        if (input.open(QIODevice::ReadOnly))
++            persisted = QString::fromUtf8(input.readAll());
++    }
++
++    LVDocView reopened;
++    configure(reopened);
++    const bool reopenLoaded = load(reopened, bytes);
++    if (reopenLoaded)
++        reopened.Render();
++    ldomXPointer restored;
++    if (reopened.getDocument() && !persisted.isEmpty()) {
++        const QByteArray persistedBytes = persisted.toUtf8();
++        restored = reopened.getDocument()->createXPointer(
++                Utf8ToUnicode(persistedBytes.constData(), persistedBytes.size()));
++        if (!restored.isNull()) {
++            reopened.goToBookmark(restored);
++            reopened.checkPos();
++        }
++    }
++    const auto restoredMiddle = reopened.getDocument()
++            ? text(reopened.getCurrentPageMiddleParagraph().toString()) : QString();
++    if (reopened.getDocument()) {
++        reopened.Resize(800, 600);
++        reopened.checkRender();
++        reopened.checkPos();
++    }
++    const bool rawRestored = loaded && reopenLoaded && writeOk && !saved.empty()
++            && !restored.isNull() && !reopened.getBookmark().toString().empty();
++    observe("§7.4 persisted bookmark", persisted);
++    observe("§7.4 restored middle/position", restoredMiddle + "/"
++                                                   + QString::number(reopened.GetPos()));
++    spike7Control("bookmark-disk-reopen-rotation-raw", rawRestored,
++                  "raw XPath bookmark control; not chNNN.fb2 persistence");
++    spike7Result(4, rawRestored ? "BLOCKED" : "FAIL",
++                 QStringLiteral("raw bookmark reopen/rotation=%1; stable chNNN.fb2#... "
++                                "mapping and restart integration are not present")
++                         .arg(boolean(rawRestored)));
++}
++
++void auditSearch()
++{
++    QByteArray bytes = searchBook();
++    LVDocView view;
++    configure(view);
++    const bool loaded = load(view, bytes);
++    if (loaded)
++        view.Render();
++    auto *document = view.getDocument();
++    auto *root = document ? document->getRootNode() : nullptr;
++    auto *notes = document ? document->getElementById(U"note-a") : nullptr;
++    bool chapterFound = false;
++    bool noteFound = false;
++    bool crossNodeFound = false;
++    const int chapterHits = searchCount(root, lString32(U"Second chapter text"),
++                                        LDOM_FIND_TEXT_NONE, chapterFound);
++    const int noteHits = searchCount(notes, lString32(U"FB2 note text"),
++                                     LDOM_FIND_TEXT_NONE, noteFound);
++    const int crossNodeHits = searchCount(root, lString32(U"Alpha needle across"),
++                                          LDOM_FIND_TEXT_MATCH_ACROSS_TEXT_NODES,
++                                          crossNodeFound);
++    const bool rawSearch = loaded && chapterFound && noteFound && chapterHits > 0 && noteHits > 0;
++    observe("§7.5 search", QStringLiteral("chapter=%1/%2 note=%3/%4 crossNode=%5/%6")
++                                  .arg(boolean(chapterFound)).arg(chapterHits)
++                                  .arg(boolean(noteFound)).arg(noteHits)
++                                  .arg(boolean(crossNodeFound)).arg(crossNodeHits));
++    spike7Control("all-dom-chapters-and-notes", rawSearch,
++                  "raw DOM search across main and notes bodies");
++    spike7Control("synthetic-text-node-match", crossNodeFound && crossNodeHits > 0,
++                  "raw enhanced search across inline text nodes");
++    spike7Result(5, !rawSearch || !crossNodeFound ? "FAIL" : "BLOCKED",
++                 QStringLiteral("raw search=%1 cross-node=%2; all-chapter search jobs, "
++                                "synthetic chunk mapping and cancellation are not present")
++                         .arg(boolean(rawSearch)).arg(boolean(crossNodeFound)));
++}
++
++void auditCacheAndOpening()
++{
++    DocumentCacheScope disabled(QString());
++    const auto keyA = documentCacheChecksum(QByteArray("chapter-a"), 28, 1);
++    const auto keyB = documentCacheChecksum(QByteArray("chapter-b"), 28, 1);
++    const bool policyOk = !disabled.enabled() && keyA != keyB
++            && documentCacheName(QByteArray("fingerprint-a"))
++                    != documentCacheName(QByteArray("fingerprint-b"));
++    spike7Control("cache-disabled-and-key-isolation-policy", policyOk,
++                  "generic cache policy control, not an FB2 chapter cache");
++
++    QElapsedTimer timer;
++    timer.start();
++    QByteArray coldBytes = fictionBook();
++    LVDocView cold;
++    configure(cold);
++    const bool coldLoaded = load(cold, coldBytes);
++    if (coldLoaded)
++        cold.Render();
++    const qint64 coldMilliseconds = timer.elapsed();
++    timer.restart();
++    QByteArray repeatBytes = fictionBook();
++    LVDocView repeat;
++    configure(repeat);
++    const bool repeatLoaded = load(repeat, repeatBytes);
++    if (repeatLoaded)
++        repeat.Render();
++    const qint64 repeatMilliseconds = timer.elapsed();
++    observe("§7.6 raw load timings", QStringLiteral("cold=%1ms repeat=%2ms")
++                                            .arg(coldMilliseconds).arg(repeatMilliseconds));
++    spike7Control("raw-cold-and-repeat-open", coldLoaded && repeatLoaded,
++                  "two raw whole-book loads; repeat is not a warm chapter-cache hit");
++    spike7Result(6, policyOk && coldLoaded && repeatLoaded ? "BLOCKED" : "FAIL",
++                 QStringLiteral("generic policy/raw opening controls completed; per-chapter "
++                                "cold/warm opening, cache isolation and interrupted write are "
++                                "not implemented"));
++}
++
++void auditSourceAndErrors()
++{
++    SourceLease lease;
++    const bool active = !lease.revoked() && lease.end() == SourceLease::End::Active;
++    lease.revoke();
++    const bool revoked = lease.revoked() && lease.end() == SourceLease::End::Revoked;
++    lease.cancel();
++    const bool firstCause = lease.end() == SourceLease::End::Revoked;
++    SourceLease cancelled;
++    cancelled.cancel();
++    cancelled.revoke();
++    const bool cancelledFirst = cancelled.end() == SourceLease::End::Cancelled;
++    const bool leaseOk = active && revoked && firstCause && cancelledFirst;
++    spike7Control("source-lease-revocation", leaseOk,
++                  "SourceLease generation/revocation primitive only");
++
++    QByteArray changed = fictionBook();
++    changed.replace("First chapter", "Changed chapter");
++    LVDocView changedView;
++    configure(changedView);
++    const bool changedLoaded = load(changedView, changed);
++    if (changedLoaded)
++        changedView.Render();
++    auto *changedDocument = changedView.getDocument();
++    auto *changedChapter = changedDocument ? changedDocument->getElementById(U"chapter-one") : nullptr;
++    const bool changedText = changedChapter
++            && text(changedChapter->getText()).contains(QStringLiteral("Changed chapter"));
++    spike7Control("source-bytes-reload", changedLoaded && changedText,
++                  "fresh bytes are parsed; source generation invalidation is not wired");
++
++    const bool malformedControlled = !optionalEvidence.malformedLoaded;
++    const bool duplicateControlled = !optionalEvidence.duplicateLoaded;
++    const bool flatControlled = optionalEvidence.flatLoaded && optionalEvidence.flatPages > 0;
++    spike7Control("malformed-xml-controlled-refusal", malformedControlled,
++                  QStringLiteral("LoadDocument returned %1")
++                          .arg(boolean(optionalEvidence.malformedLoaded)));
++    spike7Control("duplicate-id-controlled-refusal", duplicateControlled,
++                  QStringLiteral("LoadDocument returned %1; ids=%2")
++                          .arg(boolean(optionalEvidence.duplicateLoaded))
++                          .arg(optionalEvidence.duplicateCount));
++    spike7Control("flat-fb2-render", flatControlled,
++                  QStringLiteral("loaded=%1 pages=%2")
++                          .arg(boolean(optionalEvidence.flatLoaded))
++                          .arg(optionalEvidence.flatPages));
++    const bool rawErrorsControlled = malformedControlled && duplicateControlled && flatControlled;
++    spike7Result(7, rawErrorsControlled && leaseOk && changedLoaded ? "BLOCKED" : "FAIL",
++                 QStringLiteral("malformed=%1 duplicate=%2 flatPages=%3 lease=%4; "
++                                "source generation/revocation integration and limit policy "
++                                "remain untested")
++                         .arg(boolean(optionalEvidence.malformedLoaded))
++                         .arg(boolean(optionalEvidence.duplicateLoaded))
++                         .arg(optionalEvidence.flatPages).arg(boolean(leaseOk)));
++}
++
++void runSpike7Audit()
++{
++    auditChapterWrapper();
++    auditNavigation();
++    auditBinary();
++    auditPosition();
++    auditSearch();
++    auditCacheAndOpening();
++    auditSourceAndErrors();
++    std::printf("SPIKE7-SUMMARY PASS=%d FAIL=%d BLOCKED=%d\n",
++                spike7Pass, spike7Fail, spike7Blocked);
++    std::printf("SPIKE7-GATE %s\n", spike7Pass == 7 ? "PASS" : "NOT_PASSED");
 +}
 +} // namespace
 +
@@ -365,7 +796,8 @@ new file mode 100644
 +    }
 +
 +    optionalCases(bytes);
-+    std::puts("PASS: RC1 raw FB2 native engine probe completed");
++    runSpike7Audit();
++    std::puts("PASS: RC1 raw FB2 native engine diagnostic completed; see SPIKE7-GATE");
 +    return 0;
 +}
 diff --git a/tests/regressions.cmake b/tests/regressions.cmake

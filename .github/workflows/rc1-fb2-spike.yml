@@ -83,8 +83,9 @@ jobs:
           import os
           path = Path(os.environ['RUNNER_TEMP']) / 'rc1-fb2-spike.log'
           lines = path.read_text(errors='replace').splitlines() if path.exists() else []
-          observations = [line for line in lines
-                          if 'SPIKE ' in line or 'PASS:' in line or 'FAIL:' in line]
+          # Keep the annotations focused on the seven acceptance checks and
+          # their raw controls. The artifact retains the complete raw-FB2 log.
+          observations = [line for line in lines if 'SPIKE7' in line]
           chunks = []
           current = []
           size = 0
