@@ -37,20 +37,28 @@ jobs:
           set -euo pipefail
           git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 8fe1ec9f22a6c43fc76c897f30f24f827e156d05
           python3 scripts/prepare_source.py --offline --version rc1 --output build/rc1-fb2-device-candidate
-      - name: Apply diagnostic FB2 probe and markup converter patches
+      - name: Apply diagnostic FB2 probe, converter and runtime patches
         run: |
           set -euo pipefail
           root="$PWD/build/rc1-fb2-device-candidate"
           probe="$PWD/platforms/rc1/spike/fb2-native-probe.patch"
           prototype="$PWD/platforms/rc1/spike/fb2-markup-prototype.patch"
+          scenario="$PWD/platforms/rc1/spike/fb2-device-scenario.patch"
+          errors="$PWD/platforms/rc1/spike/fb2-device-error-codes.patch"
           cd "$root"
           GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$probe"
           GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$probe"
           GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$prototype"
           GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$prototype"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$scenario"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$scenario"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$errors"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$errors"
           test -f tests/unit/engine/fb2_spike.cpp
           test -f tests/unit/engine/fb2_markup.cpp
           grep -q 'engine/fb2_spike engine/fb2_markup' tests/regressions.cmake
+          grep -q 'scenarioLibraryOpeningSuppressed' src/hosts/kobo/common/reader_scenarios.cpp
+          grep -q 'matchesTranslation(entry.key, reason)' src/support/diagnostics.cpp
       - name: Restore native converter dependencies
         id: native_dependencies
         uses: actions/cache/restore@v5

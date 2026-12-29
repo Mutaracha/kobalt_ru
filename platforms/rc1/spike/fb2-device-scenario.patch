@@ -1,0 +1,44 @@
+diff --git a/src/hosts/kobo/common/reader_coordinator.h b/src/hosts/kobo/common/reader_coordinator.h
+--- a/src/hosts/kobo/common/reader_coordinator.h
++++ b/src/hosts/kobo/common/reader_coordinator.h
+@@ -150,6 +150,9 @@
+     void runScenarios(const QString &path, bool again);
+     void showScenarioNotice(const kobalt::ReaderNotice &notice);
+     bool scenariosStarted = false, scenariosPlaying = false;
++    // Keep the diagnostic close/reopen steps in the reader, not the Library.
++    // Scoped around scenario::run(), never persisted in the user configuration.
++    bool scenarioLibraryOpeningSuppressed = false;
+     storage::RecordWriter scenarioWriter{ storage::RecordWriter::Delivery::All };
+     // A copy of the last opening before the run, so scenarios can open the
+     // same book again.
+diff --git a/src/hosts/kobo/common/reader_coordinator.cpp b/src/hosts/kobo/common/reader_coordinator.cpp
+--- a/src/hosts/kobo/common/reader_coordinator.cpp
++++ b/src/hosts/kobo/common/reader_coordinator.cpp
+@@ -1456,5 +1456,11 @@
+ void ReaderCoordinator::openLibrary()
+ {
++#ifdef KOBALT_SCENARIO_PLAYER
++    if (scenarioLibraryOpeningSuppressed) {
++        kobalt::diagnostic("library-open-suppressed");
++        return;
++    }
++#endif
+     if (!bindings_.enabled())
+         return;
+ #ifdef KOBALT_PACKAGE_READER
+diff --git a/src/hosts/kobo/common/reader_scenarios.cpp b/src/hosts/kobo/common/reader_scenarios.cpp
+--- a/src/hosts/kobo/common/reader_scenarios.cpp
++++ b/src/hosts/kobo/common/reader_scenarios.cpp
+@@ -350,7 +350,12 @@
+             journal->finished(result);
+             results.append(result);
+         };
++        // A normal close opens the Kobalt Library when its tab is enabled.
++        // That makes ReaderCoordinator::idle() false and prevents the player
++        // from reaching its next open step. Suppress only this diagnostic run.
++        scenarioLibraryOpeningSuppressed = true;
+         kobalt::scenario::run(file, host, options);
++        scenarioLibraryOpeningSuppressed = false;
+     }
+     if (variants)
+         kobalt::renderingMode::setOverride(-1);

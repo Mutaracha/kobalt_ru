@@ -1,0 +1,14 @@
+diff --git a/src/support/diagnostics.cpp b/src/support/diagnostics.cpp
+--- a/src/support/diagnostics.cpp
++++ b/src/support/diagnostics.cpp
+@@ -541,7 +541,8 @@
+     // Never persist arbitrary error text: it may contain a private file path.
+     for (int i = 0; i < count; ++i) {
+         const auto &entry = entries[i];
+         if (std::strncmp(entry.key, "error.", 6) == 0
+-            && (reason == QString::fromUtf8(entry.value) || reason == QLatin1String(entry.key)))
++            && (reason == QString::fromUtf8(entry.value) || reason == QLatin1String(entry.key)
++                || strings::matchesTranslation(entry.key, reason)))
+             return QString::fromLatin1(entry.key);
+     }
+     return QStringLiteral("unknown");
