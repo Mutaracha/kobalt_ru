@@ -87,10 +87,10 @@ analysis.
   container model; do not copy its converter as a ready RC1 runtime component.
 - The mandatory spike is **section 7** of the FB2 implementation inventory. It
   must be completed and recorded in `doc/reports/fb2-rc1-spike.md` before
-  production FB2 code or enabling a default flag. The current report is
-  explicitly `NOT RUN / BLOCKED` because the desktop RC1 SDK is unavailable;
-  static inspection is not a substitute. A failed or unrun spike blocks the
-  feature; the old beta 12 slice path is not a hidden fallback.
+  production FB2 code or enabling a default flag. The report now records a
+  native desktop diagnostic CI run, but its §7 gate is `NOT_PASSED` (failed and
+  blocked checks); static inspection is not a substitute. A failed or unrun
+  spike blocks the feature; the old beta 12 slice path is not a hidden fallback.
 - Timing figures in the FB2 documents are targets, not RC1 measurements.
   Measure index construction, window opening, turns and cold opening on the
   actual RC1 build and record the method and environment.

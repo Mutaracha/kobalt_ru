@@ -1,6 +1,6 @@
 # FB2 RC1 spike §7
 
-> **STATUS: DIAGNOSTIC NATIVE PROBE COMPLETED IN CI; §7 ACCEPTANCE IS NOT COMPLETE.**
+> **STATUS: DIAGNOSTIC NATIVE PROBE COMPLETED IN CI; §7 GATE NOT PASSED (0 PASS / 2 FAIL / 5 BLOCKED).**
 > Это не разрешение на production FB2 и не доказательство приёмки. Production
 > FB2 code не начинался, признак `fb2-split` не включён, слои `050`–`080` не
 > менялись.
@@ -14,13 +14,22 @@
 
 **Diagnostic patch:** `platforms/rc1/spike/fb2-native-probe.patch`.
 
-**Diagnostic CI:** [run `52519908296`](https://github.com/Mutaracha/kobalt_ru/actions/runs/52519908296),
-job `162486424774`, source commit `857b4eb3`; target `kobalt-fb2-spike-tests`,
-CTest `^engine[.]fb2-spike$`.
+**Diagnostic CI:** [run `52543586656`](https://github.com/Mutaracha/kobalt_ru/actions/runs/52543586656),
+job `162567407209`, source commit `44ee1428`; target `kobalt-fb2-spike-tests`,
+CTest `^engine[.]fb2-spike$`. The Actions job is green because the diagnostic
+executable completed; its own acceptance gate is `NOT_PASSED`.
+
+**§7 result:** `SPIKE7-SUMMARY PASS=0 FAIL=2 BLOCKED=5`;
+`SPIKE7-GATE NOT_PASSED`.
+
+**Log artifact:** ID `18152769505`, name
+`rc1-fb2-spike-log-44ee1428360670eff237aa7d54550a56f22383e8`, size `7901` bytes.
+The annotation extract is saved locally at
+`build/fb2-spike-ci/audit-observations.txt` (ignored diagnostic output).
 
 **Требование:** [план внедрения FB2, §7](fb2-implementation-inventory.md#7-обязательный-спайк).
 
-## Что фактически проверено
+## Earlier raw-FB2 observations (run `52519908296`)
 
 В sandbox по-прежнему нет локального CMake/Ninja/Qt/Docker. Native build and
 run были выполнены в отдельном CI job в container image с
@@ -35,8 +44,10 @@ prepared RC1 `010/020/030`.
 Это необходимо, чтобы `navigateTo` мог разобрать сохранённый путь как
 `file:position`; без имени файла история получала бы путь с ведущим `:`. Fixture
 содержит 48 paragraph-ов основной части, поэтому книга занимает несколько
-страниц вместо одного экрана. CI job completed successfully. Ниже —
-наблюдения из этого запуска, не production acceptance results.
+страниц вместо одного экрана. The earlier CI job completed successfully as a
+diagnostic executable. Ниже сначала приведены более ранние наблюдения raw-FB2
+(run `52519908296`), а затем — итоговые результаты семи проверок из run
+`52543586656`. Ни одно из них не является production acceptance results.
 
 | Area | Observed result |
 |---|---|
@@ -93,10 +104,11 @@ and `goBack() == false` were setup artifacts, not evidence of a production
 navigation defect. The multi-page fixture and synthetic file identity above are
 the authoritative observations for this diagnostic round.
 
-The complete emitted log is retained as CI artifact
-`rc1-fb2-spike-log-857b4eb31990718cbce138966a57f6dcaaef8243`; the observation
-summary was also saved locally at `build/fb2-spike-ci/final-observations.txt`
-(ignored diagnostic output).
+The earlier complete emitted log is retained as CI artifact
+`rc1-fb2-spike-log-857b4eb31990718cbce138966a57f6dcaaef8243`; its observation
+summary was saved locally at `build/fb2-spike-ci/final-observations.txt`.
+The final run's artifact and annotation extract are listed at the top of this
+report (both are diagnostic output, not acceptance evidence by themselves).
 
 ### Static inventory that remains valid
 
@@ -117,10 +129,38 @@ summary was also saved locally at `build/fb2-spike-ci/final-observations.txt`
   reference для структуры разбора, не результат RC1 и не копируемый runtime
   компонент (GPL-3.0).
 
+## §7 desktop gate results (run `52543586656`)
+
+Эти статусы получены из native desktop CI, а не из static inspection. `PASS`
+ниже означал бы прохождение всей соответствующей проверки; raw control `PASS`
+только подтверждает отдельный engine primitive.
+
+| № | Status | Actual desktop evidence |
+|---|---|---|
+| 1 | **FAIL** | Raw FB2 `/body/DocFragment[1]` absent; EPUB reference present. Raw language is empty while the reference is `en`; raw DOM/TOC control passed. Raw language/style/TOC observations were `/true/2` versus `en/false/1`; differing fixtures/wrappers make the style/TOC numbers observations, not parity proof. |
+| 2 | **BLOCKED** | Raw whole-book control passed: `loaded=true`, `linked=true`, `back=true`, page `0 → 3`, `bookmarkRestored=true`. The chapter wrapper and separate notes flow are absent, so chapter-to-notes acceptance is not established. |
+| 3 | **BLOCKED** | Binary decoded size `70`; ranged read `seek=8`, `status=0`, `read=8`. Cache was enabled and file count stayed `1 → 1`; there is no FB2 binary index/lazy chapter container to prove the required behavior. |
+| 4 | **BLOCKED** | Raw nonzero-position control passed: selected internal page `2`, position `1489`; persisted XPath `/FictionBook[1]/body[1]/section[1]/p[25]/text()[1].44`; restored position `1489`, rotated position `1083`. Stable `chNNN.fb2#…` mapping and restart integration are absent. |
+| 5 | **BLOCKED** | Raw DOM search passed for chapter (`true/1`), notes (`true/1`), and cross-inline-text-node search (`true/1`). All-chapter search jobs, synthetic-chunk mapping, and cancellation are not implemented. |
+| 6 | **BLOCKED** | Generic disabled-cache/key-isolation policy and two raw whole-book opens passed; observed raw timings were `cold=1ms`, `repeat=1ms`. These are not cold/warm chapter-cache measurements; per-chapter isolation and interrupted write remain untested. |
+| 7 | **FAIL** | Malformed XML returned `true`; duplicate IDs returned `true` with `ids=2`. Flat FB2 loaded and rendered (`pages=1`), and SourceLease/fresh-byte controls passed. Source generation/revocation integration and limit policy remain untested. |
+
+The exact gate lines are:
+
+```text
+SPIKE7-SUMMARY PASS=0 FAIL=2 BLOCKED=5
+SPIKE7-GATE NOT_PASSED
+```
+
+The complete annotation extract, including the raw control values, is in
+`build/fb2-spike-ci/audit-observations.txt` (ignored diagnostic output). The CI
+artifact named at the top contains the complete native log.
+
 ## Почему это не завершает обязательный spike
 
 Пройденный CI probe доказывает компиляцию, запуск direct-memory-stream raw-FB2
-path и перечисленные наблюдения. Он не доказывает:
+path и перечисленные наблюдения. Он не доказывает перечисленные ниже свойства;
+проверки 1 и 7 дополнительно дали фактический `FAIL`:
 
 - сравнение chapter wrapper с XHTML/`DocFragment` по блокам, стилям и языку;
 - точную навигацию к note bookmark и корректный отдельный notes flow;
@@ -131,26 +171,28 @@ path и перечисленные наблюдения. Он не доказы�
 - controlled handling of source changes, revoked access, malformed XML,
   duplicate IDs and limit excess.
 
-Следовательно все семь обязательных проверок ниже остаются `NOT RUN` как
-приёмочный гейт. Отдельные диагностические наблюдения не заменяют эти проверки.
+Следовательно ни одна из семи обязательных проверок не имеет полного `PASS`:
+две имеют фактический `FAIL`, пять остаются `BLOCKED` из-за отсутствующей
+chapter/container integration. Отдельные диагностические наблюдения не
+заменяют приёмочный гейт.
 
 ## Семь обязательных проверок
 
-| № | Проверка | Статус | Необходимое доказательство |
+| № | Проверка | Статус | Фактическое доказательство / оставшийся гейт |
 |---|---|---|---|
-| 1 | FB2 chapter wrapper против XHTML/`DocFragment`: DOM, blocks, styles, language, TOC | NOT RUN | Desktop RC1 run with before/after DOM and layout evidence |
-| 2 | Link from chapter to notes and back | NOT RUN | Navigation trace and resulting positions |
-| 3 | Lazy `<binary>` reads without whole-book cache growth | NOT RUN | Read ranges, cache sizes before/after |
-| 4 | `chNNN.fb2#…` saved position after restart and rotation | NOT RUN | Persisted position and reopen/rotation trace |
-| 5 | Search and notes across all chapters, including synthetic chunks; cancellation | NOT RUN | Search/notes results and cancellation telemetry |
-| 6 | Cold/warm chapter opening, cache isolation and interrupted write | NOT RUN | Timings, cache keys/sizes and interrupted-write test |
-| 7 | Source change/revocation, malformed XML, duplicate IDs and limit excess | NOT RUN | Controlled-error cases and regression results |
+| 1 | FB2 chapter wrapper против XHTML/`DocFragment`: DOM, blocks, styles, language, TOC | **FAIL** | Run `52543586656`: raw `DocFragment` absent and raw language empty versus EPUB `en`; full parity not established. |
+| 2 | Link from chapter to notes and back | **BLOCKED** | Raw link/back trace passed (`0 → 3`, bookmark restored), but chapter wrapper and separate notes flow are absent. |
+| 3 | Lazy `<binary>` reads without whole-book cache growth | **BLOCKED** | Offset read passed (`seek=8`, `read=8`); cache files `1 → 1`, but no FB2 lazy binary container/index exists for acceptance. |
+| 4 | `chNNN.fb2#…` saved position after restart and rotation | **BLOCKED** | Raw XPath position `1489` survived reopen and rotation (`1489 → 1083`); stable `chNNN.fb2#…` persistence is not implemented. |
+| 5 | Search and notes across all chapters, including synthetic chunks; cancellation | **BLOCKED** | Raw chapter/notes/cross-node searches passed; all-chapter jobs, synthetic mapping and cancellation are absent. |
+| 6 | Cold/warm chapter opening, cache isolation and interrupted write | **BLOCKED** | Generic policy and raw open controls passed; no per-chapter cold/warm cache, isolation, or interrupted-write evidence. |
+| 7 | Source change/revocation, malformed XML, duplicate IDs and limit excess | **FAIL** | Malformed XML and duplicate IDs were accepted (`true`, `ids=2`); source/limit integration remains untested. |
 
 ## Decision and next gate
 
 No FB2 variant is approved. The old beta12 slice path remains excluded, and
 production FB2 implementation must wait until all seven checks have actual
 passing evidence. The native probe provides a reproducible CI diagnostic base;
-the remaining questions are the exact note bookmark, the absent non-linear
-flow, and permissive malformed / duplicate-ID / flat-FB2 behavior. No device
+the current blockers are the missing chapter/container integration, empty raw
+FB2 language, and permissive malformed / duplicate-ID behavior. No device
 acceptance, `fb2-split` enablement, or production FB2 layer is claimed.
