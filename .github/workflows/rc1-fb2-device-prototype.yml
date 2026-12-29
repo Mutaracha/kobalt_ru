@@ -85,15 +85,15 @@ jobs:
             --export build/rc1-fb2-device-candidate/build/fb2-device-export \
             | tee "$RUNNER_TEMP/rc1-fb2-device-prepare.json"
           python3 - <<'PYCODE'
-import json
-from pathlib import Path
-catalog = json.loads(Path('build/rc1-fb2-device-candidate/tools/eval/scenarios.json').read_text())
-expected = {'check.fb2.device.open', 'check.fb2.device.paging',
-            'check.fb2.device.toc', 'check.fb2.device.notes'}
-assert {row['id'] for row in catalog['scenarios']} == expected
-assert catalog['books']['benchmark']['package'] is True
-print('device scenarios:', ', '.join(sorted(expected)))
-PYCODE
+          import json
+          from pathlib import Path
+          catalog = json.loads(Path('build/rc1-fb2-device-candidate/tools/eval/scenarios.json').read_text())
+          expected = {'check.fb2.device.open', 'check.fb2.device.paging',
+                      'check.fb2.device.toc', 'check.fb2.device.notes'}
+          assert {row['id'] for row in catalog['scenarios']} == expected
+          assert catalog['books']['benchmark']['package'] is True
+          print('device scenarios:', ', '.join(sorted(expected)))
+          PYCODE
       - name: Restore font-table dependencies
         id: font_dependencies
         uses: actions/cache/restore@v5
@@ -166,11 +166,11 @@ PYCODE
         run: |
           package=build/rc1-fb2-device-package/Kobalt-ru-rc1-fb2-prototype-qt5-eval-UNVERIFIED.zip
           python3 - "$package" <<'PYCODE'
-import hashlib, sys
-from pathlib import Path
-path = Path(sys.argv[1])
-print(path.name, path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest())
-PYCODE
+          import hashlib, sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          print(path.name, path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest())
+          PYCODE
           {
             echo "Source commit: $GITHUB_SHA"
             echo
