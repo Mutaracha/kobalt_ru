@@ -85,8 +85,26 @@ jobs:
           lines = path.read_text(errors='replace').splitlines() if path.exists() else []
           observations = [line for line in lines
                           if 'SPIKE ' in line or 'PASS:' in line or 'FAIL:' in line]
-          if observations:
-              message = 'FB2 native probe observations\n' + '\n'.join(observations)
+          chunks = []
+          current = []
+          size = 0
+          for line in observations:
+              extra = len(line) + (1 if current else 0)
+              if current and size + extra > 3500:
+                  chunks.append(current)
+                  current = []
+                  size = 0
+                  extra = len(line)
+              current.append(line)
+              size += extra
+          if current:
+              chunks.append(current)
+          if len(chunks) > 2:
+              chunks = chunks[:2]
+              chunks[-1][-1] += ' ... additional observations omitted; see log artifact'
+          for index, chunk in enumerate(chunks):
+              message = 'FB2 native probe observations (%d/%d)\n' % (index + 1, len(chunks))
+              message += '\n'.join(chunk)
               message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
               print('::warning::' + message)
           PYCODE
