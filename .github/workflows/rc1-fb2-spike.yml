@@ -41,18 +41,23 @@ jobs:
           set -euo pipefail
           git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 8fe1ec9f22a6c43fc76c897f30f24f827e156d05
           python3 scripts/prepare_source.py --offline --version rc1 --output build/rc1-fb2-spike-candidate
-      - name: Apply diagnostic FB2 probe patch
+      - name: Apply diagnostic FB2 probe and markup prototype patches
         run: |
           set -euo pipefail
           root="$PWD/build/rc1-fb2-spike-candidate"
-          patch="$PWD/platforms/rc1/spike/fb2-native-probe.patch"
+          probe="$PWD/platforms/rc1/spike/fb2-native-probe.patch"
+          prototype="$PWD/platforms/rc1/spike/fb2-markup-prototype.patch"
           # The export is below the parent checkout. Do not let git discover
           # that checkout and silently skip paths outside this prefix.
           cd "$root"
-          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$patch"
-          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$patch"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$probe"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$probe"
           test -f tests/unit/engine/fb2_spike.cpp
           grep -q 'engine/fb2_spike' tests/regressions.cmake
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$prototype"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$prototype"
+          test -f tests/unit/engine/fb2_markup.cpp
+          grep -q 'engine/fb2_spike engine/fb2_markup' tests/regressions.cmake
       - name: Restore content-addressed build dependencies
         id: dependencies
         uses: actions/cache/restore@v5
@@ -72,8 +77,8 @@ jobs:
             -v "$root:/work" -v "$RUNNER_TEMP/rc1-linux-dependencies:/dependency-cache" -w /work "$image" bash -euc '
               set -o pipefail
               cmake --preset linux -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_NUMBER="$SOURCE_BUILD_NUMBER" -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
-              cmake --build --preset linux --parallel 4 --target kobalt-fb2-spike-tests
-              QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux -V --output-on-failure --no-tests=error -R "^engine[.]fb2-spike$"
+              cmake --build --preset linux --parallel 4 --target kobalt-fb2-spike-tests kobalt-fb2-markup-tests
+              QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux -V --output-on-failure --no-tests=error -R "^engine[.]fb2-(spike|markup)$"
             ' 2>&1 | tee "$RUNNER_TEMP/rc1-fb2-spike.log"
       - name: Report native probe observations
         if: always()
@@ -106,6 +111,13 @@ jobs:
           for index, chunk in enumerate(chunks):
               message = 'FB2 native probe observations (%d/%d)\n' % (index + 1, len(chunks))
               message += '\n'.join(chunk)
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::warning::' + message)
+          # Keep the independent chapter/container prototype visible without
+          # letting the longer section 7 annotations consume its annotation budget.
+          prototype = [line for line in lines if 'SPIKE8' in line]
+          if prototype:
+              message = 'FB2 markup prototype observations\n' + '\n'.join(prototype[:30])
               message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
               print('::warning::' + message)
           PYCODE
