@@ -2,7 +2,7 @@ diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -0,0 +1,289 @@
+@@ -0,0 +1,322 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "engine_fixtures.h"
@@ -70,6 +70,20 @@ new file mode 100644
 +    return QStringLiteral("%1/%2").arg(navigation.backCount()).arg(navigation.forwardCount());
 +}
 +
++QString pageList(LVDocView &view)
++{
++    QString result;
++    const auto *pages = view.getPageList();
++    for (int i = 0; i < pages->length(); ++i) {
++        const auto *page = pages->get(i);
++        if (i)
++            result += QStringLiteral("; ");
++        result += QStringLiteral("%1:%2+%3/f%4")
++                          .arg(i).arg(page->start).arg(page->height).arg(page->flow);
++    }
++    return result.isEmpty() ? QStringLiteral("empty") : result;
++}
++
 +void check(const char *name, bool condition)
 +{
 +    if (!condition) {
@@ -101,7 +115,14 @@ new file mode 100644
 +bool load(LVDocView &view, QByteArray &bytes)
 +{
 +    auto stream = LVCreateMemoryStream(bytes.data(), bytes.size(), false, LVOM_READ);
-+    return view.LoadDocument(stream, false, LVContainerRef(), doc_format_fb2);
++    const bool result = view.LoadDocument(stream, false, LVContainerRef(), doc_format_fb2);
++    if (result) {
++        // A memory stream has no file identity. Give navigation history a
++        // synthetic name so file:position paths can be split on return.
++        view.getDocProps()->setString(DOC_PROP_FILE_NAME, lString32(U"spike.fb2"));
++        view.getDocProps()->setString(DOC_PROP_FILE_PATH, lString32(U"/"));
++    }
++    return result;
 +}
 +
 +void checkEpubReference()
@@ -216,6 +237,15 @@ new file mode 100644
 +        observe("note target point", point(notePointer));
 +        observe("note target page", QString::number(view.getBookmarkPage(notePointer)));
 +    }
++    auto *chapterNode = document ? document->getElementById(U"chapter-one") : nullptr;
++    if (chapterNode) {
++        const ldomXPointer chapterPointer(chapterNode, 0);
++        observe("chapter target point", point(chapterPointer));
++        observe("chapter target page", QString::number(view.getBookmarkPage(chapterPointer)));
++    }
++    observe("page list", pageList(view));
++    observe("full height", QString::number(view.GetFullHeight()));
++    observe("navigation path", text(view.getNavigationPath()));
 +    observe("history before link", history(view));
 +    observe("can go back before link", boolean(view.canGoBack()));
 +
@@ -248,6 +278,9 @@ new file mode 100644
 +    observe("nonlinear flows", boolean(nonlinearView.hasNonLinearFlows()));
 +    observe("nonlinear flag", boolean(nonlinearView.getDocument()
 +            && nonlinearView.getDocument()->getDocFlag(DOC_FLAG_NONLINEAR_PAGEBREAK)));
++    observe("nonlinear page list", pageList(nonlinearView));
++    observe("nonlinear full height", QString::number(nonlinearView.GetFullHeight()));
++    observe("nonlinear navigation path", text(nonlinearView.getNavigationPath()));
 +    auto *nonlinearDocument = nonlinearView.getDocument();
 +    auto *nonlinearNote = nonlinearDocument ? nonlinearDocument->getElementById(U"note-one") : nullptr;
 +    ldomXPointer nonlinearTarget;
