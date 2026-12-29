@@ -83,10 +83,12 @@ jobs:
           import os
           path = Path(os.environ['RUNNER_TEMP']) / 'rc1-fb2-spike.log'
           lines = path.read_text(errors='replace').splitlines() if path.exists() else []
-          for line in lines:
-              if 'SPIKE ' in line or 'PASS:' in line or 'FAIL:' in line:
-                  escaped = line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-                  print('::warning::' + escaped)
+          observations = [line for line in lines
+                          if 'SPIKE ' in line or 'PASS:' in line or 'FAIL:' in line]
+          if observations:
+              message = 'FB2 native probe observations\n' + '\n'.join(observations)
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::warning::' + message)
           PYCODE
       - name: Report native probe failure details
         if: failure()
