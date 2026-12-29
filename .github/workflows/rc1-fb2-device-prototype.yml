@@ -77,6 +77,26 @@ jobs:
             ' 2>&1 | tee "$RUNNER_TEMP/rc1-fb2-device-export.log"
           test -f "$root/build/fb2-device-export/book.opf"
           test -f "$root/build/fb2-device-export/footnotes.xhtml"
+      - name: Report converter export failure details
+        if: failure()
+        run: |
+          set -euo pipefail
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import os
+          import re
+          path = Path(os.environ['RUNNER_TEMP']) / 'rc1-fb2-device-export.log'
+          lines = path.read_text(errors='replace').splitlines() if path.exists() else []
+          matches = [index for index, line in enumerate(lines) if re.search(
+              r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)|Received signal|Segmentation|QFATAL',
+              line, re.IGNORECASE)]
+          if not matches:
+              matches = [max(0, len(lines) - 1)]
+          for index in matches[-8:]:
+              message = '\n'.join(lines[max(0, index - 2):index + 5]) or 'No converter log was produced.'
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
+          PYCODE
       - name: Prepare the digest-pinned Kobo device scenarios
         run: |
           set -euo pipefail
