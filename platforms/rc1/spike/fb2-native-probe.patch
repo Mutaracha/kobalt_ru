@@ -1,0 +1,118 @@
+diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
+new file mode 100644
+--- /dev/null
++++ b/tests/unit/engine/fb2_spike.cpp
+@@ -0,0 +1,101 @@
++#include "check.h"
++#include "reader_inputs.h"
++#include "engine/blaze/adapter/engine_document.h"
++#include <QGuiApplication>
++#include <cstdio>
++#include <lvdocview.h>
++#include <lvstream.h>
++#include <lvtinydom.h>
++
++using namespace kobalt;
++
++namespace {
++QByteArray fictionBook()
++{
++    return R"(<?xml version="1.0" encoding="utf-8"?>
++<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"
++             xmlns:l="http://www.w3.org/1999/xlink">
++<description><title-info>
++<genre>science_fiction</genre><book-title>FB2 spike</book-title>
++<author><first-name>Test</first-name><last-name>Reader</last-name></author>
++<lang>en</lang></title-info>
++<document-info><id>fb2-spike</id></document-info></description>
++<body><section id="chapter-one"><title><p>First chapter</p></title>
++<p>Alpha chapter text.</p><p><a l:href="#note-one" type="note">[1]</a> After the note.</p>
++</section></body>
++<body name="notes"><section id="note-one"><title><p>1</p></title>
++<p>FB2 note text.</p></section></body>
++</FictionBook>)";
++}
++
++QString text(const lString32 &value)
++{
++    return QString::fromUtf8(UnicodeToUtf8(value).c_str());
++}
++
++void check(const char *name, bool condition)
++{
++    if (!condition) {
++        std::fprintf(stderr, "FAIL: %s\n", name);
++        std::exit(1);
++    }
++    std::printf("PASS: %s\n", name);
++}
++
++void observe(const char *name, const QString &value)
++{
++    std::printf("SPIKE %s: %s\n", name, qPrintable(value));
++}
++} // namespace
++
++int main(int argc, char **argv)
++{
++    QGuiApplication app(argc, argv);
++    // Initialize the same reader font manager as the desktop tests. The probe
++    // deliberately uses LVDocView directly: EngineDocument::open() is an EPUB
++    // archive boundary in this RC1 export, not an FB2 provider.
++    EngineDocument fontHost(test::readerFonts());
++    check("reader fonts initialize", fontHost.initializeFonts());
++
++    const auto bytes = fictionBook();
++    LVDocView view;
++    view.setShowCover(false);
++    view.setViewMode(DVM_PAGES, 1);
++    view.Resize(600, 800);
++    auto stream = LVCreateMemoryStream(bytes.data(), bytes.size(), false, LVOM_READ);
++    check("raw FB2 loads in the RC1 engine",
++          view.LoadDocument(stream, false, LVContainerRef(), doc_format_fb2));
++    view.Render();
++
++    auto *document = view.getDocument();
++    check("native DOM exists", document != nullptr);
++    check("FictionBook root is present", document
++                  && document->nodeFromXPath(U"/FictionBook") != nullptr);
++    check("main body section is present", document
++                  && document->nodeFromXPath(U"/FictionBook/body[1]/section[1]") != nullptr);
++    check("notes body section is present", document
++                  && document->nodeFromXPath(U"/FictionBook/body[2]/section[1]") != nullptr);
++    check("source note id survives", document && document->getElementById(U"note-one") != nullptr);
++    observe("format", QString::number(int(view.getDocFormat())));
++    observe("pages", QString::number(view.getPageCount()));
++
++    auto *toc = view.getToc();
++    int entries = 0;
++    for (int i = 0; toc && i < toc->getChildCount(); ++i) {
++        auto *entry = toc->getChild(i);
++        ++entries;
++        observe("toc", text(entry->getName()) + " -> " + text(entry->getPath()));
++    }
++    check("FB2 TOC has entries", entries > 0);
++
++    const auto before = text(view.getBookmark().toString());
++    check("chapter-to-note link resolves", view.goLink(lString32(U"#note-one")));
++    const auto note = text(view.getBookmark().toString());
++    observe("note position", note);
++    check("note position differs from chapter", note != before && !note.isEmpty());
++    check("navigation back returns to chapter", view.goBack());
++    observe("returned position", text(view.getBookmark().toString()));
++
++    std::puts("PASS: RC1 raw FB2 native engine probe completed");
++    return 0;
++}
+diff --git a/tests/regressions.cmake b/tests/regressions.cmake
+--- a/tests/regressions.cmake
++++ b/tests/regressions.cmake
+@@ -363,7 +363,7 @@
+     engine/fallback_styles engine/svg_limits engine/svg_size engine/image_proportions engine/figure_layout
+     engine/whitespace engine/links engine/search engine/word_selection engine/reader engine/publisher_markup
+     engine/local_reader engine/document_word_count engine/document_cache engine/large_book_storage
+-    engine/image_decode_cache engine/spine_item_rows engine/alternate_layout)
++    engine/image_decode_cache engine/spine_item_rows engine/alternate_layout engine/fb2_spike)
+ kobalt_regressions(component
+     ui/ui ui/controls/text_field app/about/acknowledgments app/reader/settings/kosync_ui
+     ui/ru_control_ui support/debug_language_ui ui/fork_presentation ui/reader_controls)

@@ -1,0 +1,91 @@
+name: RC1 FB2 native spike probe
+# Diagnostic-only native probe. It applies a separate test patch after the
+# prepared RC1 010/020/030 layers and does not add an FB2 production layer,
+# enable fb2-split, or claim device acceptance.
+on:
+  push:
+    paths:
+      - 'platforms/rc1/spike/**'
+      - 'platforms/rc1/patches/**'
+      - 'platforms/rc1/series.json'
+      - 'platforms/rc1/*.py'
+      - 'scripts/prepare_source.py'
+      - 'upstream.lock.json'
+      - '.github/workflows/rc1-fb2-spike.yml'
+  pull_request:
+    paths:
+      - 'platforms/rc1/spike/**'
+      - 'platforms/rc1/patches/**'
+      - 'platforms/rc1/series.json'
+      - 'platforms/rc1/*.py'
+      - 'scripts/prepare_source.py'
+      - 'upstream.lock.json'
+      - '.github/workflows/rc1-fb2-spike.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rc1-fb2-spike-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-probe:
+    name: RC1 raw FB2 native engine probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fetch pinned RC1 upstream and export prepared candidate
+        run: |
+          set -euo pipefail
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 8fe1ec9f22a6c43fc76c897f30f24f827e156d05
+          python3 scripts/prepare_source.py --offline --version rc1 --output build/rc1-fb2-spike-candidate
+      - name: Apply diagnostic FB2 probe patch
+        run: |
+          set -euo pipefail
+          root="$PWD/build/rc1-fb2-spike-candidate"
+          patch="$PWD/platforms/rc1/spike/fb2-native-probe.patch"
+          # The export is below the parent checkout. Do not let git discover
+          # that checkout and silently skip paths outside this prefix.
+          cd "$root"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$patch"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$patch"
+          test -f tests/unit/engine/fb2_spike.cpp
+          grep -q 'engine/fb2_spike' tests/regressions.cmake
+      - name: Restore content-addressed build dependencies
+        id: dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/rc1-linux-dependencies
+          key: rc1-dependencies-linux-v1
+      - name: Compile and run native FB2 probe
+        env:
+          SDK: linux
+        run: |
+          set -euo pipefail
+          root="$PWD/build/rc1-fb2-spike-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
+          docker pull "$image"
+          mkdir -p "$RUNNER_TEMP/rc1-linux-dependencies"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" -e SOURCE_BUILD_NUMBER="$((100000 + GITHUB_RUN_NUMBER))" -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
+            -v "$root:/work" -v "$RUNNER_TEMP/rc1-linux-dependencies:/dependency-cache" -w /work "$image" bash -euc '
+              set -o pipefail
+              cmake --preset linux -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_NUMBER="$SOURCE_BUILD_NUMBER" -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+              cmake --build --preset linux --parallel 4 --target kobalt-fb2-spike-tests
+              QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux -V --output-on-failure --no-tests=error -R "^engine[.]fb2-spike$"
+            ' 2>&1 | tee "$RUNNER_TEMP/rc1-fb2-spike.log"
+      - name: Upload native probe log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rc1-fb2-spike-log-${{ github.sha }}
+          path: ${{ runner.temp }}/rc1-fb2-spike.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save content-addressed dependencies after compilation attempt
+        if: always() && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/rc1-linux-dependencies
+          key: rc1-dependencies-linux-v1
