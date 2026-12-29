@@ -2,7 +2,7 @@ diff --git a/tests/unit/engine/fb2_markup.cpp b/tests/unit/engine/fb2_markup.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_markup.cpp
-@@ -0,0 +1,997 @@
+@@ -0,0 +1,1005 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "reader_inputs.h"
@@ -32,7 +32,6 @@ new file mode 100644
 +    {
 +        return model.engine_ ? model.engine_->getDocument() : nullptr;
 +    }
-+    static ColumnView *view(EngineDocument &model) { return model.engine_.get(); }
 +};
 +} // namespace kobalt
 +
@@ -848,17 +847,18 @@ new file mode 100644
 +    return QString::fromUtf8(UnicodeToUtf8(value).c_str());
 +}
 +
-+lString32 nativeString(const QString &value)
-+{
-+    return Utf8ToUnicode(value.toUtf8().constData());
-+}
-+
-+ldomNode *findId(ldomNode *node, const lString32 &id)
++ldomNode *findId(ldomNode *node, const QString &id)
 +{
 +    if (!node)
 +        return nullptr;
-+    if (node->isElement() && node->getAttributeValue(U"id") == id)
-+        return node;
++    if (node->isElement()) {
++        const QString actual = nativeText(node->getAttributeValue(U"id"));
++        // EPUB's merged DOM prefixes ids with _doc_fragment_N_. Keep the
++        // source-id comparison explicit instead of mistaking that bridge for
++        // a missing source ID.
++        if (actual == id || actual.endsWith(QLatin1Char(' ') + id))
++            return node;
++    }
 +    for (int index = 0; index < node->getChildCount(); ++index) {
 +        if (auto *found = findId(node->getChildNode(index), id))
 +            return found;
@@ -914,38 +914,46 @@ new file mode 100644
 +        return;
 +    }
 +    auto *document = ReaderLocationProbe::dom(model);
-+    auto *view = ReaderLocationProbe::view(model);
++    auto *chapterNode = document ? findId(document->getRootNode(), QStringLiteral("chapter-one"))
++                                 : nullptr;
++    auto *noteNode = document ? findId(document->getRootNode(), QStringLiteral("note-one"))
++                              : nullptr;
 +    const bool fragment = document && document->nodeFromXPath(U"/body/DocFragment[1]");
-+    const bool chapter = document && findId(document->getRootNode(), lString32(U"chapter-one"));
-+    const bool note = document && findId(document->getRootNode(), lString32(U"note-one"));
++    const bool chapter = chapterNode != nullptr;
++    const bool note = noteNode != nullptr;
++    const QString chapterId = chapterNode ? nativeText(chapterNode->getAttributeValue(U"id")) : QString();
++    const QString noteId = noteNode ? nativeText(noteNode->getAttributeValue(U"id")) : QString();
 +    const QString language = document
 +            ? nativeText(document->getProps()->getStringDef(DOC_PROP_LANGUAGE)) : QString();
 +    const int entries = document ? tocEntries(document->getToc()) : 0;
++    const int pages = model.pages();
++    const int spineCount = model.spineItems().size();
 +    observe("fragment", fragment ? QStringLiteral("present") : QStringLiteral("absent"));
-+    observe("ids", QStringLiteral("chapter=%1 note=%2").arg(chapter ? 1 : 0).arg(note ? 1 : 0));
++    observe("ids", QStringLiteral("chapter=%1 note=%2; chapterId=%3 noteId=%4")
++            .arg(chapter ? 1 : 0).arg(note ? 1 : 0).arg(chapterId).arg(noteId));
 +    observe("language/toc/pages/spine", QStringLiteral("%1/%2/%3/%4")
-+            .arg(language).arg(entries).arg(model.pages()).arg(model.spineItems().size()));
++            .arg(language).arg(entries).arg(pages).arg(spineCount));
 +
-+    bool linked = false;
-+    bool back = false;
-+    QString href;
-+    if (document && view) {
-+        auto *reference = findId(document->getRootNode(), lString32(U"fb2-ref-1"));
++    QString href, backHref;
++    if (document) {
++        auto *reference = findId(document->getRootNode(), QStringLiteral("fb2-ref-1"));
 +        if (!reference)
 +            reference = findLink(document->getRootNode(), QStringLiteral("link-footnote"));
-+        if (reference) {
++        if (reference)
 +            href = nativeText(reference->getAttributeValue(U"href"));
-+            linked = view->goLink(nativeString(href));
-+            view->checkPos();
-+            back = linked && view->goBack();
-+            view->checkPos();
-+        }
++        if (auto *backlink = findLink(document->getRootNode(), QStringLiteral("link-backlink")))
++            backHref = nativeText(backlink->getAttributeValue(U"href"));
 +    }
-+    observe("note href/link/back", QStringLiteral("%1/%2/%3")
-+            .arg(href).arg(linked ? 1 : 0).arg(back ? 1 : 0));
++    const QString before = model.position();
++    // EngineDocument::goTo() understands the merged-DOM _doc_fragment_N_
++    // bridge. LVDocView::goLink() instead looks up only its legacy ID table.
++    const bool linked = !href.isEmpty() && model.goTo(href);
++    const bool back = linked && !backHref.isEmpty() && model.goTo(backHref);
++    observe("note href/back href", href + QLatin1String(" / ") + backHref);
++    observe("note link/back/position", QStringLiteral("%1/%2/%3 -> %4")
++            .arg(linked ? 1 : 0).arg(back ? 1 : 0).arg(before).arg(model.position()));
 +    const bool nativeOk = fragment && chapter && note && language == QLatin1String("en")
-+            && entries > 0 && model.pages() > 0 && model.spineItems().size() == 4
-+            && linked && back;
++            && entries > 0 && pages > 0 && spineCount == 4 && linked && back;
 +    std::printf("SPIKE8-NATIVE-GATE %s\n", nativeOk ? "PASS" : "NOT_PASSED");
 +}
 +
