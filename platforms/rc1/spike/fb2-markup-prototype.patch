@@ -1055,7 +1055,7 @@ new file mode 100644
 +                    "Could not write an EPUB export file");
 +            require(file.commit(), "Could not commit an EPUB export file");
 +        }
-+        std::printf("SPIKE8-OBS export: %d files\n", files.size());
++        std::printf("SPIKE8-OBS export: %d files\n", static_cast<int>(files.size()));
 +        return 0;
 +    }
 +    require(argc == 1, "usage: fb2-markup-tests [--export DIRECTORY]");
