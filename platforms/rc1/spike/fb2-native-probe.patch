@@ -2,7 +2,7 @@ diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -0,0 +1,797 @@
+@@ -0,0 +1,802 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "engine_fixtures.h"
@@ -320,23 +320,27 @@ new file mode 100644
 +            ? text(referenceDocument->getProps()->getStringDef(DOC_PROP_LANGUAGE)) : QString();
 +    const bool rawStyle = rawParagraph && !rawParagraph->getStyle().isNull();
 +    const bool referenceStyle = referenceParagraph && !referenceParagraph->getStyle().isNull();
-+    observe("§7.1 raw fragment", boolean(rawFragment));
-+    observe("§7.1 reference fragment", boolean(referenceFragment));
-+    observe("§7.1 raw language/style/TOC", rawLanguage + "/" + boolean(rawStyle) + "/"
++    observe("SPIKE7-OBS §7.1 raw fragment", boolean(rawFragment));
++    observe("SPIKE7-OBS §7.1 reference fragment", boolean(referenceFragment));
++    observe("SPIKE7-OBS §7.1 raw language/style/TOC", rawLanguage + "/" + boolean(rawStyle) + "/"
 +                                                   + QString::number(rawTocEntries));
-+    observe("§7.1 reference language/style/TOC", referenceLanguage + "/"
++    observe("SPIKE7-OBS §7.1 reference language/style/TOC", referenceLanguage + "/"
 +                                                   + boolean(referenceStyle) + "/"
 +                                                   + QString::number(referenceTocEntries));
 +    spike7Control("chapter-wrapper-raw-dom", rawLoaded && rawDocument && rawTocEntries > 0,
 +                  "raw FB2 DOM and TOC control");
-+    const char *status = !rawLoaded || !referenceLoaded ? "FAIL"
++    const bool languageMatch = !rawLanguage.isEmpty() && rawLanguage == referenceLanguage;
++    spike7Control("chapter-wrapper-language", languageMatch,
++                  QStringLiteral("raw=%1 reference=%2").arg(rawLanguage).arg(referenceLanguage));
++    const bool availableFailure = rawLoaded && referenceLoaded && !languageMatch;
++    const char *status = !rawLoaded || !referenceLoaded || availableFailure ? "FAIL"
 +            : (rawFragment && referenceFragment ? "PASS" : "BLOCKED");
 +    spike7Result(1, status,
 +                 QStringLiteral("rawFragment=%1 referenceFragment=%2 rawLanguage=%3 "
-+                                "referenceLanguage=%4; chapter wrapper comparison requires the "
-+                                "DocFragment bridge")
++                                "referenceLanguage=%4 languageMatch=%5; chapter wrapper "
++                                "comparison requires the DocFragment bridge")
 +                         .arg(boolean(rawFragment)).arg(boolean(referenceFragment))
-+                         .arg(rawLanguage).arg(referenceLanguage));
++                         .arg(rawLanguage).arg(referenceLanguage).arg(boolean(languageMatch)));
 +}
 +
 +void auditNavigation()
@@ -357,7 +361,7 @@ new file mode 100644
 +    const auto returnedBookmark = view.getBookmark().toString();
 +    const bool rawNavigation = loaded && linked && back && notePage != beforePage
 +            && returnedBookmark == beforeBookmark;
-+    observe("§7.2 navigation", QStringLiteral("loaded=%1 linked=%2 back=%3 page=%4->%5 "
++    observe("SPIKE7-OBS §7.2 navigation", QStringLiteral("loaded=%1 linked=%2 back=%3 page=%4->%5 "
 +                                               "bookmarkRestored=%6")
 +                                      .arg(boolean(loaded)).arg(boolean(linked))
 +                                      .arg(boolean(back)).arg(beforePage).arg(notePage)
@@ -390,26 +394,27 @@ new file mode 100644
 +    lvsize_t rangeRead = 0;
 +    lverror_t rangeStatus = LVERR_OK;
 +    if (!stream.isNull()) {
-+        observe("§7.3 decoded size", QString::number(stream->GetSize()));
++        observe("SPIKE7-OBS §7.3 decoded size", QString::number(stream->GetSize()));
 +        seekPosition = stream->SetPos(8);
 +        char range[8] = {};
 +        rangeStatus = stream->Read(range, sizeof(range), &rangeRead);
 +        rangeOk = seekPosition == 8 && rangeStatus == LVERR_OK && rangeRead == sizeof(range);
 +    }
 +    const int cacheAfter = fileCount(cacheDirectory.path());
-+    observe("§7.3 ranged read", QStringLiteral("seek=%1 status=%2 read=%3")
++    observe("SPIKE7-OBS §7.3 ranged read", QStringLiteral("seek=%1 status=%2 read=%3")
 +                                      .arg(QString::number(static_cast<qulonglong>(seekPosition)))
 +                                      .arg(int(rangeStatus))
 +                                      .arg(QString::number(static_cast<qulonglong>(rangeRead))));
-+    observe("§7.3 cache", QStringLiteral("enabled=%1 files=%2->%3")
++    observe("SPIKE7-OBS §7.3 cache", QStringLiteral("enabled=%1 files=%2->%3")
 +                                 .arg(boolean(cache.enabled())).arg(cacheBefore).arg(cacheAfter));
 +    spike7Control("binary-ranged-read", loaded && rangeOk,
 +                  "raw base64 stream supports an offset read");
 +    const bool cacheGrew = cache.enabled() && cacheBefore >= 0 && cacheAfter != cacheBefore;
 +    spike7Result(3, !loaded || !rangeOk || cacheGrew ? "FAIL" : "BLOCKED",
-+                 QStringLiteral("raw ranged read=%1; whole-book cache files=%2->%3; "
-+                                "FB2 binary index/lazy container is not present")
-+                         .arg(boolean(rangeOk)).arg(cacheBefore).arg(cacheAfter));
++                 QStringLiteral("raw ranged read=%1; cacheEnabled=%2; whole-book cache "
++                                "files=%3->%4; FB2 binary index/lazy container is not present")
++                         .arg(boolean(rangeOk)).arg(boolean(cache.enabled()))
++                         .arg(cacheBefore).arg(cacheAfter));
 +}
 +
 +void auditPosition()
@@ -463,8 +468,8 @@ new file mode 100644
 +    }
 +    const bool rawRestored = loaded && reopenLoaded && writeOk && !saved.empty()
 +            && !restored.isNull() && !reopened.getBookmark().toString().empty();
-+    observe("§7.4 persisted bookmark", persisted);
-+    observe("§7.4 restored middle/position", restoredMiddle + "/"
++    observe("SPIKE7-OBS §7.4 persisted bookmark", persisted);
++    observe("SPIKE7-OBS §7.4 restored middle/position", restoredMiddle + "/"
 +                                                   + QString::number(reopened.GetPos()));
 +    spike7Control("bookmark-disk-reopen-rotation-raw", rawRestored,
 +                  "raw XPath bookmark control; not chNNN.fb2 persistence");
@@ -496,7 +501,7 @@ new file mode 100644
 +                                          LDOM_FIND_TEXT_MATCH_ACROSS_TEXT_NODES,
 +                                          crossNodeFound);
 +    const bool rawSearch = loaded && chapterFound && noteFound && chapterHits > 0 && noteHits > 0;
-+    observe("§7.5 search", QStringLiteral("chapter=%1/%2 note=%3/%4 crossNode=%5/%6")
++    observe("SPIKE7-OBS §7.5 search", QStringLiteral("chapter=%1/%2 note=%3/%4 crossNode=%5/%6")
 +                                  .arg(boolean(chapterFound)).arg(chapterHits)
 +                                  .arg(boolean(noteFound)).arg(noteHits)
 +                                  .arg(boolean(crossNodeFound)).arg(crossNodeHits));
@@ -538,7 +543,7 @@ new file mode 100644
 +    if (repeatLoaded)
 +        repeat.Render();
 +    const qint64 repeatMilliseconds = timer.elapsed();
-+    observe("§7.6 raw load timings", QStringLiteral("cold=%1ms repeat=%2ms")
++    observe("SPIKE7-OBS §7.6 raw load timings", QStringLiteral("cold=%1ms repeat=%2ms")
 +                                            .arg(coldMilliseconds).arg(repeatMilliseconds));
 +    spike7Control("raw-cold-and-repeat-open", coldLoaded && repeatLoaded,
 +                  "two raw whole-book loads; repeat is not a warm chapter-cache hit");
