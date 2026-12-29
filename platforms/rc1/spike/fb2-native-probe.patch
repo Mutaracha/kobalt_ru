@@ -62,7 +62,7 @@ new file mode 100644
 +    EngineDocument fontHost(test::readerFonts());
 +    check("reader fonts initialize", fontHost.initializeFonts());
 +
-+    const auto bytes = fictionBook();
++    auto bytes = fictionBook();
 +    LVDocView view;
 +    view.setShowCover(false);
 +    view.setViewMode(DVM_PAGES, 1);
