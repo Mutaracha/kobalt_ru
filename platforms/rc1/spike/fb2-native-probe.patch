@@ -512,7 +512,7 @@ new file mode 100644
 +
 +void auditCacheAndOpening()
 +{
-+    DocumentCacheScope disabled(QString());
++    DocumentCacheScope disabled{ QString() };
 +    const auto keyA = documentCacheChecksum(QByteArray("chapter-a"), 28, 1);
 +    const auto keyB = documentCacheChecksum(QByteArray("chapter-b"), 28, 1);
 +    const bool policyOk = !disabled.enabled() && keyA != keyB
