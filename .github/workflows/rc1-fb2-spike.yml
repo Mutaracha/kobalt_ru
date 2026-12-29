@@ -80,13 +80,18 @@ jobs:
         run: |
           python3 - <<'PYCODE'
           from pathlib import Path
-          import os
+          import os, re
           path = Path(os.environ['RUNNER_TEMP']) / 'rc1-fb2-spike.log'
           lines = path.read_text(errors='replace').splitlines() if path.exists() else []
-          tail = lines[-100:] or ['No native probe log was produced.']
-          for line in tail:
-              escaped = line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-              print('::error::' + escaped)
+          matches = [i for i, line in enumerate(lines) if re.search(
+              r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)|Received signal|Segmentation|'
+              r'QFATAL|function time|Loc:\s*\[', line, re.IGNORECASE)]
+          if not matches:
+              matches = [max(0, len(lines) - 1)]
+          for i in matches[-8:]:
+              message = '\n'.join(lines[max(0, i - 2):i + 5]) or 'No native probe log was produced.'
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
           PYCODE
       - name: Upload native probe log
         if: always()
