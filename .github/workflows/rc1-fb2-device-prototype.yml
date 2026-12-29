@@ -1,0 +1,201 @@
+name: RC1 FB2 device prototype (diagnostic)
+# Build a Kobo Qt5 evaluation package for manual device checks of the
+# independent FB2-to-EPUB converter fixture. This is not production FB2
+# support, not the raw-FB2 section 7 gate, and not device acceptance.
+on:
+  push:
+    paths:
+      - 'platforms/rc1/spike/**'
+      - 'platforms/rc1/collect_candidate.py'
+      - 'scripts/prepare_source.py'
+      - 'upstream.lock.json'
+      - '.github/workflows/rc1-fb2-device-prototype.yml'
+  pull_request:
+    paths:
+      - 'platforms/rc1/spike/**'
+      - 'platforms/rc1/collect_candidate.py'
+      - 'scripts/prepare_source.py'
+      - 'upstream.lock.json'
+      - '.github/workflows/rc1-fb2-device-prototype.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rc1-fb2-device-prototype-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  device-prototype:
+    name: Kobo Qt5 diagnostic EPUB package (device UNVERIFIED)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fetch pinned RC1 upstream and export prepared candidate
+        run: |
+          set -euo pipefail
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 8fe1ec9f22a6c43fc76c897f30f24f827e156d05
+          python3 scripts/prepare_source.py --offline --version rc1 --output build/rc1-fb2-device-candidate
+      - name: Apply diagnostic FB2 probe and markup converter patches
+        run: |
+          set -euo pipefail
+          root="$PWD/build/rc1-fb2-device-candidate"
+          probe="$PWD/platforms/rc1/spike/fb2-native-probe.patch"
+          prototype="$PWD/platforms/rc1/spike/fb2-markup-prototype.patch"
+          cd "$root"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$probe"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$probe"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$prototype"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$prototype"
+          test -f tests/unit/engine/fb2_spike.cpp
+          test -f tests/unit/engine/fb2_markup.cpp
+          grep -q 'engine/fb2_spike engine/fb2_markup' tests/regressions.cmake
+      - name: Restore native converter dependencies
+        id: native_dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/rc1-linux-dependencies
+          key: rc1-dependencies-linux-v1
+      - name: Compile converter and export its EPUB fixture
+        env:
+          SDK: linux
+        run: |
+          set -euo pipefail
+          root="$PWD/build/rc1-fb2-device-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
+          docker pull "$image"
+          mkdir -p "$RUNNER_TEMP/rc1-linux-dependencies" "$root/build"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" -e SOURCE_BUILD_NUMBER="$((100000 + GITHUB_RUN_NUMBER))" -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
+            -v "$root:/work" -v "$RUNNER_TEMP/rc1-linux-dependencies:/dependency-cache" -w /work "$image" bash -euc '
+              set -o pipefail
+              cmake --preset linux -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_NUMBER="$SOURCE_BUILD_NUMBER" -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+              cmake --build --preset linux --parallel 4 --target kobalt-fb2-markup-tests
+              test_bin=$(find /work/build/desktop-linux -type f -name kobalt-fb2-markup-tests -perm -111 -print -quit)
+              test -n "$test_bin"
+              QT_QPA_PLATFORM=offscreen "$test_bin" --export /work/build/fb2-device-export
+            ' 2>&1 | tee "$RUNNER_TEMP/rc1-fb2-device-export.log"
+          test -f "$root/build/fb2-device-export/book.opf"
+          test -f "$root/build/fb2-device-export/footnotes.xhtml"
+      - name: Prepare the digest-pinned Kobo device scenarios
+        run: |
+          set -euo pipefail
+          python3 platforms/rc1/spike/device_prototype.py prepare \
+            --source build/rc1-fb2-device-candidate \
+            --export build/rc1-fb2-device-candidate/build/fb2-device-export \
+            | tee "$RUNNER_TEMP/rc1-fb2-device-prepare.json"
+          python3 - <<'PYCODE'
+import json
+from pathlib import Path
+catalog = json.loads(Path('build/rc1-fb2-device-candidate/tools/eval/scenarios.json').read_text())
+expected = {'check.fb2.device.open', 'check.fb2.device.paging',
+            'check.fb2.device.toc', 'check.fb2.device.notes'}
+assert {row['id'] for row in catalog['scenarios']} == expected
+assert catalog['books']['benchmark']['package'] is True
+print('device scenarios:', ', '.join(sorted(expected)))
+PYCODE
+      - name: Restore font-table dependencies
+        id: font_dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/rc1-font-dependencies
+          key: rc1-dependencies-font-v1
+      - name: Generate the bundled font table (native Linux SDK)
+        env:
+          SDK: linux
+        run: |
+          set -euo pipefail
+          root="$PWD/build/rc1-fb2-device-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
+          docker pull "$image"
+          mkdir -p "$RUNNER_TEMP/rc1-font-dependencies" "$root/build"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
+            -v "$root:/work" -v "$RUNNER_TEMP/rc1-font-dependencies:/dependency-cache" -w /work "$image" bash -euc '
+              cmake --preset linux -B build/font-metadata -DBUILD_TESTING=OFF -DKOBALT_FONT_TOOL_ONLY=ON \
+                -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+              cmake --build build/font-metadata --target kobalt-font-metadata --parallel 4
+            ' 2>&1 | tee "$RUNNER_TEMP/rc1-fb2-device-font.log"
+      - name: Restore Kobo Qt5 dependencies
+        id: qt5_dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/rc1-qt5-dependencies
+          key: rc1-dependencies-qt5-v1
+      - name: Compile and package the Kobo Qt5 diagnostic evaluation ZIP
+        env:
+          SDK: qt5
+        run: |
+          set -euo pipefail
+          root="$PWD/build/rc1-fb2-device-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
+          docker pull "$image"
+          mkdir -p "$RUNNER_TEMP/rc1-qt5-dependencies"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" -e SOURCE_BUILD_NUMBER="$((100000 + GITHUB_RUN_NUMBER))" -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
+            -v "$root:/work" -v "$RUNNER_TEMP/rc1-qt5-dependencies:/dependency-cache" -w /work "$image" bash -euc '
+              cmake --preset qt5-eval -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_NUMBER="$SOURCE_BUILD_NUMBER" -DKOBALT_BUILD_TESTS=OFF -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+              cmake --build --preset qt5-eval --parallel 4 --target check-package
+            ' 2>&1 | tee "$RUNNER_TEMP/rc1-fb2-device-build.log"
+          test -f "$root/build/kobo-qt5-eval/Kobalt-nickel-qt5-eval.zip"
+      - name: Validate ARM package and collect diagnostic device handoff
+        run: |
+          set -euo pipefail
+          python3 platforms/rc1/spike/device_prototype.py collect \
+            --source build/rc1-fb2-device-candidate \
+            --destination build/rc1-fb2-device-package
+      - name: Upload diagnostic device package (not device acceptance)
+        uses: actions/upload-artifact@v7
+        with:
+          name: Kobalt-ru-rc1-fb2-device-prototype-UNVERIFIED-${{ github.sha }}
+          path: build/rc1-fb2-device-package/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload diagnostic build logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rc1-fb2-device-prototype-logs-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/rc1-fb2-device-export.log
+            ${{ runner.temp }}/rc1-fb2-device-prepare.json
+            ${{ runner.temp }}/rc1-fb2-device-font.log
+            ${{ runner.temp }}/rc1-fb2-device-build.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Device handoff summary
+        if: success()
+        run: |
+          package=build/rc1-fb2-device-package/Kobalt-ru-rc1-fb2-prototype-qt5-eval-UNVERIFIED.zip
+          python3 - "$package" <<'PYCODE'
+import hashlib, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+print(path.name, path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest())
+PYCODE
+          {
+            echo "Source commit: $GITHUB_SHA"
+            echo
+            echo "Diagnostic artifact: Kobalt-ru-rc1-fb2-device-prototype-UNVERIFIED-$GITHUB_SHA"
+            echo "  $package"
+            echo
+            echo "Scenarios: check.fb2.device.open, check.fb2.device.paging, check.fb2.device.toc, check.fb2.device.notes"
+            echo "Scope: FB2-to-EPUB diagnostic fixture only; no raw FB2 provider."
+            echo "Section 7 and physical-device acceptance remain separate and unverified."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Save native converter dependencies
+        if: always() && steps.native_dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/rc1-linux-dependencies
+          key: rc1-dependencies-linux-v1
+      - name: Save font-table dependencies
+        if: always() && steps.font_dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/rc1-font-dependencies
+          key: rc1-dependencies-font-v1
+      - name: Save Kobo Qt5 dependencies
+        if: always() && steps.qt5_dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/rc1-qt5-dependencies
+          key: rc1-dependencies-qt5-v1

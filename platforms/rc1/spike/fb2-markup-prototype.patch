@@ -2,15 +2,19 @@ diff --git a/tests/unit/engine/fb2_markup.cpp b/tests/unit/engine/fb2_markup.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_markup.cpp
-@@ -0,0 +1,1027 @@
+@@ -0,0 +1,1061 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "reader_inputs.h"
 +#include "engine/blaze/adapter/column_view.h"
 +#include "engine/blaze/adapter/engine_document.h"
++#include <QByteArray>
++#include <QDir>
++#include <QFileInfo>
 +#include <QGuiApplication>
 +#include <QHash>
 +#include <QRegularExpression>
++#include <QSaveFile>
 +#include <QSet>
 +#include <QString>
 +#include <QStringList>
@@ -819,18 +823,19 @@ new file mode 100644
 +
 +QByteArray prototypeBook()
 +{
-+    return R"(<?xml version="1.0" encoding="utf-8"?>
++    QByteArray book = R"(<?xml version="1.0" encoding="utf-8"?>
 +<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
-+<description><title-info><book-title>Markup prototype</book-title><lang>en</lang></title-info><document-info><id>markup-prototype</id></document-info></description>
++<description><title-info><book-title>★ Kobalt Benchmark</book-title><lang>en</lang></title-info><document-info><id>fb2-device-prototype</id></document-info></description>
 +<body><title><p>Prototype introduction</p></title>
 +<section id="chapter-one"><title><p>First &amp; foremost</p></title>
 +<p id="opening">Opening <strong>bold</strong> and <emphasis>emphasis</emphasis>.</p>
-+<p>Read <a l:href="#note-one" type="note">[1]</a> and <a l:href="#chapter-two">chapter two</a>.</p>
++<p>Read <a l:href="#note-one" type="note">[1]</a>, <a l:href="#note-one" type="note">long note</a> and <a l:href="#chapter-two">chapter two</a>.</p>
 +<image id="figure-one" l:href="#cover.png" alt="Cover"/>
 +<section id="nested-one"><title><p>Nested</p></title><p>Nested text.</p></section>
 +<poem id="poem-one"><title><p>Poem</p></title><stanza><v>Verse one</v><v>Verse two</v></stanza><text-author>Author</text-author></poem>
 +<cite id="cite-one"><p>Citation</p><text-author>Source</text-author></cite>
 +<table id="table-one"><tr><td>Cell</td><td><strong>Head</strong></td></tr></table>
++<!-- device-pages -->
 +</section>
 +<section id="chapter-two"><title><p>Second chapter</p></title><p>Second text.</p></section>
 +</body>
@@ -840,6 +845,14 @@ new file mode 100644
 +</body>
 +<binary id="cover.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==</binary>
 +</FictionBook>)";
++    // Enough real pages for the device open/turn scenario. This is fixture
++    // content only; it does not add a production FB2 parsing path.
++    QByteArray pages;
++    for (int index = 1; index <= 36; ++index)
++        pages += "<p>Prototype device page " + QByteArray::number(index)
++                + ": additional text for forward and backward navigation.</p>";
++    book.replace("<!-- device-pages -->", pages);
++    return book;
 +}
 +
 +QString nativeText(const lString32 &value)
@@ -1010,6 +1023,8 @@ new file mode 100644
 +            "inline emphasis was not converted");
 +    require(chapter.contains("href=\"footnotes.xhtml#note-one\""),
 +            "note link was not resolved to the notes document");
++    require(chapter.contains(">long note</a>"),
++            "the device scenario note-link label is missing");
 +    require(chapter.contains("href=\"index00003.xhtml#chapter-two\""),
 +            "cross-chapter link was not resolved");
 +    require(chapter.contains("src=\"images/cover.png\""), "image path was not converted");
@@ -1026,8 +1041,27 @@ new file mode 100644
 +            "the EPUB package does not reference its NCX");
 +    std::puts("SPIKE8-OBS converter: chapters/body-intro/nested/inline/notes/images/links PASS");
 +
++    if (argc == 3 && QString::fromLocal8Bit(argv[1]) == QLatin1String("--export")) {
++        const QDir output(QString::fromLocal8Bit(argv[2]));
++        require(output.exists() || QDir().mkpath(output.absolutePath()),
++                "Could not create the EPUB export directory");
++        for (auto it = files.cbegin(); it != files.cend(); ++it) {
++            const QString path = output.filePath(it.key());
++            require(QDir().mkpath(QFileInfo(path).absolutePath()),
++                    "Could not create an EPUB export subdirectory");
++            QSaveFile file(path);
++            require(file.open(QIODevice::WriteOnly), "Could not open an EPUB export file");
++            require(file.write(it.value()) == it.value().size(),
++                    "Could not write an EPUB export file");
++            require(file.commit(), "Could not commit an EPUB export file");
++        }
++        std::printf("SPIKE8-OBS export: %d files\n", files.size());
++        return 0;
++    }
++    require(argc == 1, "usage: fb2-markup-tests [--export DIRECTORY]");
++
 +    runNativePrototype(files);
-+    std::puts("SPIKE8-SCOPE diagnostic prototype only; not section 7 acceptance");
++    std::puts("SPIKE8-SCOPE diagnostic prototype only; not section 7 or device acceptance");
 +    return 0;
 +}
 diff --git a/tests/regressions.cmake b/tests/regressions.cmake
