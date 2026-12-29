@@ -14,59 +14,89 @@
 
 **Diagnostic patch:** `platforms/rc1/spike/fb2-native-probe.patch`.
 
-**Diagnostic CI:** [run `52512063588`](https://github.com/Mutaracha/kobalt_ru/actions/runs/52512063588),
-source commit `318afac4`; target `kobalt-fb2-spike-tests`, CTest
-`^engine[.]fb2-spike$`.
+**Diagnostic CI:** [run `52519908296`](https://github.com/Mutaracha/kobalt_ru/actions/runs/52519908296),
+job `162486424774`, source commit `857b4eb3`; target `kobalt-fb2-spike-tests`,
+CTest `^engine[.]fb2-spike$`.
 
 **Требование:** [план внедрения FB2, §7](fb2-implementation-inventory.md#7-обязательный-спайк).
 
 ## Что фактически проверено
 
 В sandbox по-прежнему нет локального CMake/Ninja/Qt/Docker. Native build and
-run были выполнены в отдельном CI job в container image с `QT_QPA_PLATFORM=offscreen`.
+run были выполнены в отдельном CI job в container image с
+`QT_QPA_PLATFORM=offscreen`.
+
 Probe использует `LVCreateMemoryStream` и прямой вызов
 `LVDocView::LoadDocument(..., doc_format_fb2)`. Он не использует EPUB-only
 `EngineDocument::open` для raw FB2. Это diagnostic-only patch, применяемый после
 prepared RC1 `010/020/030`.
 
-CI job completed successfully. The following are observations from that run,
-not production acceptance results:
+Для navigation history memory-stream получает синтетическое имя `/spike.fb2`.
+Это необходимо, чтобы `navigateTo` мог разобрать сохранённый путь как
+`file:position`; без имени файла история получала бы путь с ведущим `:`. Fixture
+содержит 48 paragraph-ов основной части, поэтому книга занимает несколько
+страниц вместо одного экрана. CI job completed successfully. Ниже —
+наблюдения из этого запуска, не production acceptance results.
 
 | Area | Observed result |
 |---|---|
 | EPUB reference | `EngineDocument::openResources` opened the EPUB fixture; `/body` and `/body/DocFragment[1]` were present. |
-| Raw FB2 load | `LVDocView::LoadDocument` returned true; native DOM existed; numeric `format` was `1`; page count was `1`. |
+| Raw FB2 load | `LVDocView::LoadDocument` returned true; native DOM existed; numeric `format` was `1`; page count was `4`; full height was `2984`. |
+| Page layout | Pages were `0:0+735/f0`, `1:735+754/f0`, `2:1489+754/f0`, `3:2243+741/f0`. |
 | Raw FB2 DOM | `/FictionBook`, `/FictionBook/body[1]/section[1]`, `/FictionBook/body[2]/section[1]`, and source id `note-one` were present. |
 | Raw FB2 fragments | `/body/DocFragment[1]` was absent in the raw FB2 DOM, unlike the EPUB reference observation. |
 | TOC | `First chapter -> /FictionBook[1]/body[1]/section[1]`; a second entry had an empty name and path `/FictionBook[1]/body[2]`. |
 | Note text | The notes section text observation was `1FB2 note text.` (the title and paragraph were concatenated by the probe's text extraction). |
 | Binary | A base64 stream was created; decoded size was `70` bytes; the prefix read returned status code `0` and reported `8` bytes read. |
-| Note link | `goLink("#note-one")` returned `true`, but bookmark, page-middle position, and page remained at the chapter values; note page was `0`. |
-| Back navigation | `goBack()` returned `false`; bookmark and page-middle position remained unchanged. |
+| Page-mode note link | `goLink("#note-one")` returned `true`; page changed `0 → 3`, position changed `0 → 2243`; note target point was `0,2914` and target page was `3`. |
+| Page-mode back | `goBack()` returned `true`; chapter bookmark and position `0` were restored. |
+| Non-linear comparison | With `PROP_NONLINEAR_PAGEBREAK=1`, the flag was true, but page count remained `4` and `hasNonLinearFlows()` was `false`; navigation observations were the same as the default page-mode run. |
+| Scroll control | `goLink` returned `true` and position changed `0 → 2184`; `goBack` returned `true` and restored position `0`. |
 | Reopen/rotation observation | A second `LVDocView` loaded the same bytes and a manually restored bookmark remained on the chapter title after resize; this was not a restart/persistence test. |
 | Malformed XML | The deliberately malformed fixture returned `true` from `LoadDocument`; this is an observation, not proof of controlled error handling. |
 | Duplicate IDs | The duplicate-ID fixture returned `true`; two elements with id `chapter-one` were counted. |
-| Flat FB2 | A flat fixture returned `true` from `LoadDocument`, but the observed page count was `0`. |
+| Flat FB2 | A flat fixture returned `true` from `LoadDocument`, but the observed page count was `0` before a separate render check. |
 
-The exact saved navigation values were:
+The exact page-mode navigation values were:
 
 ```text
 chapter bookmark: /FictionBook[1]/body[1]/section[1]/title[1]/p[1]/text()[1].0
-chapter middle:   /FictionBook[1]/body[1]/section[1]/p[2].0
-note bookmark:    /FictionBook[1]/body[1]/section[1]/title[1]/p[1]/text()[1].0
-note middle:      /FictionBook[1]/body[1]/section[1]/p[2].0
-note page:        0
-back result:      false
+chapter position: 0
+note target point: 0,2914
+note target page: 3
+link result: true
+note page: 3
+note position: 2243
+note bookmark: /FictionBook[1]/body[1]/section[1]/p[38]/text()[1].44
+back result: true
 returned bookmark: /FictionBook[1]/body[1]/section[1]/title[1]/p[1]/text()[1].0
-returned middle:  /FictionBook[1]/body[1]/section[1]/p[2].0
+returned position: 0
+history after link: 1/0
+history after back: 0/2
+scroll note position: 2184
+scroll back result: true
+scroll returned position: 0
+nonlinear flows: false
 ```
 
-In particular, a true `goLink` result is only a link-resolution result here. It
-does not establish that the note page was displayed. Likewise, the false
-`goBack` result is recorded without inferring a production defect or claiming
-that back navigation works. The complete emitted log is retained as CI artifact
-`rc1-fb2-spike-log-318afac4d4d0322f5ebd8b07e62976c64d47cc0c`; the observation summary was also saved locally
-at `build/fb2-spike-ci/observations.txt` (ignored diagnostic output).
+The note bookmark is on `body[1]`, not on the notes `body[2]`: in page mode
+`getBookmark()` derives a pointer from the start of the current page, while the
+note target itself is lower on page `3`. Thus the run establishes page/position
+navigation, but not an exact note bookmark or a separate notes flow. The scroll
+control similarly records movement, not exact target restoration.
+
+### Earlier small-fixture results are superseded
+
+The first probe used a document only `229` units high in an `800`-unit viewport
+and had no synthetic file name. Its one-page positions, clamped scroll position,
+and `goBack() == false` were setup artifacts, not evidence of a production
+navigation defect. The multi-page fixture and synthetic file identity above are
+the authoritative observations for this diagnostic round.
+
+The complete emitted log is retained as CI artifact
+`rc1-fb2-spike-log-857b4eb31990718cbce138966a57f6dcaaef8243`; the observation
+summary was also saved locally at `build/fb2-spike-ci/final-observations.txt`
+(ignored diagnostic output).
 
 ### Static inventory that remains valid
 
@@ -89,15 +119,15 @@ at `build/fb2-spike-ci/observations.txt` (ignored diagnostic output).
 
 ## Почему это не завершает обязательный spike
 
-Пройденный CI probe доказывает только компиляцию, запуск direct-memory-stream
-raw-FB2 path и те наблюдения, которые выше записаны. Он не доказывает:
+Пройденный CI probe доказывает компиляцию, запуск direct-memory-stream raw-FB2
+path и перечисленные наблюдения. Он не доказывает:
 
 - сравнение chapter wrapper с XHTML/`DocFragment` по блокам, стилям и языку;
-- успешную навигацию в примечания и возврат назад;
+- точную навигацию к note bookmark и корректный отдельный notes flow;
 - ленивое чтение `<binary>` без роста whole-book cache;
 - сохранение `chNNN.fb2#…` после фактического перезапуска и поворота;
 - поиск и примечания по всем главам, синтетическим кускам и cancellation;
-- cold/warm chapter opening, cache isolation и interrupted write;
+- cold/warm chapter opening, cache isolation and interrupted write;
 - controlled handling of source changes, revoked access, malformed XML,
   duplicate IDs and limit excess.
 
@@ -121,7 +151,6 @@ raw-FB2 path и те наблюдения, которые выше записа�
 No FB2 variant is approved. The old beta12 slice path remains excluded, and
 production FB2 implementation must wait until all seven checks have actual
 passing evidence. The native probe provides a reproducible CI diagnostic base;
-the unchanged-position `goLink`/`goBack` observations and permissive malformed /
-duplicate-ID / flat-FB2 results are follow-up questions for the next diagnostic
-round, not grounds to claim either success or a production defect. No device
+the remaining questions are the exact note bookmark, the absent non-linear
+flow, and permissive malformed / duplicate-ID / flat-FB2 behavior. No device
 acceptance, `fb2-split` enablement, or production FB2 layer is claimed.
