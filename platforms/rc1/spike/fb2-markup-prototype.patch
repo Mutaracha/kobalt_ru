@@ -2,7 +2,7 @@ diff --git a/tests/unit/engine/fb2_markup.cpp b/tests/unit/engine/fb2_markup.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_markup.cpp
-@@ -0,0 +1,998 @@
+@@ -0,0 +1,997 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "reader_inputs.h"
@@ -70,8 +70,7 @@ new file mode 100644
 +            else
 +                open.last()->children.append(node);
 +            open.append(node);
-+        } else if (token == QXmlStreamReader::Characters
-+                   || token == QXmlStreamReader::CDATA) {
++        } else if (parser.isCharacters()) {
 +            if (open.isEmpty())
 +                continue;
 +            auto *node = new XmlNode;
