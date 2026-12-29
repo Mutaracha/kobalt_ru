@@ -1,17 +1,74 @@
 # FB2 RC1 spike §7
 
-> **STATUS: NOT RUN / BLOCKED.** Это не выполненный spike и не доказательство
-> приёмки. Production FB2 code не начинался, признак `fb2-split` не включён.
+> **STATUS: DIAGNOSTIC NATIVE PROBE COMPLETED IN CI; §7 ACCEPTANCE IS NOT COMPLETE.**
+> Это не разрешение на production FB2 и не доказательство приёмки. Production
+> FB2 code не начинался, признак `fb2-split` не включён, слои `050`–`080` не
+> менялись.
 
-**Дата проверки окружения:** 28.12.2026  
-**RC1 base:** `8fe1ec9f22a6c43fc76c897f30f24f827e156d05`  
-**Export:** `build/source-rc1`, policy `rc1-partial-series`, prepared layers
-`010`, `020`, `030`; FB2 layers `050`–`080` остаются `planned`.  
+**Дата проверки окружения:** 28.12.2026
+
+**RC1 base:** `8fe1ec9f22a6c43fc76c897f30f24f827e156d05`
+
+**Export:** prepared layers `010`, `020`, `030`; FB2 layers `050`–`080` remain
+`planned`.
+
+**Diagnostic patch:** `platforms/rc1/spike/fb2-native-probe.patch`.
+
+**Diagnostic CI:** [run `52512063588`](https://github.com/Mutaracha/kobalt_ru/actions/runs/52512063588),
+source commit `318afac4`; target `kobalt-fb2-spike-tests`, CTest
+`^engine[.]fb2-spike$`.
+
 **Требование:** [план внедрения FB2, §7](fb2-implementation-inventory.md#7-обязательный-спайк).
 
 ## Что фактически проверено
 
-Это статический inspection, а не desktop runtime spike.
+В sandbox по-прежнему нет локального CMake/Ninja/Qt/Docker. Native build and
+run были выполнены в отдельном CI job в container image с `QT_QPA_PLATFORM=offscreen`.
+Probe использует `LVCreateMemoryStream` и прямой вызов
+`LVDocView::LoadDocument(..., doc_format_fb2)`. Он не использует EPUB-only
+`EngineDocument::open` для raw FB2. Это diagnostic-only patch, применяемый после
+prepared RC1 `010/020/030`.
+
+CI job completed successfully. The following are observations from that run,
+not production acceptance results:
+
+| Area | Observed result |
+|---|---|
+| EPUB reference | `EngineDocument::openResources` opened the EPUB fixture; `/body` and `/body/DocFragment[1]` were present. |
+| Raw FB2 load | `LVDocView::LoadDocument` returned true; native DOM existed; numeric `format` was `1`; page count was `1`. |
+| Raw FB2 DOM | `/FictionBook`, `/FictionBook/body[1]/section[1]`, `/FictionBook/body[2]/section[1]`, and source id `note-one` were present. |
+| Raw FB2 fragments | `/body/DocFragment[1]` was absent in the raw FB2 DOM, unlike the EPUB reference observation. |
+| TOC | `First chapter -> /FictionBook[1]/body[1]/section[1]`; a second entry had an empty name and path `/FictionBook[1]/body[2]`. |
+| Note text | The notes section text observation was `1FB2 note text.` (the title and paragraph were concatenated by the probe's text extraction). |
+| Binary | A base64 stream was created; decoded size was `70` bytes; the prefix read returned status code `0` and reported `8` bytes read. |
+| Note link | `goLink("#note-one")` returned `true`, but bookmark, page-middle position, and page remained at the chapter values; note page was `0`. |
+| Back navigation | `goBack()` returned `false`; bookmark and page-middle position remained unchanged. |
+| Reopen/rotation observation | A second `LVDocView` loaded the same bytes and a manually restored bookmark remained on the chapter title after resize; this was not a restart/persistence test. |
+| Malformed XML | The deliberately malformed fixture returned `true` from `LoadDocument`; this is an observation, not proof of controlled error handling. |
+| Duplicate IDs | The duplicate-ID fixture returned `true`; two elements with id `chapter-one` were counted. |
+| Flat FB2 | A flat fixture returned `true` from `LoadDocument`, but the observed page count was `0`. |
+
+The exact saved navigation values were:
+
+```text
+chapter bookmark: /FictionBook[1]/body[1]/section[1]/title[1]/p[1]/text()[1].0
+chapter middle:   /FictionBook[1]/body[1]/section[1]/p[2].0
+note bookmark:    /FictionBook[1]/body[1]/section[1]/title[1]/p[1]/text()[1].0
+note middle:      /FictionBook[1]/body[1]/section[1]/p[2].0
+note page:        0
+back result:      false
+returned bookmark: /FictionBook[1]/body[1]/section[1]/title[1]/p[1]/text()[1].0
+returned middle:  /FictionBook[1]/body[1]/section[1]/p[2].0
+```
+
+In particular, a true `goLink` result is only a link-resolution result here. It
+does not establish that the note page was displayed. Likewise, the false
+`goBack` result is recorded without inferring a production defect or claiming
+that back navigation works. The complete emitted log is retained as CI artifact
+`rc1-fb2-spike-log-318afac4d4d0322f5ebd8b07e62976c64d47cc0c`; the observation summary was also saved locally
+at `build/fb2-spike-ci/observations.txt` (ignored diagnostic output).
+
+### Static inventory that remains valid
 
 - В RC1 export есть upstream `LVXMLParser` для raw FB2 в
   `src/engine/blaze/crengine/src/lvdocview.cpp` и upstream EPUB
@@ -20,8 +77,7 @@
 - В `src/publication` и `src/engine/blaze/adapter` нет FB2 provider/container
   integration files; в их CMake source lists FB2 references отсутствуют.
   `tests/areas.cmake` содержит FB2 test labels, но это не реализацию
-  provider/container.
-  Слои `050`–`080`, в которых должна появиться эта интеграция, ещё `planned`.
+  provider/container. Слои `050`–`080` ещё `planned`.
 - `src/engine/blaze/adapter/document_cache.h` содержит существующие
   whole-document/cache policies для EPUB и Markdown. Per-chapter FB2 cache,
   stable `chNNN.fb2#…` positions и lazy binary container ещё не реализованы.
@@ -31,21 +87,22 @@
   reference для структуры разбора, не результат RC1 и не копируемый runtime
   компонент (GPL-3.0).
 
-## Почему runtime spike не выполнен
+## Почему это не завершает обязательный spike
 
-В песочнице отсутствуют `cmake`, `ninja`, `qmake`, `qmake6`, Docker и Podman.
-Доступен только `g++` и Python; Qt SDK и prepared native/container SDK не
-установлены. RC1 desktop build requires CMake 3.22+, Ninja and a compatible
-Qt SDK; поэтому нельзя собрать или запустить desktop RC1 binary.
+Пройденный CI probe доказывает только компиляцию, запуск direct-memory-stream
+raw-FB2 path и те наблюдения, которые выше записаны. Он не доказывает:
 
-Попытка получить pinned `kobuild-Linux-x86_64.tar` из GitHub release
-`v1.0.0-rc` завершилась ошибкой после redirect на
-`objects.githubusercontent.com` (`SSL_ERROR_SYSCALL`); этот host не входит в
-разрешённые sandbox outbound hosts. Повторять download не имеет смысла без
-другого разрешённого источника SDK или готового environment.
+- сравнение chapter wrapper с XHTML/`DocFragment` по блокам, стилям и языку;
+- успешную навигацию в примечания и возврат назад;
+- ленивое чтение `<binary>` без роста whole-book cache;
+- сохранение `chNNN.fb2#…` после фактического перезапуска и поворота;
+- поиск и примечания по всем главам, синтетическим кускам и cancellation;
+- cold/warm chapter opening, cache isolation и interrupted write;
+- controlled handling of source changes, revoked access, malformed XML,
+  duplicate IDs and limit excess.
 
-Следовательно нет никаких runtime measurements, DOM/page screenshots, cache
-sizes, link/position results или failure observations для §7.
+Следовательно все семь обязательных проверок ниже остаются `NOT RUN` как
+приёмочный гейт. Отдельные диагностические наблюдения не заменяют эти проверки.
 
 ## Семь обязательных проверок
 
@@ -63,8 +120,8 @@ sizes, link/position results или failure observations для §7.
 
 No FB2 variant is approved. The old beta12 slice path remains excluded, and
 production FB2 implementation must wait until all seven checks have actual
-passing evidence. To complete this report, provide a native RC1 desktop SDK
-(or an equivalent prepared CI environment), then run the same checks on the
-pinned RC1 export and replace each `NOT RUN` with command, source commit,
-observed result and unrun-check notes. A documentation-only report or a
-static inspection is not a substitute for this gate.
+passing evidence. The native probe provides a reproducible CI diagnostic base;
+the unchanged-position `goLink`/`goBack` observations and permissive malformed /
+duplicate-ID / flat-FB2 results are follow-up questions for the next diagnostic
+round, not grounds to claim either success or a production defect. No device
+acceptance, `fb2-split` enablement, or production FB2 layer is claimed.
