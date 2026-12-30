@@ -1436,10 +1436,10 @@ index 498c78e..6b6ba12 100644
      ui/ui ui/controls/text_field app/about/acknowledgments app/reader/settings/kosync_ui)
 diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
 new file mode 100644
-index 0000000..7d1d7ad
+index 0000000..3e96355
 --- /dev/null
 +++ b/tests/unit/engine/fb2_provider.cpp
-@@ -0,0 +1,284 @@
+@@ -0,0 +1,301 @@
 +// Checks that an FB2 book opens through the generated-EPUB provider:
 +// package shape, provider resolution, engine spine/notes/search behavior,
 +// saved-position restore and the parsed-book document cache.
@@ -1578,6 +1578,23 @@ index 0000000..7d1d7ad
 +    require(notes.contains("id=\"note-one\"") && notes.contains("link-backlink")
 +                    && notes.contains("href=\"index00002.xhtml#fb2-ref-1\""),
 +            "notes document or its backlink differs");
++
++    // A windows-1251 source declares its encoding; the generated XHTML
++    // must carry the same text in UTF-8, as every EPUB chapter does.
++    {
++        const QByteArray win1251 =
++                "<?xml version=\"1.0\" encoding=\"windows-1251\"?>"
++                "<FictionBook><description><title-info><book-title>T</book-title>"
++                "<lang>ru</lang></title-info></description>"
++                "<body><section><title><p>Glava</p></title>"
++                "<p>\xcf\xf0\xe8\xe2\xe5\xf2</p></section></body></FictionBook>";
++        fb2::Package win;
++        require(fb2::buildPackage(win1251, &win, &error), qPrintable(error));
++        require(win.files.value(QStringLiteral("index00001.xhtml"))
++                        .contains(QByteArray::fromHex("d09fd180d0b8d0b2d0b5d182")),
++                "windows-1251 text was not transcoded to UTF-8 XHTML");
++        require(win.language == QLatin1String("ru"), "FB2 language was not carried over");
++    }
 +
 +    fb2::Package rejected;
 +    require(!fb2::buildPackage("<FictionBook><body><section id=\"x\"><p id=\"x\">dup</p>"
