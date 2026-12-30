@@ -2,7 +2,7 @@ diff --git a/tests/unit/engine/fb2_markup.cpp b/tests/unit/engine/fb2_markup.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_markup.cpp
-@@ -0,0 +1,1100 @@
+@@ -0,0 +1,1116 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "reader_inputs.h"
@@ -661,7 +661,11 @@ new file mode 100644
 +            for (int index = 0; index < references.size(); ++index) {
 +                if (index)
 +                    result += QLatin1Char(' ');
-+                result += QStringLiteral("<a href=\"") + escaped(references[index].href)
++                // Mark the generated return reference explicitly. Without this
++                // EPUB semantic, the engine routes a backward link directly to
++                // its passage instead of opening the diagnostic preview.
++                result += QStringLiteral("<a epub:type=\"noteref\" href=\"")
++                        + escaped(references[index].href)
 +                        + QStringLiteral("\" class=\"link-backlink\">")
 +                        + QString::number(index + 1) + QStringLiteral("</a>");
 +            }
@@ -999,6 +1003,18 @@ new file mode 100644
 +    if (document)
 +        if (auto *backlink = findLink(document->getRootNode(), QStringLiteral("link-backlink")))
 +            backHref = nativeText(backlink->getAttributeValue(U"href"));
++    bool backlinkPreview = false;
++    for (const auto &link : model.pageLinks()) {
++        const auto details = model.linkDetails(link.source);
++        if (details.label != QLatin1String("1"))
++            continue;
++        backlinkPreview = details.kind == LinkKind::Footnote && !details.html.isEmpty();
++        observe("backlink preview", QStringLiteral("kind=%1 html=%2 target=%3")
++                .arg(static_cast<int>(details.kind))
++                .arg(details.html.isEmpty() ? 0 : 1)
++                .arg(details.target));
++    }
++    require(backlinkPreview, "The generated backlink did not produce a note preview");
 +    if (!showWindow(1, "return chapter window")) {
 +        std::puts("SPIKE8-NATIVE-GATE NOT_PASSED");
 +        return;
