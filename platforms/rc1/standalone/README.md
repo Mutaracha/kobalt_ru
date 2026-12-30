@@ -65,7 +65,16 @@ git apply platforms/rc1/standalone/001-fb2-epub-provider.patch
 
 CI: workflow `rc1-fb2-standalone.yml` собирает pristine-RC1 + патч в
 linux-контейнере и гоняет `kobalt-fb2-provider-tests`
-(`ctest -R '^engine[.]fb2-provider$'`).
+(`ctest -R '^engine[.]fb2-provider$'`) плюс регрессию реестра провайдеров
+(`model.local-resources`).
+
+**Доказательство (30.12.2026):** run
+[`52852617165`](https://github.com/Mutaracha/kobalt_ru/actions/runs/52852617165)
+на `01d93337` — pristine RC1 + этот патч собирается, `engine.fb2-provider`
+и `model.local-resources` зелёные. Тест покрывает форму пакета,
+windows-1251 → UTF-8, preview (титул/автор/обложка), окно глав,
+переход в примечания и назад, поиск, сохранение parsed-book кеша и
+восстановление сохранённой позиции из кеша при переоткрытии.
 
 ## Куда встраивать в серию
 
