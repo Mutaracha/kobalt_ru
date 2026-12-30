@@ -1436,7 +1436,7 @@ index 498c78e..6b6ba12 100644
      ui/ui ui/controls/text_field app/about/acknowledgments app/reader/settings/kosync_ui)
 diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
 new file mode 100644
-index 0000000..25b79be
+index 0000000..7d1d7ad
 --- /dev/null
 +++ b/tests/unit/engine/fb2_provider.cpp
 @@ -0,0 +1,284 @@
@@ -1497,7 +1497,7 @@ index 0000000..25b79be
 +<section id="note-one"><title><p>1</p></title><p>Note <emphasis>text</emphasis>.</p></section>
 +<section id="note-two"><title><p>2</p></title><p>Second note.</p></section>
 +</body>
-+<binary id="cover.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=</binary>
++<binary id="cover.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=</binary>
 +</FictionBook>)";
 +    QByteArray filler;
 +    for (int index = 1; index <= 400; ++index)
