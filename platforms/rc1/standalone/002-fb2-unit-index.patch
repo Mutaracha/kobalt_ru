@@ -50,7 +50,7 @@ index 0000000..c6b957b
 +} // namespace kobalt
 diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
 new file mode 100644
-index 0000000..0df75c6
+index 0000000..07950fc
 --- /dev/null
 +++ b/src/publication/fb2_unit_index.cpp
 @@ -0,0 +1,1013 @@
@@ -94,7 +94,7 @@ index 0000000..0df75c6
 +
 +quint64 byteEquals(quint64 word, char byte)
 +{
-+    const quint64 x = word ^ (laneOnes * unsigned char(byte));
++    const quint64 x = word ^ (laneOnes * uchar(byte));
 +    return (x - laneOnes) & ~x & laneHighs;
 +}
 +
@@ -212,7 +212,7 @@ index 0000000..0df75c6
 +                        decoded[4] = uchar((v[5] << 4) | (v[6] >> 2));
 +                        decoded[5] = uchar((v[6] << 6) | v[7]);
 +                        if (size > limit - 6) return false;
-+                        emit(reinterpret_cast<const char *>(decoded), 6, out);
++                        pushBytes(reinterpret_cast<const char *>(decoded), 6, out);
 +                        size += 6;
 +                        i += 8;
 +                        continue;
@@ -234,7 +234,7 @@ index 0000000..0df75c6
 +            decoded[0] = uchar((a << 2) | (b >> 4));
 +            if (n > 1) decoded[1] = uchar((b << 4) | (d >> 2));
 +            if (n > 2) decoded[2] = uchar((d << 6) | e);
-+            emit(reinterpret_cast<const char *>(decoded), n, out);
++            pushBytes(reinterpret_cast<const char *>(decoded), n, out);
 +            size += n;
 +            count = 0;
 +            padded = n < 3;
@@ -247,7 +247,7 @@ index 0000000..0df75c6
 +    Crc32 hash;
 +
 +private:
-+    void emit(const char *data, qint64 len, QByteArray *out)
++    void pushBytes(const char *data, qint64 len, QByteArray *out)
 +    {
 +        hash.addData(data, len);
 +        if (out) out->append(data, len);
@@ -1069,7 +1069,7 @@ index 0000000..0df75c6
 +} // namespace kobalt::fb2
 diff --git a/src/publication/fb2_unit_index.h b/src/publication/fb2_unit_index.h
 new file mode 100644
-index 0000000..bfb84e8
+index 0000000..e3c7ad2
 --- /dev/null
 +++ b/src/publication/fb2_unit_index.h
 @@ -0,0 +1,134 @@
@@ -1162,7 +1162,7 @@ index 0000000..bfb84e8
 +    UnitIndex &operator=(const UnitIndex &) = delete;
 +
 +    bool build(QIODevice &source, const QByteArray &expectedBinding, const Cancelled &cancelled = {},
-+               Limits limits = {});
++               Limits limits = Limits());
 +    bool verifyAll(QIODevice &source, const Cancelled &cancelled = {});
 +    QByteArray readVerified(QIODevice &source, const QString &id, const Cancelled &cancelled = {});
 +    bool matchesSource(QIODevice &source) const;
