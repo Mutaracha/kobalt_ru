@@ -1,6 +1,6 @@
 # FB2 RC1 spike §7
 
-> **STATUS: DIAGNOSTIC NATIVE PROBE COMPLETED IN CI; §7 GATE NOT PASSED (0 PASS / 2 FAIL / 5 BLOCKED).**
+> **STATUS: DIAGNOSTIC NATIVE PROBE COMPLETED IN CI; §7 GATE NOT PASSED (0 PASS / 0 FAIL / 7 BLOCKED).**
 > Это не разрешение на production FB2 и не доказательство приёмки. Production
 > FB2 code не начинался, признак `fb2-split` не включён, слои `050`–`080` не
 > менялись.
@@ -14,20 +14,64 @@
 
 **Diagnostic patch:** `platforms/rc1/spike/fb2-native-probe.patch`.
 
-**Diagnostic CI:** [run `52543586656`](https://github.com/Mutaracha/kobalt_ru/actions/runs/52543586656),
-job `162567407209`, source commit `44ee1428`; target `kobalt-fb2-spike-tests`,
-CTest `^engine[.]fb2-spike$`. The Actions job is green because the diagnostic
-executable completed; its own acceptance gate is `NOT_PASSED`.
+**Diagnostic CI:** [run `52781755135`](https://github.com/Mutaracha/kobalt_ru/actions/runs/52781755135),
+job `163372158051`, source commit `beee8f1d6e51a019032ecbb3e3241e12e693d889`; target
+`kobalt-fb2-spike-tests` and `kobalt-fb2-markup-tests`, CTest
+`^engine[.]fb2-(spike|markup)$`. The Actions job is green because the diagnostic
+executables completed; the raw-FB2 acceptance gate is still `NOT_PASSED`.
 
-**§7 result:** `SPIKE7-SUMMARY PASS=0 FAIL=2 BLOCKED=5`;
-`SPIKE7-GATE NOT_PASSED`.
+**§7 result:** `SPIKE7-SUMMARY PASS=0 FAIL=0 BLOCKED=7`;
+`SPIKE7-GATE NOT_PASSED`. `SPIKE8-NATIVE-GATE PASS` remains a separate
+FB2-to-EPUB diagnostic prototype result, not raw-FB2 acceptance.
 
-**Log artifact:** ID `18152769505`, name
-`rc1-fb2-spike-log-44ee1428360670eff237aa7d54550a56f22383e8`, size `7901` bytes.
+**Log artifact:** ID `18254435527`, name
+`rc1-fb2-spike-log-beee8f1d6e51a019032ecbb3e3241e12e693d889`, size `8473` bytes.
 The annotation extract is saved locally at
 `build/fb2-spike-ci/audit-observations.txt` (ignored diagnostic output).
 
+The diagnostic patch now also contains diagnostic-only corrections for FB2
+stream metadata and controlled parse refusal in `lvdocview.cpp`/`lvxml.cpp`.
+It does not add a production FB2 layer, enable `fb2-split`, or change the
+prepared `010`–`030` series.
+
 **Требование:** [план внедрения FB2, §7](fb2-implementation-inventory.md#7-обязательный-спайк).
+
+## Current raw-FB2 result (run `52781755135`)
+
+The previous empty raw language was traced to the stream-loading boundary, not
+to the fixture: the fixture already contained `<lang>en</lang>`. A fresh
+`LVDocView` constructor creates a default document with `DOC_PROP_TITLE="No
+document"`; the stream `LoadDocument` path did not clear those properties, so
+the existing `title.empty()` guard skipped FB2 metadata extraction. The
+diagnostic patch now extracts FB2 metadata from the parsed source whenever the
+detected format is FB2, while retaining the existing guard for other formats.
+The new `fresh-stream-fb2-metadata` control requires title `FB2 spike` and
+language `en` and passes in CI.
+
+For §7.7, the diagnostic parser now records malformed nesting, multiple root
+elements, unclosed elements and duplicate unqualified `id` attributes only in
+the FB2-only `LVXMLParser` mode. It continues the existing tolerant DOM recovery
+and returns the refusal after parsing; EPUB/HTML parsing is not switched to this
+mode. `LVDocView` now destroys the writer before creating the parse-error
+document, avoiding the writer/dangling-document crash exposed by the first
+strict probes. These are diagnostic patch changes, not a production FB2 layer.
+
+| № | Current status | Actual desktop evidence |
+|---|---|---|
+| 1 | **BLOCKED** | `rawFragment=false`, reference `true`; raw title/language `FB2 spike/en`, reference language `en`; raw DOM/TOC and language controls pass. The chapter wrapper/`DocFragment` bridge is still absent. |
+| 2 | **BLOCKED** | Raw whole-book link/back control passes (`loaded=true linked=true back=true`, page `0 → 3`, bookmark restored); chapter window and separate notes flow are absent. |
+| 3 | **BLOCKED** | Binary decoded size `70`; ranged read `seek=8`, `status=0`, `read=8`; cache files `1 → 1`. No FB2 lazy binary container/index exists for acceptance. |
+| 4 | **BLOCKED** | Raw nonzero-position control passes; persisted XPath and reopen/rotation positions are recorded. Stable `chNNN.fb2#…` persistence is not implemented. |
+| 5 | **BLOCKED** | Raw chapter, notes and cross-inline-text-node DOM searches pass. All-chapter jobs, synthetic-chunk mapping and cancellation are absent. |
+| 6 | **BLOCKED** | Generic cache policy and two raw whole-book opens pass (`cold=1ms`, `repeat=1ms`); these are not per-chapter cold/warm cache measurements. |
+| 7 | **BLOCKED** | Malformed XML and duplicate IDs now return `false` from raw `LoadDocument`; flat FB2 renders, SourceLease/fresh-byte controls pass. Source-generation/revocation integration and limit policy remain unimplemented, so the complete §7.7 check is not passed. |
+
+The current exact gate lines are:
+
+```text
+SPIKE7-SUMMARY PASS=0 FAIL=0 BLOCKED=7
+SPIKE7-GATE NOT_PASSED
+```
 
 ## Earlier raw-FB2 observations (run `52519908296`)
 
@@ -129,7 +173,7 @@ report (both are diagnostic output, not acceptance evidence by themselves).
   reference для структуры разбора, не результат RC1 и не копируемый runtime
   компонент (GPL-3.0).
 
-## §7 desktop gate results (run `52543586656`)
+## Earlier §7 desktop gate results (run `52543586656`; superseded by `52781755135`)
 
 Эти статусы получены из native desktop CI, а не из static inspection. `PASS`
 ниже означал бы прохождение всей соответствующей проверки; raw control `PASS`
@@ -160,7 +204,8 @@ artifact named at the top contains the complete native log.
 
 Пройденный CI probe доказывает компиляцию, запуск direct-memory-stream raw-FB2
 path и перечисленные наблюдения. Он не доказывает перечисленные ниже свойства;
-проверки 1 и 7 дополнительно дали фактический `FAIL`:
+все семь проверок остаются `BLOCKED` из-за отсутствующей chapter/container
+integration или незавершённой controlled-error интеграции:
 
 - сравнение chapter wrapper с XHTML/`DocFragment` по блокам, стилям и языку;
 - точную навигацию к note bookmark и корректный отдельный notes flow;
@@ -172,27 +217,30 @@ path и перечисленные наблюдения. Он не доказы�
   duplicate IDs and limit excess.
 
 Следовательно ни одна из семи обязательных проверок не имеет полного `PASS`:
-две имеют фактический `FAIL`, пять остаются `BLOCKED` из-за отсутствующей
-chapter/container integration. Отдельные диагностические наблюдения не
-заменяют приёмочный гейт.
+все семь остаются `BLOCKED`. Passing raw controls для malformed XML и duplicate
+IDs не заменяют приёмочный гейт и не доказывают source-generation/revocation
+integration или limit policy.
 
 ## Семь обязательных проверок
 
 | № | Проверка | Статус | Фактическое доказательство / оставшийся гейт |
 |---|---|---|---|
-| 1 | FB2 chapter wrapper против XHTML/`DocFragment`: DOM, blocks, styles, language, TOC | **FAIL** | Run `52543586656`: raw `DocFragment` absent and raw language empty versus EPUB `en`; full parity not established. |
+| 1 | FB2 chapter wrapper против XHTML/`DocFragment`: DOM, blocks, styles, language, TOC | **BLOCKED** | Run `52781755135`: raw `DocFragment` absent; raw title/language `FB2 spike/en` matches reference language `en`; chapter wrapper parity remains unimplemented. |
 | 2 | Link from chapter to notes and back | **BLOCKED** | Raw link/back trace passed (`0 → 3`, bookmark restored), but chapter wrapper and separate notes flow are absent. |
 | 3 | Lazy `<binary>` reads without whole-book cache growth | **BLOCKED** | Offset read passed (`seek=8`, `read=8`); cache files `1 → 1`, but no FB2 lazy binary container/index exists for acceptance. |
 | 4 | `chNNN.fb2#…` saved position after restart and rotation | **BLOCKED** | Raw XPath position `1489` survived reopen and rotation (`1489 → 1083`); stable `chNNN.fb2#…` persistence is not implemented. |
 | 5 | Search and notes across all chapters, including synthetic chunks; cancellation | **BLOCKED** | Raw chapter/notes/cross-node searches passed; all-chapter jobs, synthetic mapping and cancellation are absent. |
 | 6 | Cold/warm chapter opening, cache isolation and interrupted write | **BLOCKED** | Generic policy and raw open controls passed; no per-chapter cold/warm cache, isolation, or interrupted-write evidence. |
-| 7 | Source change/revocation, malformed XML, duplicate IDs and limit excess | **FAIL** | Malformed XML and duplicate IDs were accepted (`true`, `ids=2`); source/limit integration remains untested. |
+| 7 | Source change/revocation, malformed XML, duplicate IDs and limit excess | **BLOCKED** | Run `52781755135`: malformed XML and duplicate IDs are refused (`LoadDocument=false`), and flat FB2 renders; source-generation/revocation integration and limit policy remain unimplemented. |
 
 ## Decision and next gate
 
 No FB2 variant is approved. The old beta12 slice path remains excluded, and
 production FB2 implementation must wait until all seven checks have actual
 passing evidence. The native probe provides a reproducible CI diagnostic base;
-the current blockers are the missing chapter/container integration, empty raw
-FB2 language, and permissive malformed / duplicate-ID behavior. No device
-acceptance, `fb2-split` enablement, or production FB2 layer is claimed.
+the current blockers are the missing chapter/container integration and the
+unfinished source-generation/revocation and limit-policy integration. The stream
+metadata defect found in §7.1 and the diagnostic malformed/duplicate-ID refusal
+are fixed only in the diagnostic patch and have passing native controls; they
+are not production FB2 layers. No raw-FB2 device acceptance, `fb2-split`
+enablement, or production FB2 layer is claimed.
