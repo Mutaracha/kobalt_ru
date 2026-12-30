@@ -65,8 +65,8 @@ jobs:
             -v "$root:/work" -v "$RUNNER_TEMP/rc1-linux-dependencies:/dependency-cache" -w /work "$image" bash -euc '
               set -o pipefail
               cmake --preset linux -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_NUMBER="$SOURCE_BUILD_NUMBER" -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
-              cmake --build --preset linux --parallel 4 --target kobalt-fb2-provider-tests kobalt-local-resources-tests
-              QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux -V --output-on-failure --no-tests=error -R "^(engine[.]fb2-provider|model[.]local-resources)$"
+              cmake --build --preset linux --parallel 4 --target kobalt-fb2-provider-tests kobalt-local-resources-tests kobalt-fb2-unit-index-tests
+              QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux -V --output-on-failure --no-tests=error -R "^(engine[.]fb2-provider|model[.]local-resources|model[.]fb2-unit-index)$"
             ' 2>&1 | tee "$RUNNER_TEMP/rc1-fb2-standalone.log"
       - name: Report build or test failures
         if: failure()
