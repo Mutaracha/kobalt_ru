@@ -50,10 +50,10 @@ index 0000000..c6b957b
 +} // namespace kobalt
 diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
 new file mode 100644
-index 0000000..4391cb9
+index 0000000..0df75c6
 --- /dev/null
 +++ b/src/publication/fb2_unit_index.cpp
-@@ -0,0 +1,1011 @@
+@@ -0,0 +1,1013 @@
 +#include "fb2_unit_index.h"
 +#include "crc32.h"
 +#include <QByteArray>
@@ -205,12 +205,12 @@ index 0000000..4391cb9
 +                        unsigned char decoded[6];
 +                        int v[8];
 +                        for (int k = 0; k < 8; ++k) v[k] = base64Value(data[i + k]);
-+                        decoded[0] = unsigned char((v[0] << 2) | (v[1] >> 4));
-+                        decoded[1] = unsigned char((v[1] << 4) | (v[2] >> 2));
-+                        decoded[2] = unsigned char((v[2] << 6) | v[3]);
-+                        decoded[3] = unsigned char((v[4] << 2) | (v[5] >> 4));
-+                        decoded[4] = unsigned char((v[5] << 4) | (v[6] >> 2));
-+                        decoded[5] = unsigned char((v[6] << 6) | v[7]);
++                        decoded[0] = uchar((v[0] << 2) | (v[1] >> 4));
++                        decoded[1] = uchar((v[1] << 4) | (v[2] >> 2));
++                        decoded[2] = uchar((v[2] << 6) | v[3]);
++                        decoded[3] = uchar((v[4] << 2) | (v[5] >> 4));
++                        decoded[4] = uchar((v[5] << 4) | (v[6] >> 2));
++                        decoded[5] = uchar((v[6] << 6) | v[7]);
 +                        if (size > limit - 6) return false;
 +                        emit(reinterpret_cast<const char *>(decoded), 6, out);
 +                        size += 6;
@@ -231,9 +231,9 @@ index 0000000..4391cb9
 +            if ((n > 1 && d < 0) || (n > 2 && e < 0)) return false;
 +            if (size > limit - n) return false;
 +            unsigned char decoded[3];
-+            decoded[0] = unsigned char((a << 2) | (b >> 4));
-+            if (n > 1) decoded[1] = unsigned char((b << 4) | (d >> 2));
-+            if (n > 2) decoded[2] = unsigned char((d << 6) | e);
++            decoded[0] = uchar((a << 2) | (b >> 4));
++            if (n > 1) decoded[1] = uchar((b << 4) | (d >> 2));
++            if (n > 2) decoded[2] = uchar((d << 6) | e);
 +            emit(reinterpret_cast<const char *>(decoded), n, out);
 +            size += n;
 +            count = 0;
@@ -402,7 +402,9 @@ index 0000000..4391cb9
 +        if (eof) return false;
 +        QByteArray chunk = source.read(limits.block);
 +        if (chunk.isEmpty()) {
-+            if (source.error() != QIODevice::NoError) error_ = Error::Io;
++            if (const auto *device = qobject_cast<const QFileDevice *>(&source)) {
++                if (device->error() != QFileDevice::NoError) error_ = Error::Io;
++            }
 +            eof = true;
 +            return false;
 +        }
