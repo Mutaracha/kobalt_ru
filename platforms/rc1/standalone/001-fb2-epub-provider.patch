@@ -1436,10 +1436,10 @@ index 498c78e..6b6ba12 100644
      ui/ui ui/controls/text_field app/about/acknowledgments app/reader/settings/kosync_ui)
 diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
 new file mode 100644
-index 0000000..e984dde
+index 0000000..25b79be
 --- /dev/null
 +++ b/tests/unit/engine/fb2_provider.cpp
-@@ -0,0 +1,283 @@
+@@ -0,0 +1,284 @@
 +// Checks that an FB2 book opens through the generated-EPUB provider:
 +// package shape, provider resolution, engine spine/notes/search behavior,
 +// saved-position restore and the parsed-book document cache.
@@ -1497,7 +1497,7 @@ index 0000000..e984dde
 +<section id="note-one"><title><p>1</p></title><p>Note <emphasis>text</emphasis>.</p></section>
 +<section id="note-two"><title><p>2</p></title><p>Second note.</p></section>
 +</body>
-+<binary id="cover.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==</binary>
++<binary id="cover.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=</binary>
 +</FictionBook>)";
 +    QByteArray filler;
 +    for (int index = 1; index <= 400; ++index)
@@ -1599,8 +1599,9 @@ index 0000000..e984dde
 +    require(preview.result == BookPreview::Result::Ok
 +                    && preview.title == QLatin1String("FB2 Provider Test")
 +                    && preview.author == QLatin1String("Jane Doe")
-+                    && !preview.cover.isNull() && !preview.fingerprint.isEmpty(),
-+            "FB2 shelf preview lost title, author, cover or fingerprint");
++                    && !preview.fingerprint.isEmpty(),
++            "FB2 shelf preview lost title, author or fingerprint");
++    require(!preview.cover.isNull(), "FB2 shelf preview lost its cover");
 +}
 +
 +} // namespace
