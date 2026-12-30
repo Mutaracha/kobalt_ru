@@ -50,10 +50,10 @@ index 0000000..c6b957b
 +} // namespace kobalt
 diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
 new file mode 100644
-index 0000000..07950fc
+index 0000000..717bdd9
 --- /dev/null
 +++ b/src/publication/fb2_unit_index.cpp
-@@ -0,0 +1,1013 @@
+@@ -0,0 +1,1018 @@
 +#include "fb2_unit_index.h"
 +#include "crc32.h"
 +#include <QByteArray>
@@ -282,6 +282,11 @@ index 0000000..07950fc
 +    if (!hasIdentity_) return true;
 +    zip::FileIdentity current{};
 +    return zip::identity(source, current) && current == identity_;
++}
++
++bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding)
++{
++    return build(source, expectedBinding, {}, Limits());
 +}
 +
 +bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
@@ -1069,10 +1074,10 @@ index 0000000..07950fc
 +} // namespace kobalt::fb2
 diff --git a/src/publication/fb2_unit_index.h b/src/publication/fb2_unit_index.h
 new file mode 100644
-index 0000000..e3c7ad2
+index 0000000..9da9974
 --- /dev/null
 +++ b/src/publication/fb2_unit_index.h
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,135 @@
 +#pragma once
 +#include "zip_directory.h"
 +#include <QByteArray>
@@ -1161,8 +1166,9 @@ index 0000000..e3c7ad2
 +    UnitIndex(const UnitIndex &) = delete;
 +    UnitIndex &operator=(const UnitIndex &) = delete;
 +
-+    bool build(QIODevice &source, const QByteArray &expectedBinding, const Cancelled &cancelled = {},
-+               Limits limits = Limits());
++    bool build(QIODevice &source, const QByteArray &expectedBinding);
++    bool build(QIODevice &source, const QByteArray &expectedBinding, const Cancelled &cancelled,
++               Limits limits);
 +    bool verifyAll(QIODevice &source, const Cancelled &cancelled = {});
 +    QByteArray readVerified(QIODevice &source, const QString &id, const Cancelled &cancelled = {});
 +    bool matchesSource(QIODevice &source) const;
