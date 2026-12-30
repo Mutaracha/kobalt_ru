@@ -111,6 +111,12 @@ binding скана), главы рендерятся из диапазонов �
 применения всех патчей.
 
 **Доказательство (30.12.2026):** run
+[`52865531556`](https://github.com/Mutaracha/kobalt_ru/actions/runs/52865531556)
+на `efc7eab0` — pristine RC1 + 001 + 002 + 003 собирается, все три теста
+зелёные, включая engine-путь 001 (preview из индекса, окна глав, сноски с
+backlink, поиск, document cache) на новом индексном пути конвертера.
+
+**Доказательство (30.12.2026):** run
 [`52860603282`](https://github.com/Mutaracha/kobalt_ru/actions/runs/52860603282)
 на `833010ce` — pristine RC1 + 001 + 002 собирается, `engine.fb2-provider`,
 `model.local-resources` и `model.fb2-unit-index` зелёные. Тест индекса
