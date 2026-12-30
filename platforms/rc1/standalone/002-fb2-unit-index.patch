@@ -50,7 +50,7 @@ index 0000000..c6b957b
 +} // namespace kobalt
 diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
 new file mode 100644
-index 0000000..717bdd9
+index 0000000..844d20e
 --- /dev/null
 +++ b/src/publication/fb2_unit_index.cpp
 @@ -0,0 +1,1018 @@
@@ -904,10 +904,10 @@ index 0000000..717bdd9
 +    const QStringList authorParts = { author.first.simplified(), author.middle.simplified(),
 +                                      author.last.simplified() };
 +    for (const QString &part : authorParts) {
++        if (part.isEmpty()) continue;
 +        if (!resolved.author.isEmpty()) resolved.author += QLatin1Char(' ');
 +        resolved.author += part;
 +    }
-+    resolved.author = resolved.author.trimmed();
 +    resolved.language = (!ti.lang.isEmpty() ? ti.lang : src.lang).trimmed();
 +    resolved.series = normalized(!ti.series.isEmpty() ? ti.series : src.series);
 +    resolved.seriesIndex = !ti.series.isEmpty() ? ti.seriesIndex : src.seriesIndex;
