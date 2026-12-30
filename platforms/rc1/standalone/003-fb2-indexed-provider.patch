@@ -1,5 +1,5 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index 66ab249..1efdd03 100644
+index 66ab249..eeca899 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
 @@ -7,17 +7,18 @@
@@ -23,7 +23,7 @@ index 66ab249..1efdd03 100644
  #include <QtEndian>
  #include <zlib.h>
  
-@@ -42,11 +43,21 @@ struct XmlNode
+@@ -42,11 +43,25 @@ struct XmlNode
      }
  };
  
@@ -37,7 +37,10 @@ index 66ab249..1efdd03 100644
 -    QXmlStreamReader parser(bytes);
 -    QVector<XmlNode *> open;
 -    std::unique_ptr<XmlNode> root;
-+    QXmlStreamReader parser(text);
++    // QXmlStreamReader insists on one root element, so the slice is parsed
++    // inside a synthetic wrapper whose children become the fragment.
++    QXmlStreamReader parser(QStringLiteral("<fb2unit>") + text
++                            + QStringLiteral("</fb2unit>"));
 +    // Namespace processing stays off: the fragment carries no xmlns
 +    // declarations of its own, so l:href and friends would otherwise fail
 +    // as unbound prefixes. Element names are read as written.
@@ -45,11 +48,12 @@ index 66ab249..1efdd03 100644
 +    useXhtmlEntities(parser);
 +    auto root = std::make_unique<XmlNode>();
 +    root->name = QStringLiteral("#fragment");
++    XmlNode *wrapper = nullptr;
 +    QVector<XmlNode *> open{ root.get() };
      while (!parser.atEnd()) {
          const auto token = parser.readNext();
          if (token == QXmlStreamReader::StartElement) {
-@@ -55,43 +66,113 @@ std::unique_ptr<XmlNode> parseXml(const QByteArray &bytes, QString *error)
+@@ -55,43 +70,124 @@ std::unique_ptr<XmlNode> parseXml(const QByteArray &bytes, QString *error)
              for (const auto &attribute : parser.attributes())
                  node->attributes.insert(attribute.qualifiedName().toString(),
                                          attribute.value().toString());
@@ -61,14 +65,18 @@ index 66ab249..1efdd03 100644
 -                    return nullptr;
 -                }
 -                root.reset(node);
--            } else {
--                open.last()->children.append(node);
--            }
-+            open.last()->children.append(node);
++            if (wrapper == nullptr && open.size() == 1
++                && node->name == QLatin1String("fb2unit")) {
++                wrapper = node;
+             } else {
+                 open.last()->children.append(node);
+             }
              open.append(node);
          } else if (parser.isCharacters()) {
 -            if (open.isEmpty())
 -                continue;
++            if (open.size() == 1)
++                continue; // whitespace outside the wrapper (none expected)
              auto *node = new XmlNode;
              node->text = true;
              node->value = parser.text().toString();
@@ -84,13 +92,17 @@ index 66ab249..1efdd03 100644
          }
      }
 -    if (parser.hasError() || !root || !open.isEmpty()) {
-+    if (parser.hasError() || open.size() != 1) {
++    if (parser.hasError() || wrapper == nullptr || open.size() != 1) {
          if (error)
              *error = parser.hasError() ? parser.errorString()
 -                                       : QStringLiteral("FB2 XML is incomplete");
 +                                       : QStringLiteral("FB2 chapter XML is incomplete");
++        delete wrapper;
          return nullptr;
      }
++    root->children = wrapper->children;
++    wrapper->children.clear();
++    delete wrapper;
      return root;
  }
  
@@ -183,7 +195,7 @@ index 66ab249..1efdd03 100644
  QVector<XmlNode *> elements(const XmlNode *node, const QString &name = {})
  {
      QVector<XmlNode *> result;
-@@ -114,12 +195,6 @@ QString attribute(const XmlNode *node, const QString &name)
+@@ -114,12 +210,6 @@ QString attribute(const XmlNode *node, const QString &name)
      return node ? node->attributes.value(name) : QString();
  }
  
@@ -196,7 +208,7 @@ index 66ab249..1efdd03 100644
  QString textOf(const XmlNode *node)
  {
      if (!node)
-@@ -142,18 +217,6 @@ QString escaped(const QString &value)
+@@ -142,18 +232,6 @@ QString escaped(const QString &value)
      return result;
  }
  
@@ -215,7 +227,7 @@ index 66ab249..1efdd03 100644
  QString titleText(const XmlNode *title)
  {
      QStringList parts;
-@@ -208,7 +271,6 @@ QString mediaTypeOf(const QString &contentType, const QString &path)
+@@ -208,7 +286,6 @@ QString mediaTypeOf(const QString &contentType, const QString &path)
  struct Binary
  {
      QString path; // package member, e.g. images/cover.png
@@ -223,7 +235,7 @@ index 66ab249..1efdd03 100644
      QString mediaType;
  };
  
-@@ -227,38 +289,51 @@ struct NavigationItem
+@@ -227,38 +304,51 @@ struct NavigationItem
  class Converter
  {
  public:
@@ -297,7 +309,7 @@ index 66ab249..1efdd03 100644
          if (spine_.isEmpty()) {
              *error = QStringLiteral("FB2 has no readable chapter");
              return false;
-@@ -268,9 +343,8 @@ public:
+@@ -268,9 +358,8 @@ public:
          package->title = title_;
          package->language = language_;
          package->files = rendered;
@@ -309,7 +321,7 @@ index 66ab249..1efdd03 100644
          package->files[QStringLiteral("toc.ncx")] = navigationXml().toUtf8();
          package->files[QStringLiteral("mimetype")] = "application/epub+zip";
          package->files[QStringLiteral("META-INF/container.xml")] =
-@@ -278,7 +352,7 @@ public:
+@@ -278,7 +367,7 @@ public:
                  "<container xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\" "
                  "version=\"1.0\"><rootfiles><rootfile full-path=\"book.opf\" "
                  "media-type=\"application/oebps-package+xml\"/></rootfiles></container>";
@@ -318,7 +330,7 @@ index 66ab249..1efdd03 100644
  
          qint64 expanded = 0;
          for (auto it = package->files.cbegin(); it != package->files.cend(); ++it)
-@@ -291,15 +365,22 @@ public:
+@@ -291,15 +380,22 @@ public:
      }
  
  private:
@@ -343,20 +355,20 @@ index 66ab249..1efdd03 100644
      QStringList spine_;
      QSet<QString> nonLinear_;
      QVector<NavigationItem> navigation_;
-@@ -307,32 +388,22 @@ private:
+@@ -307,32 +403,22 @@ private:
      int chapterNumber_ = 0;
      int referenceNumber_ = 0;
  
 -    static bool isNotesBody(const XmlNode *body, int index)
--    {
++    void buildBinaries()
+     {
 -        return index > 0
 -                && attribute(body, QStringLiteral("name")).toLower().contains(
 -                           QLatin1String("note"));
 -    }
 -
 -    void readMetadata()
-+    void buildBinaries()
-     {
+-    {
 -        XmlNode *description = firstElement(root_, QStringLiteral("description"));
 -        XmlNode *info = firstElement(description, QStringLiteral("title-info"));
 -        const QString bookTitle = textOf(firstElement(info, QStringLiteral("book-title"))).trimmed();
@@ -391,7 +403,7 @@ index 66ab249..1efdd03 100644
                      coverId_ = id;
                      break;
                  }
-@@ -340,598 +411,506 @@ private:
+@@ -340,598 +426,506 @@ private:
          }
      }
  
@@ -1395,7 +1407,7 @@ index 66ab249..1efdd03 100644
      }
  
      QString navigationXml() const
-@@ -942,34 +921,21 @@ private:
+@@ -942,34 +936,21 @@ private:
                                          "content=\"")
                  + escaped(title_) + QStringLiteral("\"/></head><docTitle><text>")
                  + escaped(title_) + QStringLiteral("</text></docTitle><navMap>");
@@ -1434,7 +1446,7 @@ index 66ab249..1efdd03 100644
          QString manifest;
          int item = 0;
          auto addItem = [&](const QString &href, const QString &mediaType) {
-@@ -984,7 +950,7 @@ private:
+@@ -984,7 +965,7 @@ private:
          const QString ncxId = addItem(QStringLiteral("toc.ncx"),
                                        QStringLiteral("application/x-dtbncx+xml"));
          QString coverItem;
@@ -1443,7 +1455,7 @@ index 66ab249..1efdd03 100644
              const QString id = addItem(it.value().path, it.value().mediaType);
              if (it.key() == coverId_)
                  coverItem = id;
-@@ -1000,11 +966,10 @@ private:
+@@ -1000,11 +981,10 @@ private:
              spineXml += QStringLiteral("/>");
          }
  
@@ -1458,7 +1470,7 @@ index 66ab249..1efdd03 100644
          QString metadata = QStringLiteral("<dc:title>") + escaped(title_)
                  + QStringLiteral("</dc:title><dc:identifier id=\"bookid\">")
                  + escaped(identifier) + QStringLiteral("</dc:identifier>");
-@@ -1024,46 +989,6 @@ private:
+@@ -1024,46 +1004,6 @@ private:
      }
  };
  
@@ -1505,7 +1517,7 @@ index 66ab249..1efdd03 100644
  // Minimal stored-zip writer: enough for Publication::inspect (which then
  // supplies names, sizes and the archive fingerprint exactly as for a real
  // EPUB) and deterministic, so the fingerprint is stable across openings.
-@@ -1183,42 +1108,37 @@ private:
+@@ -1183,42 +1123,37 @@ private:
      std::shared_ptr<const QMap<QString, QByteArray>> files_;
  };
  
@@ -1568,7 +1580,7 @@ index 66ab249..1efdd03 100644
  }
  
  std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
-@@ -1226,11 +1146,9 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
+@@ -1226,11 +1161,9 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
  {
      QFile file(request.path);
      const QFileInfo info(file);
@@ -1581,7 +1593,7 @@ index 66ab249..1efdd03 100644
          if (error)
              *error = strings::get("error.cannot_read_the_publication");
          return {};
-@@ -1259,49 +1177,36 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
+@@ -1259,49 +1192,36 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
  BookPreview preview(QIODevice &file, const QString &name, QSize)
  {
      BookPreview preview;
@@ -1768,19 +1780,3 @@ index 844d20e..5a714dd 100644
                          if (i < tokenLen) ++i;
                      }
                  }
-diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
-index 3e96355..1d6dd22 100644
---- a/tests/unit/engine/fb2_provider.cpp
-+++ b/tests/unit/engine/fb2_provider.cpp
-@@ -104,7 +104,10 @@ void packageChecks()
- {
-     fb2::Package package;
-     QString error;
--    require(fb2::buildPackage(fb2Fixture(), &package, &error), qPrintable(error));
-+    const bool built = fb2::buildPackage(fb2Fixture(), &package, &error);
-+    if (!built)
-+        std::fprintf(stderr, "FB2DIAG buildPackage failed: %s\n", qPrintable(error));
-+    require(built, "FB2DIAG buildPackage failed (see stderr above)");
-     require(package.title == QLatin1String("FB2 Provider Test")
-                     && package.language == QLatin1String("en"),
-             "FB2 metadata was not carried into the package");
