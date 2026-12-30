@@ -120,77 +120,65 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
  //    bool dumpActive = false;
  //    int txt_count = 0;
      bool inXmlTag = false;
-@@ -3093,6 +3177,10 @@
+@@ -3093,6 +3177,8 @@
                  if ( !ReadIdent(tagns, tagname) || PeekCharFromBuffer()=='=')
                  {
                      // error!
 +                    if (validateFb2 && ch != '!' && ch != '?')
 +                        fb2Validation.failed = true;
-+                    if (validateFb2 && fb2Validation.failed)
-+                        errorFlag = true;
                      if (SkipTillChar('>'))
                      {
                          m_state = ps_text;
-@@ -3108,6 +3196,11 @@
+@@ -3108,6 +3194,9 @@
                  // case-sensitive markup as ordinary unknown tags, on open and close.
                  if ( tagname == U"floatBox" || tagname == U"inlineBox" || tagname == U"cloneNode" )
                      tagname = U"book-" + tagname;
 +                if (validateFb2 && closeFlag) {
 +                    fb2Validation.closeTag(tagns.c_str(), tagname.c_str());
-+                    if (fb2Validation.failed)
-+                        errorFlag = true;
 +                }
                  if (closeFlag)
                  {
  //                    if ( tagname==U"body" ) {
-@@ -3131,6 +3224,11 @@
+@@ -3131,6 +3220,9 @@
                      inXmlTag = (tagname == "?xml");
                  } else {
                      inXmlTag = false;
 +                }
 +                if (validateFb2) {
 +                    fb2Validation.openTag(tagns.c_str(), tagname.c_str());
-+                    if (fb2Validation.failed)
-+                        errorFlag = true;
                  }
                  m_callback->OnTagOpen(tagns.c_str(), tagname.c_str());
  //                if ( dumpActive )
-@@ -3189,6 +3287,11 @@
+@@ -3189,6 +3281,9 @@
                      m_callback->OnTagBody();
                      // end of tag
                      if ( ch!='>' ) { // '/' in '<hr/>' : self closing tag
 +                        if (validateFb2) {
 +                            fb2Validation.closeTag(tagns.c_str(), tagname.c_str());
-+                            if (fb2Validation.failed)
-+                                errorFlag = true;
 +                        }
                          m_callback->OnTagClose(tagns.c_str(), tagname.c_str(), true);
                          if ( m_in_html_style_tag ) {
                              m_in_html_style_tag = false;
-@@ -3209,6 +3312,10 @@
+@@ -3209,6 +3304,8 @@
                  if ( !ReadIdent(attrns, attrname) )
                  {
                      // error: skip rest of tag
 +                    if (validateFb2)
 +                        fb2Validation.failed = true;
-+                    if (validateFb2 && fb2Validation.failed)
-+                        errorFlag = true;
                      // Blaze: consume only '<', leaving the name or '/' for ps_lt.
                      if (SkipTillChar('<'))
                          ReadCharFromBuffer();
-@@ -3272,6 +3379,11 @@
+@@ -3272,6 +3369,9 @@
                  // We should not trim double spaces, which may be found in filenames in
                  // an EPUB's .opf (filenames with leading/trailing spaces ought to be rare).
                  attrvalue.trim();
 +                if (validateFb2) {
 +                    fb2Validation.attribute(attrns.c_str(), attrname.c_str(), attrvalue.c_str());
-+                    if (fb2Validation.failed)
-+                        errorFlag = true;
 +                }
                  m_callback->OnAttribute(attrns.c_str(), attrname.c_str(), attrvalue.c_str());
  
                  if (inXmlTag && attrname == "encoding")
-@@ -3321,6 +3433,8 @@
+@@ -3321,6 +3421,8 @@
          }
      }
      //CRLog::trace("LVXMLParser::Parse() is finished, m_stopped=%s", m_stopped?"true":"false");
