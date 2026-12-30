@@ -2,7 +2,7 @@ diff --git a/tests/unit/engine/fb2_markup.cpp b/tests/unit/engine/fb2_markup.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_markup.cpp
-@@ -0,0 +1,1091 @@
+@@ -0,0 +1,1093 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "reader_inputs.h"
@@ -726,7 +726,7 @@ new file mode 100644
 +            const QString bodyId = attribute(body, QStringLiteral("name")) + QString::number(bodyIndex);
 +            idToFile_[bodyId] = currentFile_;
 +            content += QStringLiteral("<div class=\"footnote-body\" id=\"") + escaped(bodyId)
-+                    + QLatin1Char('>');
++                    + QStringLiteral("\">");
 +            content += renderTitle(firstElement(body, QStringLiteral("title")), 1,
 +                                   QStringLiteral("body-title-header"), true,
 +                                   QStringLiteral("body-title"));
@@ -1064,6 +1064,8 @@ new file mode 100644
 +                    && chapter.contains("<blockquote class=\"cite\" id=\"cite-one\">")
 +                    && chapter.contains("<table id=\"table-one\">"),
 +            "poem, citation, or table markup is missing");
++    require(notes.contains("<div class=\"footnote-body\" id=\"notes0\">"),
++            "notes body wrapper id was not closed");
 +    require(notes.contains("<div class=\"footnote\" id=\"note-one\">")
 +                    && notes.contains("class=\"link-backlink\""),
 +            "notes or return links are missing");
