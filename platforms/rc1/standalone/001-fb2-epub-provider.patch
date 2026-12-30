@@ -1436,15 +1436,16 @@ index 498c78e..6b6ba12 100644
      ui/ui ui/controls/text_field app/about/acknowledgments app/reader/settings/kosync_ui)
 diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
 new file mode 100644
-index 0000000..3ca50cd
+index 0000000..e984dde
 --- /dev/null
 +++ b/tests/unit/engine/fb2_provider.cpp
-@@ -0,0 +1,282 @@
+@@ -0,0 +1,283 @@
 +// Checks that an FB2 book opens through the generated-EPUB provider:
 +// package shape, provider resolution, engine spine/notes/search behavior,
 +// saved-position restore and the parsed-book document cache.
 +#include "check.h"
 +#include "reader_inputs.h"
++#include "engine/blaze/adapter/column_view.h"
 +#include "engine/blaze/adapter/engine_document.h"
 +#include "publication/book_provider.h"
 +#include "publication/fb2_epub.h"
