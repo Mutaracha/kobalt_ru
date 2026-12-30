@@ -59,7 +59,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
 +
 +    void openTag(const lChar32 *ns, const lChar32 *name)
 +    {
-+        std::fprintf(stderr, "VALIDATE open\n"); std::fflush(stderr);
++        fprintf(stderr, "VALIDATE open\n"); fflush(stderr);
 +        const lString32 full = qualifiedName(ns, name);
 +        // Processing instructions do not participate in the element stack.
 +        if (full.length() > 0 && full[0] == '?')
@@ -74,7 +74,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
 +
 +    void closeTag(const lChar32 *ns, const lChar32 *name)
 +    {
-+        std::fprintf(stderr, "VALIDATE close\n"); std::fflush(stderr);
++        fprintf(stderr, "VALIDATE close\n"); fflush(stderr);
 +        const lString32 full = qualifiedName(ns, name);
 +        if (full.length() > 0 && full[0] == '?')
 +            return;
@@ -89,7 +89,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
 +
 +    void attribute(const lChar32 *ns, const lChar32 *name, const lChar32 *value)
 +    {
-+        std::fprintf(stderr, "VALIDATE attribute\n"); std::fflush(stderr);
++        fprintf(stderr, "VALIDATE attribute\n"); fflush(stderr);
 +        if ((ns && ns[0]) || !name || !value || !value[0])
 +            return;
 +        const lString32 attributeName(name);
@@ -120,7 +120,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
      Reset();
 +    Fb2XmlValidation fb2Validation;
 +    const bool validateFb2 = m_fb2Only;
-+    if (validateFb2) { std::fprintf(stderr, "VALIDATE parse start\n"); std::fflush(stderr); }
++    if (validateFb2) { fprintf(stderr, "VALIDATE parse start\n"); fflush(stderr); }
  //    bool dumpActive = false;
  //    int txt_count = 0;
      bool inXmlTag = false;
