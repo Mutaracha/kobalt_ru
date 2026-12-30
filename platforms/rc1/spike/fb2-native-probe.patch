@@ -1,8 +1,24 @@
+diff --git a/src/engine/blaze/crengine/src/lvdocview.cpp b/src/engine/blaze/crengine/src/lvdocview.cpp
+--- a/src/engine/blaze/crengine/src/lvdocview.cpp
++++ b/src/engine/blaze/crengine/src/lvdocview.cpp
+@@ -5454,7 +5454,11 @@
+ #endif
+ 
+ 		//m_doc->getProps()->clear();
+-		if (m_doc_props->getStringDef(DOC_PROP_TITLE, "").empty()) {
++		// A stream loaded into a fresh LVDocView can still carry the default
++		// document's title. FB2 metadata must come from the parsed source, not
++		// from that stale default; other formats retain the existing guard.
++		if (m_doc_format == doc_format_fb2
++				|| m_doc_props->getStringDef(DOC_PROP_TITLE, "").empty()) {
+ 			m_doc_props->setString(DOC_PROP_AUTHORS, extractDocAuthors(m_doc));
+ 			m_doc_props->setString(DOC_PROP_TITLE, extractDocTitle(m_doc));
+ 			m_doc_props->setString(DOC_PROP_LANGUAGE, extractDocLanguage(m_doc));
 diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -0,0 +1,820 @@
+@@ -0,0 +1,829 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "engine_fixtures.h"
@@ -314,6 +330,8 @@ new file mode 100644
 +        }
 +    }
 +
++    const QString rawTitle = rawDocument
++            ? text(rawDocument->getProps()->getStringDef(DOC_PROP_TITLE)) : QString();
 +    const QString rawLanguage = rawDocument
 +            ? text(rawDocument->getProps()->getStringDef(DOC_PROP_LANGUAGE)) : QString();
 +    const QString referenceLanguage = referenceDocument
@@ -322,6 +340,7 @@ new file mode 100644
 +    const bool referenceStyle = referenceParagraph && !referenceParagraph->getStyle().isNull();
 +    observe("SPIKE7-OBS §7.1 raw fragment", boolean(rawFragment));
 +    observe("SPIKE7-OBS §7.1 reference fragment", boolean(referenceFragment));
++    observe("SPIKE7-OBS §7.1 raw title/language", rawTitle + "/" + rawLanguage);
 +    observe("SPIKE7-OBS §7.1 raw language/style/TOC", rawLanguage + "/" + boolean(rawStyle) + "/"
 +                                                   + QString::number(rawTocEntries));
 +    observe("SPIKE7-OBS §7.1 reference language/style/TOC", referenceLanguage + "/"
@@ -332,6 +351,12 @@ new file mode 100644
 +    const bool languageMatch = !rawLanguage.isEmpty() && rawLanguage == referenceLanguage;
 +    spike7Control("chapter-wrapper-language", languageMatch,
 +                  QStringLiteral("raw=%1 reference=%2").arg(rawLanguage).arg(referenceLanguage));
++    const bool sourceMetadata = rawTitle == QStringLiteral("FB2 spike")
++            && rawLanguage == QStringLiteral("en");
++    spike7Control("fresh-stream-fb2-metadata", sourceMetadata,
++                  QStringLiteral("title=%1 language=%2; parsed FB2 source must replace the "
++                                 "default document metadata")
++                          .arg(rawTitle).arg(rawLanguage));
 +    const bool availableFailure = rawLoaded && referenceLoaded && !languageMatch;
 +    const char *status = !rawLoaded || !referenceLoaded || availableFailure ? "FAIL"
 +            : (rawFragment && referenceFragment ? "PASS" : "BLOCKED");
