@@ -1,0 +1,99 @@
+name: RC1 FB2 standalone EPUB provider
+# Applies the standalone (out-of-series) FB2->EPUB provider patch to a
+# pristine upstream v1.0-RC.1 tree -- no fork layers -- and runs its
+# engine test: package shape, spine windows, note link/back, search,
+# saved-position restore and the parsed-book document cache.
+on:
+  push:
+    paths:
+      - 'platforms/rc1/standalone/**'
+      - '.github/workflows/rc1-fb2-standalone.yml'
+  pull_request:
+    paths:
+      - 'platforms/rc1/standalone/**'
+      - '.github/workflows/rc1-fb2-standalone.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rc1-fb2-standalone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fb2-provider:
+    name: Pristine RC1 + FB2 provider patch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fetch pinned upstream RC1 and unpack a pristine candidate
+        run: |
+          set -euo pipefail
+          git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 8fe1ec9f22a6c43fc76c897f30f24f827e156d05
+          mkdir -p build/rc1-fb2-standalone-candidate
+          git archive FETCH_HEAD | tar -x -C build/rc1-fb2-standalone-candidate
+      - name: Apply the standalone FB2 provider patch
+        run: |
+          set -euo pipefail
+          root="$PWD/build/rc1-fb2-standalone-candidate"
+          patch="$PWD/platforms/rc1/standalone/001-fb2-epub-provider.patch"
+          cd "$root"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$patch"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$patch"
+          test -f src/publication/fb2_epub.cpp
+          grep -q 'engine/fb2_provider' tests/regressions.cmake
+      - name: Restore content-addressed build dependencies
+        id: dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/rc1-linux-dependencies
+          key: rc1-dependencies-linux-v1
+      - name: Compile and run the FB2 provider test
+        env:
+          SDK: linux
+        run: |
+          set -euo pipefail
+          root="$PWD/build/rc1-fb2-standalone-candidate"
+          image=$(sh "$root/cmake/sdk-image.sh" "$SDK")
+          docker pull "$image"
+          mkdir -p "$RUNNER_TEMP/rc1-linux-dependencies"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK -e SOURCE_COMMIT="$GITHUB_SHA" -e SOURCE_BUILD_NUMBER="$((100000 + GITHUB_RUN_NUMBER))" -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
+            -v "$root:/work" -v "$RUNNER_TEMP/rc1-linux-dependencies:/dependency-cache" -w /work "$image" bash -euc '
+              set -o pipefail
+              cmake --preset linux -DKOBALT_FORK_NAME=kobalt_ru -DKOBALT_COMMIT="$SOURCE_COMMIT" -DKOBALT_COMMIT_MODIFIED=OFF -DKOBALT_BUILD_NUMBER="$SOURCE_BUILD_NUMBER" -DKOBALT_BUILD_TESTS=ON -DKOBALT_DEPENDENCY_CACHE=/dependency-cache -DKOBALT_DEPENDENCY_JOBS=4
+              cmake --build --preset linux --parallel 4 --target kobalt-fb2-provider-tests
+              QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux -V --output-on-failure --no-tests=error -R "^engine[.]fb2-provider$"
+            ' 2>&1 | tee "$RUNNER_TEMP/rc1-fb2-standalone.log"
+      - name: Report build or test failures
+        if: failure()
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import os, re
+          path = Path(os.environ['RUNNER_TEMP']) / 'rc1-fb2-standalone.log'
+          lines = path.read_text(errors='replace').splitlines() if path.exists() else []
+          matches = [i for i, line in enumerate(lines) if re.search(
+              r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)|Received signal|Segmentation|'
+              r'QFATAL|function time|Loc:\s*\[', line, re.IGNORECASE)]
+          if not matches:
+              matches = [max(0, len(lines) - 1)]
+          for i in matches[-8:]:
+              message = '\n'.join(lines[max(0, i - 2):i + 5]) or 'No build log was produced.'
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
+          PYCODE
+      - name: Upload standalone test log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rc1-fb2-standalone-log-${{ github.sha }}
+          path: ${{ runner.temp }}/rc1-fb2-standalone.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save content-addressed dependencies after compilation attempt
+        if: always() && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/rc1-linux-dependencies
+          key: rc1-dependencies-linux-v1
