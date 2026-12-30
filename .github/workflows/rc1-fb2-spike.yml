@@ -46,6 +46,7 @@ jobs:
           set -euo pipefail
           root="$PWD/build/rc1-fb2-spike-candidate"
           probe="$PWD/platforms/rc1/spike/fb2-native-probe.patch"
+          chapter="$PWD/platforms/rc1/spike/fb2-chapter-probe.patch"
           prototype="$PWD/platforms/rc1/spike/fb2-markup-prototype.patch"
           # The export is below the parent checkout. Do not let git discover
           # that checkout and silently skip paths outside this prefix.
@@ -54,6 +55,9 @@ jobs:
           GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$probe"
           test -f tests/unit/engine/fb2_spike.cpp
           grep -q 'engine/fb2_spike' tests/regressions.cmake
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$chapter"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$chapter"
+          grep -q 'LoadFb2ChapterProbe' tests/unit/engine/fb2_spike.cpp
           GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$prototype"
           GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$prototype"
           test -f tests/unit/engine/fb2_markup.cpp

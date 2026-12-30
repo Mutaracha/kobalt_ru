@@ -1,0 +1,633 @@
+diff --git a/src/engine/blaze/crengine/include/lvdocview.h b/src/engine/blaze/crengine/include/lvdocview.h
+index bc154ed1..29b679c7 100644
+--- a/src/engine/blaze/crengine/include/lvdocview.h
++++ b/src/engine/blaze/crengine/include/lvdocview.h
+@@ -985,6 +985,9 @@ public:
+     /// load document from stream
+     bool LoadDocument( LVStreamRef stream, bool metadataOnly = false, LVContainerRef epubContainer = LVContainerRef(),
+                        doc_format_t format = doc_format_none );
++    // Diagnostic-only raw-FB2 chapter-wrapper probe. This entry point is
++    // added by the RC1 FB2 spike patch and is not used by the reader.
++    bool LoadFb2ChapterProbe( LVStreamRef stream );
+ 
+     /// save last file position
+     void savePosition();
+
+diff --git a/src/engine/blaze/crengine/src/lvdocview.cpp b/src/engine/blaze/crengine/src/lvdocview.cpp
+index cd9557c6..c35ed33a 100644
+--- a/src/engine/blaze/crengine/src/lvdocview.cpp
++++ b/src/engine/blaze/crengine/src/lvdocview.cpp
+@@ -35,6 +35,8 @@
+ #include "../include/odtfmt.h"
+ #include "mdfmt.h"
+ 
++#include <vector>
++
+ /// to show page bounds rectangles
+ //#define SHOW_PAGE_RECT
+ 
+@@ -5224,6 +5226,340 @@ void LVDocView::insertBookmarkPercentInfo(int start_page, int end_y, int percent
+ #endif
+ }
+ 
++namespace {
++
++// This writer is used only by LoadFb2ChapterProbe(), which is added by the
++// diagnostic RC1 spike patch. It gives each top-level FB2 body a stable
++// DocFragment identity and marks subsequent bodies as non-linear notes.
++class Fb2ChapterProbeWriter : public ldomDocumentFragmentWriter
++{
++public:
++    Fb2ChapterProbeWriter( LVXMLParserCallback *parent )
++        : ldomDocumentFragmentWriter(parent, cs32("body"), cs32("DocFragment"),
++                                     lString32::empty_str), depth_(0), bodies_(0)
++    {
++    }
++
++    void OnStart( LVFileFormatParser *parser ) override
++    {
++        depth_ = 0;
++        bodies_ = 0;
++        ldomDocumentFragmentWriter::OnStart(parser);
++    }
++
++    ldomNode *OnTagOpen( const lChar32 *nsname, const lChar32 *tagname ) override
++    {
++        const bool declaration = tagname && tagname[0] == U'?';
++        const bool topLevelBody = !declaration && depth_ == 1
++                && lStr_cmp(tagname, U"body") == 0;
++        if (!declaration)
++            ++depth_;
++        if (topLevelBody) {
++            lString32 number = lString32::itoa(bodies_);
++            while (number.length() < 3)
++                number = cs32("0") + number;
++            const lString32 prefix = cs32("_doc_fragment_") + number;
++            const lString32 path = cs32("ch") + number + cs32(".fb2");
++            setCodeBase(path, prefix);
++            setNonLinearFlag(bodies_ > 0);
++            ++bodies_;
++        }
++        return ldomDocumentFragmentWriter::OnTagOpen(nsname, tagname);
++    }
++
++    void OnTagClose( const lChar32 *nsname, const lChar32 *tagname,
++                     bool self_closing_tag = false ) override
++    {
++        ldomDocumentFragmentWriter::OnTagClose(nsname, tagname, self_closing_tag);
++        if (tagname && tagname[0] != U'?' && depth_ > 0)
++            --depth_;
++    }
++
++    int bodyCount() const { return bodies_; }
++
++private:
++    int depth_;
++    int bodies_;
++};
++
++struct Fb2ProbeIdTarget
++{
++    lString32 name;
++    lString32 fragment;
++    int index = 0;
++};
++
++ldomNode *fb2ProbeChild( ldomNode *parent, lUInt16 id )
++{
++    if (!parent)
++        return NULL;
++    for (int i = 0; i < parent->getChildCount(); ++i) {
++        ldomNode *child = parent->getChildNode(i);
++        if (child && child->isElement() && child->getNodeId() == id)
++            return child;
++    }
++    return NULL;
++}
++
++void fb2ProbeCollectIds( ldomNode *node, const lString32 &prefix,
++                         const lString32 &fragment, int index,
++                         std::vector<Fb2ProbeIdTarget> &targets )
++{
++    if (!node)
++        return;
++    if (node->isElement()) {
++        const lString32 id = node->getAttributeValue(LXML_NS_ANY, attr_id);
++        if (id.startsWith(prefix) && id.length() > prefix.length()) {
++            Fb2ProbeIdTarget target;
++            target.name = id.substr(prefix.length());
++            target.fragment = fragment;
++            target.index = index;
++            targets.push_back(target);
++        }
++    }
++    for (int i = 0; i < node->getChildCount(); ++i)
++        fb2ProbeCollectIds(node->getChildNode(i), prefix, fragment, index, targets);
++}
++
++void fb2ProbeRestoreBodyName( ldomNode *fragment, const lString32 &fragmentId )
++{
++    ldomNode *body = fb2ProbeChild(fragment, el_body);
++    if (!body)
++        return;
++    lString32 prefix = fragmentId;
++    prefix << "_ ";
++    for (int i = 0; i < body->getAttrCount(); ++i) {
++        const lxmlAttribute *attr = body->getAttribute(i);
++        if (!attr || attr->id != attr_name)
++            continue;
++        const lString32 value = body->getAttributeValue(attr->nsid, attr->id);
++        if (value.startsWith(prefix) && value.length() > prefix.length())
++            body->setAttributeValue(attr->nsid, attr->id,
++                                    value.substr(prefix.length()).c_str());
++    }
++}
++
++void fb2ProbeRewriteLinks( ldomNode *node, int fragmentIndex,
++                           const std::vector<Fb2ProbeIdTarget> &targets )
++{
++    if (!node)
++        return;
++    if (node->isElement()) {
++        for (int i = 0; i < node->getAttrCount(); ++i) {
++            const lxmlAttribute *attr = node->getAttribute(i);
++            if (!attr || attr->id != attr_href)
++                continue;
++            const lString32 href = node->getAttributeValue(attr->nsid, attr->id);
++            if (href.length() < 2 || href[0] != U'#')
++                continue;
++            lString32 targetName = href.substr(1);
++            const int separator = targetName.pos(U' ');
++            if (separator >= 0)
++                targetName = targetName.substr(separator + 1);
++            for (size_t j = 0; j < targets.size(); ++j) {
++                const Fb2ProbeIdTarget &target = targets[j];
++                if (target.name != targetName)
++                    continue;
++                if (target.index != fragmentIndex) {
++                    const lString32 replacement = cs32("#") + target.fragment
++                            + cs32("_ ") + target.name;
++                    node->setAttributeValue(attr->nsid, attr->id, replacement.c_str());
++                }
++                break;
++            }
++        }
++    }
++    for (int i = 0; i < node->getChildCount(); ++i)
++        fb2ProbeRewriteLinks(node->getChildNode(i), fragmentIndex, targets);
++}
++
++lString32 fb2ProbeSectionName( ldomNode *section, const lString32 &fragmentId,
++                               int &serial )
++{
++    lString32 name;
++    ldomNode *title = fb2ProbeChild(section, el_title);
++    if (title) {
++        name = title->getText(' ');
++        name.trim();
++    }
++    if (name.empty()) {
++        name = section->getAttributeValue(LXML_NS_ANY, attr_id);
++        lString32 prefix = fragmentId;
++        prefix << "_ ";
++        if (name.startsWith(prefix))
++            name = name.substr(prefix.length());
++    }
++    if (name.empty())
++        name = cs32("Section ") + fmt::decimal(++serial);
++    return name;
++}
++
++void fb2ProbeAddTocSections( ldomDocument *doc, ldomNode *parent, LVTocItem *toc,
++                             const lString32 &fragmentId, int &serial )
++{
++    if (!parent)
++        return;
++    for (int i = 0; i < parent->getChildCount(); ++i) {
++        ldomNode *section = parent->getChildNode(i);
++        if (!section || !section->isElement() || section->getNodeId() != el_section)
++            continue;
++        const lString32 name = fb2ProbeSectionName(section, fragmentId, serial);
++        LVTocItem *item = toc->addChild(name, ldomXPointer(section, 0),
++                                        lString32::empty_str);
++        fb2ProbeAddTocSections(doc, section, item, fragmentId, serial);
++    }
++}
++
++void fb2ProbeBuildToc( ldomDocument *doc, ldomNode *fragment, int index )
++{
++    ldomNode *body = fb2ProbeChild(fragment, el_body);
++    if (!body)
++        return;
++    lString32 fragmentId = fragment->getAttributeValue(LXML_NS_ANY, attr_id);
++    LVTocItem *toc = doc->getToc();
++    const int before = toc->getChildCount();
++    int serial = index;
++    fb2ProbeAddTocSections(doc, body, toc, fragmentId, serial);
++    if (toc->getChildCount() != before)
++        return;
++    lString32 name = body->getAttributeValue(LXML_NS_ANY, attr_name);
++    if (name.empty())
++        name = cs32("Chapter ") + fmt::decimal(index + 1);
++    toc->addChild(name, ldomXPointer(body, 0), lString32::empty_str);
++}
++
++// Build the diagnostic merged DOM and its deliberate FB2 navigation metadata.
++// No source bytes are copied to disk and no production container is installed.
++int fb2ProbePrepareDocument( ldomDocument *doc )
++{
++    ldomNode *outerBody = doc->nodeFromXPath(U"/body");
++    if (!outerBody)
++        return 0;
++    std::vector<ldomNode *> fragments;
++    for (int i = 0; i < outerBody->getChildCount(); ++i) {
++        ldomNode *fragment = outerBody->getChildNode(i);
++        if (fragment && fragment->isElement() && fragment->getNodeId() == el_DocFragment)
++            fragments.push_back(fragment);
++    }
++    if (fragments.empty())
++        return 0;
++
++    std::vector<Fb2ProbeIdTarget> targets;
++    for (size_t i = 0; i < fragments.size(); ++i) {
++        ldomNode *fragment = fragments[i];
++        const lString32 fragmentId = fragment->getAttributeValue(LXML_NS_ANY, attr_id);
++        lString32 prefix = fragmentId;
++        prefix << "_ ";
++        fb2ProbeCollectIds(fragment, prefix, fragmentId, int(i), targets);
++        fb2ProbeRestoreBodyName(fragment, fragmentId);
++    }
++    doc->getToc()->clear();
++    for (size_t i = 0; i < fragments.size(); ++i) {
++        const lString32 fragmentId = fragments[i]->getAttributeValue(LXML_NS_ANY, attr_id);
++        fb2ProbeRewriteLinks(fragments[i], int(i), targets);
++        fb2ProbeBuildToc(doc, fragments[i], int(i));
++    }
++    return int(fragments.size());
++}
++
++} // namespace
++
++// Diagnostic-only raw FB2 chapter-wrapper probe. It deliberately uses the
++// FB2 parser and fragment writer, not ImportEpubDocument() or an FB2-to-EPUB
++// converter. The resulting in-memory DOM is for section 7.1/7.2 investigation;
++// lazy resources, persistent chapter caches and production discovery are not
++// part of this entry point.
++bool LVDocView::LoadFb2ChapterProbe( LVStreamRef stream )
++{
++    if (stream.isNull())
++        return false;
++    LVLock lock(getMutex());
++    setRenderProps(0, 0);
++    TextLangMan::resetCounters();
++    if (m_callback)
++        m_callback->OnLoadFileStart(m_doc_props->getStringDef(DOC_PROP_FILE_NAME, ""));
++    clearImageCache();
++    m_filesize = stream->GetSize();
++    m_stream = stream;
++
++    stream->SetPos(0);
++    ldomDocument *source = LVParseXMLStream(stream, fb2_elem_table,
++                                            fb2_attr_table, fb2_ns_table);
++    if (!source) {
++        createDefaultDocument(cs32("ERROR: Bad FB2 chapter probe"),
++                              cs32("Cannot parse FB2 source"));
++        if (m_callback)
++            m_callback->OnLoadFileError(cs32("Bad FB2 source"));
++        return false;
++    }
++    const lString32 title = extractDocTitle(source);
++    const lString32 language = extractDocLanguage(source);
++    const lString32 authors = extractDocAuthors(source);
++    const lString32 keywords = extractDocKeywords(source);
++    const lString32 description = extractDocDescription(source);
++    lString32 seriesNumber;
++    const lString32 seriesName = extractDocSeriesAndNumber(source, seriesNumber);
++    delete source;
++
++    createEmptyDocument();
++    m_container = LVContainerRef();
++    m_arc = LVContainerRef();
++    m_doc->setContainer(m_container);
++    m_doc_props->clear();
++    m_doc->setProps(m_doc_props);
++    m_doc_props->setString(DOC_PROP_TITLE, title);
++    m_doc_props->setString(DOC_PROP_LANGUAGE, language);
++    m_doc_props->setString(DOC_PROP_AUTHORS, authors);
++    m_doc_props->setString(DOC_PROP_KEYWORDS, keywords);
++    m_doc_props->setString(DOC_PROP_DESCRIPTION, description);
++    m_doc_props->setString(DOC_PROP_SERIES_NAME, seriesName);
++    m_doc_props->setString(DOC_PROP_SERIES_NUMBER, seriesNumber);
++    if (stream->GetName() && stream->GetName()[0])
++        m_doc_props->setString(DOC_PROP_FILE_NAME, stream->GetName());
++    else
++        m_doc_props->setString(DOC_PROP_FILE_NAME, cs32("fb2-chapter-probe.fb2"));
++    m_doc_props->setString(DOC_PROP_FILE_PATH, cs32("/"));
++    setDocFormat(doc_format_fb2);
++    updateDocStyleSheet();
++    setRenderProps(0, 0);
++    if (m_callback)
++        m_callback->OnLoadFileFormatDetected(doc_format_fb2);
++
++    bool parsed = false;
++    {
++        ldomDocumentWriter writer(m_doc);
++        writer.OnStart(NULL);
++        writer.OnTagOpen(NULL, U"body");
++        writer.OnTagBody();
++        {
++            Fb2ChapterProbeWriter appender(&writer);
++            stream->SetPos(0);
++            LVXMLParser parser(stream, &appender, false, true);
++            parsed = parser.CheckFormat() && parser.Parse()
++                    && appender.hasMetBaseTag() && appender.bodyCount() > 0;
++        }
++        writer.OnTagClose(NULL, U"body");
++        writer.OnStop();
++    }
++    const int fragmentCount = parsed ? fb2ProbePrepareDocument(m_doc) : 0;
++    if (!parsed || fragmentCount == 0) {
++        createDefaultDocument(cs32("ERROR: Bad FB2 chapter probe"),
++                              cs32("Cannot build FB2 chapter fragments"));
++        if (m_callback)
++            m_callback->OnLoadFileError(cs32("Bad FB2 chapter fragments"));
++        return false;
++    }
++
++    m_showCover = false;
++    _pos = 0;
++    _page = 0;
++    m_doc->dumpStatistics();
++    REQUEST_RENDER("loadFb2ChapterProbe")
++    if (m_callback)
++        m_callback->OnLoadFileEnd();
++    return true;
++}
++
+ bool LVDocView::ParseDocument() {
+ 
+ 	createEmptyDocument();
+
+diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
+index b2dd7f02..5cfb3381 100644
+--- a/tests/unit/engine/fb2_spike.cpp
++++ b/tests/unit/engine/fb2_spike.cpp
+@@ -134,6 +134,18 @@ bool load(LVDocView &view, QByteArray &bytes)
+     return result;
+ }
+ 
++bool loadChapterProbe(LVDocView &view, QByteArray &bytes)
++{
++    auto stream = LVCreateMemoryStream(bytes.data(), bytes.size(), false, LVOM_READ);
++    stream->SetName(lString32(U"chprobe.fb2").c_str());
++    const bool result = view.LoadFb2ChapterProbe(stream);
++    if (result) {
++        view.getDocProps()->setString(DOC_PROP_FILE_NAME, lString32(U"chprobe.fb2"));
++        view.getDocProps()->setString(DOC_PROP_FILE_PATH, lString32(U"/"));
++    }
++    return result;
++}
++
+ void checkEpubReference()
+ {
+     const auto files = test::publisherPackage(
+@@ -161,6 +173,40 @@ void countId(ldomNode *node, const lString32 &id, int &count)
+         countId(node->getChildNode(i), id, count);
+ }
+ 
++ldomNode *findNoteLink(ldomNode *node)
++{
++    if (!node)
++        return nullptr;
++    if (node->isElement() && node->getNodeId() == el_a
++        && node->getAttributeValue(U"type") == U"note")
++        return node;
++    for (int i = 0; i < node->getChildCount(); ++i) {
++        if (auto *found = findNoteLink(node->getChildNode(i)))
++            return found;
++    }
++    return nullptr;
++}
++
++bool hasAttributeName(ldomNode *node, const lChar32 *name)
++{
++    if (!node)
++        return false;
++    for (int i = 0; i < node->getAttrCount(); ++i)
++        if (node->getAttributeName(i) == name)
++            return true;
++    return false;
++}
++
++int tocEntryCount(LVDocView &view)
++{
++    int result = 0;
++    if (auto *toc = view.getToc())
++        for (int i = 0; i < toc->getChildCount(); ++i)
++            if (toc->getChild(i))
++                ++result;
++    return result;
++}
++
+ struct OptionalCaseEvidence
+ {
+     bool malformedLoaded = false;
+@@ -278,13 +324,22 @@ void auditChapterWrapper()
+             ? rawDocument->nodeFromXPath(U"/FictionBook/body[1]/section[1]/p[1]") : nullptr;
+     const bool rawFragment = rawDocument
+             && rawDocument->nodeFromXPath(U"/body/DocFragment[1]") != nullptr;
+-    int rawTocEntries = 0;
+-    if (auto *toc = raw.getToc()) {
+-        for (int i = 0; i < toc->getChildCount(); ++i) {
+-            if (toc->getChild(i))
+-                ++rawTocEntries;
+-        }
+-    }
++    const int rawTocEntries = tocEntryCount(raw);
++
++    LVDocView wrapped;
++    configure(wrapped);
++    const bool wrappedLoaded = loadChapterProbe(wrapped, bytes);
++    if (wrappedLoaded)
++        wrapped.Render();
++    auto *wrappedDocument = wrapped.getDocument();
++    auto *wrappedFragment = wrappedDocument
++            ? wrappedDocument->nodeFromXPath(U"/body/DocFragment[1]") : nullptr;
++    auto *wrappedNotesFragment = wrappedDocument
++            ? wrappedDocument->nodeFromXPath(U"/body/DocFragment[2]") : nullptr;
++    auto *wrappedParagraph = wrappedDocument
++            ? wrappedDocument->nodeFromXPath(U"/body/DocFragment[1]/body[1]/section[1]/p[1]")
++            : nullptr;
++    const int wrappedTocEntries = tocEntryCount(wrapped);
+ 
+     const auto files = test::publisherPackage(
+             "en", "EPUB reference",
+@@ -299,29 +354,41 @@ void auditChapterWrapper()
+             && referenceDocument->nodeFromXPath(U"/body/DocFragment[1]") != nullptr;
+     auto *referenceParagraph = referenceDocument
+             ? referenceDocument->nodeFromXPath(U"/body/DocFragment[1]/p[1]") : nullptr;
+-    int referenceTocEntries = 0;
+-    if (referenceDocument) {
+-        if (auto *toc = referenceDocument->getToc()) {
+-            for (int i = 0; i < toc->getChildCount(); ++i) {
+-                if (toc->getChild(i))
+-                    ++referenceTocEntries;
+-            }
+-        }
+-    }
++    const int referenceTocEntries = referenceDocument && referenceDocument->getToc()
++            ? referenceDocument->getToc()->getChildCount() : 0;
+ 
+     const QString rawTitle = rawDocument
+             ? text(rawDocument->getProps()->getStringDef(DOC_PROP_TITLE)) : QString();
+     const QString rawLanguage = rawDocument
+             ? text(rawDocument->getProps()->getStringDef(DOC_PROP_LANGUAGE)) : QString();
++    const QString wrappedTitle = wrappedDocument
++            ? text(wrappedDocument->getProps()->getStringDef(DOC_PROP_TITLE)) : QString();
++    const QString wrappedLanguage = wrappedDocument
++            ? text(wrappedDocument->getProps()->getStringDef(DOC_PROP_LANGUAGE)) : QString();
+     const QString referenceLanguage = referenceDocument
+             ? text(referenceDocument->getProps()->getStringDef(DOC_PROP_LANGUAGE)) : QString();
+     const bool rawStyle = rawParagraph && !rawParagraph->getStyle().isNull();
++    const bool wrappedStyle = wrappedParagraph && !wrappedParagraph->getStyle().isNull();
+     const bool referenceStyle = referenceParagraph && !referenceParagraph->getStyle().isNull();
++    const bool wrappedBlocks = wrappedParagraph && referenceParagraph
++            && text(wrappedParagraph->getText()).contains(QStringLiteral("Alpha chapter text"))
++            && text(referenceParagraph->getText()).contains(QStringLiteral("Alpha chapter text"));
++    const bool wrappedMetadata = wrappedTitle == QStringLiteral("FB2 spike")
++            && wrappedLanguage == QStringLiteral("en");
++    const bool wrappedNotes = wrappedNotesFragment
++            && hasAttributeName(wrappedNotesFragment, U"NonLinear")
++            && wrappedNotesFragment->getAttributeValue(U"Source") == U"ch001.fb2";
++
+     observe("SPIKE7-OBS §7.1 raw fragment", boolean(rawFragment));
+     observe("SPIKE7-OBS §7.1 reference fragment", boolean(referenceFragment));
+     observe("SPIKE7-OBS §7.1 raw title/language", rawTitle + "/" + rawLanguage);
+     observe("SPIKE7-OBS §7.1 raw language/style/TOC", rawLanguage + "/" + boolean(rawStyle) + "/"
+                                                    + QString::number(rawTocEntries));
++    observe("SPIKE7-OBS §7.1 probe fragment/language/style/TOC",
++            QStringLiteral("fragment=%1 notes=%2 language=%3 style=%4 toc=%5")
++                    .arg(boolean(wrappedFragment != nullptr)).arg(boolean(wrappedNotes))
++                    .arg(wrappedLanguage).arg(boolean(wrappedStyle))
++                    .arg(wrappedTocEntries));
+     observe("SPIKE7-OBS §7.1 reference language/style/TOC", referenceLanguage + "/"
+                                                    + boolean(referenceStyle) + "/"
+                                                    + QString::number(referenceTocEntries));
+@@ -336,47 +403,92 @@ void auditChapterWrapper()
+                   QStringLiteral("title=%1 language=%2; parsed FB2 source must replace the "
+                                  "default document metadata")
+                           .arg(rawTitle).arg(rawLanguage));
+-    const bool availableFailure = rawLoaded && referenceLoaded && !languageMatch;
+-    const char *status = !rawLoaded || !referenceLoaded || availableFailure ? "FAIL"
+-            : (rawFragment && referenceFragment ? "PASS" : "BLOCKED");
+-    spike7Result(1, status,
+-                 QStringLiteral("rawFragment=%1 referenceFragment=%2 rawLanguage=%3 "
+-                                "referenceLanguage=%4 languageMatch=%5; chapter wrapper "
+-                                "comparison requires the DocFragment bridge")
+-                         .arg(boolean(rawFragment)).arg(boolean(referenceFragment))
+-                         .arg(rawLanguage).arg(referenceLanguage).arg(boolean(languageMatch)));
++    spike7Control("chapter-probe-fragments",
++                  wrappedLoaded && wrappedFragment && wrappedNotesFragment && wrappedTocEntries > 0,
++                  "diagnostic FB2 bodies must become stable DocFragments and a TOC");
++    spike7Control("chapter-probe-metadata", wrappedMetadata,
++                  QStringLiteral("title=%1 language=%2").arg(wrappedTitle).arg(wrappedLanguage));
++    spike7Control("chapter-probe-style-and-blocks", wrappedStyle && referenceStyle && wrappedBlocks,
++                  "wrapped FB2 and XHTML paragraphs must both have rendered blocks and styles");
++    spike7Control("chapter-probe-notes-flow", wrappedNotes,
++                  "the notes body must have a non-linear fragment and a stable Source path");
++    const bool wrapperPassed = wrappedLoaded && referenceLoaded && wrappedFragment
++            && referenceFragment && wrappedParagraph && referenceParagraph && wrappedStyle
++            && referenceStyle && wrappedBlocks && wrappedMetadata && wrappedNotes
++            && !wrappedLanguage.isEmpty() && wrappedLanguage == referenceLanguage
++            && wrappedTocEntries > 0;
++    spike7Result(1, wrapperPassed ? "PASS" : "FAIL",
++                 QStringLiteral("probeFragment=%1 referenceFragment=%2 probeLanguage=%3 "
++                                "referenceLanguage=%4 probeStyle=%5 blocks=%6 toc=%7 notes=%8; "
++                                "in-memory wrapper only, not lazy chapter resources")
++                         .arg(boolean(wrappedFragment != nullptr))
++                         .arg(boolean(referenceFragment)).arg(wrappedLanguage)
++                         .arg(referenceLanguage).arg(boolean(wrappedStyle))
++                         .arg(boolean(wrappedBlocks)).arg(wrappedTocEntries)
++                         .arg(boolean(wrappedNotes)));
+ }
+ 
+ void auditNavigation()
+ {
+     QByteArray bytes = fictionBook();
++    LVDocView rawView;
++    configure(rawView);
++    const bool rawLoaded = load(rawView, bytes);
++    if (rawLoaded)
++        rawView.Render();
++    const auto rawBefore = rawView.getBookmark().toString();
++    const int rawBeforePage = rawView.getCurPage();
++    const bool rawLinked = rawLoaded && rawView.goLink(lString32(U"#note-one"));
++    rawView.checkPos();
++    const int rawNotePage = rawView.getCurPage();
++    const bool rawBack = rawLinked && rawView.goBack();
++    rawView.checkPos();
++    const bool rawNavigation = rawLoaded && rawLinked && rawBack && rawNotePage != rawBeforePage
++            && rawView.getBookmark().toString() == rawBefore;
++    spike7Control("chapter-note-link-back-raw", rawNavigation,
++                  "raw whole-book link/back control, not a chapter-window result");
++
+     LVDocView view;
+     configure(view);
+-    const bool loaded = load(view, bytes);
++    const bool loaded = loadChapterProbe(view, bytes);
+     if (loaded)
+         view.Render();
++    auto *document = view.getDocument();
++    auto *noteLink = findNoteLink(document);
++    const lString32 noteHref = noteLink ? noteLink->getAttributeValue(U"href")
++                                        : lString32::empty_str;
+     const auto beforeBookmark = view.getBookmark().toString();
+     const int beforePage = view.getCurPage();
+-    const bool linked = loaded && view.goLink(lString32(U"#note-one"));
++    const int beforePosition = view.GetPos();
++    const bool linked = loaded && !noteHref.empty() && view.goLink(noteHref);
+     view.checkPos();
+     const int notePage = view.getCurPage();
++    const int notePosition = view.GetPos();
+     const bool back = linked && view.goBack();
+     view.checkPos();
+     const auto returnedBookmark = view.getBookmark().toString();
+-    const bool rawNavigation = loaded && linked && back && notePage != beforePage
+-            && returnedBookmark == beforeBookmark;
+-    observe("SPIKE7-OBS §7.2 navigation", QStringLiteral("loaded=%1 linked=%2 back=%3 page=%4->%5 "
+-                                               "bookmarkRestored=%6")
+-                                      .arg(boolean(loaded)).arg(boolean(linked))
+-                                      .arg(boolean(back)).arg(beforePage).arg(notePage)
+-                                      .arg(boolean(returnedBookmark == beforeBookmark)));
+-    spike7Control("chapter-note-link-back-raw", rawNavigation,
+-                  "raw whole-book link/back control, not a chapter-window result");
+-    auto *document = view.getDocument();
+-    const bool wrapper = document && document->nodeFromXPath(U"/body/DocFragment[1]");
+-    spike7Result(2, !rawNavigation ? "FAIL" : (wrapper ? "PASS" : "BLOCKED"),
+-                 QStringLiteral("raw link/back=%1; notes flow/chapter wrapper=%2")
+-                         .arg(boolean(rawNavigation)).arg(boolean(wrapper)));
++    auto *notes = document ? document->nodeFromXPath(U"/body/DocFragment[2]/body[1]/section[1]")
++                           : nullptr;
++    const bool notesFlow = notes && hasAttributeName(document->nodeFromXPath(U"/body/DocFragment[2]"),
++                                                     U"NonLinear")
++            && text(notes->getText()).contains(QStringLiteral("FB2 note text"));
++    const bool moved = notePage != beforePage || notePosition != beforePosition;
++    const bool probeNavigation = loaded && !noteHref.empty() && linked && back && moved
++            && returnedBookmark == beforeBookmark && notesFlow;
++    observe("SPIKE7-OBS §7.2 probe navigation",
++            QStringLiteral("loaded=%1 href=%2 linked=%3 back=%4 page=%5->%6 position=%7->%8 "
++                           "bookmarkRestored=%9 notes=%10")
++                    .arg(boolean(loaded)).arg(text(noteHref)).arg(boolean(linked))
++                    .arg(boolean(back)).arg(beforePage).arg(notePage).arg(beforePosition)
++                    .arg(notePosition).arg(boolean(returnedBookmark == beforeBookmark))
++                    .arg(boolean(notesFlow)));
++    spike7Control("chapter-note-link-back-probe", probeNavigation,
++                  "follow the rewritten cross-fragment note href and return to the chapter");
++    spike7Result(2, probeNavigation ? "PASS" : "FAIL",
++                 QStringLiteral("rawLink/back=%1 probeLink/back=%2 notesFlow=%3; "
++                                "in-memory note navigation only, no lazy spine window")
++                         .arg(boolean(rawNavigation)).arg(boolean(probeNavigation))
++                         .arg(boolean(notesFlow)));
+ }
+ 
+ void auditBinary()
