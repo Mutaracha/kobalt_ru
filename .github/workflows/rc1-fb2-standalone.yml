@@ -4,13 +4,15 @@ name: RC1 FB2 standalone EPUB provider
 # engine test: package shape, spine windows, note link/back, search,
 # saved-position restore and the parsed-book document cache.
 on:
+  # Builds run only for patch/code changes. Documentation under
+  # platforms/rc1/standalone/ (README.md) does not trigger a build.
   push:
     paths:
-      - 'platforms/rc1/standalone/**'
+      - 'platforms/rc1/standalone/*.patch'
       - '.github/workflows/rc1-fb2-standalone.yml'
   pull_request:
     paths:
-      - 'platforms/rc1/standalone/**'
+      - 'platforms/rc1/standalone/*.patch'
       - '.github/workflows/rc1-fb2-standalone.yml'
   workflow_dispatch:
 permissions:
