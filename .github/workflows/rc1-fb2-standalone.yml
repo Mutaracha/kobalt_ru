@@ -33,6 +33,9 @@ jobs:
           git fetch --no-tags https://github.com/nicoverbruggen/kobalt.git 8fe1ec9f22a6c43fc76c897f30f24f827e156d05
           mkdir -p build/rc1-fb2-standalone-candidate
           git archive FETCH_HEAD | tar -x -C build/rc1-fb2-standalone-candidate
+          # The archive is not a Git checkout; release versioning accepts
+          # source-info.json instead (same shape prepare_candidate.py writes).
+          printf '{"commit":"8fe1ec9f22a6c43fc76c897f30f24f827e156d05","version":"v1.0-RC.1","buildNumber":%s}\n' "$GITHUB_RUN_NUMBER" > build/rc1-fb2-standalone-candidate/source-info.json
       - name: Apply the standalone FB2 provider patch
         run: |
           set -euo pipefail
