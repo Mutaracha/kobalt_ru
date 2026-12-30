@@ -26,7 +26,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
  
  typedef struct {
     unsigned short indx; /* index into big table */
-@@ -2999,11 +3001,93 @@
+@@ -2999,11 +3001,97 @@
      return res;
  }
  
@@ -59,6 +59,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
 +
 +    void openTag(const lChar32 *ns, const lChar32 *name)
 +    {
++        std::fprintf(stderr, "VALIDATE open\n"); std::fflush(stderr);
 +        const lString32 full = qualifiedName(ns, name);
 +        // Processing instructions do not participate in the element stack.
 +        if (full.length() > 0 && full[0] == '?')
@@ -73,6 +74,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
 +
 +    void closeTag(const lChar32 *ns, const lChar32 *name)
 +    {
++        std::fprintf(stderr, "VALIDATE close\n"); std::fflush(stderr);
 +        const lString32 full = qualifiedName(ns, name);
 +        if (full.length() > 0 && full[0] == '?')
 +            return;
@@ -87,6 +89,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
 +
 +    void attribute(const lChar32 *ns, const lChar32 *name, const lChar32 *value)
 +    {
++        std::fprintf(stderr, "VALIDATE attribute\n"); std::fflush(stderr);
 +        if ((ns && ns[0]) || !name || !value || !value[0])
 +            return;
 +        const lString32 attributeName(name);
@@ -117,10 +120,11 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
      Reset();
 +    Fb2XmlValidation fb2Validation;
 +    const bool validateFb2 = m_fb2Only;
++    if (validateFb2) { std::fprintf(stderr, "VALIDATE parse start\n"); std::fflush(stderr); }
  //    bool dumpActive = false;
  //    int txt_count = 0;
      bool inXmlTag = false;
-@@ -3093,6 +3177,8 @@
+@@ -3093,6 +3181,8 @@
                  if ( !ReadIdent(tagns, tagname) || PeekCharFromBuffer()=='=')
                  {
                      // error!
@@ -129,7 +133,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
                      if (SkipTillChar('>'))
                      {
                          m_state = ps_text;
-@@ -3108,6 +3194,9 @@
+@@ -3108,6 +3198,9 @@
                  // case-sensitive markup as ordinary unknown tags, on open and close.
                  if ( tagname == U"floatBox" || tagname == U"inlineBox" || tagname == U"cloneNode" )
                      tagname = U"book-" + tagname;
@@ -139,7 +143,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
                  if (closeFlag)
                  {
  //                    if ( tagname==U"body" ) {
-@@ -3131,6 +3220,9 @@
+@@ -3131,6 +3224,9 @@
                      inXmlTag = (tagname == "?xml");
                  } else {
                      inXmlTag = false;
@@ -149,7 +153,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
                  }
                  m_callback->OnTagOpen(tagns.c_str(), tagname.c_str());
  //                if ( dumpActive )
-@@ -3189,6 +3281,9 @@
+@@ -3189,6 +3285,9 @@
                      m_callback->OnTagBody();
                      // end of tag
                      if ( ch!='>' ) { // '/' in '<hr/>' : self closing tag
@@ -159,7 +163,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
                          m_callback->OnTagClose(tagns.c_str(), tagname.c_str(), true);
                          if ( m_in_html_style_tag ) {
                              m_in_html_style_tag = false;
-@@ -3209,6 +3304,8 @@
+@@ -3209,6 +3308,8 @@
                  if ( !ReadIdent(attrns, attrname) )
                  {
                      // error: skip rest of tag
@@ -168,7 +172,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
                      // Blaze: consume only '<', leaving the name or '/' for ps_lt.
                      if (SkipTillChar('<'))
                          ReadCharFromBuffer();
-@@ -3272,6 +3369,9 @@
+@@ -3272,6 +3373,9 @@
                  // We should not trim double spaces, which may be found in filenames in
                  // an EPUB's .opf (filenames with leading/trailing spaces ought to be rare).
                  attrvalue.trim();
@@ -178,7 +182,7 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
                  m_callback->OnAttribute(attrns.c_str(), attrname.c_str(), attrvalue.c_str());
  
                  if (inXmlTag && attrname == "encoding")
-@@ -3321,6 +3421,8 @@
+@@ -3321,6 +3425,8 @@
          }
      }
      //CRLog::trace("LVXMLParser::Parse() is finished, m_stopped=%s", m_stopped?"true":"false");
@@ -191,7 +195,7 @@ diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -0,0 +1,839 @@
+@@ -0,0 +1,849 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "engine_fixtures.h"
@@ -370,27 +374,37 @@ new file mode 100644
 +{
 +    QByteArray malformed =
 +            R"(<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><body><section><p>broken</section></body></FictionBook>)";
++    std::printf("SPIKE7-OPTIONAL before bad view\n"); std::fflush(stdout);
 +    LVDocView bad;
++    std::printf("SPIKE7-OPTIONAL before bad configure\n"); std::fflush(stdout);
 +    configure(bad);
++    std::printf("SPIKE7-OPTIONAL before bad load\n"); std::fflush(stdout);
 +    optionalEvidence.malformedLoaded = load(bad, malformed);
++    std::printf("SPIKE7-OPTIONAL after bad load\n"); std::fflush(stdout);
 +    observe("malformed XML load", boolean(optionalEvidence.malformedLoaded));
 +    observe("malformed XML format", QString::number(int(bad.getDocFormat())));
 +
 +    auto duplicate = source;
 +    duplicate.replace("id=\"note-one\"", "id=\"chapter-one\"");
++    std::printf("SPIKE7-OPTIONAL before duplicate view\n"); std::fflush(stdout);
 +    LVDocView duplicated;
 +    configure(duplicated);
++    std::printf("SPIKE7-OPTIONAL before duplicate load\n"); std::fflush(stdout);
 +    optionalEvidence.duplicateLoaded = load(duplicated, duplicate);
++    std::printf("SPIKE7-OPTIONAL after duplicate load\n"); std::fflush(stdout);
 +    observe("duplicate ID load", boolean(optionalEvidence.duplicateLoaded));
 +    if (duplicated.getDocument())
 +        countId(duplicated.getDocument()->getRootNode(), lString32(U"chapter-one"),
 +                optionalEvidence.duplicateCount);
 +    observe("duplicate ID count", QString::number(optionalEvidence.duplicateCount));
 +
++    std::printf("SPIKE7-OPTIONAL before flat view\n"); std::fflush(stdout);
 +    LVDocView flat;
 +    configure(flat);
++    std::printf("SPIKE7-OPTIONAL before flat load\n"); std::fflush(stdout);
 +    QByteArray flatSource = R"(<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>Flat</book-title><lang>en</lang></title-info></description><body><p>Flat one</p><p>Flat two</p></body></FictionBook>)";
 +    optionalEvidence.flatLoaded = load(flat, flatSource);
++    std::printf("SPIKE7-OPTIONAL after flat load\n"); std::fflush(stdout);
 +    observe("flat FB2 load", boolean(optionalEvidence.flatLoaded));
 +    observe("flat FB2 pages before render", QString::number(flat.getPageCount()));
 +    if (optionalEvidence.flatLoaded) {
