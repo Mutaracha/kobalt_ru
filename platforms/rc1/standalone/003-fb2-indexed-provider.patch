@@ -1,5 +1,5 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index 66ab249..c746f90 100644
+index 66ab249..1e539f9 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
 @@ -7,17 +7,18 @@
@@ -342,15 +342,15 @@ index 66ab249..c746f90 100644
      int referenceNumber_ = 0;
  
 -    static bool isNotesBody(const XmlNode *body, int index)
-+    void buildBinaries()
-     {
+-    {
 -        return index > 0
 -                && attribute(body, QStringLiteral("name")).toLower().contains(
 -                           QLatin1String("note"));
 -    }
 -
 -    void readMetadata()
--    {
++    void buildBinaries()
+     {
 -        XmlNode *description = firstElement(root_, QStringLiteral("description"));
 -        XmlNode *info = firstElement(description, QStringLiteral("title-info"));
 -        const QString bookTitle = textOf(firstElement(info, QStringLiteral("book-title"))).trimmed();
@@ -391,17 +391,6 @@ index 66ab249..c746f90 100644
  
 -    bool readBinaries(QString *error)
 +    QString readBookStylesheet()
-+    {
-+        QString css;
-+        for (const UnitIndex::Range &range : index_.stylesheetRanges()) {
-+            QByteArray bytes;
-+            if (!readRange(source_, range, &bytes)) return {};
-+            css += decodeBytes(bytes, encoding_);
-+        }
-+        return sanitizeStylesheet(css);
-+    }
-+
-+    std::unique_ptr<XmlNode> parseRange(const UnitIndex::Range &range, QString *error)
      {
 -        static const QRegularExpression whitespace(QStringLiteral("\\s+"));
 -        for (XmlNode *binary : elements(root_, QStringLiteral("binary"))) {
@@ -413,6 +402,17 @@ index 66ab249..c746f90 100644
 -            const QString name = safeBinaryName(id, contentType);
 -            if (name.isEmpty()) {
 -                *error = QStringLiteral("FB2 binary id cannot be packaged: ") + id;
++        QString css;
++        for (const UnitIndex::Range &range : index_.stylesheetRanges()) {
++            QByteArray bytes;
++            if (!readRange(source_, range, &bytes)) return {};
++            css += decodeBytes(bytes, encoding_);
++        }
++        return sanitizeStylesheet(css);
++    }
++
++    std::unique_ptr<XmlNode> parseRange(const UnitIndex::Range &range, QString *error)
++    {
 +        QByteArray bytes;
 +        if (!readRange(source_, range, &bytes)) {
 +            *error = QStringLiteral("Cannot read the FB2 source");
@@ -766,13 +766,8 @@ index 66ab249..c746f90 100644
 -        return QStringLiteral("<img class=\"") + className + QStringLiteral("\" src=\"")
 -                + escaped(binary.value().path) + QStringLiteral("\" alt=\"") + escaped(alt)
 -                + QStringLiteral("\"/>");
-+        content += QStringLiteral("</div>");
-+        (*rendered)[file] = document(QStringLiteral("Notes"), content).toUtf8();
-+        spine_.append(file);
-+        nonLinear_.insert(file);
-+        navigation_.push_back({ QStringLiteral("Notes"), file });
-     }
- 
+-    }
+-
 -    QString renderParagraph(const XmlNode *paragraph, const QString &tag = QStringLiteral("p"),
 -                            const QString &classPrefix = {})
 -    {
@@ -785,8 +780,13 @@ index 66ab249..c746f90 100644
 -            result += QStringLiteral(" class=\"") + escaped(className) + QLatin1Char('"');
 -        return result + QLatin1Char('>') + renderInline(paragraph) + QStringLiteral("</")
 -                + tag + QLatin1Char('>');
--    }
--
++        content += QStringLiteral("</div>");
++        (*rendered)[file] = document(QStringLiteral("Notes"), content).toUtf8();
++        spine_.append(file);
++        nonLinear_.insert(file);
++        navigation_.push_back({ QStringLiteral("Notes"), file });
+     }
+ 
 -    QString renderTitle(const XmlNode *title, int depth, const QString &classPrefix,
 -                        bool heading = true, const QString &wrapperClass = {})
 +    // destinations resolve through idToFile_ (rendered ids), then the index
@@ -888,10 +888,11 @@ index 66ab249..c746f90 100644
 +            it.value() = result.toUtf8();
          }
 -        return result;
--    }
--
+     }
+ 
 -    QString renderImage(const XmlNode *image)
--    {
++    QString renderSectionContent(const XmlNode *section, int paragraphDepth, int titleDepth)
+     {
 -        const QString reference = renderImageReference(image, QStringLiteral("image-block"));
 -        if (reference.isEmpty() || !reference.startsWith(QLatin1Char('<')))
 -            return reference;
@@ -904,14 +905,13 @@ index 66ab249..c746f90 100644
 -        if (!title.isEmpty() && img.endsWith(QStringLiteral("/>")))
 -            img.insert(img.size() - 2, QStringLiteral(" title=\"") + escaped(title) + QLatin1Char('"'));
 -        return result + img + QStringLiteral("</div>");
-     }
- 
+-    }
+-
 -    QString renderFlowNode(const XmlNode *child, const XmlNode *parent, int depth,
 -                           int titleDepth, const QString &context);
 -    QString renderFlow(const XmlNode *parent, int depth = 1, int titleDepth = 1,
 -                       const QString &context = QStringLiteral("section"))
-+    QString renderSectionContent(const XmlNode *section, int paragraphDepth, int titleDepth)
-     {
+-    {
 -        QString result;
 -        if (!parent)
 -            return result;
@@ -1499,30 +1499,32 @@ index 66ab249..c746f90 100644
  // Minimal stored-zip writer: enough for Publication::inspect (which then
  // supplies names, sizes and the archive fingerprint exactly as for a real
  // EPUB) and deterministic, so the fingerprint is stable across openings.
-@@ -1183,42 +1104,32 @@ private:
+@@ -1183,42 +1104,34 @@ private:
      std::shared_ptr<const QMap<QString, QByteArray>> files_;
  };
  
 -bool readLimited(QIODevice &file, QByteArray *bytes)
-+bool buildPackage(QIODevice &source, Package *package, QString *error)
- {
+-{
 -    const qint64 size = file.size();
 -    if (size < 0 || size > maxSourceBytes)
-+    if (!source.seek(0)) {
-+        *error = QStringLiteral("Cannot read the FB2 source");
-         return false;
+-        return false;
 -    *bytes = file.read(file.isSequential() ? maxSourceBytes + 1 : size);
 -    return bytes->size() == size && !bytes->isEmpty();
 -}
--
++} // namespace
+ 
 -QString authorText(const XmlNode *author)
--{
++bool buildPackage(QIODevice &source, Package *package, QString *error)
+ {
 -    QStringList parts;
 -    for (const QString &name : { QStringLiteral("first-name"), QStringLiteral("middle-name"),
 -                                 QStringLiteral("last-name") }) {
 -        const QString value = textOf(firstElement(author, name)).trimmed();
 -        if (!value.isEmpty())
 -            parts.append(value);
++    if (!source.seek(0)) {
++        *error = QStringLiteral("Cannot read the FB2 source");
++        return false;
      }
 -    if (parts.isEmpty())
 -        parts.append(textOf(author).trimmed());
@@ -1557,7 +1559,7 @@ index 66ab249..c746f90 100644
  }
  
  std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
-@@ -1226,11 +1137,9 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
+@@ -1226,11 +1139,9 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
  {
      QFile file(request.path);
      const QFileInfo info(file);
@@ -1570,7 +1572,7 @@ index 66ab249..c746f90 100644
          if (error)
              *error = strings::get("error.cannot_read_the_publication");
          return {};
-@@ -1259,49 +1168,36 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
+@@ -1259,49 +1170,36 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
  BookPreview preview(QIODevice &file, const QString &name, QSize)
  {
      BookPreview preview;
