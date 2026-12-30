@@ -369,7 +369,7 @@ index cd9557c6..c35ed33a 100644
  	createEmptyDocument();
 
 diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
-index b2dd7f02..2caf880c 100644
+index b2dd7f02..6c962678 100644
 --- a/tests/unit/engine/fb2_spike.cpp
 +++ b/tests/unit/engine/fb2_spike.cpp
 @@ -13,6 +13,7 @@
@@ -399,7 +399,7 @@ index b2dd7f02..2caf880c 100644
  void checkEpubReference()
  {
      const auto files = test::publisherPackage(
-@@ -161,6 +174,40 @@ void countId(ldomNode *node, const lString32 &id, int &count)
+@@ -161,6 +174,54 @@ void countId(ldomNode *node, const lString32 &id, int &count)
          countId(node->getChildNode(i), id, count);
  }
  
@@ -412,6 +412,20 @@ index b2dd7f02..2caf880c 100644
 +        return node;
 +    for (int i = 0; i < node->getChildCount(); ++i) {
 +        if (auto *found = findNoteLink(node->getChildNode(i)))
++            return found;
++    }
++    return nullptr;
++}
++
++ldomNode *findParagraphWithText(ldomNode *node, const QString &needle)
++{
++    if (!node)
++        return nullptr;
++    if (node->isElement() && node->getNodeName() == U"p"
++        && text(node->getText()).contains(needle))
++        return node;
++    for (int i = 0; i < node->getChildCount(); ++i) {
++        if (auto *found = findParagraphWithText(node->getChildNode(i), needle))
 +            return found;
 +    }
 +    return nullptr;
@@ -440,7 +454,7 @@ index b2dd7f02..2caf880c 100644
  struct OptionalCaseEvidence
  {
      bool malformedLoaded = false;
-@@ -278,13 +325,22 @@ void auditChapterWrapper()
+@@ -278,13 +339,22 @@ void auditChapterWrapper()
              ? rawDocument->nodeFromXPath(U"/FictionBook/body[1]/section[1]/p[1]") : nullptr;
      const bool rawFragment = rawDocument
              && rawDocument->nodeFromXPath(U"/body/DocFragment[1]") != nullptr;
@@ -463,17 +477,19 @@ index b2dd7f02..2caf880c 100644
 +            ? wrappedDocument->nodeFromXPath(U"/body/DocFragment[1]") : nullptr;
 +    auto *wrappedNotesFragment = wrappedDocument
 +            ? wrappedDocument->nodeFromXPath(U"/body/DocFragment[2]") : nullptr;
-+    auto *wrappedParagraph = wrappedDocument
-+            ? wrappedDocument->nodeFromXPath(U"/body/DocFragment[1]/body[1]/section[1]/p[1]")
-+            : nullptr;
++    auto *wrappedParagraph = findParagraphWithText(
++            wrappedDocument ? wrappedDocument->getRootNode() : nullptr,
++            QStringLiteral("Alpha chapter text"));
 +    const int wrappedTocEntries = tocEntryCount(wrapped);
  
      const auto files = test::publisherPackage(
              "en", "EPUB reference",
-@@ -299,29 +355,41 @@ void auditChapterWrapper()
+@@ -297,34 +367,49 @@ void auditChapterWrapper()
+     auto *referenceDocument = ReaderLocationProbe::dom(reference);
+     const bool referenceFragment = referenceDocument
              && referenceDocument->nodeFromXPath(U"/body/DocFragment[1]") != nullptr;
-     auto *referenceParagraph = referenceDocument
-             ? referenceDocument->nodeFromXPath(U"/body/DocFragment[1]/p[1]") : nullptr;
+-    auto *referenceParagraph = referenceDocument
+-            ? referenceDocument->nodeFromXPath(U"/body/DocFragment[1]/p[1]") : nullptr;
 -    int referenceTocEntries = 0;
 -    if (referenceDocument) {
 -        if (auto *toc = referenceDocument->getToc()) {
@@ -483,6 +499,9 @@ index b2dd7f02..2caf880c 100644
 -            }
 -        }
 -    }
++    auto *referenceParagraph = findParagraphWithText(
++            referenceDocument ? referenceDocument->getRootNode() : nullptr,
++            QStringLiteral("Alpha chapter text"));
 +    const int referenceTocEntries = referenceDocument && referenceDocument->getToc()
 +            ? referenceDocument->getToc()->getChildCount() : 0;
  
@@ -521,7 +540,12 @@ index b2dd7f02..2caf880c 100644
      observe("SPIKE7-OBS §7.1 reference language/style/TOC", referenceLanguage + "/"
                                                     + boolean(referenceStyle) + "/"
                                                     + QString::number(referenceTocEntries));
-@@ -336,47 +404,92 @@ void auditChapterWrapper()
++    observe("SPIKE7-OBS §7.1 probe/reference paragraphs",
++            boolean(wrappedParagraph != nullptr) + "/" + boolean(referenceParagraph != nullptr));
+     spike7Control("chapter-wrapper-raw-dom", rawLoaded && rawDocument && rawTocEntries > 0,
+                   "raw FB2 DOM and TOC control");
+     const bool languageMatch = !rawLanguage.isEmpty() && rawLanguage == referenceLanguage;
+@@ -336,47 +421,92 @@ void auditChapterWrapper()
                    QStringLiteral("title=%1 language=%2; parsed FB2 source must replace the "
                                   "default document metadata")
                            .arg(rawTitle).arg(rawLanguage));
