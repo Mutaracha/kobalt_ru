@@ -20,6 +20,8 @@ verify_series = load_module('rc1_verify_series', ROOT / 'platforms/rc1/verify_se
 prepare_source = load_module('rc1_prepare_source', Path(__file__).with_name('prepare_source.py'))
 prepare_candidate = load_module('rc1_prepare_candidate', ROOT / 'platforms/rc1/prepare_candidate.py')
 collect_candidate = load_module('rc1_collect_candidate', ROOT / 'platforms/rc1/collect_candidate.py')
+device_prototype = load_module(
+    'rc1_device_prototype', ROOT / 'platforms/rc1/spike/device_prototype.py')
 
 
 class Rc1SeriesToolTests(unittest.TestCase):
@@ -139,6 +141,21 @@ class Rc1SeriesToolTests(unittest.TestCase):
             'overlay=build/rc1-device-package-reader-library/'
             + collect_candidate.READER_OVERLAY_NAME,
             workflow)
+
+    def test_device_notes_scenario_opens_the_link_page(self):
+        catalog = {'scenarios': [{'id': 'check.page-turns'}, {'id': 'check.chapters'}]}
+        scenarios = device_prototype.device_scenarios(catalog)
+        by_id = {scenario['id']: scenario for scenario in scenarios}
+        self.assertEqual(set(by_id), set(device_prototype.DEVICE_SCENARIOS))
+        notes = by_id['check.fb2.device.notes']
+        self.assertEqual(notes['setup'][:4], [
+            {'close': True}, {'event': 'book-close'},
+            {'open': 'benchmark'}, {'settle': True}])
+        self.assertIn({'visible': 'chapter1'}, notes['setup'])
+        self.assertIn({'press': 'chapter1'}, notes['setup'])
+        self.assertEqual(notes['steps'][0], {'hold': {'link': 'long note'}})
+        self.assertEqual(notes['steps'][-1]['expect'], 'position')
+        self.assertEqual(notes['steps'][-1]['not_as'], 'note')
 
 
 if __name__ == '__main__':

@@ -160,7 +160,22 @@ def device_scenarios(catalog):
         "opt_in": True,
         "repeat": 1,
         "book": "benchmark",
-        "setup": [{"settle": True}],
+        # Link lookup is page-local. The preceding TOC scenario leaves the
+        # reader in Second chapter; open First & foremost before holding the
+        # note link instead of weakening the link/backlink checks.
+        "setup": [
+            {"close": True},
+            {"event": "book-close"},
+            {"open": "benchmark"},
+            {"settle": True},
+            {"press": "readingPage", "unless": "navigationChapters"},
+            {"visible": "navigationChapters"},
+            {"press": "navigationChapters"},
+            {"visible": "chapter1"},
+            {"press": "chapter1"},
+            {"hidden": "contents"},
+            {"settle": True},
+        ],
         "steps": [
             {"hold": {"link": "long note"}},
             {"visible": "selectionLink"},
