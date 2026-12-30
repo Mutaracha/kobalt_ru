@@ -1,7 +1,30 @@
 diff --git a/src/engine/blaze/crengine/src/lvdocview.cpp b/src/engine/blaze/crengine/src/lvdocview.cpp
 --- a/src/engine/blaze/crengine/src/lvdocview.cpp
 +++ b/src/engine/blaze/crengine/src/lvdocview.cpp
-@@ -5454,7 +5454,11 @@
+@@ -5266,6 +5266,10 @@
+ 		CRLog::info("Cannot get document from cache, parsing...");
+ 	}
+ 
++    // A parser failure must destroy the writer before createDefaultDocument()
++    // clears and replaces m_doc. Keep the error document creation outside the
++    // writer scope so its destructor never uses a replaced document.
++    bool loadFailed = false;
+ 	{
+         ldomDocumentWriter writer(m_doc);
+         ldomDocumentWriterFilter writerFilter(m_doc, false,
+@@ -5387,9 +5391,8 @@
+ 			if (m_callback) {
+                 m_callback->OnLoadFileError(cs32("Bad document format"));
+ 			}
+-            createDefaultDocument(cs32("ERROR: Bad document format"),
+-                    cs32("Cannot open document"));
+-			return false;
++            loadFailed = true;
++            goto load_failed;
+ 		}
+ 		delete parser;
+ 		_pos = 0;
+@@ -5454,7 +5457,11 @@
  #endif
  
  		//m_doc->getProps()->clear();
@@ -14,6 +37,20 @@ diff --git a/src/engine/blaze/crengine/src/lvdocview.cpp b/src/engine/blaze/cren
  			m_doc_props->setString(DOC_PROP_AUTHORS, extractDocAuthors(m_doc));
  			m_doc_props->setString(DOC_PROP_TITLE, extractDocTitle(m_doc));
  			m_doc_props->setString(DOC_PROP_LANGUAGE, extractDocLanguage(m_doc));
+@@ -5472,6 +5479,13 @@
+             m_doc_props->setString(DOC_PROP_SERIES_NUMBER, seriesNumber);
+         }
+ 	}
++
++load_failed:
++    if (loadFailed) {
++        createDefaultDocument(cs32("ERROR: Bad document format"),
++                cs32("Cannot open document"));
++        return false;
++    }
+ 	//m_doc->persist();
+ 
+ 	m_showCover = !getCoverPageImage().isNull();
 diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine/src/lvxml.cpp
 --- a/src/engine/blaze/crengine/src/lvxml.cpp
 +++ b/src/engine/blaze/crengine/src/lvxml.cpp
