@@ -2,7 +2,7 @@ diff --git a/tests/unit/engine/fb2_markup.cpp b/tests/unit/engine/fb2_markup.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_markup.cpp
-@@ -0,0 +1,1061 @@
+@@ -0,0 +1,1091 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "reader_inputs.h"
@@ -35,6 +35,11 @@ new file mode 100644
 +    static ldomDocument *dom(EngineDocument &model)
 +    {
 +        return model.engine_ ? model.engine_->getDocument() : nullptr;
++    }
++    static QString window(EngineDocument &model)
++    {
++        return QStringLiteral("window=%1..%2 slices=%3")
++                .arg(model.windowFirst_).arg(model.windowLast_).arg(model.slicePages_);
 +    }
 +};
 +} // namespace kobalt
@@ -860,6 +865,26 @@ new file mode 100644
 +    return QString::fromUtf8(UnicodeToUtf8(value).c_str());
 +}
 +
++void collectDomIds(ldomNode *node, QStringList &ids)
++{
++    if (!node)
++        return;
++    if (node->isElement()) {
++        const QString id = nativeText(node->getAttributeValue(U"id"));
++        if (!id.isEmpty())
++            ids.append(nativeText(node->getNodeName()) + QLatin1Char('=') + id);
++    }
++    for (int index = 0; index < node->getChildCount(); ++index)
++        collectDomIds(node->getChildNode(index), ids);
++}
++
++QString domIds(ldomNode *node)
++{
++    QStringList ids;
++    collectDomIds(node, ids);
++    return ids.join(QLatin1Char(';'));
++}
++
 +ldomNode *findId(ldomNode *node, const QString &id)
 +{
 +    if (!node)
@@ -929,7 +954,11 @@ new file mode 100644
 +    auto showWindow = [&](int item, const char *name) {
 +        QString windowError;
 +        const bool shown = model.showSpineItems(item, item, &windowError);
-+        observe(name, shown ? QStringLiteral("true") : windowError);
++        observe(name, QStringLiteral("%1; %2; position=%3; spine=%4")
++                .arg(shown ? QStringLiteral("true") : windowError)
++                .arg(ReaderLocationProbe::window(model))
++                .arg(model.position())
++                .arg(model.spineItems().join(QLatin1Char(','))));
 +        return shown;
 +    };
 +    // The fixture deliberately exercises chapter windows. The notes file is
@@ -962,6 +991,7 @@ new file mode 100644
 +        return;
 +    }
 +    document = ReaderLocationProbe::dom(model);
++    observe("notes dom ids", document ? domIds(document->getRootNode()) : QStringLiteral("<null>"));
 +    auto *noteNode = document ? findId(document->getRootNode(), QStringLiteral("note-one")) : nullptr;
 +    const bool note = noteNode != nullptr;
 +    const QString noteId = noteNode ? nativeText(noteNode->getAttributeValue(U"id")) : QString();
