@@ -126,7 +126,7 @@ jobs:
           # The generated files are one-line XHTML. Show the actual package
           # entries and note anchors as tags so the ID/href comparison does
           # not depend on downloading the artifact.
-          export_root = Path('build/fb2-native-export')
+          export_root = Path('build/rc1-fb2-spike-candidate/build/fb2-native-export')
           needles = ('chapter-one', 'note-one', 'fb2-ref-1', 'link-backlink',
                      'footnotes.xhtml', 'index00002.xhtml', 'index00003.xhtml')
           excerpts = []
@@ -176,7 +176,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: rc1-fb2-native-export-${{ github.sha }}
-          path: build/fb2-native-export
+          path: build/rc1-fb2-spike-candidate/build/fb2-native-export
           if-no-files-found: warn
           retention-days: 14
       - name: Save content-addressed dependencies after compilation attempt
