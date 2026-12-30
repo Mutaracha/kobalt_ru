@@ -21,8 +21,8 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
  #include "../include/crtxtenc.h"
  #include "../include/fb2def.h"
  #include "../include/lvdocview.h"
-+#include "../include/lvarray.h"
-+#include "../include/lvhashtable.h"
++#include <algorithm>
++#include <vector>
  
  typedef struct {
     unsigned short indx; /* index into big table */
@@ -38,12 +38,10 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
 +// parser without changing the DOM writer's recovery behavior.
 +struct Fb2XmlValidation
 +{
-+    LVArray<lString32> open;
-+    LVHashTable<lString32, int> ids;
++    std::vector<lString32> open;
++    std::vector<lString32> ids;
 +    bool failed = false;
 +    bool rootClosed = false;
-+
-+    Fb2XmlValidation() : ids(256) {}
 +
 +    static lString32 qualifiedName(const lChar32 *ns, const lChar32 *name)
 +    {
@@ -59,54 +57,57 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
 +
 +    void openTag(const lChar32 *ns, const lChar32 *name)
 +    {
-+        fprintf(stderr, "VALIDATE open\n"); fflush(stderr);
 +        const lString32 full = qualifiedName(ns, name);
-+        // Processing instructions do not participate in the element stack.
 +        if (full.length() > 0 && full[0] == '?')
 +            return;
 +        if (open.empty()) {
-+            if (rootClosed)
-+                failed = true; // a second document element
++            if (rootClosed) {
++                failed = true;
++                fprintf(stderr, "SPIKE7-VALIDATE second root element\n");
++            }
 +            rootClosed = false;
 +        }
-+        open.add(full);
++        open.push_back(full);
 +    }
 +
 +    void closeTag(const lChar32 *ns, const lChar32 *name)
 +    {
-+        fprintf(stderr, "VALIDATE close\n"); fflush(stderr);
 +        const lString32 full = qualifiedName(ns, name);
 +        if (full.length() > 0 && full[0] == '?')
 +            return;
-+        if (open.empty() || open.get(open.length() - 1) != full) {
++        if (open.empty() || open.back() != full) {
 +            failed = true;
++            fprintf(stderr, "SPIKE7-VALIDATE mismatch close=%s depth=%d\n",
++                    UnicodeToUtf8(full).c_str(), (int)open.size());
 +            return;
 +        }
-+        open.remove(open.length() - 1);
++        open.pop_back();
 +        if (open.empty())
 +            rootClosed = true;
 +    }
 +
 +    void attribute(const lChar32 *ns, const lChar32 *name, const lChar32 *value)
 +    {
-+        fprintf(stderr, "VALIDATE attribute\n"); fflush(stderr);
 +        if ((ns && ns[0]) || !name || !value || !value[0])
 +            return;
 +        const lString32 attributeName(name);
 +        if (attributeName != U"id")
 +            return;
 +        const lString32 id(value);
-+        int previous;
-+        if (ids.get(id, previous))
++        if (std::find(ids.begin(), ids.end(), id) != ids.end()) {
 +            failed = true;
-+        else
-+            ids.set(id, 1);
++            fprintf(stderr, "SPIKE7-VALIDATE duplicate id=%s\n", UnicodeToUtf8(id).c_str());
++        } else {
++            ids.push_back(id);
++        }
 +    }
 +
 +    bool finish()
 +    {
-+        if (!open.empty())
++        if (!open.empty()) {
 +            failed = true;
++            fprintf(stderr, "SPIKE7-VALIDATE unclosed depth=%d\n", (int)open.size());
++        }
 +        return !failed;
 +    }
 +};
@@ -120,7 +121,6 @@ diff --git a/src/engine/blaze/crengine/src/lvxml.cpp b/src/engine/blaze/crengine
      Reset();
 +    Fb2XmlValidation fb2Validation;
 +    const bool validateFb2 = m_fb2Only;
-+    if (validateFb2) { fprintf(stderr, "VALIDATE parse start\n"); fflush(stderr); }
  //    bool dumpActive = false;
  //    int txt_count = 0;
      bool inXmlTag = false;
@@ -195,7 +195,7 @@ diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -0,0 +1,849 @@
+@@ -0,0 +1,839 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "engine_fixtures.h"
@@ -854,18 +854,12 @@ new file mode 100644
 +
 +int main(int argc, char **argv)
 +{
-+    std::printf("SPIKE7-STAGE start\n"); std::fflush(stdout);
 +    QGuiApplication app(argc, argv);
-+    std::printf("SPIKE7-STAGE app\n"); std::fflush(stdout);
 +    // EngineDocument::open() is an EPUB archive boundary in this RC1 export.
 +    // Use LVDocView directly for the raw-FB2 engine spike.
-+    std::printf("SPIKE7-STAGE before fonts\n"); std::fflush(stdout);
 +    EngineDocument fontHost(test::readerFonts());
 +    check("reader fonts initialize", fontHost.initializeFonts());
-+    std::printf("SPIKE7-STAGE fonts\n"); std::fflush(stdout);
-+    std::printf("SPIKE7-STAGE before reference\n"); std::fflush(stdout);
 +    checkEpubReference();
-+    std::printf("SPIKE7-STAGE after reference\n"); std::fflush(stdout);
 +
 +    auto bytes = fictionBook();
 +    LVDocView view;
@@ -1036,12 +1030,8 @@ new file mode 100644
 +        observe("reopened rotated bookmark", text(reopened.getBookmark().toString()));
 +    }
 +
-+    std::printf("SPIKE7-STAGE before optional\n"); std::fflush(stdout);
 +    optionalCases(bytes);
-+    std::printf("SPIKE7-STAGE after optional\n"); std::fflush(stdout);
-+    std::printf("SPIKE7-STAGE before audit\n"); std::fflush(stdout);
 +    runSpike7Audit();
-+    std::printf("SPIKE7-STAGE after audit\n"); std::fflush(stdout);
 +    std::puts("PASS: RC1 raw FB2 native engine diagnostic completed; see SPIKE7-GATE");
 +    return 0;
 +}
