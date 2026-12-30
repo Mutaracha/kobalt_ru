@@ -369,10 +369,18 @@ index cd9557c6..c35ed33a 100644
  	createEmptyDocument();
 
 diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
-index b2dd7f02..5cfb3381 100644
+index b2dd7f02..2caf880c 100644
 --- a/tests/unit/engine/fb2_spike.cpp
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -134,6 +134,18 @@ bool load(LVDocView &view, QByteArray &bytes)
+@@ -13,6 +13,7 @@
+ #include <QGuiApplication>
+ #include <QTemporaryDir>
+ #include <cstdio>
++#include <fb2def.h>
+ #include <lvdocview.h>
+ #include <lvdocviewprops.h>
+ #include <lvstream.h>
+@@ -134,6 +135,18 @@ bool load(LVDocView &view, QByteArray &bytes)
      return result;
  }
  
@@ -391,7 +399,7 @@ index b2dd7f02..5cfb3381 100644
  void checkEpubReference()
  {
      const auto files = test::publisherPackage(
-@@ -161,6 +173,40 @@ void countId(ldomNode *node, const lString32 &id, int &count)
+@@ -161,6 +174,40 @@ void countId(ldomNode *node, const lString32 &id, int &count)
          countId(node->getChildNode(i), id, count);
  }
  
@@ -432,7 +440,7 @@ index b2dd7f02..5cfb3381 100644
  struct OptionalCaseEvidence
  {
      bool malformedLoaded = false;
-@@ -278,13 +324,22 @@ void auditChapterWrapper()
+@@ -278,13 +325,22 @@ void auditChapterWrapper()
              ? rawDocument->nodeFromXPath(U"/FictionBook/body[1]/section[1]/p[1]") : nullptr;
      const bool rawFragment = rawDocument
              && rawDocument->nodeFromXPath(U"/body/DocFragment[1]") != nullptr;
@@ -462,7 +470,7 @@ index b2dd7f02..5cfb3381 100644
  
      const auto files = test::publisherPackage(
              "en", "EPUB reference",
-@@ -299,29 +354,41 @@ void auditChapterWrapper()
+@@ -299,29 +355,41 @@ void auditChapterWrapper()
              && referenceDocument->nodeFromXPath(U"/body/DocFragment[1]") != nullptr;
      auto *referenceParagraph = referenceDocument
              ? referenceDocument->nodeFromXPath(U"/body/DocFragment[1]/p[1]") : nullptr;
@@ -513,7 +521,7 @@ index b2dd7f02..5cfb3381 100644
      observe("SPIKE7-OBS §7.1 reference language/style/TOC", referenceLanguage + "/"
                                                     + boolean(referenceStyle) + "/"
                                                     + QString::number(referenceTocEntries));
-@@ -336,47 +403,92 @@ void auditChapterWrapper()
+@@ -336,47 +404,92 @@ void auditChapterWrapper()
                    QStringLiteral("title=%1 language=%2; parsed FB2 source must replace the "
                                   "default document metadata")
                            .arg(rawTitle).arg(rawLanguage));
@@ -578,7 +586,7 @@ index b2dd7f02..5cfb3381 100644
      if (loaded)
          view.Render();
 +    auto *document = view.getDocument();
-+    auto *noteLink = findNoteLink(document);
++    auto *noteLink = findNoteLink(document ? document->getRootNode() : nullptr);
 +    const lString32 noteHref = noteLink ? noteLink->getAttributeValue(U"href")
 +                                        : lString32::empty_str;
      const auto beforeBookmark = view.getBookmark().toString();
