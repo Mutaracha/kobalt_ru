@@ -46,6 +46,16 @@ jobs:
           GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$patch"
           test -f src/publication/fb2_epub.cpp
           grep -q 'engine/fb2_provider' tests/regressions.cmake
+      - name: Apply the standalone FB2 unit-index patch (layer 050)
+        run: |
+          set -euo pipefail
+          root="$PWD/build/rc1-fb2-standalone-candidate"
+          patch="$PWD/platforms/rc1/standalone/002-fb2-unit-index.patch"
+          cd "$root"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$patch"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$patch"
+          test -f src/publication/fb2_unit_index.cpp
+          grep -q 'publication/fb2_unit_index' tests/regressions.cmake
       - name: Restore content-addressed build dependencies
         id: dependencies
         uses: actions/cache/restore@v5
