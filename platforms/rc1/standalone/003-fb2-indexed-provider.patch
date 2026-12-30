@@ -1768,3 +1768,19 @@ index 844d20e..5a714dd 100644
                          if (i < tokenLen) ++i;
                      }
                  }
+diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
+index 3e96355..1d6dd22 100644
+--- a/tests/unit/engine/fb2_provider.cpp
++++ b/tests/unit/engine/fb2_provider.cpp
+@@ -104,7 +104,10 @@ void packageChecks()
+ {
+     fb2::Package package;
+     QString error;
+-    require(fb2::buildPackage(fb2Fixture(), &package, &error), qPrintable(error));
++    const bool built = fb2::buildPackage(fb2Fixture(), &package, &error);
++    if (!built)
++        std::fprintf(stderr, "FB2DIAG buildPackage failed: %s\n", qPrintable(error));
++    require(built, "FB2DIAG buildPackage failed (see stderr above)");
+     require(package.title == QLatin1String("FB2 Provider Test")
+                     && package.language == QLatin1String("en"),
+             "FB2 metadata was not carried into the package");
