@@ -1,5 +1,5 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index 66ab249..43e169f 100644
+index 66ab249..0b5669c 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
 @@ -7,17 +7,18 @@
@@ -124,7 +124,7 @@ index 66ab249..43e169f 100644
 +QString sniffEncoding(const QByteArray &head)
 +{
 +    static const QRegularExpression declaration(
-+            QStringLiteral("encoding\s*=\s*['"]([^'"]+)['"]"));
++            QStringLiteral("encoding\\s*=\\s*['\"]([^'\"]+)['\"]"));
 +    const auto match = declaration.match(QString::fromLatin1(head));
 +    QString encoding = match.hasMatch() ? match.captured(1).trimmed() : QStringLiteral("UTF-8");
 +    if (encoding.compare(QStringLiteral("UTF-8"), Qt::CaseInsensitive) != 0
