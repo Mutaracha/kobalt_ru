@@ -203,7 +203,7 @@ diff --git a/tests/unit/engine/fb2_spike.cpp b/tests/unit/engine/fb2_spike.cpp
 new file mode 100644
 --- /dev/null
 +++ b/tests/unit/engine/fb2_spike.cpp
-@@ -0,0 +1,829 @@
+@@ -0,0 +1,839 @@
 +#include "check.h"
 +#include "epub_fixture.h"
 +#include "engine_fixtures.h"
@@ -852,12 +852,18 @@ new file mode 100644
 +
 +int main(int argc, char **argv)
 +{
++    std::printf("SPIKE7-STAGE start\n"); std::fflush(stdout);
 +    QGuiApplication app(argc, argv);
++    std::printf("SPIKE7-STAGE app\n"); std::fflush(stdout);
 +    // EngineDocument::open() is an EPUB archive boundary in this RC1 export.
 +    // Use LVDocView directly for the raw-FB2 engine spike.
++    std::printf("SPIKE7-STAGE before fonts\n"); std::fflush(stdout);
 +    EngineDocument fontHost(test::readerFonts());
 +    check("reader fonts initialize", fontHost.initializeFonts());
++    std::printf("SPIKE7-STAGE fonts\n"); std::fflush(stdout);
++    std::printf("SPIKE7-STAGE before reference\n"); std::fflush(stdout);
 +    checkEpubReference();
++    std::printf("SPIKE7-STAGE after reference\n"); std::fflush(stdout);
 +
 +    auto bytes = fictionBook();
 +    LVDocView view;
@@ -1028,8 +1034,12 @@ new file mode 100644
 +        observe("reopened rotated bookmark", text(reopened.getBookmark().toString()));
 +    }
 +
++    std::printf("SPIKE7-STAGE before optional\n"); std::fflush(stdout);
 +    optionalCases(bytes);
++    std::printf("SPIKE7-STAGE after optional\n"); std::fflush(stdout);
++    std::printf("SPIKE7-STAGE before audit\n"); std::fflush(stdout);
 +    runSpike7Audit();
++    std::printf("SPIKE7-STAGE after audit\n"); std::fflush(stdout);
 +    std::puts("PASS: RC1 raw FB2 native engine diagnostic completed; see SPIKE7-GATE");
 +    return 0;
 +}
