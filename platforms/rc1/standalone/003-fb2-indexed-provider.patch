@@ -1,5 +1,5 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index 66ab249..1e539f9 100644
+index 66ab249..43e169f 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
 @@ -7,17 +7,18 @@
@@ -160,8 +160,8 @@ index 66ab249..1e539f9 100644
 +// references are stripped - the device is offline by design.
 +QString sanitizeStylesheet(QString css)
 +{
-+    css.remove(QRegularExpression(QStringLiteral("(?i)@import\b[^;{]*;")));
-+    css.remove(QRegularExpression(QStringLiteral("(?i)url\(\s*(?!data:)[^)]*\)")));
++    css.remove(QRegularExpression(QStringLiteral("(?i)@import\\b[^;{]*;")));
++    css.remove(QRegularExpression(QStringLiteral("(?i)url\\(\\s*(?!data:)[^)]*\\)")));
 +    return css.left(512 * 1024);
 +}
 +
@@ -225,7 +225,7 @@ index 66ab249..1e539f9 100644
  public:
 -    explicit Converter(XmlNode *root)
 -        : root_(root)
-+    Converter(const UnitIndex &index, QIODevice &source, QString encoding)
++    Converter(UnitIndex &index, QIODevice &source, QString encoding)
 +        : index_(index), source_(source), encoding_(std::move(encoding))
      {
      }
@@ -293,12 +293,14 @@ index 66ab249..1e539f9 100644
          if (spine_.isEmpty()) {
              *error = QStringLiteral("FB2 has no readable chapter");
              return false;
-@@ -269,8 +340,7 @@ public:
+@@ -268,9 +339,8 @@ public:
+         package->title = title_;
          package->language = language_;
          package->files = rendered;
-         package->files[QStringLiteral("stylesheet.css")] = stylesheet();
+-        package->files[QStringLiteral("stylesheet.css")] = stylesheet();
 -        for (auto it = binaries_.cbegin(); it != binaries_.cend(); ++it)
 -            package->files[it.value().path] = it.value().bytes;
++        package->files[QStringLiteral("stylesheet.css")] = stylesheet().toUtf8();
 +        if (!packBinaries(&package->files, error)) return false;
          package->files[QStringLiteral("toc.ncx")] = navigationXml().toUtf8();
          package->files[QStringLiteral("mimetype")] = "application/epub+zip";
@@ -317,7 +319,7 @@ index 66ab249..1e539f9 100644
  
  private:
 -    XmlNode *root_;
-+    const UnitIndex &index_;
++    UnitIndex &index_;
 +    QIODevice &source_;
 +    QString encoding_;
      QString title_ = QStringLiteral("Untitled");
@@ -841,7 +843,7 @@ index 66ab249..1e539f9 100644
 +            QRegularExpressionMatchIterator matches = link.globalMatch(text);
 +            while (matches.hasNext()) {
 +                const auto match = matches.next();
-+                result += text.midRef(pos, match.capturedStart() - pos);
++                result += text.mid(pos, match.capturedStart() - pos);
 +                const QString target = match.captured(1);
 +                result += QStringLiteral("href=\"");
 +                if (idToFile_.contains(target) && idToFile_.value(target) == it.key())
@@ -884,7 +886,7 @@ index 66ab249..1e539f9 100644
 -                }
 -            }
 -            result += QStringLiteral("</div>");
-+            result += text.midRef(pos);
++            result += text.mid(pos);
 +            it.value() = result.toUtf8();
          }
 -        return result;
