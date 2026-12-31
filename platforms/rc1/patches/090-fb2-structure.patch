@@ -1,0 +1,320 @@
+diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
+index d25d4022..510c26f0 100644
+--- a/src/publication/fb2_epub.cpp
++++ b/src/publication/fb2_epub.cpp
+@@ -443,19 +443,19 @@ public:
+             return false;
+         }
+ 
+-        QMap<QString, QByteArray> rendered;
+         for (const UnitIndex::Unit &unit : index_.units())
+-            if (!renderUnit(unit, &rendered, error)) return false;
+-        renderNotes(&rendered);
++            if (!renderUnit(unit, error)) return false;
++        renderNotes();
+         if (spine_.isEmpty()) {
+             *error = QStringLiteral("FB2 has no readable chapter");
+             return false;
+         }
+-        rewriteInternalLinks(&rendered);
+ 
+         package->title = title_;
+         package->language = language_;
+-        package->files = rendered;
++        for (const RenderedUnit &rendered : renderedUnits_)
++            package->files[rendered.file] = document(rendered.title, rendered.content).toUtf8();
++        rewriteInternalLinks(&package->files);
+         package->files[QStringLiteral("stylesheet.css")] = stylesheet().toUtf8();
+         if (!packBinaries(&package->files, error)) return false;
+         package->files[QStringLiteral("toc.ncx")] = navigationXml().toUtf8();
+@@ -500,6 +500,16 @@ private:
+     QStringList spine_;
+     QSet<QString> nonLinear_;
+     QVector<NavigationItem> navigation_;
++    // Generated spine files in order, before the XHTML wrapper is applied;
++    // untitled-section merging and synthetic chunking work at this level.
++    struct RenderedUnit
++    {
++        QString file;
++        QString title;
++        QString content;
++    };
++    QVector<RenderedUnit> renderedUnits_;
++    QHash<int, QString> unitFiles_; // index unit -> first generated file
+     QString currentFile_;
+     int chapterNumber_ = 0;
+     int referenceNumber_ = 0;
+@@ -613,8 +623,7 @@ private:
+         return true;
+     }
+ 
+-    bool renderUnit(const UnitIndex::Unit &unit, QMap<QString, QByteArray> *rendered,
+-                    QString *error)
++    bool renderUnit(const UnitIndex::Unit &unit, QString *error)
+     {
+         auto fragment = parseRange(unit.content, error);
+         if (!fragment) return false;
+@@ -627,12 +636,14 @@ private:
+             sourceIds_.insert(unit.id);
+         }
+         if (!walkIds(fragment.get(), error)) return false;
+-        currentFile_ = nextChapterFile();
+-        mapIds(fragment.get(), currentFile_);
++
++        const int unitIndex = int(&unit - index_.units().data());
+         const QString bodyClass = unit.bodyKind == UnitIndex::BodyKind::Main
+                 ? QStringLiteral("main-body")
+                 : QStringLiteral("other-body");
+         if (unit.kind == UnitIndex::UnitKind::FrontMatter) {
++            currentFile_ = nextChapterFile();
++            mapIds(fragment.get(), currentFile_);
+             const QString prefix = renderBodyPrefix(fragment.get());
+             const QString generatedId = currentFile_.left(currentFile_.size() - 6);
+             idToFile_[generatedId] = currentFile_;
+@@ -641,10 +652,20 @@ private:
+                     + prefix + QStringLiteral("</div>");
+             const QString chapterTitle =
+                     titleText(firstElement(fragment.get(), QStringLiteral("title")));
+-            (*rendered)[currentFile_] = document(chapterTitle, content).toUtf8();
++            renderedUnits_.push_back({ currentFile_, chapterTitle, content });
++            unitFiles_.insert(unitIndex, currentFile_);
+             addChapter(currentFile_, chapterTitle.isEmpty() ? title_ : chapterTitle);
+             return true;
+         }
++        if (unit.synthetic)
++            return renderSyntheticUnit(unit, unitIndex, bodyClass, fragment.get());
++
++        // Untitled wrapper sections without an id fold into the previous
++        // file instead of becoming empty spine items (audit P2-12).
++        const bool merge = unit.bodyKind == UnitIndex::BodyKind::Main && unit.id.isEmpty()
++                && unit.title.isEmpty() && !renderedUnits_.isEmpty();
++        currentFile_ = merge ? renderedUnits_.last().file : nextChapterFile();
++        mapIds(fragment.get(), currentFile_);
+         auto section = makeSectionNode(unit.id, std::move(fragment));
+         mapIds(section.get(), currentFile_);
+         QString content = QStringLiteral("<div class=\"") + bodyClass + QLatin1Char('"');
+@@ -654,9 +675,57 @@ private:
+                 + renderSectionContent(section.get(), 1, 1) + QStringLiteral("</div>");
+         const QString chapterTitle =
+                 titleText(firstElement(section.get(), QStringLiteral("title")));
+-        (*rendered)[currentFile_] = document(chapterTitle, content).toUtf8();
++        unitFiles_.insert(unitIndex, currentFile_);
++        if (merge) {
++            renderedUnits_.last().content += content;
++            return true;
++        }
++        renderedUnits_.push_back({ currentFile_, chapterTitle, content });
+         addChapter(currentFile_, chapterTitle.isEmpty() ? unit.title : chapterTitle,
+                    section.get());
++        if (unit.bodyKind == UnitIndex::BodyKind::Other)
++            nonLinear_.insert(currentFile_); // late non-note bodies stay out of the reading flow
++        return true;
++    }
++
++    // A flat body (no sections at all) arrives as one synthetic unit; cut
++    // its flow into ~64K-character spine files so the engine window and
++    // turn stay cheap on sectionless books (audit P2-11). Later chunks get
++    // no navigation entries.
++    bool renderSyntheticUnit(const UnitIndex::Unit &unit, int unitIndex,
++                             const QString &bodyClass, const XmlNode *fragment)
++    {
++        const QString chapterTitle =
++                titleText(firstElement(fragment, QStringLiteral("title")));
++        QString chunk;
++        bool firstChunk = true;
++        currentFile_ = nextChapterFile();
++        unitFiles_.insert(unitIndex, currentFile_);
++        auto flushChunk = [&]() {
++            QString content = QStringLiteral("<div class=\"") + bodyClass + QLatin1Char('"');
++            if (firstChunk && !unit.id.isEmpty())
++                content += QStringLiteral(" id=\"") + escaped(unit.id) + QLatin1Char('"');
++            content += QLatin1Char('>') + chunk + QStringLiteral("</div>");
++            renderedUnits_.push_back({ currentFile_, chapterTitle, content });
++            if (firstChunk)
++                addChapter(currentFile_, chapterTitle.isEmpty() ? title_ : chapterTitle);
++            else
++                spine_.append(currentFile_);
++            if (unit.bodyKind == UnitIndex::BodyKind::Other)
++                nonLinear_.insert(currentFile_);
++            firstChunk = false;
++            chunk.clear();
++        };
++        for (XmlNode *child : fragment->children) {
++            if (!chunk.isEmpty() && chunk.size() > 64 * 1024) {
++                flushChunk();
++                currentFile_ = nextChapterFile();
++            }
++            mapIds(child, currentFile_);
++            chunk += renderNode(child, 1);
++        }
++        if (!chunk.isEmpty() || firstChunk)
++            flushChunk();
+         return true;
+     }
+ 
+@@ -747,7 +816,7 @@ private:
+         return output;
+     }
+ 
+-    void renderNotes(QMap<QString, QByteArray> *rendered)
++    void renderNotes()
+     {
+         if (footnoteNodes_.empty()) return;
+         const QString file = QStringLiteral("footnotes.xhtml");
+@@ -777,7 +846,7 @@ private:
+             content += body;
+         }
+         content += QStringLiteral("</div>");
+-        (*rendered)[file] = document(QStringLiteral("Notes"), content).toUtf8();
++        renderedUnits_.push_back({ file, QStringLiteral("Notes"), content });
+         spine_.append(file);
+         nonLinear_.insert(file);
+         navigation_.push_back({ QStringLiteral("Notes"), file });
+@@ -807,9 +876,13 @@ private:
+                             + escaped(target);
+                 else if (const auto it = index_.idToUnit().constFind(target);
+                          it != index_.idToUnit().cend() && it.value() >= 0
+-                         && it.value() < int(index_.units().size()))
+-                    result += unitFile(index_.units()[size_t(it.value())])
++                         && it.value() < int(index_.units().size())) {
++                    const QString destFile = unitFiles_.value(it.value());
++                    result += (destFile.isEmpty()
++                                       ? unitFile(index_.units()[size_t(it.value())])
++                                       : destFile)
+                             + QLatin1Char('#') + escaped(target);
++                }
+                 else if (noteIds_.contains(target))
+                     result += QStringLiteral("footnotes.xhtml#") + escaped(target);
+                 else
+diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
+index 5a714dda..3d305d00 100644
+--- a/src/publication/fb2_unit_index.cpp
++++ b/src/publication/fb2_unit_index.cpp
+@@ -526,6 +526,7 @@ bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
+             body.contentEnd = tokenStart;
+             if (body.kind != BodyKind::Footnotes && !body.hasSections && body.hasContent) {
+                 Unit unit;
++                unit.synthetic = true;
+                 unit.kind = body.kind == BodyKind::Main ? UnitKind::Chapter : UnitKind::OtherBody;
+                 unit.bodyKind = body.kind;
+                 unit.bodyIndex = frame.bodyIndex;
+diff --git a/src/publication/fb2_unit_index.h b/src/publication/fb2_unit_index.h
+index 9da99748..e01c4600 100644
+--- a/src/publication/fb2_unit_index.h
++++ b/src/publication/fb2_unit_index.h
+@@ -52,6 +52,7 @@ public:
+         QString id;
+         QString title;
+         Range content;
++        bool synthetic = false; // flat body without sections: one recovered unit
+         qint64 textChars = 0;
+         qint64 headingChars = 0;
+         int imageCount = 0;
+diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
+index 526c120d..254a2b46 100644
+--- a/tests/unit/engine/fb2_provider.cpp
++++ b/tests/unit/engine/fb2_provider.cpp
+@@ -327,6 +327,95 @@ void previewCheck(const QString &path)
+     require(!preview.cover.isNull(), "FB2 shelf preview lost its cover");
+ }
+ 
++// Structural lanes (audit layer 080): flat books cut into synthetic spine
++// files, untitled wrapper sections merged into the previous chapter,
++// Russian footnote-body names, and late non-note bodies kept non-linear.
++void structureChecks()
++{
++    QString error;
++    auto build = [&](const QByteArray &book, fb2::Package *package) {
++        return fb2::buildPackage(book, package, &error);
++    };
++    auto chapterFiles = [](const fb2::Package &pkg) {
++        QStringList names;
++        for (auto it = pkg.files.constBegin(); it != pkg.files.constEnd(); ++it)
++            if (it.key().startsWith(QLatin1String("index")))
++                names.append(it.key());
++        names.sort();
++        return names;
++    };
++
++    // Flat book without a single <section>: the synthetic unit is cut
++    // into ~64K-character spine files, all of them in the spine.
++    {
++        QString text = QStringLiteral(
++                "<FictionBook><description><title-info><book-title>Flat</book-title>"
++                "</title-info></description><body><title><p>Flat</p></title>");
++        for (int i = 0; i < 260; ++i)
++            text += QStringLiteral("<p>") + QString(520, QChar('a')) + QString::number(i)
++                    + QStringLiteral("</p>");
++        text += QStringLiteral("<p>FINALPARA</p></body></FictionBook>");
++        fb2::Package pkg;
++        require(build(text.toUtf8(), &pkg), qPrintable(error));
++        const QStringList names = chapterFiles(pkg);
++        require(names.size() >= 3, "flat book was not cut into synthetic units");
++        require(pkg.files.value(QStringLiteral("book.opf")).count("<itemref") == names.size(),
++                "synthetic chunks missing from the spine");
++        require(pkg.files.value(names.last()).contains("FINALPARA")
++                        && pkg.files.value(names.first()).contains("Flat"),
++                "flat book chunks lost their head or tail text");
++    }
++
++    // An untitled, id-less wrapper section folds into the previous
++    // chapter file instead of becoming an empty spine item.
++    {
++        fb2::Package pkg;
++        const QByteArray book =
++                "<FictionBook><body>"
++                "<section id=\"one\"><title><p>One</p></title><p>AAA</p></section>"
++                "<section><p>BBB</p></section>"
++                "<section id=\"three\"><title><p>Three</p></title><p>CCC</p></section>"
++                "</body></FictionBook>";
++        require(build(book, &pkg), qPrintable(error));
++        require(pkg.files.value(QStringLiteral("book.opf")).count("<itemref") == 2,
++                "untitled section became a spine item");
++        require(pkg.files.value(QStringLiteral("index00001.xhtml")).contains("AAA")
++                        && pkg.files.value(QStringLiteral("index00001.xhtml")).contains("BBB")
++                        && pkg.files.value(QStringLiteral("index00002.xhtml")).contains("CCC"),
++                "merged section text landed in the wrong file");
++    }
++
++    // Russian footnote-body name: notes file with a resolvable link.
++    {
++        fb2::Package pkg;
++        const QByteArray book =
++                "<FictionBook><body>"
++                "<section id=\"s1\"><title><p>T</p></title>"
++                "<p><a l:href=\"#noteA\">n</a></p></section></body>"
++                "<body name=\"примечания\"><section id=\"noteA\">"
++                "<p>note-body-text</p></section></body></FictionBook>";
++        require(build(book, &pkg), qPrintable(error));
++        require(pkg.files.value(QStringLiteral("footnotes.xhtml")).contains("note-body-text")
++                        && pkg.files.value(QStringLiteral("index00001.xhtml"))
++                                   .contains("href=\"footnotes.xhtml#noteA\""),
++                "Russian notes body did not convert to footnotes");
++    }
++
++    // A late non-note body is a non-linear spine item.
++    {
++        fb2::Package pkg;
++        const QByteArray book =
++                "<FictionBook><body>"
++                "<section id=\"s1\"><title><p>T</p></title><p>main</p></section></body>"
++                "<body name=\"appendix\"><section id=\"app1\"><title><p>App</p></title>"
++                "<p>extra</p></section></body></FictionBook>";
++        require(build(book, &pkg), qPrintable(error));
++        const QByteArray opf = pkg.files.value(QStringLiteral("book.opf"));
++        require(opf.count("<itemref") == 2 && opf.contains("linear=\"no\""),
++                "late non-note body is not a non-linear spine item");
++    }
++}
++
+ } // namespace
+ 
+ int main(int argc, char **argv)
+@@ -334,6 +423,7 @@ int main(int argc, char **argv)
+     QGuiApplication app(argc, argv);
+     packageChecks();
+     robustnessChecks();
++    structureChecks();
+ 
+     QTemporaryDir directory;
+     require(directory.isValid(), "Cannot create an FB2 fixture folder");

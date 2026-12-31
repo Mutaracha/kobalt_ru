@@ -1,0 +1,38 @@
+diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
+index 510c26f0..9394fc09 100644
+--- a/src/publication/fb2_epub.cpp
++++ b/src/publication/fb2_epub.cpp
+@@ -843,6 +843,17 @@ private:
+                             + QStringLiteral("</p></div>");
+                 }
+             }
++            // Float semantics (fb2cng float mode): the reading engine collects
++            // in-page footnotes only from elements typed as footnotes. A plain
++            // section div is reachable only by navigating to this document, so
++            // emit each note as an aside carrying epub:type="footnote".
++            const QString opening = QStringLiteral("<div class=\"section\"");
++            if (body.startsWith(opening)) {
++                body.replace(0, opening.size(),
++                             QStringLiteral("<aside class=\"section\" epub:type=\"footnote\""));
++                if (body.endsWith(QStringLiteral("</div>")))
++                    body.replace(body.size() - 6, 6, QStringLiteral("</aside>"));
++            }
+             content += body;
+         }
+         content += QStringLiteral("</div>");
+diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
+index 254a2b46..adfbd1f4 100644
+--- a/tests/unit/engine/fb2_provider.cpp
++++ b/tests/unit/engine/fb2_provider.cpp
+@@ -284,6 +284,11 @@ void packageChecks()
+     require(notes.contains("id=\"note-one\"") && notes.contains("link-backlink")
+                     && notes.contains("href=\"index00002.xhtml#fb2-ref-1\""),
+             "notes document or its backlink differs");
++    // Float semantics: the note body is an aside typed as footnote, which is
++    // what the engine collects for in-page footnote placement.
++    require(notes.contains("<aside class=\"section\" epub:type=\"footnote\" id=\"note-one\">")
++                    && notes.contains("</aside>"),
++            "note body is not emitted as a typed footnote aside");
+ 
+     // A windows-1251 source declares its encoding; the generated XHTML
+     // must carry the same text in UTF-8, as every EPUB chapter does.

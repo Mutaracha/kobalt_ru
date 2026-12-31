@@ -1,0 +1,1435 @@
+diff --git a/src/publication/CMakeLists.txt b/src/publication/CMakeLists.txt
+index f8420fb6..901ccf00 100644
+--- a/src/publication/CMakeLists.txt
++++ b/src/publication/CMakeLists.txt
+@@ -1,6 +1,7 @@
+ add_library(kobalt_publication STATIC
+     book_provider.cpp
+     fb2_epub.cpp
++    fb2_unit_index.cpp
+     image_policy.cpp
+     local_resources.cpp
+     native_resources.cpp
+diff --git a/src/publication/crc32.h b/src/publication/crc32.h
+new file mode 100644
+index 00000000..c6b957b0
+--- /dev/null
++++ b/src/publication/crc32.h
+@@ -0,0 +1,32 @@
++#pragma once
++#include <QByteArray>
++#include <QtEndian>
++#include <zlib.h>
++
++namespace kobalt {
++
++// A CRC-32 accumulator with the subset of QCryptographicHash's interface that
++// the FB2 index uses (addData/result/reset). zlib's crc32() is already linked
++// for the resource cache, so this wrapper shares that infrastructure rather
++// than introducing a separate hash dependency or a hand-rolled table.
++class Crc32
++{
++public:
++    Crc32() : crc(crc32(0L, Z_NULL, 0)) {}
++    void addData(const QByteArray &data)
++    { crc = crc32(crc, reinterpret_cast<const Bytef *>(data.constData()), uInt(data.size())); }
++    void addData(const char *data, qint64 size)
++    { crc = crc32(crc, reinterpret_cast<const Bytef *>(data), uInt(size)); }
++    QByteArray result() const
++    {
++        const auto value = qToLittleEndian(quint32(crc));
++        return QByteArray(reinterpret_cast<const char *>(&value), 4);
++    }
++    QByteArray resultHex() const { return result().toHex(); }
++    void reset() { crc = crc32(0L, Z_NULL, 0); }
++
++private:
++    uLong crc;
++};
++
++} // namespace kobalt
+diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
+new file mode 100644
+index 00000000..844d20eb
+--- /dev/null
++++ b/src/publication/fb2_unit_index.cpp
+@@ -0,0 +1,1018 @@
++#include "fb2_unit_index.h"
++#include "crc32.h"
++#include <QByteArray>
++#include <QFile>
++#include <QtEndian>
++#include <algorithm>
++#include <utility>
++#include <cstring>
++#if defined(Q_OS_LINUX) || defined(Q_OS_ANDROID)
++#include <fcntl.h>
++#include <unistd.h>
++#endif
++
++namespace kobalt::fb2 {
++namespace {
++
++constexpr quint64 laneOnes = 0x0101010101010101ULL;
++constexpr quint64 laneHighs = 0x8080808080808080ULL;
++
++quint64 loadWord(const char *data)
++{
++    quint64 word = 0;
++    std::memcpy(&word, data, sizeof(word));
++    return word;
++}
++
++// Lane test answering "byte >= lo" for ASCII bytes. Each lane is lifted above
++// 0x80 before subtracting, so no subtraction can borrow into the next lane.
++// Callers must not send words with the high bit set (0xBC is an ordinary UTF-8
++// continuation byte in Russian text and would make the lift meaningless).
++quint64 byteRange(quint64 word, unsigned lo, unsigned hi)
++{
++    const quint64 lifted = word | laneHighs;
++    const quint64 geLo = lifted - laneOnes * lo;
++    const quint64 gtHi = lifted - laneOnes * (hi + 1);
++    return geLo & ~gtHi & laneHighs;
++}
++
++quint64 byteEquals(quint64 word, char byte)
++{
++    const quint64 x = word ^ (laneOnes * uchar(byte));
++    return (x - laneOnes) & ~x & laneHighs;
++}
++
++inline bool isBase64Space(char c) { return c == ' ' || c == '\n' || c == '\r' || c == '\t'; }
++
++inline int base64Value(char c)
++{
++    if (c >= 'A' && c <= 'Z') return c - 'A';
++    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
++    if (c >= '0' && c <= '9') return c - '0' + 52;
++    if (c == '+') return 62;
++    if (c == '/') return 63;
++    return -1;
++}
++
++// Index of the next '<' in data[0..len), eight bytes per step. A word with any
++// non-ASCII byte is decided byte by byte: the equality lanes stay exact for
++// '<' itself, but the scan must not skip past a high-bit byte that the
++// haszero trick would misreport, so such words go scalar.
++qint64 findLessThan(const char *data, qint64 len)
++{
++    qint64 i = 0;
++    while (i + 8 <= len) {
++        const quint64 word = loadWord(data + i);
++        if (!(word & laneHighs) && (byteEquals(word, '<') & laneHighs) == 0) {
++            i += 8;
++            continue;
++        }
++        for (int k = 0; k < 8; ++k)
++            if (data[i + k] == '<') return i + k;
++        i += 8;
++    }
++    while (i < len) {
++        if (data[i] == '<') return i;
++        ++i;
++    }
++    return -1;
++}
++
++// Structure-phase payload classification: counts non-space characters and the
++// trailing '=' run so the exact decoded size is known without decoding.
++struct PayloadScan {
++    bool invalid = false;
++    bool seenEq = false;
++    qint64 nonSpace = 0;
++    qint64 trailingEq = 0;
++
++    void feed(const char *data, qint64 len)
++    {
++        qint64 i = 0;
++        while (!invalid && i < len) {
++            if (!seenEq && i + 8 <= len) {
++                const quint64 word = loadWord(data + i);
++                if (!(word & laneHighs)) {
++                    const quint64 sextets = byteRange(word, 'A', 'Z') | byteRange(word, 'a', 'z')
++                            | byteRange(word, '0', '9') | byteEquals(word, '+')
++                            | byteEquals(word, '/');
++                    if (sextets == laneHighs) {
++                        nonSpace += 8;
++                        trailingEq = 0;
++                        i += 8;
++                        continue;
++                    }
++                }
++            }
++            const char c = data[i++];
++            if (isBase64Space(c)) continue;
++            if (c == '=') {
++                ++nonSpace;
++                ++trailingEq;
++                seenEq = true;
++                continue;
++            }
++            if (base64Value(c) < 0 || seenEq) {
++                invalid = true;
++                return;
++            }
++            ++nonSpace;
++            trailingEq = 0;
++        }
++    }
++
++    bool complete() const
++    {
++        return !invalid && nonSpace % 4 == 0 && trailingEq <= 2;
++    }
++    qint64 decodedSize() const { return complete() ? nonSpace / 4 * 3 - trailingEq : 0; }
++};
++
++// Strict streaming base64 decoder. Emitted bytes go straight into the CRC-32;
++// they are materialized into `out` only when the caller asked for them.
++class Decoder
++{
++public:
++    bool feed(const QByteArray &bytes, qint64 limit, QByteArray *out)
++    {
++        const char *data = bytes.constData();
++        const qint64 len = bytes.size();
++        qint64 i = 0;
++        while (i < len) {
++            if (count == 0 && !padded && i + 8 <= len) {
++                const quint64 word = loadWord(data + i);
++                if (!(word & laneHighs)) {
++                    const quint64 sextets = byteRange(word, 'A', 'Z') | byteRange(word, 'a', 'z')
++                            | byteRange(word, '0', '9') | byteEquals(word, '+')
++                            | byteEquals(word, '/');
++                    if (sextets == laneHighs) {
++                        unsigned char decoded[6];
++                        int v[8];
++                        for (int k = 0; k < 8; ++k) v[k] = base64Value(data[i + k]);
++                        decoded[0] = uchar((v[0] << 2) | (v[1] >> 4));
++                        decoded[1] = uchar((v[1] << 4) | (v[2] >> 2));
++                        decoded[2] = uchar((v[2] << 6) | v[3]);
++                        decoded[3] = uchar((v[4] << 2) | (v[5] >> 4));
++                        decoded[4] = uchar((v[5] << 4) | (v[6] >> 2));
++                        decoded[5] = uchar((v[6] << 6) | v[7]);
++                        if (size > limit - 6) return false;
++                        pushBytes(reinterpret_cast<const char *>(decoded), 6, out);
++                        size += 6;
++                        i += 8;
++                        continue;
++                    }
++                }
++            }
++            const char c = data[i++];
++            if (isBase64Space(c)) continue;
++            if (padded || (c != '=' && base64Value(c) < 0)) return false;
++            quartet[count++] = c;
++            if (count != 4) continue;
++            const int a = base64Value(quartet[0]), b = base64Value(quartet[1]);
++            const int d = base64Value(quartet[2]), e = base64Value(quartet[3]);
++            if (a < 0 || b < 0 || (quartet[2] == '=' && quartet[3] != '=')) return false;
++            const int n = quartet[2] == '=' ? 1 : quartet[3] == '=' ? 2 : 3;
++            if ((n > 1 && d < 0) || (n > 2 && e < 0)) return false;
++            if (size > limit - n) return false;
++            unsigned char decoded[3];
++            decoded[0] = uchar((a << 2) | (b >> 4));
++            if (n > 1) decoded[1] = uchar((b << 4) | (d >> 2));
++            if (n > 2) decoded[2] = uchar((d << 6) | e);
++            pushBytes(reinterpret_cast<const char *>(decoded), n, out);
++            size += n;
++            count = 0;
++            padded = n < 3;
++        }
++        return true;
++    }
++    bool complete() const { return count == 0; }
++
++    qint64 size = 0;
++    Crc32 hash;
++
++private:
++    void pushBytes(const char *data, qint64 len, QByteArray *out)
++    {
++        hash.addData(data, len);
++        if (out) out->append(data, len);
++    }
++    char quartet[4] = {};
++    int count = 0;
++    bool padded = false;
++};
++
++bool isNameChar(char c)
++{
++    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
++            || c == '-' || c == '_' || c == '.' || c == ':';
++}
++
++QString normalized(QString text) { return text.simplified(); }
++
++} // namespace
++
++UnitIndex::UnitIndex() = default;
++
++UnitIndex::~UnitIndex()
++{
++#if defined(Q_OS_LINUX) || defined(Q_OS_ANDROID)
++    if (inodePin_ >= 0) ::close(inodePin_);
++#endif
++}
++
++bool UnitIndex::matchesSource(QIODevice &source) const
++{
++    if (source.size() != sourceSize_) return false;
++    if (!hasIdentity_) return true;
++    zip::FileIdentity current{};
++    return zip::identity(source, current) && current == identity_;
++}
++
++bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding)
++{
++    return build(source, expectedBinding, {}, Limits());
++}
++
++bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
++                      const Cancelled &cancelled, Limits limits)
++{
++    error_ = Error::None;
++    verifyError_ = Error::None;
++#if defined(Q_OS_LINUX) || defined(Q_OS_ANDROID)
++    if (inodePin_ >= 0) {
++        ::close(inodePin_);
++        inodePin_ = -1;
++    }
++#endif
++    units_.clear();
++    footnotes_.clear();
++    binaries_.clear();
++    binaryOrder_.clear();
++    idToUnit_.clear();
++    duplicateIds_ = 0;
++    metadata_ = {};
++    stylesheets_.clear();
++    linkTargets_.clear();
++    linkCount_ = 0;
++    binding_.clear();
++    sourceSize_ = 0;
++    hasIdentity_ = false;
++    limits_ = limits;
++
++    if (source.isSequential()) return fail(Error::Io);
++    const qint64 length = source.size();
++    if (length < 0) return fail(Error::Io);
++    if (length > limits.source) return fail(Error::Limit);
++    sourceSize_ = length;
++    if (!source.seek(0)) return fail(Error::Io);
++
++    zip::FileIdentity before{};
++    const bool haveBefore = zip::identity(source, before);
++    if (haveBefore) {
++        identity_ = before;
++        hasIdentity_ = true;
++    }
++
++    Crc32 binding;
++    {
++        const quint64 le = qToLittleEndian(quint64(length));
++        binding.addData(reinterpret_cast<const char *>(&le), 8);
++    }
++
++    enum Capture {
++        CapNone, CapTiTitle, CapSrcTitle, CapTiFirst, CapTiMiddle, CapTiLast, CapSrcFirst,
++        CapSrcMiddle, CapSrcLast, CapTiLang, CapSrcLang, CapPublisher, CapIsbn, CapSectionTitle,
++        CapFootnoteTitle
++    };
++    struct Frame {
++        QString name;
++        int unit = -1;
++        int bodyIndex = -1;
++        int footnote = -1;
++        bool unitSection = false;
++        bool titleSeen = false;
++        bool isBinary = false;
++        int capture = CapNone;
++        int captureUnit = -1;
++        qint64 contentStart = 0;
++        int aux = 0;
++    };
++    struct BodyInfo {
++        QString name;
++        BodyKind kind = BodyKind::Other;
++        qint64 contentStart = 0;
++        qint64 contentEnd = -1;
++        bool hasContent = false;
++        bool hasSections = false;
++    };
++    struct InfoFields {
++        QString title, first, middle, last, lang, series;
++        double seriesIndex = 0;
++        int authors = 0;
++    };
++
++    std::vector<Frame> stack;
++    std::vector<BodyInfo> bodies;
++    InfoFields ti, src;
++    QString publisher, isbn;
++    QString coverId;
++    std::vector<Unit> units;
++    std::vector<FootnoteSection> footnotes;
++    QHash<QString, BinaryEntry> binaries;
++    std::vector<QString> binaryOrder;
++    QHash<QString, int> idToUnit;
++    int duplicateIds = 0;
++    std::vector<Range> stylesheets;
++    QSet<QString> linkTargets;
++    qint64 linkCount = 0;
++
++    struct BinaryWork {
++        QString id;
++        QString type;
++        std::vector<Range> ranges;
++        PayloadScan scan;
++        bool active = false;
++    };
++    BinaryWork binary;
++
++    auto fail = [&](Error error) { error_ = error; return false; };
++
++    QByteArray block;
++    qint64 pos = 0;
++    qint64 blockStart = 0;
++    bool eof = false;
++
++    auto refillMore = [&]() -> bool {
++        if (pos > 0) {
++            block.remove(0, int(pos));
++            blockStart += pos;
++            pos = 0;
++        }
++        if (eof) return false;
++        QByteArray chunk = source.read(limits.block);
++        if (chunk.isEmpty()) {
++            if (const auto *device = qobject_cast<const QFileDevice *>(&source)) {
++                if (device->error() != QFileDevice::NoError) error_ = Error::Io;
++            }
++            eof = true;
++            return false;
++        }
++        binding.addData(chunk);
++        block += chunk;
++        return true;
++    };
++    auto ensure = [&](qint64 need) -> bool {
++        while (block.size() - pos < need && !eof) {
++            if (cancelled && cancelled()) {
++                error_ = Error::Cancelled;
++                return false;
++            }
++            if (!refillMore()) break;
++        }
++        return block.size() - pos >= need;
++    };
++    auto atEnd = [&]() -> bool { return !ensure(1); };
++    auto absPos = [&]() -> qint64 { return blockStart + pos; };
++
++    auto enclosingUnit = [&]() -> int {
++        for (int i = int(stack.size()) - 1; i >= 0; --i)
++            if (stack[i].unit >= 0) return stack[i].unit;
++        return -1;
++    };
++    auto enclosingBody = [&]() -> int {
++        for (int i = int(stack.size()) - 1; i >= 0; --i)
++            if (stack[i].bodyIndex >= 0) return stack[i].bodyIndex;
++        return -1;
++    };
++    auto stackContains = [&](const QString &name) -> bool {
++        for (const Frame &frame : stack)
++            if (frame.name == name) return true;
++        return false;
++    };
++    auto registerId = [&](const QString &id, int unit) {
++        if (id.isEmpty()) return;
++        if (idToUnit.contains(id)) ++duplicateIds;
++        else idToUnit.insert(id, unit);
++    };
++
++    std::function<void(const char *, qint64, qint64)> processText =
++            [&](const char *data, qint64 len, qint64 dataAbs) {
++        if (len <= 0) return;
++        if (!stack.empty() && stack.back().isBinary) {
++            if (!binary.ranges.empty() && binary.ranges.back().offset + binary.ranges.back().length == dataAbs)
++                binary.ranges.back().length += len;
++            else
++                binary.ranges.push_back({ dataAbs, len });
++            binary.scan.feed(data, len);
++            return;
++        }
++        for (int i = int(stack.size()) - 1; i >= 0; --i) {
++            const int capture = stack[i].capture;
++            if (capture == CapNone) continue;
++            const QString piece = QString::fromUtf8(data, int(len));
++            switch (capture) {
++            case CapTiTitle: ti.title += piece; break;
++            case CapSrcTitle: src.title += piece; break;
++            case CapTiFirst: ti.first += piece; break;
++            case CapTiMiddle: ti.middle += piece; break;
++            case CapTiLast: ti.last += piece; break;
++            case CapSrcFirst: src.first += piece; break;
++            case CapSrcMiddle: src.middle += piece; break;
++            case CapSrcLast: src.last += piece; break;
++            case CapTiLang: ti.lang += piece; break;
++            case CapSrcLang: src.lang += piece; break;
++            case CapPublisher: publisher += piece; break;
++            case CapIsbn: isbn += piece; break;
++            case CapSectionTitle: {
++                QString &title = units[size_t(stack[i].captureUnit)].title;
++                if (title.size() < 4096) title += piece;
++                break;
++            }
++            case CapFootnoteTitle: {
++                QString &title = footnotes[size_t(stack[i].captureUnit)].title;
++                if (title.size() < 4096) title += piece;
++                break;
++            }
++            default: break;
++            }
++            break;
++        }
++        bool nonSpace = false;
++        for (qint64 i = 0; i < len; ++i)
++            if (!isBase64Space(data[i])) { nonSpace = true; break; }
++        const int unit = enclosingUnit();
++        bool heading = false;
++        for (const Frame &frame : stack)
++            if (frame.capture == CapSectionTitle || frame.capture == CapFootnoteTitle) heading = true;
++        if (unit >= 0) {
++            if (heading) units[size_t(unit)].headingChars += len;
++            else units[size_t(unit)].textChars += len;
++        } else if (nonSpace) {
++            const int body = enclosingBody();
++            if (body >= 0 && !bodies[size_t(body)].hasSections)
++                bodies[size_t(body)].hasContent = true;
++        }
++    };
++
++    auto closeFrame = [&](const Frame &frame, qint64 tokenStart) {
++        if (frame.isBinary) {
++            BinaryEntry entry;
++            entry.id = binary.id;
++            entry.type = binary.type;
++            entry.ranges = binary.ranges;
++            entry.valid = binary.scan.complete();
++            entry.decodedSize = entry.valid ? binary.scan.decodedSize() : 0;
++            if (!binary.id.isEmpty() && !binaries.contains(binary.id)) {
++                binaries.insert(binary.id, entry);
++                binaryOrder.push_back(binary.id);
++            } else if (!binary.id.isEmpty()) {
++                ++duplicateIds;
++            }
++            binary = BinaryWork{};
++            return;
++        }
++        if (frame.unitSection && frame.unit >= 0) {
++            units[size_t(frame.unit)].content = { frame.contentStart, tokenStart - frame.contentStart };
++        } else if (frame.unitSection && frame.footnote >= 0) {
++            footnotes[size_t(frame.footnote)].content =
++                    { frame.contentStart, tokenStart - frame.contentStart };
++        }
++        if (frame.name == QLatin1String("stylesheet")) {
++            stylesheets.push_back({ frame.contentStart, tokenStart - frame.contentStart });
++        }
++        if (frame.name == QLatin1String("body") && frame.bodyIndex >= 0) {
++            BodyInfo &body = bodies[size_t(frame.bodyIndex)];
++            body.contentEnd = tokenStart;
++            if (body.kind != BodyKind::Footnotes && !body.hasSections && body.hasContent) {
++                Unit unit;
++                unit.kind = body.kind == BodyKind::Main ? UnitKind::Chapter : UnitKind::OtherBody;
++                unit.bodyKind = body.kind;
++                unit.bodyIndex = frame.bodyIndex;
++                unit.bodyName = body.name;
++                unit.content = { body.contentStart, tokenStart - body.contentStart };
++                units.push_back(unit);
++                body.hasSections = true;
++            }
++        }
++    };
++
++    bool rootSeen = false;
++    auto processTag = [&](const QByteArray &token, qint64 tokenStart) -> bool {
++        const qint64 tokenLen = token.size();
++        bool closing = tokenLen > 1 && token[1] == '/';
++        qint64 i = closing ? 2 : 1;
++        const qint64 nameStart = i;
++        while (i < tokenLen && isNameChar(token[i])) ++i;
++        const QString name = QString::fromUtf8(token.constData() + nameStart, int(i - nameStart));
++        const bool selfClosing = !closing && tokenLen >= 2 && token[tokenLen - 2] == '/';
++        const qint64 afterTag = tokenStart + tokenLen;
++
++        QHash<QString, QString> attrs;
++        if (!closing) {
++            while (i < tokenLen) {
++                while (i < tokenLen && isBase64Space(token[i])) ++i;
++                if (i >= tokenLen || token[i] == '>' || token[i] == '/') break;
++                const qint64 attrStart = i;
++                while (i < tokenLen && !isBase64Space(token[i]) && token[i] != '='
++                       && token[i] != '>' && token[i] != '/') ++i;
++                const QString attrName =
++                        QString::fromUtf8(token.constData() + attrStart, int(i - attrStart));
++                while (i < tokenLen && isBase64Space(token[i])) ++i;
++                QString value;
++                if (i < tokenLen && token[i] == '=') {
++                    ++i;
++                    while (i < tokenLen && isBase64Space(token[i])) ++i;
++                    if (i < tokenLen && (token[i] == '"' || token[i] == '\'')) {
++                        const char quote = token[i++];
++                        const qint64 valueStart = i;
++                        while (i < tokenLen && token[i] != quote) ++i;
++                        value = QString::fromUtf8(token.constData() + valueStart, int(i - valueStart));
++                        if (i < tokenLen) ++i;
++                    }
++                }
++                if (!attrName.isEmpty()) attrs.insert(attrName, value);
++            }
++        }
++        auto attr = [&](const char *key) -> QString {
++            const auto it = attrs.constFind(QString::fromLatin1(key));
++            return it == attrs.constEnd() ? QString() : it.value();
++        };
++
++        if (closing) {
++            int match = -1;
++            for (int k = int(stack.size()) - 1; k >= 0; --k)
++                if (stack[size_t(k)].name == name) { match = k; break; }
++            if (match < 0) return true;
++            while (int(stack.size()) > match) {
++                Frame frame = stack.back();
++                stack.pop_back();
++                closeFrame(frame, tokenStart);
++            }
++            return true;
++        }
++
++        if (stack.empty()) {
++            if (rootSeen) return fail(Error::Invalid);
++            rootSeen = true;
++            if (name != QLatin1String("FictionBook")) return fail(Error::Invalid);
++        }
++
++        Frame frame;
++        frame.name = name;
++        frame.contentStart = afterTag;
++        const QString id = attr("id");
++        const int parentUnit = enclosingUnit();
++        const int parentBody = enclosingBody();
++
++        if (name == QLatin1String("body") && stack.size() == 1) {
++            BodyInfo body;
++            body.name = attr("name");
++            body.contentStart = afterTag;
++            if (bodies.empty()) {
++                body.kind = BodyKind::Main;
++            } else {
++                static const QStringList footnoteNames = {
++                    QStringLiteral("notes"), QStringLiteral("comments"), QStringLiteral("footnotes"),
++                    QStringLiteral("примечания"), QStringLiteral("комментарии"), QStringLiteral("сноски") };
++                const QString lowered = body.name.toLower();
++                bool footnotes = lowered.contains(QLatin1String("note"));
++                for (const QString &candidate : footnoteNames)
++                    if (lowered == candidate) footnotes = true;
++                body.kind = footnotes ? BodyKind::Footnotes : BodyKind::Other;
++            }
++            frame.bodyIndex = int(bodies.size());
++            bodies.push_back(body);
++            registerId(id, -1);
++        } else if (name == QLatin1String("section") && parentBody >= 0
++                   && !stack.empty() && stack.back().name == QLatin1String("body")) {
++            BodyInfo &body = bodies[size_t(parentBody)];
++            frame.bodyIndex = parentBody;
++            frame.unitSection = true;
++            if (body.kind == BodyKind::Footnotes) {
++                frame.footnote = int(footnotes.size());
++                FootnoteSection section;
++                section.id = id;
++                section.bodyIndex = parentBody;
++                footnotes.push_back(section);
++                registerId(id, -1);
++            } else {
++                if (body.kind == BodyKind::Main && !body.hasSections && body.hasContent) {
++                    Unit front;
++                    front.kind = UnitKind::FrontMatter;
++                    front.bodyKind = BodyKind::Main;
++                    front.bodyIndex = parentBody;
++                    front.bodyName = body.name;
++                    front.content = { body.contentStart, tokenStart - body.contentStart };
++                    units.push_back(front);
++                }
++                body.hasSections = true;
++                frame.unit = int(units.size());
++                Unit unit;
++                unit.kind = body.kind == BodyKind::Main ? UnitKind::Chapter : UnitKind::OtherBody;
++                unit.bodyKind = body.kind;
++                unit.bodyIndex = parentBody;
++                unit.bodyName = body.name;
++                unit.id = id;
++                units.push_back(unit);
++                registerId(id, frame.unit);
++            }
++        } else {
++            frame.unit = parentUnit;
++            frame.bodyIndex = parentBody;
++            if (name != QLatin1String("binary")) registerId(id, parentUnit);
++        }
++
++        if (name == QLatin1String("title") && !stack.empty() && stack.back().unitSection) {
++            Frame &section = stack.back();
++            if (!section.titleSeen) {
++                section.titleSeen = true;
++                if (section.footnote >= 0) {
++                    frame.capture = CapFootnoteTitle;
++                    frame.captureUnit = section.footnote;
++                } else {
++                    frame.capture = CapSectionTitle;
++                    frame.captureUnit = section.unit;
++                }
++            }
++        }
++        if (name == QLatin1String("author") && stackContains(QLatin1String("title-info")))
++            frame.aux = ti.authors++;
++        else if (name == QLatin1String("author") && stackContains(QLatin1String("src-title-info")))
++            frame.aux = src.authors++;
++        if (name == QLatin1String("sequence")) {
++            InfoFields *target = nullptr;
++            if (stackContains(QLatin1String("title-info"))) target = &ti;
++            else if (stackContains(QLatin1String("src-title-info"))) target = &src;
++            if (target && target->series.isEmpty()) {
++                target->series = attr("name");
++                bool ok = false;
++                const double number = attr("number").toDouble(&ok);
++                target->seriesIndex = ok ? number : 0;
++            }
++        }
++        if (name == QLatin1String("image") && stackContains(QLatin1String("coverpage"))
++            && coverId.isEmpty()) {
++            QString href = attr("l:href");
++            if (href.isEmpty()) href = attr("href");
++            if (href.startsWith(QLatin1Char('#'))) href = href.mid(1);
++            coverId = href;
++        }
++        if (name == QLatin1String("first-name") || name == QLatin1String("middle-name")
++            || name == QLatin1String("last-name") || name == QLatin1String("book-title")
++            || name == QLatin1String("lang")) {
++            const bool inTi = stackContains(QLatin1String("title-info"));
++            const bool inSrc = !inTi && stackContains(QLatin1String("src-title-info"));
++            int ordinal = -1;
++            for (int k = int(stack.size()) - 1; k >= 0; --k)
++                if (stack[size_t(k)].name == QLatin1String("author")) { ordinal = stack[size_t(k)].aux; break; }
++            if (name == QLatin1String("book-title"))
++                frame.capture = inTi ? CapTiTitle : inSrc ? CapSrcTitle : CapNone;
++            else if (name == QLatin1String("lang"))
++                frame.capture = inTi ? CapTiLang : inSrc ? CapSrcLang : CapNone;
++            else if (ordinal == 0) {
++                if (name == QLatin1String("first-name")) frame.capture = inTi ? CapTiFirst : CapSrcFirst;
++                else if (name == QLatin1String("middle-name")) frame.capture = inTi ? CapTiMiddle : CapSrcMiddle;
++                else frame.capture = inTi ? CapTiLast : CapSrcLast;
++                if (!inTi && !inSrc) frame.capture = CapNone;
++            }
++        }
++        if (name == QLatin1String("publisher") && stackContains(QLatin1String("publish-info")))
++            frame.capture = CapPublisher;
++        if (name == QLatin1String("isbn") && stackContains(QLatin1String("publish-info")))
++            frame.capture = CapIsbn;
++
++        if (name == QLatin1String("binary")) {
++            if (binary.active) return fail(Error::Invalid);
++            binary = BinaryWork{};
++            binary.id = id;
++            binary.type = attr("content-type");
++            binary.active = true;
++            frame.isBinary = true;
++            registerId(id, -1);
++        }
++        if (name == QLatin1String("a")) {
++            QString href = attr("l:href");
++            if (href.isEmpty()) href = attr("href");
++            if (href.startsWith(QLatin1Char('#'))) {
++                linkTargets.insert(href.mid(1));
++                ++linkCount;
++            }
++        }
++        if (name == QLatin1String("image")) {
++            const int unit = enclosingUnit();
++            if (unit >= 0) units[size_t(unit)].imageCount++;
++            else if (parentBody >= 0) bodies[size_t(parentBody)].hasContent = true;
++        }
++
++        if (int(stack.size()) >= limits.maxDepth) return fail(Error::Limit);
++        stack.push_back(frame);
++        if (selfClosing) {
++            stack.pop_back();
++            closeFrame(frame, afterTag);
++        }
++        return true;
++    };
++
++    auto findFrom = [&](const char *pattern, qint64 patternLen) -> qint64 {
++        const QByteArray needle(pattern, int(patternLen));
++        while (true) {
++            const qint64 found = block.indexOf(needle, int(pos));
++            if (found >= 0) return found;
++            if (eof) return -1;
++            if (block.size() - pos > limits.token) {
++                error_ = Error::Limit;
++                return -1;
++            }
++            if (cancelled && cancelled()) {
++                error_ = Error::Cancelled;
++                return -1;
++            }
++            if (!refillMore()) return -1;
++        }
++    };
++    auto findTagEnd = [&](bool doctype) -> qint64 {
++        while (true) {
++            char quote = 0;
++            int bracketDepth = 0;
++            for (qint64 i = pos; i < block.size(); ++i) {
++                const char c = block[i];
++                if (quote) {
++                    if (c == quote) quote = 0;
++                } else if (c == '"' || c == '\'') {
++                    quote = c;
++                } else if (doctype && c == '[') {
++                    ++bracketDepth;
++                } else if (doctype && c == ']' && bracketDepth > 0) {
++                    --bracketDepth;
++                } else if (c == '>' && bracketDepth == 0) {
++                    return i;
++                }
++            }
++            if (eof) return -1;
++            if (block.size() - pos > limits.token) {
++                error_ = Error::Limit;
++                return -1;
++            }
++            if (cancelled && cancelled()) {
++                error_ = Error::Cancelled;
++                return -1;
++            }
++            if (!refillMore()) return -1;
++        }
++    };
++
++    while (!atEnd()) {
++        if (error_ != Error::None) return fail(error_);
++        if (cancelled && cancelled()) return fail(Error::Cancelled);
++        if (block[pos] != '<') {
++            const qint64 at = findLessThan(block.constData() + pos, block.size() - pos);
++            const qint64 segEnd = at < 0 ? block.size() : pos + at;
++            processText(block.constData() + pos, segEnd - pos, absPos());
++            pos = segEnd;
++            continue;
++        }
++        if (pos > 0) refillMore();
++        if (!ensure(2)) return fail(Error::Invalid);
++        const qint64 tokenStart = blockStart;
++        const char second = block.size() > 1 ? block[1] : '\0';
++        auto startsWith = [&](const char *prefix) -> bool {
++            const qint64 len = qint64(std::strlen(prefix));
++            if (!ensure(len)) return false;
++            return block.startsWith(QByteArray(prefix, int(len)));
++        };
++        if (second == '!') {
++            if (startsWith("<!--")) {
++                const qint64 at = [&]() {
++                    const QByteArray needle("-->");
++                    while (true) {
++                        const qint64 found = block.indexOf(needle, 4);
++                        if (found >= 0) return found;
++                        if (eof || !refillMore()) return qint64(-1);
++                        if (cancelled && cancelled()) { error_ = Error::Cancelled; return qint64(-1); }
++                    }
++                }();
++                if (at < 0) return fail(error_ != Error::None ? error_ : Error::Invalid);
++                if (at + 3 > limits.token) return fail(Error::Limit);
++                pos = at + 3;
++                continue;
++            }
++            if (startsWith("<![CDATA[")) {
++                const qint64 at = findFrom("]]>", 3);
++                if (at < 0) return fail(error_ != Error::None ? error_ : Error::Invalid);
++                if (at + 3 > limits.token) return fail(Error::Limit);
++                processText(block.constData() + 9, at - 9, tokenStart + 9);
++                pos = at + 3;
++                continue;
++            }
++            const bool doctype = startsWith("<!DOCTYPE") || startsWith("<!doctype");
++            const qint64 end = findTagEnd(doctype);
++            if (end < 0) return fail(error_ != Error::None ? error_ : Error::Invalid);
++            if (end + 1 > limits.token) return fail(Error::Limit);
++            pos = end + 1;
++            continue;
++        }
++        if (second == '?') {
++            const qint64 at = findFrom("?>", 2);
++            if (at < 0) return fail(error_ != Error::None ? error_ : Error::Invalid);
++            if (at + 2 > limits.token) return fail(Error::Limit);
++            pos = at + 2;
++            continue;
++        }
++        const qint64 end = findTagEnd(false);
++        if (end < 0) return fail(error_ != Error::None ? error_ : Error::Invalid);
++        if (end + 1 > limits.token) return fail(Error::Limit);
++        const QByteArray token = block.left(int(end + 1));
++        pos = end + 1;
++        if (!processTag(token, tokenStart)) return false;
++        if (int(stack.size()) > limits.maxDepth) return fail(Error::Limit);
++    }
++    if (error_ != Error::None) return fail(error_);
++    if (!rootSeen || !stack.empty() || bodies.empty()) return fail(Error::Invalid);
++    if (binary.active) return fail(Error::Invalid);
++
++    if (haveBefore) {
++        zip::FileIdentity after{};
++        if (!zip::identity(source, after) || !(after == before) || source.size() != length)
++            return fail(Error::Changed);
++    }
++
++    const QByteArray produced = binding.resultHex();
++    if (!expectedBinding.isEmpty() && expectedBinding != produced) return fail(Error::Changed);
++
++    for (Unit &unit : units) unit.title = normalized(unit.title);
++    for (FootnoteSection &section : footnotes) section.title = normalized(section.title);
++
++    Metadata resolved;
++    resolved.title = normalized(!ti.title.trimmed().isEmpty() ? ti.title : src.title);
++    const InfoFields &author = !ti.first.trimmed().isEmpty() || !ti.last.trimmed().isEmpty() ? ti : src;
++    const QStringList authorParts = { author.first.simplified(), author.middle.simplified(),
++                                      author.last.simplified() };
++    for (const QString &part : authorParts) {
++        if (part.isEmpty()) continue;
++        if (!resolved.author.isEmpty()) resolved.author += QLatin1Char(' ');
++        resolved.author += part;
++    }
++    resolved.language = (!ti.lang.isEmpty() ? ti.lang : src.lang).trimmed();
++    resolved.series = normalized(!ti.series.isEmpty() ? ti.series : src.series);
++    resolved.seriesIndex = !ti.series.isEmpty() ? ti.seriesIndex : src.seriesIndex;
++    resolved.publisher = normalized(publisher);
++    resolved.isbn = isbn.trimmed();
++    resolved.coverId = coverId;
++
++    units_ = std::move(units);
++    footnotes_ = std::move(footnotes);
++    binaries_ = std::move(binaries);
++    binaryOrder_ = std::move(binaryOrder);
++    idToUnit_ = std::move(idToUnit);
++    duplicateIds_ = duplicateIds;
++    metadata_ = resolved;
++    stylesheets_ = std::move(stylesheets);
++    linkTargets_ = std::move(linkTargets);
++    linkCount_ = linkCount;
++    binding_ = produced;
++
++#if defined(Q_OS_LINUX) || defined(Q_OS_ANDROID)
++    if (auto *file = qobject_cast<QFile *>(&source))
++        inodePin_ = ::fcntl(file->handle(), F_DUPFD_CLOEXEC, 3);
++#endif
++    return true;
++}
++
++bool UnitIndex::verifyAll(QIODevice &source, const Cancelled &cancelled)
++{
++    verifyError_ = Error::None;
++    if (source.isSequential() || source.size() != sourceSize_) {
++        verifyError_ = Error::Changed;
++        return false;
++    }
++    if (!matchesSource(source)) {
++        verifyError_ = Error::Changed;
++        return false;
++    }
++    std::vector<std::pair<qint64, QString>> pending;
++    {
++        std::lock_guard<std::mutex> guard(entriesMutex_);
++        for (const QString &id : binaryOrder_) {
++            const BinaryEntry &entry = binaries_.value(id);
++            if (entry.valid && entry.checksum.isEmpty()) {
++                const qint64 offset = entry.ranges.empty()
++                        ? qint64(4LL * 1024 * 1024 * 1024)
++                        : entry.ranges.front().offset;
++                pending.emplace_back(offset, id);
++            }
++        }
++    }
++    std::sort(pending.begin(), pending.end());
++    std::vector<QString> todo;
++    todo.reserve(pending.size());
++    for (auto &item : pending) todo.push_back(std::move(item.second));
++
++    QByteArray buffer;
++    bool failed = false;
++    for (const QString &id : todo) {
++        if (cancelled && cancelled()) {
++            verifyError_ = Error::Cancelled;
++            return false;
++        }
++        BinaryEntry entry;
++        {
++            std::lock_guard<std::mutex> guard(entriesMutex_);
++            entry = binaries_.value(id);
++        }
++        Decoder decoder;
++        bool ok = true;
++        for (const Range &range : entry.ranges) {
++            if (!source.seek(range.offset)) { ok = false; break; }
++            qint64 remaining = range.length;
++            while (remaining > 0) {
++                if (cancelled && cancelled()) {
++                    verifyError_ = Error::Cancelled;
++                    return false;
++                }
++                const qint64 step = qMin(qint64(256 * 1024), remaining);
++                buffer.resize(int(step));
++                const qint64 got = source.read(buffer.data(), step);
++                if (got <= 0) { ok = false; break; }
++                remaining -= got;
++                if (!decoder.feed(QByteArray::fromRawData(buffer.constData(), int(got)),
++                                  limits_.resource, nullptr)) {
++                    ok = false;
++                    break;
++                }
++            }
++            if (!ok) break;
++        }
++        if (!ok || !decoder.complete() || decoder.size != entry.decodedSize) {
++            std::lock_guard<std::mutex> guard(entriesMutex_);
++            const auto it = binaries_.find(id);
++            if (it != binaries_.end()) it->valid = false;
++            if (verifyError_ == Error::None) verifyError_ = Error::Invalid;
++            failed = true;
++            continue;
++        }
++        const QByteArray crc = decoder.hash.resultHex();
++        std::lock_guard<std::mutex> guard(entriesMutex_);
++        const auto it = binaries_.find(id);
++        if (it == binaries_.end()) {
++            verifyError_ = Error::Invalid;
++            return false;
++        }
++        if (it->checksum.isEmpty()) it->checksum = crc;
++        else if (it->checksum != crc) {
++            it->valid = false;
++            verifyError_ = Error::Changed;
++            failed = true;
++        }
++    }
++    return !failed;
++}
++
++QByteArray UnitIndex::readVerified(QIODevice &source, const QString &id, const Cancelled &cancelled)
++{
++    error_ = Error::None;
++    auto abort = [&](Error error) {
++        error_ = error;
++        return QByteArray();
++    };
++    if (cancelled && cancelled()) return abort(Error::Cancelled);
++    if (source.isSequential() || source.size() != sourceSize_ || !matchesSource(source))
++        return abort(Error::Changed);
++    BinaryEntry entry;
++    {
++        std::lock_guard<std::mutex> guard(entriesMutex_);
++        const auto it = binaries_.constFind(id);
++        if (it == binaries_.constEnd()) return abort(Error::Invalid);
++        entry = it.value();
++    }
++    if (!entry.valid) return abort(Error::Invalid);
++
++    Decoder decoder;
++    QByteArray out;
++    out.reserve(int(qMin(entry.decodedSize, limits_.resource)));
++    QByteArray buffer;
++    for (const Range &range : entry.ranges) {
++        if (!source.seek(range.offset)) return abort(Error::Io);
++        qint64 remaining = range.length;
++        while (remaining > 0) {
++            if (cancelled && cancelled()) return abort(Error::Cancelled);
++            const qint64 step = qMin(qint64(256 * 1024), remaining);
++            buffer.resize(int(step));
++            const qint64 got = source.read(buffer.data(), step);
++            if (got <= 0) return abort(Error::Io);
++            remaining -= got;
++            if (!decoder.feed(QByteArray::fromRawData(buffer.constData(), int(got)),
++                              limits_.resource, &out))
++                return abort(Error::Invalid);
++        }
++    }
++    if (!decoder.complete() || decoder.size != entry.decodedSize) return abort(Error::Invalid);
++    const QByteArray crc = decoder.hash.resultHex();
++    std::lock_guard<std::mutex> guard(entriesMutex_);
++    const auto it = binaries_.find(id);
++    if (it == binaries_.end()) return abort(Error::Invalid);
++    if (it->checksum.isEmpty()) it->checksum = crc;
++    else if (it->checksum != crc) return abort(Error::Changed);
++    return out;
++}
++
++} // namespace kobalt::fb2
+diff --git a/src/publication/fb2_unit_index.h b/src/publication/fb2_unit_index.h
+new file mode 100644
+index 00000000..9da99748
+--- /dev/null
++++ b/src/publication/fb2_unit_index.h
+@@ -0,0 +1,135 @@
++#pragma once
++#include "zip_directory.h"
++#include <QByteArray>
++#include <QHash>
++#include <QSet>
++#include <QString>
++#include <functional>
++#include <mutex>
++#include <vector>
++class QIODevice;
++
++namespace kobalt::fb2 {
++
++// Streaming structural index of an FB2 source (series layer 050).
++//
++// One forward pass over the source bytes records unit ranges (top-level
++// sections of each body), metadata, the id -> unit map, stylesheet ranges and
++// <binary> payload segments with their exact decoded sizes. Nothing is decoded
++// during the scan and no part of the book is materialized: payloads are only
++// classified (alphabet, padding) so sizes are exact. Per-entry CRC-32 checksums
++// are deferred to verifyAll()/readVerified(), mirroring the structure-first
++// opening of the beta12 binary index.
++//
++// The content binding (CRC-32 of the little-endian length prefix plus the
++// whole source, as 8 hex chars) is a side effect of the same pass. The scan
++// brackets itself with the file identity before and after reading, and pins
++// the descriptor (F_DUPFD_CLOEXEC) for its lifetime where the platform allows,
++// because FAT-family mounts can recycle inodes after close. matchesSource()
++// deliberately checks identity and size only - never a rehash of the source.
++class UnitIndex
++{
++public:
++    enum class Error { None, Io, Changed, Cancelled, Invalid, Limit };
++    struct Limits {
++        qint64 source = 512LL * 1024 * 1024;
++        qint64 token = 1024 * 1024;
++        qint64 resource = 128LL * 1024 * 1024;
++        int block = 256 * 1024;
++        int maxDepth = 512;
++    };
++    using Cancelled = std::function<bool()>;
++
++    struct Range { qint64 offset = 0, length = 0; };
++    enum class BodyKind { Main, Footnotes, Other };
++    enum class UnitKind { FrontMatter, Chapter, OtherBody };
++
++    struct Unit {
++        UnitKind kind = UnitKind::Chapter;
++        BodyKind bodyKind = BodyKind::Main;
++        int bodyIndex = 0;
++        QString bodyName;
++        QString id;
++        QString title;
++        Range content;
++        qint64 textChars = 0;
++        qint64 headingChars = 0;
++        int imageCount = 0;
++    };
++    struct FootnoteSection {
++        QString id;
++        QString title;
++        Range content;
++        int bodyIndex = 0;
++    };
++    struct BinaryEntry {
++        QString id;
++        QString type;
++        std::vector<Range> ranges;
++        qint64 decodedSize = 0;
++        bool valid = false;
++        QByteArray checksum;
++    };
++    struct Metadata {
++        QString title;
++        QString author;
++        QString language;
++        QString series;
++        double seriesIndex = 0;
++        QString publisher;
++        QString isbn;
++        QString coverId;
++    };
++
++    UnitIndex();
++    ~UnitIndex();
++    UnitIndex(const UnitIndex &) = delete;
++    UnitIndex &operator=(const UnitIndex &) = delete;
++
++    bool build(QIODevice &source, const QByteArray &expectedBinding);
++    bool build(QIODevice &source, const QByteArray &expectedBinding, const Cancelled &cancelled,
++               Limits limits);
++    bool verifyAll(QIODevice &source, const Cancelled &cancelled = {});
++    QByteArray readVerified(QIODevice &source, const QString &id, const Cancelled &cancelled = {});
++    bool matchesSource(QIODevice &source) const;
++
++    Error error() const { return error_; }
++    Error verifyError() const { return verifyError_; }
++    const QByteArray &binding() const { return binding_; }
++    qint64 sourceSize() const { return sourceSize_; }
++    const std::vector<Unit> &units() const { return units_; }
++    const std::vector<FootnoteSection> &footnoteSections() const { return footnotes_; }
++    const QHash<QString, BinaryEntry> &binaries() const { return binaries_; }
++    const std::vector<QString> &binaryOrder() const { return binaryOrder_; }
++    const QHash<QString, int> &idToUnit() const { return idToUnit_; }
++    int duplicateIds() const { return duplicateIds_; }
++    const Metadata &metadata() const { return metadata_; }
++    const std::vector<Range> &stylesheetRanges() const { return stylesheets_; }
++    const QSet<QString> &internalLinkTargets() const { return linkTargets_; }
++    qint64 internalLinkCount() const { return linkCount_; }
++
++private:
++    bool fail(Error error) { error_ = error; units_.clear(); return false; }
++
++    Limits limits_;
++    Error error_ = Error::None;
++    Error verifyError_ = Error::None;
++    QByteArray binding_;
++    qint64 sourceSize_ = 0;
++    zip::FileIdentity identity_{};
++    bool hasIdentity_ = false;
++    int inodePin_ = -1;
++    mutable std::mutex entriesMutex_;
++    std::vector<Unit> units_;
++    std::vector<FootnoteSection> footnotes_;
++    QHash<QString, BinaryEntry> binaries_;
++    std::vector<QString> binaryOrder_;
++    QHash<QString, int> idToUnit_;
++    int duplicateIds_ = 0;
++    Metadata metadata_;
++    std::vector<Range> stylesheets_;
++    QSet<QString> linkTargets_;
++    qint64 linkCount_ = 0;
++};
++
++} // namespace kobalt::fb2
+diff --git a/tests/areas.cmake b/tests/areas.cmake
+index 686accc6..b1bf58bd 100644
+--- a/tests/areas.cmake
++++ b/tests/areas.cmake
+@@ -37,7 +37,7 @@ set(kobalt_test_areas
+     "kobo:^(platform\\.(providers|startup-recovery|native-startup-wait|screensaver-loader|native-dialog-overlay|nickel-.*)|lifecycle\\.nativeOpeningStatus|model\\.qt-compat|ui\\.updateWindow.*|platform\\.fork-update-guard)$"
+     "settings:^(platform[.]pocketbook-(associations|ota)|desktop\\.(settings.*|backgroundStyleSamplesYieldToReader|lightDarkModeShortcut|themeChanges|themeApplyProgress|defaultIconTheme|androidColorSchemes|zenToolbarIconStyle|prototypeThemeKeys)|lifecycle\\.(settingsTeardownReleasesConfirmation|settingsKobaltLibraryVisibility|settingsChoiceSheetReusesRows|settingsFontSheetReusesRows|interfaceFontSections|settingsChoiceFitsAfterResize|appearance.*|textPresetsWithoutOpeningWait|preparedSettings|openSettingsSavedBeforeLeaving|settingsPageBindings|settingsBindingBuildsAnotherPage|uneditedPanelTransitions|overflowClosesCurrentPanel|turnSkipsHiddenControls)|model\\.(appearance-settings|text-presets|style-sample-cache|preview-store)|component\\.(ui|acknowledgments)|ui\\.(regularIconWeight|connectedModalFooter|modalFitsCompletedContentsOnShow|modalListDividers|modalFillsPages|modalClosesOnBackdropOnly|choiceSheetListFillsCard|paletteSwitchKeepsSheetColors|connectionsBusyState))$"
+     "layout:^(engine\\..*|corpus\\..*|desktop\\.(columns|globalLayout|pageMargins|phoneMargins|advancedText|ruledLines|fineTypography|verticalJustification|stylesheet)|model\\.layout-(cache|compatibility))$"
+-    "reading:^(desktop\\.(startup|reading|pollingWithoutCheckpoint|directOpeningDefersLibrary|directOpeningWaitsForPaint|libraryOpeningDelay|openingProgressStages|readerInspection|readerFindsMovedBook|readerReopensParsedBook|readerReleasesClosedBook|readerInterruptedProgress|readerOpeningPassageFollowsRequest|readerReusesEmbeddedControls|readerReadingClock|errors|formattingWarning|memoryLimitWarning|features)|lifecycle\\.(preloadedBookOpensWithFreshHost|readerAsPageOfAnotherWindow)|ui\\.openingLogoLayout|session\\.(reader-session|validation-book)|model\\.(local-resources|zip-resource|resource-cache|plain-archive))$"
++    "reading:^(desktop\\.(startup|reading|pollingWithoutCheckpoint|directOpeningDefersLibrary|directOpeningWaitsForPaint|libraryOpeningDelay|openingProgressStages|readerInspection|readerFindsMovedBook|readerReopensParsedBook|readerReleasesClosedBook|readerInterruptedProgress|readerOpeningPassageFollowsRequest|readerReusesEmbeddedControls|readerReadingClock|errors|formattingWarning|memoryLimitWarning|features)|lifecycle\\.(preloadedBookOpensWithFreshHost|readerAsPageOfAnotherWindow)|ui\\.openingLogoLayout|session\\.(reader-session|validation-book)|model\\.(local-resources|zip-resource|resource-cache|plain-archive|fb2-unit-index))$"
+     "build:^build\\..*$")
+ get_property(registered_tests DIRECTORY PROPERTY TESTS)
+ foreach(test IN LISTS registered_tests)
+diff --git a/tests/regressions.cmake b/tests/regressions.cmake
+index 716b9615..04776c40 100644
+--- a/tests/regressions.cmake
++++ b/tests/regressions.cmake
+@@ -304,7 +304,7 @@ kobalt_regressions(model
+     storage/reading_history storage/bookmark_store storage/custom_pins storage/highlight_store
+     storage/annotation_database
+     reading/appearance_settings reading/text_presets reading/header_footer
+-    publication/resource_cache
++    publication/resource_cache publication/fb2_unit_index
+     reading/reading_pace reading/reading_speed
+     engine/engine_activity
+     publication/local_resources publication/zip_resource
+diff --git a/tests/unit/publication/fb2_unit_index.cpp b/tests/unit/publication/fb2_unit_index.cpp
+new file mode 100644
+index 00000000..dd545aa1
+--- /dev/null
++++ b/tests/unit/publication/fb2_unit_index.cpp
+@@ -0,0 +1,188 @@
++#include "check.h"
++#include "publication/fb2_unit_index.h"
++#include <QBuffer>
++#include <QCoreApplication>
++
++using namespace kobalt;
++using kobalt::fb2::UnitIndex;
++
++namespace {
++
++const char *book = R"FB2(<?xml version="1.0" encoding="utf-8"?>
++<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
++<description>
++<title-info><genre>prose</genre><author><first-name>Jane</first-name><last-name>Doe</last-name></author>
++<book-title>Sample Book</book-title><lang>ru</lang>
++<sequence name="Series" number="2"/><coverpage><image l:href="#cover.png"/></coverpage></title-info>
++</description>
++<stylesheet type="text/css">p { margin: 0; }</stylesheet>
++<body><title><p>Book Title Page</p></title><epigraph><p>Motto</p></epigraph>
++<section id="chapter-one"><title><p>Chapter One</p></title>
++<p>Read <a l:href="#note-one" type="note">[1]</a> and <image l:href="#pic" alt="pic"/></p>
++<section id="nested"><title><p>Nested</p></title><p>Inner text.</p></section>
++</section>
++<section id="chapter-two"><title><p>Chapter Two</p></title><p>Second.</p></section>
++</body>
++<body name="примечания"><title><p>Notes</p></title>
++<section id="note-one"><title><p>1</p></title><p>Note text.</p></section>
++</body>
++<binary id="cover.png" content-type="image/png">YWJj</binary>
++<binary id="pic" content-type="image/png">YW<!--c--><![CDATA[Jj]]></binary>
++</FictionBook>
++)FB2";
++
++bool build(UnitIndex &index, const QByteArray &bytes, const QByteArray &expected = {})
++{
++    QBuffer source(const_cast<QByteArray *>(&bytes));
++    if (!source.open(QIODevice::ReadOnly)) return false;
++    return index.build(source, expected);
++}
++
++QByteArray slice(const QByteArray &bytes, const UnitIndex::Range &range)
++{
++    return bytes.mid(int(range.offset), int(range.length));
++}
++
++} // namespace
++
++int main(int argc, char **argv)
++{
++    QCoreApplication app(argc, argv);
++    const QByteArray bytes(book);
++
++    UnitIndex index;
++    require(build(index, bytes), "index builds for a sectioned book with front matter");
++    require(index.binding().size() == 8, "binding is CRC-32 hex of the source");
++    const auto &meta = index.metadata();
++    require(meta.title == QLatin1String("Sample Book"), "title from title-info");
++    require(meta.author == QLatin1String("Jane Doe"), "author assembled from parts");
++    require(meta.language == QLatin1String("ru"), "language kept");
++    require(meta.series == QLatin1String("Series") && meta.seriesIndex == 2, "series and number");
++    require(meta.coverId == QLatin1String("cover.png"), "cover id from coverpage");
++    require(!index.stylesheetRanges().empty(), "stylesheet range recorded");
++
++    require(index.units().size() == 3, "front matter plus two chapters are units");
++    require(index.units()[0].kind == UnitIndex::UnitKind::FrontMatter, "first unit is front matter");
++    require(slice(bytes, index.units()[0].content).contains("<epigraph>"),
++            "front matter range covers the body prefix");
++    require(index.units()[1].title == QLatin1String("Chapter One"), "chapter title captured");
++    require(index.units()[1].textChars > 0, "estimate counters accumulate text");
++    require(index.units()[1].imageCount == 1, "inline image counted for the estimate");
++    require(slice(bytes, index.units()[1].content).contains("id=\"nested\""),
++            "nested section stays inside its unit range");
++    require(index.footnoteSections().size() == 1
++                    && index.footnoteSections()[0].id == QLatin1String("note-one"),
++            "notes body by Russian name is classified as footnotes");
++    require(index.idToUnit().value("chapter-one") == 1, "section id maps to its unit");
++    require(index.idToUnit().value("nested") == 1, "nested id maps to the enclosing unit");
++    require(index.idToUnit().value("note-one") == -1, "footnote id is not a spine unit");
++    require(index.internalLinkTargets().contains(QStringLiteral("note-one"))
++                    && index.internalLinkCount() == 1,
++            "internal link targets collected");
++
++    const auto &pic = index.binaries().value("pic");
++    require(pic.valid && pic.decodedSize == 3, "payload segments around comment/CDATA classify");
++    {
++        QBuffer source(const_cast<QByteArray *>(&bytes));
++        require(source.open(QIODevice::ReadOnly), "source reopen");
++        require(index.verifyAll(source), "deferred verification decodes through segments");
++        require(index.binaries().value("pic").checksum == QByteArray("c2412435"),
++                "entry checksum is CRC-32 of the decoded payload (abc)");
++        require(index.readVerified(source, "pic") == QByteArray("abc"),
++                "lazy range decode returns the image bytes");
++        require(index.readVerified(source, "cover.png") == QByteArray("abc"), "cover decodes too");
++    }
++
++    {
++        UnitIndex rebound;
++        require(build(rebound, bytes, index.binding()), "expected binding accepts the same source");
++        UnitIndex mismatched;
++        require(!build(mismatched, bytes, QByteArray("00000000"))
++                        && mismatched.error() == UnitIndex::Error::Changed,
++                "foreign binding refuses the source generation");
++    }
++
++    {
++        const QByteArray flat =
++                "<FictionBook><body><title><p>T</p></title><p>Flat text one.</p><p>Flat two.</p>"
++                "</body></FictionBook>";
++        UnitIndex flatIndex;
++        require(build(flatIndex, flat), "flat book builds");
++        require(flatIndex.units().size() == 1
++                        && slice(flat, flatIndex.units()[0].content).contains("Flat text one."),
++                "flat body becomes one unit over the whole body content");
++    }
++
++    {
++        const QByteArray broken =
++                "<FictionBook><body><section><title><p>T</p></title><p>x</p></section></body>"
++                "<binary id=\"bad\" content-type=\"image/png\">aGVsbG8$=</binary></FictionBook>";
++        UnitIndex brokenIndex;
++        require(build(brokenIndex, broken), "one bad payload does not refuse the book");
++        require(!brokenIndex.binaries().value("bad").valid, "bad alphabet marks the entry invalid");
++        QBuffer source(const_cast<QByteArray *>(&broken));
++        require(source.open(QIODevice::ReadOnly), "broken source reopen");
++        require(brokenIndex.readVerified(source, "bad").isEmpty()
++                        && brokenIndex.error() == UnitIndex::Error::Invalid,
++                "invalid entry refuses only itself at read time");
++    }
++
++    {
++        const QByteArray dup =
++                "<FictionBook><body><section id=\"same\"><title><p>One</p></title><p>a</p></section>"
++                "<section id=\"same\"><title><p>Two</p></title><p>b</p></section></body></FictionBook>";
++        UnitIndex dupIndex;
++        require(build(dupIndex, dup), "duplicate ids build");
++        require(dupIndex.duplicateIds() == 1 && dupIndex.idToUnit().value("same") == 0,
++                "first duplicate id wins and is counted");
++    }
++
++    {
++        const QByteArray doctyped =
++                "<?xml version=\"1.0\"?><!DOCTYPE FictionBook SYSTEM "
++                "\"http://www.gribuser.ru/xml/fictionbook/2.0.dtd\">"
++                "<FictionBook><body><section><title><p>T</p></title>"
++                "<p>A&nbsp;B &mdash; C</p></section></body></FictionBook>";
++        UnitIndex doctypeIndex;
++        require(build(doctypeIndex, doctyped), "bare DOCTYPE and named entities scan as bytes");
++        require(doctypeIndex.units().size() == 1, "doctype fixture yields its chapter");
++    }
++
++    {
++        QByteArray changed(book);
++        UnitIndex index2;
++        require(build(index2, changed), "source for change check builds");
++        QBuffer source(&changed);
++        require(source.open(QIODevice::ReadOnly), "change source opens");
++        changed.append(" ");
++        source.setData(changed);
++        require(index2.readVerified(source, "pic").isEmpty()
++                        && index2.error() == UnitIndex::Error::Changed,
++                "grown source is a changed generation at read time");
++    }
++
++    {
++        UnitIndex bad;
++        require(!build(bad, QByteArray("<NotABook><body/></NotABook>"))
++                        && bad.error() == UnitIndex::Error::Invalid,
++                "foreign root is refused");
++        UnitIndex truncated;
++        require(!build(truncated,
++                       QByteArray("<FictionBook><body><section><p>never closed</p></section>"))
++                        && truncated.error() == UnitIndex::Error::Invalid,
++                "truncated book is refused");
++    }
++
++    {
++        QByteArray many("<FictionBook><body>");
++        for (int i = 0; i < 500; ++i)
++            many += "<section><title><p>Chapter " + QByteArray::number(i)
++                    + "</p></title><p>Text.</p></section>";
++        many += "</body></FictionBook>";
++        UnitIndex manyIndex;
++        require(build(manyIndex, many) && manyIndex.units().size() == 500,
++                "five hundred sections index as units");
++    }
++
++    return 0;
++}

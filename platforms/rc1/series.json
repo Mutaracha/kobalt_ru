@@ -29,34 +29,68 @@
       "sha256": "7e1a8f66410b472033caed0aceb3a34cd8c04cb6ff0b13ee42f4007332143b69"
     },
     {
-      "id": "040-comics-epub",
+      "id": "050-fb2-epub-provider",
+      "status": "prepared",
+      "path": "platforms/rc1/patches/050-fb2-epub-provider.patch",
+      "sha256": "01be386b099b4008cab37d3c8d29d2c0329cbbd8dc8cdf601375b5b0df8acdb0",
+      "bytes": 79582,
+      "scope": "FB2-провайдер и конвертер FB2→синтетический EPUB (standalone 001, контейнерная модель): BookProvider fb2 с Input::Epub, регистрация в book_provider.cpp, конвертер fb2_epub (свой XmlNode поверх QXmlStreamReader), тесты engine.fb2-provider. Beta12-слой 020-fb2-engine-core заменён контейнерной моделью (инвентарь doc/reports/fb2-implementation-inventory.md), диспозиция superseded.",
+      "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/001-fb2-epub-provider), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
+    },
+    {
+      "id": "060-fb2-unit-index",
+      "status": "prepared",
+      "path": "platforms/rc1/patches/060-fb2-unit-index.patch",
+      "sha256": "aae42731d38c416762dfb224771564b667fe4b00f38d331b6bd03b08b638dd88",
+      "bytes": 60834,
+      "scope": "Потоковый индекс юнитов за один проход (standalone 002, аудит P0-1): fb2_unit_index (диапазоны юнитов/сносок/бинарей), CRC-32 привязка источника, crc32.h, верифицированные чтения readVerified. Beta12-слой 040-fb2-binary-access superseded: ленивый доступ по диапазонам внутри индекса.",
+      "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/002-fb2-unit-index), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
+    },
+    {
+      "id": "070-fb2-indexed-provider",
+      "status": "prepared",
+      "path": "platforms/rc1/patches/070-fb2-indexed-provider.patch",
+      "sha256": "3d6249cd274648668b1d8e135a0dc20ca33dbc4e27688bd85650c5684b84cdc4",
+      "bytes": 87106,
+      "scope": "Индексированный провайдер (standalone 003): конвертер поверх UnitIndex, ленивые только ссылаемые бинари, санитизация встроенного stylesheet, сноски фрагментами, dc:identifier urn:kobalt:fb2:+CRC.",
+      "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/003-fb2-indexed-provider), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
+    },
+    {
+      "id": "080-fb2-robustness",
+      "status": "prepared",
+      "path": "platforms/rc1/patches/080-fb2-robustness.patch",
+      "sha256": "4bc0d53e4c64df2c67576e24c928450fbc7bba36b9bddafb3ed76072a2758dfc",
+      "bytes": 29938,
+      "scope": "Устойчивость к реальному корпусу (standalone 004): санитизация сущностей с fallback, политика дублирующихся id, восстановление битых абзацев, numeric-метки сносок, переиспользование индекса preview→open.",
+      "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/004-fb2-robustness), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
+    },
+    {
+      "id": "090-fb2-structure",
+      "status": "prepared",
+      "path": "platforms/rc1/patches/090-fb2-structure.patch",
+      "sha256": "e8ee0bd72d99ca66598c0758c580e3816a269c026c5be4445ebc83e6de238a78",
+      "bytes": 15145,
+      "scope": "Структура тела (standalone 005): синтетические юниты плоских книг ~64K символов, вливание безымянных секций, non-linear прочие тела.",
+      "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/005-fb2-structure), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
+    },
+    {
+      "id": "100-fb2-float-footnotes",
+      "status": "prepared",
+      "path": "platforms/rc1/patches/100-fb2-float-footnotes.patch",
+      "sha256": "e01870f8540cb59e0b0a0e4ecb162d3963f4e84b85ddeb77731c32685040f64a",
+      "bytes": 2099,
+      "scope": "Float-семантика сносок (standalone 006, аудит P2-21): тела сносок как aside epub:type=footnote для in-page сбора движком; перенумерация floatRenumbered не реализуется.",
+      "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/006-fb2-float-footnotes), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
+    },
+    {
+      "id": "110-comics-epub",
       "status": "planned",
       "path": null,
       "scope": "Комиксы для EPUB (не FB2): перенос форковых файлов движка src/engine/blaze/adapter/{column_view_comics.cpp,engine_document_comics.cpp,reader_comics.h,reader_comics.cpp} (≈432 строки), ключ appearance::comicsModeKey в appearance::keys, page->comicsMode, чекбокс rrComicsReadingMode, комикс-черновик в reader_refresh, комикс-значения в reader_opening/readingViewport; тесты tests/unit/engine/{comics.cpp,comics_layout.cpp}, tests/unit/ui/comics_ui.cpp, tests/support/publisher_capability_fixture.h. ВАЖНО: в v1.0-RC.1 комиксов нет вообще — это чисто форковая функциональность, переносится сразу после 030.",
       "validation": "Ещё не перенесён. Инвентарь и обоснование отдельного слоя — doc/reports/rc1-migration-journal.md §8. После переноса appearance::keys станет 49 записей, контрактный тест tests/unit/reading/appearance_settings.cpp обновить вместе со слоем."
-    },
-    {
-      "id": "050-fb2-engine-core",
-      "status": "planned",
-      "scope": "FB2-ядро (beta12-слой 020). Не переносится на RC1: FB2 переходит на контейнерную модель (doc/reports/fb2-chapter-cache.md), наработки зафиксированы в doc/reports/fb2-implementation-inventory.md."
-    },
-    {
-      "id": "060-fb2-binary-access",
-      "status": "planned",
-      "scope": "Бинарный доступ FB2 (beta12-слой 040). См. 040: переносится в контейнерную модель вместе с индексом."
-    },
-    {
-      "id": "070-fb2-gate-telemetry",
-      "status": "planned",
-      "scope": "Диагностика/телеметрия шлюза FB2 (beta12-слой 050). См. 040."
-    },
-    {
-      "id": "080-fb2-optimizations",
-      "status": "planned",
-      "scope": "Срезы и окна FB2 (beta12-слой 070, v14). Срезы заменяет окно spine-элементов; код остаётся на beta 12 до приёмки контейнерной модели."
     }
   ],
-  "note": "Профиль RC1: prepared 010, 020, 030; остальные planned. Применяемость prepared-префикса проверяется текущим verify_series.py; компиляция, пакет и device-проверки не выполнялись. Нумерация RC1 — своя: 020-build-integration = beta12-слой 060, 040-comics-epub — отдельный слой, 050..080 соответствуют beta12-слоям 020/040/050/070. Порядок обязателен: prepared-слои идут упорядоченным префиксом (load_series). Сборка не проверена: тулчейна в окружении нет; см. doc/reports/rc1-migration-journal.md.",
-  "status_change_note": "2026-12-28: prepared 010, 020, 030; 040-comics-epub вынесен отдельным слоем (в RC1 комиксов нет). Отображение FB2-слоёв: beta12 020-fb2-engine-core → RC1 050-fb2-engine-core, beta12 040-fb2-binary-access → RC1 060-fb2-binary-access, beta12 050-fb2-gate-telemetry → RC1 070-fb2-gate-telemetry, beta12 070-fb2-optimizations → RC1 080-fb2-optimizations; beta12 060-build-integration → RC1 020-build-integration. Verify_series подтверждает только prepared-prefix apply chain, не native build, package или device acceptance.",
+  "note": "Профиль RC1: prepared 010, 020, 030 и FB2-слои 050-100 (standalone-цепочка 001-006, контейнерная модель); planned только 110-comics-epub. Применяемость prepared-префикса проверяется verify_series.py. Нумерация RC1 — своя: 020-build-integration = beta12-слой 060; прежние planned 050..080 (beta12 020/040/050/070) superseded standalone-реализацией и заменены слоями 050-100. Отложенные пункты аудита FB2 (P0-2 ленивая Sink-конвертация, P1-4 фоновая верификация, P1-5 дисковый кеш индекса, P1-19 оценки, P2-20 поюнитный отпечаток, P3-19 бюджеты) — будущие слои после 110. Порядок обязателен: prepared-слои идут упорядоченным префиксом (load_series).",
+  "status_change_note": "2026-12-28: prepared 010, 020, 030; 040-comics-epub вынесен отдельным слоем (в RC1 комиксов нет). Отображение FB2-слоёв: beta12 020-fb2-engine-core → RC1 050-fb2-engine-core, beta12 040-fb2-binary-access → RC1 060-fb2-binary-access, beta12 050-fb2-gate-telemetry → RC1 070-fb2-gate-telemetry, beta12 070-fb2-optimizations → RC1 080-fb2-optimizations; beta12 060-build-integration → RC1 020-build-integration. Verify_series подтверждает только prepared-prefix apply chain, не native build, package или device acceptance. 2026-12-31: standalone FB2 001-006 folded as prepared 050-100 on top of 010+020+030 (regenerated from pristine + preceding layers; FB2 code unchanged vs standalone, verified by tree identity); beta12-based planned 050-080 superseded; comics renumbered 040-comics-epub -> 110-comics-epub to keep the prepared prefix contiguous.",
   "version": "v1.0-RC.1"
 }

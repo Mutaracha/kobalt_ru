@@ -43,10 +43,11 @@ class Rc1SeriesToolTests(unittest.TestCase):
         self.assertEqual(info['manifest_name'], 'platforms/rc1/series.json')
         self.assertEqual(info['series']['upstream'], info['lock']['commit'])
         self.assertEqual(info['prepared'], [
-            '010-ru-localization', '020-build-integration', '030-reader-ui'])
-        self.assertEqual(info['planned'], [
-            '040-comics-epub', '050-fb2-engine-core', '060-fb2-binary-access',
-            '070-fb2-gate-telemetry', '080-fb2-optimizations'])
+            '010-ru-localization', '020-build-integration', '030-reader-ui',
+            '050-fb2-epub-provider', '060-fb2-unit-index',
+            '070-fb2-indexed-provider', '080-fb2-robustness',
+            '090-fb2-structure', '100-fb2-float-footnotes'])
+        self.assertEqual(info['planned'], ['110-comics-epub'])
 
     def test_migration_current_patch_records_match_the_series(self):
         migration = json.loads((ROOT / 'platforms/rc1/migration.json').read_text())

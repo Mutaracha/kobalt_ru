@@ -165,9 +165,15 @@
     "layers": [
       "010-ru-localization",
       "020-build-integration",
-      "030-reader-ui"
+      "030-reader-ui",
+      "050-fb2-epub-provider",
+      "060-fb2-unit-index",
+      "070-fb2-indexed-provider",
+      "080-fb2-robustness",
+      "090-fb2-structure",
+      "100-fb2-float-footnotes"
     ],
-    "note": "Текущий prepared prefix: series.json помечает 010, 020 и 030 prepared. verify_series.py применил их в порядке к pristine RC1; native build, package validation и device validation не выполнялись.",
+    "note": "Текущий prepared prefix: series.json помечает 010, 020, 030 и FB2 050-100 prepared (standalone 001-006, контейнерная модель); 110-comics-epub planned. verify_series.py применил их в порядке к pristine RC1; native build, package validation и device validation не выполнялись.",
     "patches": [
       {
         "id": "010-ru-localization",
@@ -192,10 +198,58 @@
         "bytes": 246542,
         "sha256": "7e1a8f66410b472033caed0aceb3a34cd8c04cb6ff0b13ee42f4007332143b69",
         "status": "prepared"
+      },
+      {
+        "id": "050-fb2-epub-provider",
+        "from_beta12": "standalone/001-fb2-epub-provider",
+        "path": "platforms/rc1/patches/050-fb2-epub-provider.patch",
+        "bytes": 79582,
+        "sha256": "01be386b099b4008cab37d3c8d29d2c0329cbbd8dc8cdf601375b5b0df8acdb0",
+        "status": "prepared"
+      },
+      {
+        "id": "060-fb2-unit-index",
+        "from_beta12": "standalone/002-fb2-unit-index",
+        "path": "platforms/rc1/patches/060-fb2-unit-index.patch",
+        "bytes": 60834,
+        "sha256": "aae42731d38c416762dfb224771564b667fe4b00f38d331b6bd03b08b638dd88",
+        "status": "prepared"
+      },
+      {
+        "id": "070-fb2-indexed-provider",
+        "from_beta12": "standalone/003-fb2-indexed-provider",
+        "path": "platforms/rc1/patches/070-fb2-indexed-provider.patch",
+        "bytes": 87106,
+        "sha256": "3d6249cd274648668b1d8e135a0dc20ca33dbc4e27688bd85650c5684b84cdc4",
+        "status": "prepared"
+      },
+      {
+        "id": "080-fb2-robustness",
+        "from_beta12": "standalone/004-fb2-robustness",
+        "path": "platforms/rc1/patches/080-fb2-robustness.patch",
+        "bytes": 29938,
+        "sha256": "4bc0d53e4c64df2c67576e24c928450fbc7bba36b9bddafb3ed76072a2758dfc",
+        "status": "prepared"
+      },
+      {
+        "id": "090-fb2-structure",
+        "from_beta12": "standalone/005-fb2-structure",
+        "path": "platforms/rc1/patches/090-fb2-structure.patch",
+        "bytes": 15145,
+        "sha256": "e8ee0bd72d99ca66598c0758c580e3816a269c026c5be4445ebc83e6de238a78",
+        "status": "prepared"
+      },
+      {
+        "id": "100-fb2-float-footnotes",
+        "from_beta12": "standalone/006-fb2-float-footnotes",
+        "path": "platforms/rc1/patches/100-fb2-float-footnotes.patch",
+        "bytes": 2099,
+        "sha256": "e01870f8540cb59e0b0a0e4ecb162d3963f4e84b85ddeb77731c32685040f64a",
+        "status": "prepared"
       }
     ],
-    "status": "three-layers-prepared-prefix-verified",
-    "comics": "RC1 has no comics at all; the fork EPUB comics reader is layer 040-comics-epub (planned). Inventory: doc/reports/rc1-migration-journal.md §8.",
+    "status": "nine-layers-prepared-prefix-verified",
+    "comics": "RC1 has no comics at all; the fork EPUB comics reader is layer 110-comics-epub (planned, renumbered from 040 on 2026-12-31). Inventory: doc/reports/rc1-migration-journal.md §8.",
     "tests": "Historical registry inventory only: 37 of the 47 test paths touched by the beta12 series were recorded in the RC1 candidate; this is not a native test run or current CI result.",
     "strings": "010 owns the complete 2405-key RU table: 279 supplied translations and 57 corrections applied; four format/brand keys intentionally remain English. 030 no longer touches ru.strings. Apply-chain and local key/placeholder checks passed; native CI is being rerun."
   },
@@ -206,5 +260,5 @@
       "030-reader-ui": "1e48f62d475966dfc20cd1fdf1c88a4271db7a93fec5f88eddb42702b30d67fb"
     }
   },
-  "numbering": "010 RU, 020 build, 030 reader UI, 040 comics (EPUB, no beta12 counterpart), 050-080 FB2 (= beta12 020/040/050/070)"
+  "numbering": "010 RU, 020 build, 030 reader UI, 050-100 FB2 (standalone 001-006 container model; beta12 020/040/050/070 superseded), 110 comics (EPUB, no beta12 counterpart)"
 }

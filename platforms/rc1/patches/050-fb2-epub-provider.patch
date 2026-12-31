@@ -1,0 +1,1743 @@
+diff --git a/src/publication/CMakeLists.txt b/src/publication/CMakeLists.txt
+index 4f68d5a4..f8420fb6 100644
+--- a/src/publication/CMakeLists.txt
++++ b/src/publication/CMakeLists.txt
+@@ -1,5 +1,6 @@
+ add_library(kobalt_publication STATIC
+     book_provider.cpp
++    fb2_epub.cpp
+     image_policy.cpp
+     local_resources.cpp
+     native_resources.cpp
+diff --git a/src/publication/book_provider.cpp b/src/publication/book_provider.cpp
+index a081688b..1caaf3cf 100644
+--- a/src/publication/book_provider.cpp
++++ b/src/publication/book_provider.cpp
+@@ -1,4 +1,5 @@
+ #include "book_provider.h"
++#include "fb2_epub.h"
+ #include "local_resources.h"
+ #include "support/strings.h"
+ #include <QBuffer>
+@@ -14,6 +15,12 @@ bool supportsEpub(const BookRequest &request)
+             || request.mediaType == QLatin1String("application/x-kobo-epub+zip");
+ }
+ 
++bool supportsFb2(const BookRequest &request)
++{
++    return request.mediaType == QLatin1String("application/x-fictionbook+xml")
++            || request.mediaType == QLatin1String("application/fb2");
++}
++
+ std::unique_ptr<native::PublicationEndpoint> openEpub(const BookRequest &request,
+                                                       BookInspection *inspection, QString *error)
+ {
+@@ -130,6 +137,16 @@ std::unique_ptr<native::PublicationEndpoint> openTextDocument(const BookRequest
+ BookProviders::BookProviders()
+ {
+     add({ "epub", BookAccess::Local, supportsEpub, openEpub, { "epub", "epub3" } });
++    // FB2 enters through the EPUB input: the provider generates the
++    // package and the engine never learns the source format.
++    add({ "fb2",
++          BookAccess::Local,
++          supportsFb2,
++          fb2::open,
++          { "fb2" },
++          fb2::preview,
++          BookProvider::Input::Epub,
++          1 });
+     add({ "markdown",
+           BookAccess::Local,
+           {},
+diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
+new file mode 100644
+index 00000000..66ab249b
+--- /dev/null
++++ b/src/publication/fb2_epub.cpp
+@@ -0,0 +1,1310 @@
++// FB2 -> synthetic EPUB conversion behind the EPUB BookProvider input.
++//
++// The rendering rules below were proven by the diagnostic spike converter
++// (doc/reports/fb2-rc1-spike.md, SPIKE8): top-level sections become spine
++// items, notes a non-linear one, images <binary> resources, internal links
++// cross-file hrefs. They are production code here, with the spike's fixture
++// limits (single image per section, tolerant unknown-inline handling)
++// replaced by controlled refusals where the engine would otherwise guess.
++#include "fb2_epub.h"
++
++#include "publication.h"
++#include "support/strings.h"
++
++#include <QBuffer>
++#include <QCryptographicHash>
++#include <QFile>
++#include <QFileInfo>
++#include <QImage>
++#include <QRegularExpression>
++#include <QXmlStreamReader>
++#include <QtEndian>
++#include <zlib.h>
++
++namespace kobalt::fb2 {
++namespace {
++
++// A small XML tree that keeps text and element children in source order, so
++// mixed inline markup survives conversion. QXmlStreamReader decodes the
++// declared encoding (UTF-8, windows-1251, ...) to UTF-16; the generated
++// XHTML is UTF-8, as EPUB requires.
++struct XmlNode
++{
++    bool text = false;
++    QString name;
++    QString value;
++    QHash<QString, QString> attributes;
++    QVector<XmlNode *> children;
++
++    ~XmlNode()
++    {
++        qDeleteAll(children);
++    }
++};
++
++std::unique_ptr<XmlNode> parseXml(const QByteArray &bytes, QString *error)
++{
++    QXmlStreamReader parser(bytes);
++    QVector<XmlNode *> open;
++    std::unique_ptr<XmlNode> root;
++    while (!parser.atEnd()) {
++        const auto token = parser.readNext();
++        if (token == QXmlStreamReader::StartElement) {
++            auto *node = new XmlNode;
++            node->name = parser.name().toString();
++            for (const auto &attribute : parser.attributes())
++                node->attributes.insert(attribute.qualifiedName().toString(),
++                                        attribute.value().toString());
++            if (open.isEmpty()) {
++                if (root) {
++                    if (error)
++                        *error = QStringLiteral("FB2 has more than one root element");
++                    delete node;
++                    return nullptr;
++                }
++                root.reset(node);
++            } else {
++                open.last()->children.append(node);
++            }
++            open.append(node);
++        } else if (parser.isCharacters()) {
++            if (open.isEmpty())
++                continue;
++            auto *node = new XmlNode;
++            node->text = true;
++            node->value = parser.text().toString();
++            open.last()->children.append(node);
++        } else if (token == QXmlStreamReader::EndElement) {
++            if (!open.isEmpty())
++                open.removeLast();
++        } else if (token == QXmlStreamReader::DTD) {
++            if (error)
++                *error = QStringLiteral("DTD is not allowed in FB2");
++            return nullptr;
++        }
++    }
++    if (parser.hasError() || !root || !open.isEmpty()) {
++        if (error)
++            *error = parser.hasError() ? parser.errorString()
++                                       : QStringLiteral("FB2 XML is incomplete");
++        return nullptr;
++    }
++    return root;
++}
++
++QVector<XmlNode *> elements(const XmlNode *node, const QString &name = {})
++{
++    QVector<XmlNode *> result;
++    if (!node)
++        return result;
++    for (XmlNode *child : node->children)
++        if (!child->text && (name.isEmpty() || child->name == name))
++            result.append(child);
++    return result;
++}
++
++XmlNode *firstElement(const XmlNode *node, const QString &name)
++{
++    const auto children = elements(node, name);
++    return children.isEmpty() ? nullptr : children.first();
++}
++
++QString attribute(const XmlNode *node, const QString &name)
++{
++    return node ? node->attributes.value(name) : QString();
++}
++
++QString languageAttribute(const XmlNode *node)
++{
++    const QString value = attribute(node, QStringLiteral("xml:lang"));
++    return value.isEmpty() ? attribute(node, QStringLiteral("lang")) : value;
++}
++
++QString textOf(const XmlNode *node)
++{
++    if (!node)
++        return {};
++    if (node->text)
++        return node->value;
++    QString result;
++    for (const XmlNode *child : node->children)
++        result += textOf(child);
++    return result;
++}
++
++QString escaped(const QString &value)
++{
++    QString result = value;
++    result.replace(QLatin1Char('&'), QStringLiteral("&amp;"));
++    result.replace(QLatin1Char('<'), QStringLiteral("&lt;"));
++    result.replace(QLatin1Char('>'), QStringLiteral("&gt;"));
++    result.replace(QLatin1Char('"'), QStringLiteral("&quot;"));
++    return result;
++}
++
++QString idAndLanguage(const XmlNode *node)
++{
++    QString result;
++    const QString id = attribute(node, QStringLiteral("id"));
++    if (!id.isEmpty())
++        result += QStringLiteral(" id=\"") + escaped(id) + QLatin1Char('"');
++    const QString language = languageAttribute(node);
++    if (!language.isEmpty())
++        result += QStringLiteral(" xml:lang=\"") + escaped(language) + QLatin1Char('"');
++    return result;
++}
++
++QString titleText(const XmlNode *title)
++{
++    QStringList parts;
++    for (XmlNode *paragraph : elements(title, QStringLiteral("p"))) {
++        const QString value = textOf(paragraph).trimmed();
++        if (!value.isEmpty())
++            parts.append(value);
++    }
++    return parts.join(QLatin1Char(' '));
++}
++
++// Package member names stay in one generated alphabet, so OPF hrefs never
++// need percent-encoding and a binary id cannot escape images/.
++QString safeBinaryName(const QString &id, const QString &contentType)
++{
++    QString name = QFileInfo(id).fileName();
++    name.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")),
++                 QStringLiteral("_"));
++    while (name.startsWith(QLatin1Char('.')))
++        name.remove(0, 1);
++    if (name.isEmpty())
++        return {};
++    if (!name.contains(QLatin1Char('.'))) {
++        QString extension = contentType.section(QLatin1Char('/'), 1);
++        extension.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9]")), {});
++        if (extension == QLatin1String("jpeg"))
++            extension = QStringLiteral("jpg");
++        if (!extension.isEmpty())
++            name += QLatin1Char('.') + extension;
++    }
++    return name;
++}
++
++QString mediaTypeOf(const QString &contentType, const QString &path)
++{
++    if (contentType.startsWith(QLatin1String("image/")))
++        return contentType;
++    if (path.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive))
++        return QStringLiteral("image/png");
++    if (path.endsWith(QStringLiteral(".jpg"), Qt::CaseInsensitive)
++        || path.endsWith(QStringLiteral(".jpeg"), Qt::CaseInsensitive))
++        return QStringLiteral("image/jpeg");
++    if (path.endsWith(QStringLiteral(".gif"), Qt::CaseInsensitive))
++        return QStringLiteral("image/gif");
++    if (path.endsWith(QStringLiteral(".svg"), Qt::CaseInsensitive))
++        return QStringLiteral("image/svg+xml");
++    if (path.endsWith(QStringLiteral(".webp"), Qt::CaseInsensitive))
++        return QStringLiteral("image/webp");
++    return QStringLiteral("application/octet-stream");
++}
++
++struct Binary
++{
++    QString path; // package member, e.g. images/cover.png
++    QByteArray bytes;
++    QString mediaType;
++};
++
++struct NoteReference
++{
++    QString href; // chapter file + generated ref id (the backlink target)
++};
++
++struct NavigationItem
++{
++    QString title;
++    QString href;
++    int level = 1;
++};
++
++class Converter
++{
++public:
++    explicit Converter(XmlNode *root)
++        : root_(root)
++    {
++    }
++
++    // Fills files/title/language. False leaves a plain-English reason.
++    bool convert(const QByteArray &source, Package *package, QString *error)
++    {
++        if (!root_ || root_->name != QLatin1String("FictionBook")) {
++            *error = QStringLiteral("The document root is not FictionBook");
++            return false;
++        }
++        readMetadata();
++        if (!readBinaries(error))
++            return false;
++        if (!collectSourceIds(root_, error))
++            return false;
++        const auto bodies = elements(root_, QStringLiteral("body"));
++        if (bodies.isEmpty()) {
++            *error = QStringLiteral("FB2 has no body");
++            return false;
++        }
++        for (int index = 0; index < bodies.size(); ++index)
++            if (isNotesBody(bodies[index], index))
++                collectNoteIds(bodies[index]);
++
++        QMap<QString, QByteArray> rendered;
++        for (int index = 0; index < bodies.size(); ++index) {
++            if (!isNotesBody(bodies[index], index))
++                renderBody(bodies[index], index, &rendered);
++        }
++        renderNotes(bodies, &rendered);
++        if (spine_.isEmpty()) {
++            *error = QStringLiteral("FB2 has no readable chapter");
++            return false;
++        }
++        rewriteInternalLinks(&rendered);
++
++        package->title = title_;
++        package->language = language_;
++        package->files = rendered;
++        package->files[QStringLiteral("stylesheet.css")] = stylesheet();
++        for (auto it = binaries_.cbegin(); it != binaries_.cend(); ++it)
++            package->files[it.value().path] = it.value().bytes;
++        package->files[QStringLiteral("toc.ncx")] = navigationXml().toUtf8();
++        package->files[QStringLiteral("mimetype")] = "application/epub+zip";
++        package->files[QStringLiteral("META-INF/container.xml")] =
++                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
++                "<container xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\" "
++                "version=\"1.0\"><rootfiles><rootfile full-path=\"book.opf\" "
++                "media-type=\"application/oebps-package+xml\"/></rootfiles></container>";
++        package->files[QStringLiteral("book.opf")] = packageXml(source).toUtf8();
++
++        qint64 expanded = 0;
++        for (auto it = package->files.cbegin(); it != package->files.cend(); ++it)
++            expanded += it.value().size();
++        if (expanded > maxPackageBytes) {
++            *error = QStringLiteral("The generated EPUB package is too large");
++            return false;
++        }
++        return true;
++    }
++
++private:
++    XmlNode *root_;
++    QString title_ = QStringLiteral("Untitled");
++    QString language_;
++    QString coverId_; // binary id chosen as the cover, when identifiable
++    QSet<QString> sourceIds_;
++    QSet<QString> noteIds_;
++    QHash<QString, QString> idToFile_;
++    QHash<QString, QVector<NoteReference>> noteReferences_;
++    QMap<QString, Binary> binaries_; // binary id -> resource
++    QStringList spine_;
++    QSet<QString> nonLinear_;
++    QVector<NavigationItem> navigation_;
++    QString currentFile_;
++    int chapterNumber_ = 0;
++    int referenceNumber_ = 0;
++
++    static bool isNotesBody(const XmlNode *body, int index)
++    {
++        return index > 0
++                && attribute(body, QStringLiteral("name")).toLower().contains(
++                           QLatin1String("note"));
++    }
++
++    void readMetadata()
++    {
++        XmlNode *description = firstElement(root_, QStringLiteral("description"));
++        XmlNode *info = firstElement(description, QStringLiteral("title-info"));
++        const QString bookTitle = textOf(firstElement(info, QStringLiteral("book-title"))).trimmed();
++        if (!bookTitle.isEmpty())
++            title_ = bookTitle;
++        const QString language = textOf(firstElement(info, QStringLiteral("lang"))).trimmed();
++        if (QRegularExpression(QStringLiteral("^[A-Za-z]{2,3}(-[A-Za-z0-9]+)*$"))
++                    .match(language)
++                    .hasMatch())
++            language_ = language;
++        if (XmlNode *coverpage = firstElement(info, QStringLiteral("coverpage"))) {
++            for (XmlNode *image : elements(coverpage, QStringLiteral("image"))) {
++                QString href = attribute(image, QStringLiteral("l:href"));
++                if (href.isEmpty())
++                    href = attribute(image, QStringLiteral("href"));
++                const QString id = href.startsWith(QLatin1Char('#')) ? href.mid(1) : href;
++                if (!id.isEmpty()) {
++                    coverId_ = id;
++                    break;
++                }
++            }
++        }
++    }
++
++    bool readBinaries(QString *error)
++    {
++        static const QRegularExpression whitespace(QStringLiteral("\\s+"));
++        for (XmlNode *binary : elements(root_, QStringLiteral("binary"))) {
++            const QString id = attribute(binary, QStringLiteral("id"));
++            if (id.isEmpty())
++                continue;
++            const QString contentType =
++                    attribute(binary, QStringLiteral("content-type")).toLower();
++            const QString name = safeBinaryName(id, contentType);
++            if (name.isEmpty()) {
++                *error = QStringLiteral("FB2 binary id cannot be packaged: ") + id;
++                return false;
++            }
++            Binary resource;
++            resource.path = QStringLiteral("images/") + name;
++            QString encoded = textOf(binary);
++            encoded.remove(whitespace);
++            resource.bytes = QByteArray::fromBase64(encoded.toUtf8());
++            resource.mediaType = mediaTypeOf(contentType, resource.path);
++            // Two ids that sanitize to one member would silently merge.
++            for (auto it = binaries_.cbegin(); it != binaries_.cend(); ++it) {
++                if (it.value().path == resource.path && it.key() != id) {
++                    *error = QStringLiteral("FB2 binary ids collide after packaging: ") + id;
++                    return false;
++                }
++            }
++            binaries_[id] = resource;
++            if (coverId_.isEmpty() && id.toLower().startsWith(QLatin1String("cover")))
++                coverId_ = id;
++        }
++        return true;
++    }
++
++    // Duplicate ids make cross-chapter links ambiguous; refuse the book
++    // instead of linking to whichever copy the engine finds first.
++    bool collectSourceIds(const XmlNode *node, QString *error)
++    {
++        const QString id = attribute(node, QStringLiteral("id"));
++        if (!id.isEmpty() && sourceIds_.contains(id)) {
++            *error = QStringLiteral("FB2 has a duplicate id: ") + id;
++            return false;
++        }
++        if (!id.isEmpty())
++            sourceIds_.insert(id);
++        for (XmlNode *child : node->children)
++            if (!child->text && !collectSourceIds(child, error))
++                return false;
++        return true;
++    }
++
++    void collectNoteIds(const XmlNode *node)
++    {
++        const QString id = attribute(node, QStringLiteral("id"));
++        if (!id.isEmpty())
++            noteIds_.insert(id);
++        for (XmlNode *child : node->children)
++            if (!child->text)
++                collectNoteIds(child);
++    }
++
++    QString nextChapterFile()
++    {
++        ++chapterNumber_;
++        return QStringLiteral("index%1.xhtml").arg(chapterNumber_, 5, 10, QLatin1Char('0'));
++    }
++
++    void mapIds(const XmlNode *node, const QString &file)
++    {
++        const QString id = attribute(node, QStringLiteral("id"));
++        if (!id.isEmpty() && !idToFile_.contains(id))
++            idToFile_[id] = file;
++        for (XmlNode *child : node->children)
++            if (!child->text)
++                mapIds(child, file);
++    }
++
++    QString document(const QString &title, const QString &body) const
++    {
++        return QStringLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
++                              "<html xmlns=\"http://www.w3.org/1999/xhtml\" "
++                              "xmlns:epub=\"http://www.idpf.org/2007/ops\"")
++                + (language_.isEmpty() ? QString()
++                                       : QStringLiteral(" lang=\"") + escaped(language_) + QLatin1Char('"'))
++                + QStringLiteral("><head><title>") + escaped(title)
++                + QStringLiteral("</title><link rel=\"stylesheet\" type=\"text/css\" "
++                                 "href=\"stylesheet.css\"/></head><body>")
++                + body + QStringLiteral("</body></html>");
++    }
++
++    static QByteArray stylesheet()
++    {
++        return "body{line-height:1.35}"
++               ".chapter-title-header,.section-title-header{font-weight:bold}"
++               ".link-footnote,.link-backlink{text-decoration:underline}"
++               ".image-block,.image-inline{max-width:100%}"
++               ".poem,.cite,.epigraph{margin-left:1em}"
++               "table{border-collapse:collapse}td,th{border:1px solid #999;padding:.2em .4em}";
++    }
++
++    void addNavigation(const QString &title, const QString &href, int level)
++    {
++        if (!title.isEmpty())
++            navigation_.append({ title, href, qBound(1, level, 6) });
++    }
++
++    void addNestedNavigation(const XmlNode *section, const QString &file, int level)
++    {
++        for (XmlNode *child : elements(section)) {
++            if (child->name != QLatin1String("section"))
++                continue;
++            const QString id = attribute(child, QStringLiteral("id"));
++            const QString target = idToFile_.value(id, file);
++            addNavigation(titleText(firstElement(child, QStringLiteral("title"))),
++                          id.isEmpty() ? target : target + QLatin1Char('#') + id, level);
++            addNestedNavigation(child, target, level + 1);
++        }
++    }
++
++    void addChapter(const QString &file, const QString &title, const QString &anchor,
++                    const XmlNode *section = nullptr)
++    {
++        if (!spine_.contains(file))
++            spine_.append(file);
++        addNavigation(title, file + (anchor.isEmpty() ? QString() : QLatin1Char('#') + anchor), 1);
++        if (section)
++            addNestedNavigation(section, file, 2);
++    }
++
++    QString renderInline(const XmlNode *node)
++    {
++        QString result;
++        if (!node)
++            return result;
++        for (const XmlNode *child : node->children) {
++            if (child->text) {
++                result += escaped(child->value);
++                continue;
++            }
++            const QString &name = child->name;
++            if (name == QLatin1String("strong") || name == QLatin1String("emphasis")
++                || name == QLatin1String("strikethrough") || name == QLatin1String("sub")
++                || name == QLatin1String("sup") || name == QLatin1String("code")) {
++                const QString tag = name == QLatin1String("emphasis") ? QStringLiteral("em")
++                        : name == QLatin1String("strikethrough") ? QStringLiteral("del")
++                        : name;
++                result += QLatin1Char('<') + tag + QLatin1Char('>') + renderInline(child)
++                        + QStringLiteral("</") + tag + QLatin1Char('>');
++            } else if (name == QLatin1String("style")) {
++                const QString style = attribute(child, QStringLiteral("style"));
++                result += QStringLiteral("<span")
++                        + (style.isEmpty() ? QString()
++                                           : QStringLiteral(" class=\"") + escaped(style)
++                                                   + QLatin1Char('"'))
++                        + QLatin1Char('>') + renderInline(child) + QStringLiteral("</span>");
++            } else if (name == QLatin1String("a")) {
++                QString href = attribute(child, QStringLiteral("l:href"));
++                if (href.isEmpty())
++                    href = attribute(child, QStringLiteral("href"));
++                const QString target =
++                        href.startsWith(QLatin1Char('#')) ? href.mid(1) : QString();
++                const bool note = noteIds_.contains(target)
++                        || attribute(child, QStringLiteral("type")).compare(
++                                   QLatin1String("note"), Qt::CaseInsensitive)
++                                   == 0;
++                const bool internal = !target.isEmpty() && sourceIds_.contains(target);
++                const QString linkClass = note ? QStringLiteral("link-footnote")
++                        : internal                  ? QStringLiteral("link-internal")
++                                                    : QStringLiteral("link-external");
++                QString generatedId;
++                if (note && !target.isEmpty()) {
++                    generatedId = QStringLiteral("fb2-ref-%1").arg(++referenceNumber_);
++                    noteReferences_[target].append(
++                            { currentFile_ + QLatin1Char('#') + generatedId });
++                    idToFile_[generatedId] = currentFile_;
++                }
++                result += QStringLiteral("<a href=\"") + escaped(href)
++                        + QStringLiteral("\" class=\"") + linkClass + QLatin1Char('"');
++                if (note && !generatedId.isEmpty())
++                    result += QStringLiteral(" epub:type=\"noteref\" role=\"doc-noteref\"");
++                if (!generatedId.isEmpty())
++                    result += QStringLiteral(" id=\"") + generatedId + QLatin1Char('"');
++                result += QLatin1Char('>') + renderInline(child) + QStringLiteral("</a>");
++            } else if (name == QLatin1String("image")) {
++                result += renderImageReference(child, QStringLiteral("image-inline"));
++            } else {
++                // Unknown inline markup keeps its text instead of failing
++                // the whole book on one decorated fragment.
++                result += renderInline(child);
++            }
++        }
++        return result;
++    }
++
++    // <img> for a packaged binary, or the alt text alone when the binary is
++    // missing, so one absent payload cannot fail its chapter.
++    QString renderImageReference(const XmlNode *image, const QString &className)
++    {
++        QString href = attribute(image, QStringLiteral("l:href"));
++        if (href.isEmpty())
++            href = attribute(image, QStringLiteral("href"));
++        const QString id = href.startsWith(QLatin1Char('#')) ? href.mid(1) : href;
++        const auto binary = binaries_.constFind(id);
++        const QString alt = attribute(image, QStringLiteral("alt"));
++        if (binary == binaries_.cend())
++            return alt.isEmpty() ? QString() : escaped(alt);
++        return QStringLiteral("<img class=\"") + className + QStringLiteral("\" src=\"")
++                + escaped(binary.value().path) + QStringLiteral("\" alt=\"") + escaped(alt)
++                + QStringLiteral("\"/>");
++    }
++
++    QString renderParagraph(const XmlNode *paragraph, const QString &tag = QStringLiteral("p"),
++                            const QString &classPrefix = {})
++    {
++        QString className = attribute(paragraph, QStringLiteral("style"));
++        if (!classPrefix.isEmpty())
++            className = classPrefix
++                    + (className.isEmpty() ? QString() : QLatin1Char(' ') + className);
++        QString result = QLatin1Char('<') + tag + idAndLanguage(paragraph);
++        if (!className.isEmpty())
++            result += QStringLiteral(" class=\"") + escaped(className) + QLatin1Char('"');
++        return result + QLatin1Char('>') + renderInline(paragraph) + QStringLiteral("</")
++                + tag + QLatin1Char('>');
++    }
++
++    QString renderTitle(const XmlNode *title, int depth, const QString &classPrefix,
++                        bool heading = true, const QString &wrapperClass = {})
++    {
++        if (!title)
++            return {};
++        QString result;
++        if (heading) {
++            const int level = qBound(1, depth, 6);
++            const QString wrapper = wrapperClass.isEmpty() ? classPrefix : wrapperClass;
++            result = QStringLiteral("<div class=\"") + wrapper + QStringLiteral("\"><h")
++                    + QString::number(level) + QStringLiteral(" class=\"") + classPrefix
++                    + QStringLiteral("\">");
++            bool first = true;
++            bool previousEmpty = false;
++            int paragraphIndex = 0;
++            for (const XmlNode *child : title->children) {
++                if (child->text)
++                    continue;
++                if (child->name == QLatin1String("empty-line")) {
++                    result += QStringLiteral("<br class=\"") + classPrefix
++                            + QStringLiteral("-emptyline\"/>");
++                    previousEmpty = true;
++                    continue;
++                }
++                if (child->name != QLatin1String("p"))
++                    continue;
++                if (paragraphIndex > 0 && !previousEmpty)
++                    result += QStringLiteral("<br class=\"") + classPrefix
++                            + QStringLiteral("-break\"/>");
++                QString spanClass = classPrefix
++                        + (first ? QLatin1String("-first") : QLatin1String("-next"));
++                const QString style = attribute(child, QStringLiteral("style"));
++                if (!style.isEmpty())
++                    spanClass += QLatin1Char(' ') + style;
++                result += QStringLiteral("<span") + idAndLanguage(child)
++                        + QStringLiteral(" class=\"") + escaped(spanClass)
++                        + QStringLiteral("\">") + renderInline(child)
++                        + QStringLiteral("</span>");
++                first = false;
++                previousEmpty = false;
++                ++paragraphIndex;
++            }
++            result += QStringLiteral("</h") + QString::number(level) + QStringLiteral("></div>");
++        } else {
++            result = QStringLiteral("<div class=\"") + classPrefix + QLatin1Char('"') + QLatin1Char('>');
++            bool first = true;
++            for (const XmlNode *child : title->children) {
++                if (child->text)
++                    continue;
++                if (child->name == QLatin1String("empty-line")) {
++                    result += QStringLiteral("<br/>");
++                } else if (child->name == QLatin1String("p")) {
++                    QString className = classPrefix
++                            + (first ? QLatin1String("-first") : QLatin1String("-next"));
++                    const QString style = attribute(child, QStringLiteral("style"));
++                    if (!style.isEmpty())
++                        className += QLatin1Char(' ') + style;
++                    result += QStringLiteral("<p") + idAndLanguage(child)
++                            + QStringLiteral(" class=\"") + escaped(className)
++                            + QStringLiteral("\">") + renderInline(child)
++                            + QStringLiteral("</p>");
++                    first = false;
++                }
++            }
++            result += QStringLiteral("</div>");
++        }
++        return result;
++    }
++
++    QString renderImage(const XmlNode *image)
++    {
++        const QString reference = renderImageReference(image, QStringLiteral("image-block"));
++        if (reference.isEmpty() || !reference.startsWith(QLatin1Char('<')))
++            return reference;
++        QString result = QStringLiteral("<div class=\"image\"") + idAndLanguage(image)
++                + QLatin1Char('>');
++        // renderImageReference emits the <img>; block-only attributes (title)
++        // belong on it, so splice them before the closing slash.
++        QString img = reference;
++        const QString title = attribute(image, QStringLiteral("title"));
++        if (!title.isEmpty() && img.endsWith(QStringLiteral("/>")))
++            img.insert(img.size() - 2, QStringLiteral(" title=\"") + escaped(title) + QLatin1Char('"'));
++        return result + img + QStringLiteral("</div>");
++    }
++
++    QString renderFlowNode(const XmlNode *child, const XmlNode *parent, int depth,
++                           int titleDepth, const QString &context);
++    QString renderFlow(const XmlNode *parent, int depth = 1, int titleDepth = 1,
++                       const QString &context = QStringLiteral("section"))
++    {
++        QString result;
++        if (!parent)
++            return result;
++        for (const XmlNode *child : parent->children) {
++            if (child->text)
++                continue;
++            // Section metadata is emitted by renderSectionContent() and
++            // renderFootnote(); do not emit it a second time here.
++            if ((parent->name == QLatin1String("section")
++                 || parent->name == QLatin1String("body"))
++                && (child->name == QLatin1String("title")
++                    || child->name == QLatin1String("epigraph")
++                    || child->name == QLatin1String("image")
++                    || child->name == QLatin1String("annotation")))
++                continue;
++            result += renderFlowNode(child, parent, depth, titleDepth, context);
++        }
++        return result;
++    }
++
++    QString renderEpigraphs(const XmlNode *parent, int depth, int titleDepth)
++    {
++        QString result;
++        for (XmlNode *epigraph : elements(parent, QStringLiteral("epigraph")))
++            result += QStringLiteral("<div class=\"epigraph\">")
++                    + renderFlow(epigraph, depth, titleDepth, QStringLiteral("epigraph"))
++                    + QStringLiteral("</div>");
++        return result;
++    }
++
++    QString renderAnnotation(const XmlNode *annotation, int depth, int titleDepth)
++    {
++        if (!annotation)
++            return {};
++        return QStringLiteral("<div class=\"annotation\">")
++                + renderFlow(annotation, depth, titleDepth, QStringLiteral("annotation"))
++                + QStringLiteral("</div>");
++    }
++
++    QString renderSectionContent(XmlNode *section, int depth, int titleDepth)
++    {
++        QString result;
++        XmlNode *title = firstElement(section, QStringLiteral("title"));
++        if (title) {
++            const QString wrapper = titleDepth == 1
++                    ? QStringLiteral("chapter-title")
++                    : QStringLiteral("section-title section-title-h%1").arg(qMin(titleDepth, 6));
++            const QString header = titleDepth == 1 ? QStringLiteral("chapter-title-header")
++                                                   : QStringLiteral("section-title-header");
++            result += renderTitle(title, titleDepth, header, true, wrapper);
++        }
++        result += renderEpigraphs(section, depth, titleDepth);
++        if (XmlNode *image = firstElement(section, QStringLiteral("image")))
++            result += renderImage(image);
++        const int contentTitleDepth = titleDepth + (title ? 1 : 0);
++        result += renderAnnotation(firstElement(section, QStringLiteral("annotation")),
++                                   depth, contentTitleDepth);
++        result += renderFlow(section, depth, contentTitleDepth);
++        return result;
++    }
++
++    QString renderNestedSection(XmlNode *section, int depth, int titleDepth)
++    {
++        return QStringLiteral("<div class=\"section\"") + idAndLanguage(section)
++                + QLatin1Char('>') + renderSectionContent(section, depth + 1, titleDepth)
++                + QStringLiteral("</div>");
++    }
++
++    QString renderPoem(const XmlNode *poem, int depth, int titleDepth)
++    {
++        QString result = QStringLiteral("<div class=\"poem\"") + idAndLanguage(poem)
++                + QLatin1Char('>');
++        result += renderTitle(firstElement(poem, QStringLiteral("title")), 1,
++                              QStringLiteral("poem-title"), false);
++        result += renderEpigraphs(poem, depth, titleDepth);
++        for (XmlNode *subtitle : elements(poem, QStringLiteral("subtitle")))
++            result += renderParagraph(subtitle, QStringLiteral("p"),
++                                      QStringLiteral("poem-subtitle"));
++        for (XmlNode *stanza : elements(poem, QStringLiteral("stanza"))) {
++            result += QStringLiteral("<div class=\"stanza\"") + idAndLanguage(stanza)
++                    + QLatin1Char('>');
++            result += renderTitle(firstElement(stanza, QStringLiteral("title")), 1,
++                                  QStringLiteral("stanza-title"), false);
++            if (XmlNode *subtitle = firstElement(stanza, QStringLiteral("subtitle")))
++                result += renderParagraph(subtitle, QStringLiteral("p"),
++                                          QStringLiteral("stanza-subtitle"));
++            for (XmlNode *verse : elements(stanza, QStringLiteral("v")))
++                result += renderParagraph(verse, QStringLiteral("p"), QStringLiteral("verse"));
++            result += QStringLiteral("</div>");
++        }
++        for (XmlNode *author : elements(poem, QStringLiteral("text-author")))
++            result += renderParagraph(author, QStringLiteral("p"),
++                                      QStringLiteral("text-author"));
++        if (XmlNode *date = firstElement(poem, QStringLiteral("date")))
++            result += renderParagraph(date, QStringLiteral("p"), QStringLiteral("date"));
++        return result + QStringLiteral("</div>");
++    }
++
++    QString renderCite(const XmlNode *cite, int depth, int titleDepth)
++    {
++        return QStringLiteral("<blockquote class=\"cite\"") + idAndLanguage(cite)
++                + QLatin1Char('>')
++                + renderFlow(cite, depth, titleDepth, QStringLiteral("cite"))
++                + QStringLiteral("</blockquote>");
++    }
++
++    QString renderTable(const XmlNode *table)
++    {
++        QString result = QStringLiteral("<table") + idAndLanguage(table);
++        const QString style = attribute(table, QStringLiteral("style"));
++        if (!style.isEmpty())
++            result += QStringLiteral(" class=\"") + escaped(style) + QLatin1Char('"');
++        result += QLatin1Char('>');
++        for (XmlNode *row : elements(table, QStringLiteral("tr"))) {
++            result += QStringLiteral("<tr>");
++            for (const XmlNode *cell : row->children) {
++                if (cell->text
++                    || (cell->name != QLatin1String("td") && cell->name != QLatin1String("th")))
++                    continue;
++                result += QLatin1Char('<') + cell->name + idAndLanguage(cell);
++                for (const QString &name :
++                     { QStringLiteral("colspan"), QStringLiteral("rowspan") }) {
++                    const QString value = attribute(cell, name);
++                    if (!value.isEmpty())
++                        result += QLatin1Char(' ') + name + QStringLiteral("=\"")
++                                + escaped(value) + QLatin1Char('"');
++                }
++                result += QLatin1Char('>') + renderInline(cell) + QStringLiteral("</")
++                        + cell->name + QLatin1Char('>');
++            }
++            result += QStringLiteral("</tr>");
++        }
++        return result + QStringLiteral("</table>");
++    }
++
++    QString renderFootnote(XmlNode *section)
++    {
++        QString result = QStringLiteral("<section class=\"footnote\" epub:type=\"footnote\" "
++                                        "role=\"doc-footnote\"")
++                + idAndLanguage(section) + QLatin1Char('>');
++        result += renderTitle(firstElement(section, QStringLiteral("title")), 1,
++                              QStringLiteral("footnote-title"), false);
++        result += renderEpigraphs(section, 1, 1);
++        if (XmlNode *image = firstElement(section, QStringLiteral("image")))
++            result += renderImage(image);
++        result += renderAnnotation(firstElement(section, QStringLiteral("annotation")), 1, 1);
++        result += renderFlow(section, 1, 1);
++        const auto references = noteReferences_.value(attribute(section, QStringLiteral("id")));
++        if (!references.isEmpty()) {
++            result += QStringLiteral("<p class=\"footnote-backlinks\">");
++            for (int index = 0; index < references.size(); ++index) {
++                if (index)
++                    result += QLatin1Char(' ');
++                // epub:type="noteref" is the semantic the engine routes a
++                // backward link through (see reader_links.cpp), so the
++                // return link previews/returns like an EPUB footnote.
++                result += QStringLiteral("<a epub:type=\"noteref\" role=\"doc-noteref\" href=\"")
++                        + escaped(references[index].href)
++                        + QStringLiteral("\" class=\"link-backlink\">")
++                        + QString::number(index + 1) + QStringLiteral("</a>");
++            }
++            result += QStringLiteral("</p>");
++        }
++        return result + QStringLiteral("</section>");
++    }
++
++    // The body's own matter before/between its sections: title, cover image,
++    // epigraphs and any direct flow (a flat book's whole text). Returns
++    // empty when the body carries nothing but sections.
++    QString renderBodyPrefix(XmlNode *body)
++    {
++        QString result;
++        bool hasContent = false;
++        for (XmlNode *child : body->children) {
++            if (child->text) {
++                if (!child->value.trimmed().isEmpty())
++                    hasContent = true;
++                continue;
++            }
++            if (child->name == QLatin1String("section"))
++                continue;
++            const QString fragment = renderFlowNode(child, body, 1, 1,
++                                                    QStringLiteral("body"));
++            if (!fragment.isEmpty())
++                hasContent = true;
++            result += fragment;
++        }
++        return hasContent ? result : QString();
++    }
++
++    void renderBody(XmlNode *body, int bodyIndex, QMap<QString, QByteArray> *rendered)
++    {
++        const QString bodyClass = bodyIndex == 0 ? QStringLiteral("main-body")
++                                                 : QStringLiteral("other-body");
++        QString prefix = renderBodyPrefix(body);
++        if (!prefix.isEmpty()) {
++            currentFile_ = nextChapterFile();
++            for (XmlNode *child : body->children)
++                if (!child->text && child->name != QLatin1String("section"))
++                    mapIds(child, currentFile_);
++            const QString generatedId = currentFile_.left(currentFile_.size() - 6);
++            idToFile_[generatedId] = currentFile_;
++            QString content = QStringLiteral("<div class=\"") + bodyClass
++                    + QStringLiteral("\" id=\"") + generatedId + QStringLiteral("\">")
++                    + prefix + QStringLiteral("</div>");
++            const QString chapterTitle = titleText(firstElement(body, QStringLiteral("title")));
++            (*rendered)[currentFile_] = document(chapterTitle, content).toUtf8();
++            addChapter(currentFile_, chapterTitle.isEmpty() ? title_ : chapterTitle, {});
++        }
++        for (XmlNode *section : elements(body, QStringLiteral("section"))) {
++            currentFile_ = nextChapterFile();
++            mapIds(section, currentFile_);
++            const QString id = attribute(section, QStringLiteral("id"));
++            QString content = QStringLiteral("<div class=\"") + bodyClass + QLatin1Char('"');
++            if (!id.isEmpty())
++                content += QStringLiteral(" id=\"") + escaped(id) + QLatin1Char('"');
++            content += QLatin1Char('>')
++                    + renderSectionContent(section, 1, 1) + QStringLiteral("</div>");
++            const QString chapterTitle = titleText(firstElement(section, QStringLiteral("title")));
++            (*rendered)[currentFile_] = document(chapterTitle, content).toUtf8();
++            addChapter(currentFile_, chapterTitle, {}, section);
++        }
++    }
++
++    void renderNotes(const QVector<XmlNode *> &bodies, QMap<QString, QByteArray> *rendered)
++    {
++        QVector<XmlNode *> notes;
++        for (int index = 0; index < bodies.size(); ++index)
++            if (isNotesBody(bodies[index], index))
++                notes.append(bodies[index]);
++        if (notes.isEmpty())
++            return;
++        currentFile_ = QStringLiteral("footnotes.xhtml");
++        QString content;
++        for (int bodyIndex = 0; bodyIndex < notes.size(); ++bodyIndex) {
++            XmlNode *body = notes[bodyIndex];
++            mapIds(body, currentFile_);
++            const QString bodyId = attribute(body, QStringLiteral("name"))
++                    + QString::number(bodyIndex);
++            idToFile_[bodyId] = currentFile_;
++            content += QStringLiteral("<div class=\"footnote-body\" id=\"") + escaped(bodyId)
++                    + QStringLiteral("\">");
++            content += renderTitle(firstElement(body, QStringLiteral("title")), 1,
++                                   QStringLiteral("body-title-header"), true,
++                                   QStringLiteral("body-title"));
++            for (XmlNode *section : elements(body, QStringLiteral("section"))) {
++                content += renderFootnote(section);
++                addChapter(currentFile_,
++                           titleText(firstElement(section, QStringLiteral("title"))),
++                           attribute(section, QStringLiteral("id")));
++            }
++            content += QStringLiteral("</div>");
++        }
++        (*rendered)[currentFile_] = document(QStringLiteral("Footnotes"), content).toUtf8();
++        // One non-linear spine item: the engine keeps it out of the linear
++        // turn flow and routes noteref links to it, as for EPUB footnotes.
++        nonLinear_.insert(currentFile_);
++        if (!spine_.contains(currentFile_))
++            spine_.append(currentFile_);
++    }
++
++    // Internal links become cross-file hrefs once every id has a home file;
++    // same-file links stay fragment-only.
++    void rewriteInternalLinks(QMap<QString, QByteArray> *rendered)
++    {
++        for (auto file = rendered->begin(); file != rendered->end(); ++file) {
++            const QString current = file.key();
++            for (auto target = idToFile_.cbegin(); target != idToFile_.cend(); ++target) {
++                if (target.value() == current)
++                    continue;
++                const QByteArray oldHref =
++                        QByteArray("href=\"#") + target.key().toUtf8() + QByteArray("\"");
++                const QByteArray newHref = QByteArray("href=\"") + target.value().toUtf8()
++                        + QByteArray("#") + target.key().toUtf8() + QByteArray("\"");
++                file.value().replace(oldHref, newHref);
++            }
++        }
++    }
++
++    QString navigationXml() const
++    {
++        QString result = QStringLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
++                                        "<ncx xmlns=\"http://www.daisy.org/z3986/2005/ncx/\" "
++                                        "version=\"2005-1\"><head><meta name=\"dtb:uid\" "
++                                        "content=\"")
++                + escaped(title_) + QStringLiteral("\"/></head><docTitle><text>")
++                + escaped(title_) + QStringLiteral("</text></docTitle><navMap>");
++        int openLevel = 0;
++        for (int index = 0; index < navigation_.size(); ++index) {
++            const auto &item = navigation_[index];
++            const int level = qBound(1, item.level, 6);
++            while (openLevel >= level) {
++                result += QStringLiteral("</navPoint>");
++                --openLevel;
++            }
++            result += QStringLiteral("<navPoint id=\"navpoint-%1\" playOrder=\"%2\">"
++                                     "<navLabel><text>")
++                    .arg(index + 1)
++                    .arg(index + 1)
++                    + escaped(item.title)
++                    + QStringLiteral("</text></navLabel><content src=\"")
++                    + escaped(item.href) + QStringLiteral("\"/>");
++            openLevel = level;
++        }
++        while (openLevel > 0) {
++            result += QStringLiteral("</navPoint>");
++            --openLevel;
++        }
++        return result + QStringLiteral("</navMap></ncx>");
++    }
++
++    QString packageXml(const QByteArray &source) const
++    {
++        // Manifest hrefs are the flat generated names, so no iteration over
++        // the rendered map is needed to build them deterministically.
++        QString manifest;
++        int item = 0;
++        auto addItem = [&](const QString &href, const QString &mediaType) {
++            manifest += QStringLiteral("<item id=\"item-%1\" href=\"").arg(++item)
++                    + escaped(href) + QStringLiteral("\" media-type=\"")
++                    + escaped(mediaType) + QStringLiteral("\"/>");
++            return QStringLiteral("item-%1").arg(item);
++        };
++        for (const QString &file : spine_)
++            addItem(file, QStringLiteral("application/xhtml+xml"));
++        addItem(QStringLiteral("stylesheet.css"), QStringLiteral("text/css"));
++        const QString ncxId = addItem(QStringLiteral("toc.ncx"),
++                                      QStringLiteral("application/x-dtbncx+xml"));
++        QString coverItem;
++        for (auto it = binaries_.cbegin(); it != binaries_.cend(); ++it) {
++            const QString id = addItem(it.value().path, it.value().mediaType);
++            if (it.key() == coverId_)
++                coverItem = id;
++        }
++
++        QString spineXml;
++        item = 0;
++        for (const QString &file : spine_) {
++            ++item;
++            spineXml += QStringLiteral("<itemref idref=\"item-%1\"").arg(item);
++            if (nonLinear_.contains(file))
++                spineXml += QStringLiteral(" linear=\"no\"");
++            spineXml += QStringLiteral("/>");
++        }
++
++        const QString identifier = QStringLiteral("urn:kobalt:fb2:")
++                + QString::fromLatin1(
++                          QCryptographicHash::hash(source, QCryptographicHash::Sha256)
++                                  .toHex()
++                                  .left(32));
++        QString metadata = QStringLiteral("<dc:title>") + escaped(title_)
++                + QStringLiteral("</dc:title><dc:identifier id=\"bookid\">")
++                + escaped(identifier) + QStringLiteral("</dc:identifier>");
++        if (!language_.isEmpty())
++            metadata += QStringLiteral("<dc:language>") + escaped(language_)
++                    + QStringLiteral("</dc:language>");
++        if (!coverItem.isEmpty())
++            metadata += QStringLiteral("<meta name=\"cover\" content=\"") + coverItem
++                    + QStringLiteral("\"/>");
++        return QStringLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
++                              "<package xmlns=\"http://www.idpf.org/2007/opf\" "
++                              "version=\"2.0\" unique-identifier=\"bookid\">"
++                              "<metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">")
++                + metadata + QStringLiteral("</metadata><manifest>") + manifest
++                + QStringLiteral("</manifest><spine toc=\"") + ncxId
++                + QStringLiteral("\">") + spineXml + QStringLiteral("</spine></package>");
++    }
++};
++
++QString Converter::renderFlowNode(const XmlNode *child, const XmlNode *parent, int depth,
++                                  int titleDepth, const QString &context)
++{
++    const QString &name = child->name;
++    if (name == QLatin1String("title"))
++        return renderTitle(child, titleDepth, QStringLiteral("body-title-header"), true,
++                           QStringLiteral("body-title"));
++    if (name == QLatin1String("epigraph"))
++        return QStringLiteral("<div class=\"epigraph\">")
++                + renderFlow(child, depth, titleDepth, QStringLiteral("epigraph"))
++                + QStringLiteral("</div>");
++    if (name == QLatin1String("image"))
++        return renderImage(child);
++    if (name == QLatin1String("annotation"))
++        return renderAnnotation(child, depth, titleDepth);
++    if (name == QLatin1String("p"))
++        return renderParagraph(child);
++    if (name == QLatin1String("subtitle"))
++        return renderParagraph(child, QStringLiteral("p"),
++                               context + QLatin1String("-subtitle"));
++    if (name == QLatin1String("empty-line"))
++        return QStringLiteral("<div class=\"emptyline\"/>");
++    if (name == QLatin1String("section"))
++        return renderNestedSection(const_cast<XmlNode *>(child), depth, titleDepth);
++    if (name == QLatin1String("poem"))
++        return renderPoem(child, depth, titleDepth);
++    if (name == QLatin1String("cite"))
++        return renderCite(child, depth, titleDepth);
++    if (name == QLatin1String("table"))
++        return renderTable(child);
++    if (name == QLatin1String("text-author"))
++        return renderParagraph(child, QStringLiteral("p"), QStringLiteral("text-author"));
++    if (name == QLatin1String("date"))
++        return renderParagraph(child, QStringLiteral("p"), context + QLatin1String("-date"));
++    // Unknown block markup (including inline elements used as blocks in
++    // loose FB2) keeps its rendered children, in flow order.
++    Q_UNUSED(parent);
++    return renderFlow(child, depth, titleDepth, context);
++}
++
++// Minimal stored-zip writer: enough for Publication::inspect (which then
++// supplies names, sizes and the archive fingerprint exactly as for a real
++// EPUB) and deterministic, so the fingerprint is stable across openings.
++QByteArray assembleZip(const QMap<QString, QByteArray> &files)
++{
++    auto put16 = [](QByteArray &out, quint16 value) {
++        const quint16 le = qToLittleEndian(value);
++        out.append(reinterpret_cast<const char *>(&le), 2);
++    };
++    auto put32 = [](QByteArray &out, quint32 value) {
++        const quint32 le = qToLittleEndian(value);
++        out.append(reinterpret_cast<const char *>(&le), 4);
++    };
++    constexpr quint16 dosDate1980 = 0x21; // 1980-01-01
++
++    QStringList order;
++    if (files.contains(QStringLiteral("mimetype")))
++        order.append(QStringLiteral("mimetype"));
++    for (auto it = files.cbegin(); it != files.cend(); ++it)
++        if (it.key() != QLatin1String("mimetype"))
++            order.append(it.key());
++
++    QByteArray archive, directory;
++    for (const QString &name : order) {
++        const QByteArray data = files.value(name);
++        const QByteArray encoded = name.toUtf8();
++        const quint32 crc = crc32(0, reinterpret_cast<const Bytef *>(data.constData()),
++                                  uInt(data.size()));
++        const quint32 offset = quint32(archive.size());
++        put32(archive, 0x04034b50);
++        put16(archive, 20);
++        put16(archive, 0x800); // UTF-8 names
++        put16(archive, 0); // stored
++        put16(archive, 0);
++        put16(archive, dosDate1980);
++        put32(archive, crc);
++        put32(archive, quint32(data.size()));
++        put32(archive, quint32(data.size()));
++        put16(archive, quint16(encoded.size()));
++        put16(archive, 0);
++        archive.append(encoded);
++        archive.append(data);
++
++        put32(directory, 0x02014b50);
++        put16(directory, 20);
++        put16(directory, 20);
++        put16(directory, 0x800);
++        put16(directory, 0);
++        put16(directory, 0);
++        put16(directory, dosDate1980);
++        put32(directory, crc);
++        put32(directory, quint32(data.size()));
++        put32(directory, quint32(data.size()));
++        put16(directory, quint16(encoded.size()));
++        put16(directory, 0);
++        put16(directory, 0);
++        put16(directory, 0);
++        put16(directory, 0);
++        put32(directory, 0);
++        put32(directory, offset);
++        directory.append(encoded);
++    }
++    const quint32 directoryOffset = quint32(archive.size());
++    const quint32 directorySize = quint32(directory.size());
++    archive.append(directory);
++    put32(archive, 0x06054b50);
++    put16(archive, 0);
++    put16(archive, 0);
++    put16(archive, quint16(order.size()));
++    put16(archive, quint16(order.size()));
++    put32(archive, directorySize);
++    put32(archive, directoryOffset);
++    put16(archive, 0);
++    return archive;
++}
++
++class Fb2Document final : public native::PublicationEndpoint
++{
++public:
++    explicit Fb2Document(std::shared_ptr<const QMap<QString, QByteArray>> files)
++        : files_(std::move(files))
++    {
++    }
++
++    int port() const override
++    {
++        return 0;
++    }
++
++    bool active() const override
++    {
++        return true;
++    }
++
++    ResourceFactory resources(std::shared_ptr<SourceLease> lease) const override
++    {
++        // The generated package is the resource set. ResourceCache format
++        // stays Epub (the default), so the engine takes its ordinary EPUB
++        // container path with no FB2 branch anywhere downstream.
++        return [files = files_, lease = std::move(lease)](
++                       const QMap<QString, qint64> &, const QString &,
++                       std::shared_ptr<std::atomic_bool>) {
++            ResourceCache::Access access;
++            access.cancelled = [lease] { return !lease || lease->revoked(); };
++            access.loader = [files](const QString &name, const ResourceCache::Sink &sink,
++                                    QString *) {
++                const auto it = files->constFind(name);
++                if (it == files->constEnd())
++                    return false;
++                return sink(it->constData(), it->size());
++            };
++            return std::make_shared<ResourceCache>(files->keys(), std::move(access));
++        };
++    }
++
++private:
++    std::shared_ptr<const QMap<QString, QByteArray>> files_;
++};
++
++bool readLimited(QIODevice &file, QByteArray *bytes)
++{
++    const qint64 size = file.size();
++    if (size < 0 || size > maxSourceBytes)
++        return false;
++    *bytes = file.read(file.isSequential() ? maxSourceBytes + 1 : size);
++    return bytes->size() == size && !bytes->isEmpty();
++}
++
++QString authorText(const XmlNode *author)
++{
++    QStringList parts;
++    for (const QString &name : { QStringLiteral("first-name"), QStringLiteral("middle-name"),
++                                 QStringLiteral("last-name") }) {
++        const QString value = textOf(firstElement(author, name)).trimmed();
++        if (!value.isEmpty())
++            parts.append(value);
++    }
++    if (parts.isEmpty())
++        parts.append(textOf(author).trimmed());
++    return parts.join(QLatin1Char(' '));
++}
++
++} // namespace
++
++bool buildPackage(const QByteArray &source, Package *package, QString *error)
++{
++    if (source.size() > maxSourceBytes) {
++        *error = QStringLiteral("FB2 source exceeds the size limit");
++        return false;
++    }
++    auto root = parseXml(source, error);
++    if (!root)
++        return false;
++    Converter converter(root.get());
++    return converter.convert(source, package, error);
++}
++
++std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
++                                                  BookInspection *inspection, QString *error)
++{
++    QFile file(request.path);
++    const QFileInfo info(file);
++    QByteArray source;
++    Package package;
++    QString converterError;
++    if (!file.open(QIODevice::ReadOnly) || !readLimited(file, &source)
++        || !buildPackage(source, &package, &converterError)) {
++        if (error)
++            *error = strings::get("error.cannot_read_the_publication");
++        return {};
++    }
++    if (inspection) {
++        // Inspect the generated archive itself: names, sizes and the
++        // fingerprint then come from the same code as a publisher EPUB.
++        const QByteArray archive = assembleZip(package.files);
++        QBuffer buffer;
++        buffer.setData(archive);
++        buffer.open(QIODevice::ReadOnly);
++        QString inspectError;
++        if (!inspection->publication.inspect(buffer, &inspectError)) {
++            if (error)
++                *error = strings::get("error.cannot_read_the_publication");
++            return {};
++        }
++        inspection->path = request.path;
++        inspection->modified = info.lastModified();
++        inspection->size = info.size();
++    }
++    auto files = std::make_shared<const QMap<QString, QByteArray>>(std::move(package.files));
++    return std::make_unique<Fb2Document>(std::move(files));
++}
++
++BookPreview preview(QIODevice &file, const QString &name, QSize)
++{
++    BookPreview preview;
++    QByteArray bytes;
++    if (!readLimited(file, &bytes))
++        return preview;
++    auto root = parseXml(bytes, nullptr);
++    if (!root || root->name != QLatin1String("FictionBook"))
++        return preview;
++
++    XmlNode *description = firstElement(root.get(), QStringLiteral("description"));
++    XmlNode *info = firstElement(description, QStringLiteral("title-info"));
++    preview.title = textOf(firstElement(info, QStringLiteral("book-title"))).trimmed();
++    if (XmlNode *author = firstElement(info, QStringLiteral("author")))
++        preview.author = authorText(author);
++    if (XmlNode *sequence = firstElement(info, QStringLiteral("sequence"))) {
++        preview.series = attribute(sequence, QStringLiteral("name"));
++        preview.seriesIndex = attribute(sequence, QStringLiteral("number")).toDouble();
++    }
++    if (preview.title.isEmpty())
++        preview.title = QFileInfo(name).completeBaseName();
++    preview.fingerprint = Publication::document(QFileInfo(name).fileName(), bytes).fingerprint();
++
++    QString coverId;
++    if (XmlNode *coverpage = firstElement(info, QStringLiteral("coverpage"))) {
++        for (XmlNode *image : elements(coverpage, QStringLiteral("image"))) {
++            QString href = attribute(image, QStringLiteral("l:href"));
++            if (href.isEmpty())
++                href = attribute(image, QStringLiteral("href"));
++            coverId = href.startsWith(QLatin1Char('#')) ? href.mid(1) : href;
++            if (!coverId.isEmpty())
++                break;
++        }
++    }
++    static const QRegularExpression whitespace(QStringLiteral("\\s+"));
++    for (XmlNode *binary : elements(root.get(), QStringLiteral("binary"))) {
++        const QString id = attribute(binary, QStringLiteral("id"));
++        const bool wanted = id == coverId
++                || (coverId.isEmpty() && id.toLower().startsWith(QLatin1String("cover")));
++        if (!wanted)
++            continue;
++        QString encoded = textOf(binary);
++        encoded.remove(whitespace);
++        preview.cover = QImage::fromData(QByteArray::fromBase64(encoded.toUtf8()));
++        if (!preview.cover.isNull())
++            break;
++    }
++    preview.result = BookPreview::Result::Ok;
++    return preview;
++}
++
++} // namespace kobalt::fb2
+diff --git a/src/publication/fb2_epub.h b/src/publication/fb2_epub.h
+new file mode 100644
+index 00000000..9521522a
+--- /dev/null
++++ b/src/publication/fb2_epub.h
+@@ -0,0 +1,50 @@
++#pragma once
++
++#include "book_provider.h"
++#include "local_resources.h"
++
++#include <QMap>
++#include <memory>
++
++namespace kobalt::fb2 {
++
++// FB2 support as a BookProvider whose input is a generated EPUB package.
++//
++// The upstream EPUB path (ResourceCache -> ResourceContainer ->
++// CREngine epubfmt DocFragment spine) is the only reading path this
++// provider feeds. A FB2 book is therefore opened, paginated, searched,
++// positioned and cached exactly like an EPUB with the same spine: every
++// top-level FB2 section becomes one XHTML spine item, notes bodies become
++// one non-linear spine item and <binary> payloads become image resources.
++//
++// Standalone-patch limits, to be relaxed when this is folded into the fork
++// series with the byte-range binary index of beta12:
++// - the whole FB2 source is read into memory (bounded by maxSourceBytes);
++// - the generated package is materialized in memory as well (bounded by
++//   maxPackageBytes, the reader's expanded-publication limit), so a chapter
++//   window saves engine work but not the conversion read.
++
++inline constexpr qint64 maxSourceBytes = 128 * 1024 * 1024;
++inline constexpr qint64 maxPackageBytes = 256 * 1024 * 1024;
++
++struct Package
++{
++    // EPUB member name -> bytes. Always holds mimetype,
++    // META-INF/container.xml, book.opf and toc.ncx.
++    QMap<QString, QByteArray> files;
++    QString title;
++    QString language;
++};
++
++// Converts one FB2 document to the generated EPUB package. Returns false
++// with a plain-English reason in *error for malformed XML, a non-FB2 root,
++// duplicate ids or a limit excess; the provider maps that to a localized
++// opening failure for the user.
++bool buildPackage(const QByteArray &source, Package *package, QString *error);
++
++// BookProvider::open / preview entry points.
++std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
++                                                  BookInspection *inspection, QString *error);
++BookPreview preview(QIODevice &file, const QString &name, QSize coverSize);
++
++} // namespace kobalt::fb2
+diff --git a/tests/regressions.cmake b/tests/regressions.cmake
+index a67da33d..716b9615 100644
+--- a/tests/regressions.cmake
++++ b/tests/regressions.cmake
+@@ -362,7 +362,7 @@ kobalt_regressions(engine
+     engine/mathml engine/line_breaking engine/css_class_index engine/compiled_hyphenation
+     engine/fallback_styles engine/svg_limits engine/svg_size engine/image_proportions engine/figure_layout
+     engine/whitespace engine/links engine/search engine/word_selection engine/reader engine/publisher_markup
+-    engine/local_reader engine/document_word_count engine/document_cache engine/large_book_storage
++    engine/local_reader engine/document_word_count engine/document_cache engine/fb2_provider engine/large_book_storage
+     engine/image_decode_cache engine/spine_item_rows engine/alternate_layout)
+ kobalt_regressions(component
+     ui/ui ui/controls/text_field app/about/acknowledgments app/reader/settings/kosync_ui
+diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
+new file mode 100644
+index 00000000..3e96355d
+--- /dev/null
++++ b/tests/unit/engine/fb2_provider.cpp
+@@ -0,0 +1,301 @@
++// Checks that an FB2 book opens through the generated-EPUB provider:
++// package shape, provider resolution, engine spine/notes/search behavior,
++// saved-position restore and the parsed-book document cache.
++#include "check.h"
++#include "reader_inputs.h"
++#include "engine/blaze/adapter/column_view.h"
++#include "engine/blaze/adapter/engine_document.h"
++#include "publication/book_provider.h"
++#include "publication/fb2_epub.h"
++#include "publication/local_resources.h"
++#include "support/qt_compat.h"
++#include <QFile>
++#include <QGuiApplication>
++#include <QTemporaryDir>
++#include <cstdio>
++#include <lvdocview.h>
++#include <lvtinydom.h>
++
++using namespace kobalt;
++
++namespace kobalt {
++struct ReaderLocationProbe
++{
++    static ldomDocument *dom(EngineDocument &model)
++    {
++        return model.engine_ ? model.engine_->getDocument() : nullptr;
++    }
++};
++} // namespace kobalt
++
++namespace {
++
++QByteArray fb2Fixture()
++{
++    QByteArray book = R"(<?xml version="1.0" encoding="utf-8"?>
++<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
++<description><title-info><book-title>FB2 Provider Test</book-title><lang>en</lang>
++<author><first-name>Jane</first-name><last-name>Doe</last-name></author>
++<coverpage><image l:href="#cover.png"/></coverpage></title-info>
++<document-info><id>fb2-provider-test</id></document-info></description>
++<body><title><p>Prototype introduction</p></title>
++<section id="chapter-one"><title><p>First &amp; foremost</p></title>
++<p id="opening">Opening <strong>bold</strong> and <emphasis>emphasis</emphasis>.</p>
++<p>Read <a l:href="#note-one" type="note">[1]</a>, <a l:href="#note-one" type="note">long note</a> and <a l:href="#chapter-two">chapter two</a>.</p>
++<image id="figure-one" l:href="#cover.png" alt="Cover"/>
++<section id="nested-one"><title><p>Nested</p></title><p>Nested searchable text.</p></section>
++<poem id="poem-one"><title><p>Poem</p></title><stanza><v>Verse one</v><v>Verse two</v></stanza><text-author>Author</text-author></poem>
++<cite id="cite-one"><p>Citation</p><text-author>Source</text-author></cite>
++<table id="table-one"><tr><td>Cell</td><td><strong>Head</strong></td></tr></table>
++<!-- filler -->
++</section>
++<section id="chapter-two"><title><p>Second chapter</p></title><p>Second text.</p></section>
++</body>
++<body name="notes"><title><p>Notes</p></title>
++<section id="note-one"><title><p>1</p></title><p>Note <emphasis>text</emphasis>.</p></section>
++<section id="note-two"><title><p>2</p></title><p>Second note.</p></section>
++</body>
++<binary id="cover.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=</binary>
++</FictionBook>)";
++    QByteArray filler;
++    for (int index = 1; index <= 400; ++index)
++        filler += "<p>Ordinary provider filler paragraph " + QByteArray::number(index)
++                + ": enough running text to paginate and to pass the document "
++                  "cache size threshold.</p>";
++    book.replace("<!-- filler -->", filler);
++    return book;
++}
++
++QString nativeText(const lString32 &value)
++{
++    return QString::fromUtf8(UnicodeToUtf8(value).c_str());
++}
++
++ldomNode *findId(ldomNode *node, const QString &id)
++{
++    if (!node)
++        return nullptr;
++    if (node->isElement()) {
++        const QString actual = nativeText(node->getAttributeValue(U"id"));
++        // The merged EPUB DOM prefixes fragment ids with _doc_fragment_N_ .
++        if (actual == id || actual.endsWith(QLatin1Char(' ') + id))
++            return node;
++    }
++    for (int index = 0; index < node->getChildCount(); ++index)
++        if (auto *found = findId(node->getChildNode(index), id))
++            return found;
++    return nullptr;
++}
++
++ldomNode *findLink(ldomNode *node, const QString &className)
++{
++    if (!node)
++        return nullptr;
++    if (node->isElement() && node->isNodeName("a")
++        && nativeText(node->getAttributeValue(U"class")).split(QLatin1Char(' ')).contains(className))
++        return node;
++    for (int index = 0; index < node->getChildCount(); ++index)
++        if (auto *found = findLink(node->getChildNode(index), className))
++            return found;
++    return nullptr;
++}
++
++void packageChecks()
++{
++    fb2::Package package;
++    QString error;
++    require(fb2::buildPackage(fb2Fixture(), &package, &error), qPrintable(error));
++    require(package.title == QLatin1String("FB2 Provider Test")
++                    && package.language == QLatin1String("en"),
++            "FB2 metadata was not carried into the package");
++    const auto &files = package.files;
++    require(files.value(QStringLiteral("mimetype")) == "application/epub+zip"
++                    && files.contains(QStringLiteral("META-INF/container.xml"))
++                    && files.contains(QStringLiteral("toc.ncx")),
++            "generated package lacks EPUB container files");
++    const QByteArray opf = files.value(QStringLiteral("book.opf"));
++    require(opf.count("<itemref") == 4 && opf.contains("linear=\"no\"")
++                    && opf.contains("<item id=\"item-")
++                    && opf.contains("name=\"cover\""),
++            "generated OPF spine/metadata differs from the fixture shape");
++    const QByteArray chapter = files.value(QStringLiteral("index00002.xhtml"));
++    require(chapter.contains("<div class=\"main-body\" id=\"chapter-one\">")
++                    && chapter.contains("<h1 class=\"chapter-title-header\">")
++                    && chapter.contains("First &amp; foremost")
++                    && chapter.contains("<strong>bold</strong>")
++                    && chapter.contains("<em>emphasis</em>")
++                    && chapter.contains("href=\"footnotes.xhtml#note-one\"")
++                    && chapter.contains("href=\"index00003.xhtml#chapter-two\"")
++                    && chapter.contains("src=\"images/cover.png\"")
++                    && chapter.contains("<div class=\"section\" id=\"nested-one\">")
++                    && chapter.contains("<div class=\"poem\" id=\"poem-one\">")
++                    && chapter.contains("<blockquote class=\"cite\" id=\"cite-one\">")
++                    && chapter.contains("<table id=\"table-one\">"),
++            "chapter XHTML conversion lost markup or links");
++    const QByteArray notes = files.value(QStringLiteral("footnotes.xhtml"));
++    require(notes.contains("id=\"note-one\"") && notes.contains("link-backlink")
++                    && notes.contains("href=\"index00002.xhtml#fb2-ref-1\""),
++            "notes document or its backlink differs");
++
++    // A windows-1251 source declares its encoding; the generated XHTML
++    // must carry the same text in UTF-8, as every EPUB chapter does.
++    {
++        const QByteArray win1251 =
++                "<?xml version=\"1.0\" encoding=\"windows-1251\"?>"
++                "<FictionBook><description><title-info><book-title>T</book-title>"
++                "<lang>ru</lang></title-info></description>"
++                "<body><section><title><p>Glava</p></title>"
++                "<p>\xcf\xf0\xe8\xe2\xe5\xf2</p></section></body></FictionBook>";
++        fb2::Package win;
++        require(fb2::buildPackage(win1251, &win, &error), qPrintable(error));
++        require(win.files.value(QStringLiteral("index00001.xhtml"))
++                        .contains(QByteArray::fromHex("d09fd180d0b8d0b2d0b5d182")),
++                "windows-1251 text was not transcoded to UTF-8 XHTML");
++        require(win.language == QLatin1String("ru"), "FB2 language was not carried over");
++    }
++
++    fb2::Package rejected;
++    require(!fb2::buildPackage("<FictionBook><body><section id=\"x\"><p id=\"x\">dup</p>"
++                               "</section></body></FictionBook>",
++                               &rejected, &error)
++                    && error.contains(QStringLiteral("duplicate")),
++            "a duplicate FB2 id was accepted");
++    require(!fb2::buildPackage("<FictionBook><body>", &rejected, &error),
++            "malformed FB2 was accepted");
++    require(!fb2::buildPackage("<NotFb2/>", &rejected, &error),
++            "a non-FB2 document was accepted");
++}
++
++void previewCheck(const QString &path)
++{
++    QFile file(path);
++    require(file.open(QIODevice::ReadOnly), "Cannot open the FB2 fixture for preview");
++    const auto preview = fb2::preview(file, path, {});
++    require(preview.result == BookPreview::Result::Ok
++                    && preview.title == QLatin1String("FB2 Provider Test")
++                    && preview.author == QLatin1String("Jane Doe")
++                    && !preview.fingerprint.isEmpty(),
++            "FB2 shelf preview lost title, author or fingerprint");
++    require(!preview.cover.isNull(), "FB2 shelf preview lost its cover");
++}
++
++} // namespace
++
++int main(int argc, char **argv)
++{
++    QGuiApplication app(argc, argv);
++    packageChecks();
++
++    QTemporaryDir directory;
++    require(directory.isValid(), "Cannot create an FB2 fixture folder");
++    const QString path = directory.filePath("provider-test.fb2");
++    {
++        QFile file(path);
++        const QByteArray fixture = fb2Fixture();
++        require(file.open(QIODevice::WriteOnly) && file.write(fixture) == fixture.size(),
++                "Cannot save the FB2 fixture");
++    }
++    previewCheck(path);
++
++    const auto &registry = BookProviders::builtIn();
++    const BookRequest request{ path };
++    const BookProvider *provider = registry.resolve(request);
++    require(provider && provider->id == "fb2"
++                    && provider->input == BookProvider::Input::Epub
++                    && registry.extensions().contains("fb2")
++                    && registry.resolve({ path, {}, "application/pdf" }) == nullptr,
++            "FB2 provider is not registered on the EPUB input");
++    require(provider->allowsDiskCache(), "FB2 provider must allow the document cache");
++
++    auto openBook = [&](EngineDocument &document, const QJsonObject &settings = {},
++                        const QString &cacheDirectory = {}) {
++        QString error;
++        BookInspection inspection;
++        auto endpoint = provider->open(request, &inspection, &error);
++        require(bool(endpoint), qPrintable(error));
++        require(inspection.publication.names().contains(QStringLiteral("mimetype"))
++                        && inspection.publication.sizes().value(QStringLiteral("book.opf"), 0) > 0,
++                "inspection of the generated package is incomplete");
++        auto factory = endpoint->resources(std::make_shared<SourceLease>());
++        auto resources = factory(inspection.publication.sizes(), {}, {});
++        require(resources && resources->format() == ResourceCache::Format::Epub,
++                "FB2 resources are not served on the EPUB format");
++        if (!cacheDirectory.isEmpty())
++            document.setDocumentCache(cacheDirectory, inspection.publication.fingerprint(),
++                                      "fb2-epub-1", inspection.size);
++        require(document.openResources(resources, inspection.publication.sizes(),
++                                       QSize(600, 800), settings, &error),
++                qPrintable(error));
++    };
++
++    QString anchor;
++    {
++        EngineDocument model(test::readerFonts());
++        openBook(model);
++        require(model.pages() > 1, "FB2 book did not paginate");
++        require(model.title() == QLatin1String("FB2 Provider Test"),
++                qPrintable("Wrong generated-EPUB title: " + model.title()));
++        require(model.spineItems().size() == 4
++                        && model.spineItems().first().endsWith(QStringLiteral("index00001.xhtml"))
++                        && model.spineItems().last().endsWith(QStringLiteral("footnotes.xhtml")),
++                "FB2 spine items differ from the EPUB spine");
++        const auto chapters = model.chapters();
++        require(chapters.size() >= 3 && chapters.at(1).title.contains(QStringLiteral("First")),
++                "FB2 chapter titles did not reach the contents");
++        anchor = chapters.last().position;
++
++        // Chapter window, then the note link out of it and back.
++        QString windowError;
++        require(model.showSpineItems(1, 1, &windowError), qPrintable(windowError));
++        auto *document = ReaderLocationProbe::dom(model);
++        require(document && document->nodeFromXPath(U"/body/DocFragment[1]") != nullptr
++                        && findId(document->getRootNode(), QStringLiteral("chapter-one")),
++                "chapter window lacks the DocFragment bridge");
++        auto *reference = findId(document->getRootNode(), QStringLiteral("fb2-ref-1"));
++        if (!reference)
++            reference = findLink(document->getRootNode(), QStringLiteral("link-footnote"));
++        require(reference, "generated note reference is missing from the DOM");
++        const QString href = nativeText(reference->getAttributeValue(U"href"));
++        require(model.goTo(href), qPrintable("Cannot follow the FB2 note link: " + href));
++        document = ReaderLocationProbe::dom(model);
++        require(document && findId(document->getRootNode(), QStringLiteral("note-one")),
++                "note window lacks the note-one fragment");
++        auto *backlink = findLink(document->getRootNode(), QStringLiteral("link-backlink"));
++        require(backlink, "generated note backlink is missing");
++        const QString backHref = nativeText(backlink->getAttributeValue(U"href"));
++        require(model.goTo(backHref), qPrintable("Cannot return from the FB2 note: " + backHref));
++
++        require(model.showSpineItems(1, 1, &windowError), qPrintable(windowError));
++        while (!model.prepareSearch()) {
++        }
++        require(!model.searchText("Nested searchable", {}, 5).hits.isEmpty(),
++                "FB2 chapter text is not searchable through the EPUB path");
++    }
++
++    // The parsed-book cache is keyed by the generated package fingerprint,
++    // and a reopen restores the saved EPUB position from it.
++    const QString cache = directory.filePath("cache");
++    require(QDir().mkpath(cache), "Cannot create the document cache folder");
++    {
++        EngineDocument parsed(test::readerFonts());
++        setMemorySampleProvider([] {
++            const QByteArray info =
++                    "MemTotal: 500000 kB\nMemFree: 60000 kB\nInactive(file): 110000 kB\n";
++            return MemorySample{ totalMemoryKib(info), availableMemoryKib(info), -1 };
++        });
++        openBook(parsed, {}, cache);
++        setMemorySampleProvider({});
++        require(!parsed.openedFromCache() && parsed.pages() > 1,
++                "first FB2 opening did not parse the generated package");
++        require(parsed.saveDocumentCache(), "FB2 parsed-book cache was not written");
++    }
++    {
++        EngineDocument restored(test::readerFonts());
++        openBook(restored, { { "position", anchor } }, cache);
++        require(restored.openedFromCache(),
++                "reopening FB2 parsed the generated package again instead of using the cache");
++        require(restored.page() > 0, "restoring the saved FB2 position lost the place");
++    }
++    std::printf("FB2 provider: package, preview, EPUB engine path and cache OK\n");
++    return 0;
++}

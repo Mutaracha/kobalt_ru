@@ -191,3 +191,20 @@ non-linear appendix.
 Слои 010 (RU), 020 (сборка), 030 (UI) бета12-серии этим не затрагиваются:
 standalone-патч не добавляет ни строк интерфейса, ни UI, а в серию
 интегрируется после 030, перед 040-comics-epub, как фундамент FB2.
+
+
+## Canonical RC1 series layers 050-100 (2026-12-31)
+
+This standalone chain was folded into the canonical series by regeneration
+(no hand edits to patch content): pristine RC1 + 010 + 020 + 030, then
+standalone 001-006 applied on top, shared registration files
+(`tests/regressions.cmake`, `tests/areas.cmake`) merged by hand so the series'
+`fork_update_guard` and UI-test entries are preserved. The resulting canonical
+patches are `platforms/rc1/patches/050-fb2-epub-provider.patch` (from 001) ...
+`100-fb2-float-footnotes.patch` (from 006). FB2-owned source/test paths in the
+canonical generation tree are byte-identical to the standalone final tree
+(`9113edb6`); the full chain pristine→010→020→030→050…100 was applied to a
+clone and compared with the generation tree (`CHAIN_IDENTICAL`). The planned
+comics layer was renumbered `040-comics-epub` → `110-comics-epub` to keep the
+prepared prefix contiguous. `series.json`/`migration.json` pins refreshed;
+script tests updated.
