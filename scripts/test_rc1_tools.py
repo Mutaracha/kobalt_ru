@@ -22,6 +22,8 @@ prepare_candidate = load_module('rc1_prepare_candidate', ROOT / 'platforms/rc1/p
 collect_candidate = load_module('rc1_collect_candidate', ROOT / 'platforms/rc1/collect_candidate.py')
 device_prototype = load_module(
     'rc1_device_prototype', ROOT / 'platforms/rc1/spike/device_prototype.py')
+fb2_device_checks = load_module(
+    'rc1_fb2_device_checks', ROOT / 'platforms/rc1/fb2_device_checks.py')
 
 
 class Rc1SeriesToolTests(unittest.TestCase):
@@ -157,6 +159,54 @@ class Rc1SeriesToolTests(unittest.TestCase):
         self.assertEqual(notes['steps'][0], {'hold': {'link': 'long note'}})
         self.assertEqual(notes['steps'][-1]['expect'], 'position')
         self.assertEqual(notes['steps'][-1]['not_as'], 'note')
+
+    def test_fb2_device_checks_scenarios_target_the_fb2_book(self):
+        catalog = {'scenarios': [{'id': 'check.page-turns'}, {'id': 'check.chapters'}]}
+        scenarios = fb2_device_checks.device_scenarios(catalog)
+        by_id = {scenario['id']: scenario for scenario in scenarios}
+        self.assertEqual(set(by_id), set(fb2_device_checks.DEVICE_SCENARIOS))
+        for scenario in scenarios:
+            self.assertEqual(scenario['book'], 'fb2check')
+            self.assertEqual(scenario['kind'], 'check')
+        notes = by_id['check.fb2.notes']
+        self.assertEqual(notes['setup'][:4], [
+            {'close': True}, {'event': 'book-close'},
+            {'open': 'fb2check'}, {'settle': True}])
+        self.assertIn({'visible': 'chapter1'}, notes['setup'])
+        self.assertIn({'press': 'chapter1'}, notes['setup'])
+        self.assertEqual(notes['steps'][0], {'hold': {'link': 'long note'}})
+        self.assertTrue(any(
+            step.get('widget') == 'linkPanel' and step.get('check')
+            for step in notes['steps']))
+        # Production float footnotes open the preview panel; the check does
+        # not assume the spike converter's navigate-to-notes behaviour.
+        self.assertFalse(any(step.get('expect') == 'position' for step in notes['steps']))
+
+    def test_fb2_device_check_fixture_is_deterministic_cp1251(self):
+        fixture = fb2_device_checks.build_fixture()
+        self.assertEqual(fixture, fb2_device_checks.build_fixture())
+        self.assertIn(b'encoding="windows-1251"', fixture)
+        self.assertIn(b'long note', fixture)
+        self.assertIn(b'id="note-one"', fixture)
+        self.assertIn(b'id="cover.png"', fixture)
+        # Four titled chapters plus the nested section keep chapter4 in the
+        # TOC; the notes section is the sixth section element.
+        self.assertGreaterEqual(fixture.count(b"<section"), 6)
+        text = fixture.decode("cp1251")
+        self.assertIn("Проверочные сценарии FB2", text)
+        self.assertIn("long note", text)
+
+    def test_fb2_device_checks_workflow_uses_production_series(self):
+        workflow = (ROOT / '.github/workflows/rc1-fb2-device-checks.yml').read_text()
+        self.assertIn('scripts/prepare_source.py --offline --version rc1', workflow)
+        self.assertIn('platforms/rc1/fb2_device_checks.py prepare', workflow)
+        self.assertIn('platforms/rc1/fb2_device_checks.py collect', workflow)
+        self.assertIn('kobalt-fb2-provider-tests', workflow)
+        # The spike converter/probe patches belong to the diagnostic
+        # prototype workflow, not to the production device checks.
+        self.assertNotIn('fb2-native-probe', workflow)
+        self.assertNotIn('fb2-markup-prototype', workflow)
+        self.assertNotIn('device_prototype.py', workflow)
 
 
 if __name__ == '__main__':
