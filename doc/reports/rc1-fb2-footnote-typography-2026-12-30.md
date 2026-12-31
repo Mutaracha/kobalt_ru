@@ -28,8 +28,8 @@ notes title/localization remain intact.
   prevents the popup serializer, which strips anchors but retains their text,
   from showing the arrow.
 
-The installed patch is 17,951 bytes with SHA-256
-`532f8aff390f4a1c8008d4775fa7daa9b5127bd722a802d5f82eb88fc46c9de7`.
+The installed patch is 16,674 bytes with SHA-256
+`919f5a7cefb201d0e525ad0f50f04a67d758caf02dcac275908259af2f16e903`.
 `series.json` and `migration.json` carry the same pin.
 
 ## Regression coverage

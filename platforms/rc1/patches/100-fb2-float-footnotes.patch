@@ -112,7 +112,7 @@ index 20cd6674..ce22295e 100644
          if (!bookStylesheet_.isEmpty())
              css += QLatin1Char('\n') + bookStylesheet_;
 diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
-index 254a2b46..c542213b 100644
+index 254a2b46..92adcffe 100644
 --- a/tests/unit/engine/fb2_provider.cpp
 +++ b/tests/unit/engine/fb2_provider.cpp
 @@ -15,6 +15,7 @@
@@ -225,7 +225,7 @@ index 254a2b46..c542213b 100644
          require(model.pages() > 1, "FB2 book did not paginate");
          require(model.title() == QLatin1String("FB2 Provider Test"),
                  qPrintable("Wrong generated-EPUB title: " + model.title()));
-@@ -483,9 +548,40 @@ int main(int argc, char **argv)
+@@ -483,9 +548,25 @@ int main(int argc, char **argv)
                  "FB2 chapter titles did not reach the contents");
          anchor = chapters.last().position;
  
@@ -238,22 +238,8 @@ index 254a2b46..c542213b 100644
 +        require(model.goTo(chapters.at(1).position),
 +                qPrintable("Cannot enter the FB2 chapter containing the note reference"));
 +        bool popupLabel = false;
-+        auto *diagnosticDocument = ReaderLocationProbe::dom(model);
-+        auto *diagnosticReference = findId(diagnosticDocument ? diagnosticDocument->getRootNode() : nullptr,
-+                                           QStringLiteral("fb2-ref-1"));
-+        auto *diagnosticNote = findId(diagnosticDocument ? diagnosticDocument->getRootNode() : nullptr,
-+                                      QStringLiteral("note-one"));
-+        QString popupDiagnostics = QStringLiteral(
-+                "links=%1 page=%2 pages=%3 position=%4 reference=%5 note=%6 href=%7\n")
-+                .arg(model.pageLinks().size()).arg(model.page()).arg(model.pages())
-+                .arg(model.position()).arg(bool(diagnosticReference)).arg(bool(diagnosticNote))
-+                .arg(diagnosticReference ? nativeText(diagnosticReference->getAttributeValue(U"href"))
-+                                         : QStringLiteral("missing"));
 +        for (const auto &link : model.pageLinks()) {
 +            const auto details = model.linkDetails(link.source);
-+            popupDiagnostics += QStringLiteral("source=%1 rects=%2 kind=%3 chapter=%4 html=%5 error=%6\n")
-+                    .arg(link.source).arg(link.rectangles.size()).arg(int(details.kind))
-+                    .arg(details.chapter).arg(details.html).arg(details.error);
 +            if (details.kind != LinkKind::Footnote || !details.html.contains("Note "))
 +                continue;
 +            require(details.chapter == QStringLiteral("Примечания"),
@@ -262,12 +248,11 @@ index 254a2b46..c542213b 100644
 +                    "note popup retained the generated back-arrow");
 +            popupLabel = details.html.contains("<sup>1</sup>");
 +        }
-+        require(popupLabel, qPrintable("note popup did not preserve the superscript label: "
-+                                       + popupDiagnostics));
++        require(popupLabel, "note popup did not preserve the superscript label");
          auto *document = ReaderLocationProbe::dom(model);
          require(document && document->nodeFromXPath(U"/body/DocFragment[1]") != nullptr
                          && findId(document->getRootNode(), QStringLiteral("chapter-one")),
-@@ -497,12 +593,34 @@ int main(int argc, char **argv)
+@@ -497,12 +578,34 @@ int main(int argc, char **argv)
          const QString href = nativeText(reference->getAttributeValue(U"href"));
          require(model.goTo(href), qPrintable("Cannot follow the FB2 note link: " + href));
          document = ReaderLocationProbe::dom(model);

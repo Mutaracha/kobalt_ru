@@ -244,8 +244,8 @@
         "id": "100-fb2-float-footnotes",
         "from_beta12": "standalone/006-fb2-float-footnotes",
         "path": "platforms/rc1/patches/100-fb2-float-footnotes.patch",
-        "bytes": 17951,
-        "sha256": "532f8aff390f4a1c8008d4775fa7daa9b5127bd722a802d5f82eb88fc46c9de7",
+        "bytes": 16674,
+        "sha256": "919f5a7cefb201d0e525ad0f50f04a67d758caf02dcac275908259af2f16e903",
         "status": "prepared"
       },
       {
