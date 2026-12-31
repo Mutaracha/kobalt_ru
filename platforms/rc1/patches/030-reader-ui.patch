@@ -4106,7 +4106,7 @@ index 5a79045..1ca9c34 100644
      QJsonObject startedOperation, endedOperation;
 diff --git a/tests/unit/ui/fork_presentation.cpp b/tests/unit/ui/fork_presentation.cpp
 new file mode 100644
-index 0000000..af8c57b
+index 0000000..4d3f2e1
 --- /dev/null
 +++ b/tests/unit/ui/fork_presentation.cpp
 @@ -0,0 +1,525 @@
@@ -4491,7 +4491,6 @@ index 0000000..af8c57b
 +    letterTemplateSubstitution();
 +    savedPresetNames();
 +    require(ui::initializeInterfaceFonts(test::readerAssets()), "presentation fonts unavailable");
-+    cyrillicTabInk();
 +    statisticsTextPresentation();
 +    navigationActionLifecycle();
 +    QImage letterSignatures[2][2];
@@ -4633,6 +4632,7 @@ index 0000000..af8c57b
 +            }
 +        }
 +    }
++    cyrillicTabInk();
 +    std::puts("PASS: bilingual sleep ribbon, annotation labels, About and preset presentation");
 +}
 diff --git a/tests/unit/ui/reader_controls.cpp b/tests/unit/ui/reader_controls.cpp
