@@ -271,3 +271,22 @@ rounds were needed: suffix rescue initially broke mime precedence for a
 PDF-typed `.epub` volume, then an extra native supports() probe broke the
 menu test's provider-call counter; the final rule rescues only Local routes
 to the `fb2` provider when no provider claims the stored MimeType.
+
+## FB2 device-check and float-note refinement (2026-12-31)
+
+Commit `64cc2a76` fixes the first production-device retest without changing
+the layer-110 routing rule. Inherited `paging`/`toc` template steps now open
+`fb2check` instead of `benchmark`; the notes scenario holds the converter's
+numeric reference label `1`. Standalone 006 and canonical 100 render the note
+title as an inline label and keep the generated backlink in the note's text
+flow, rather than as separate block elements in the float panel. The
+standalone/canonical FB2 files remain byte-identical and fresh apply-chain
+checks passed.
+
+CI on `64cc2a76`: series `52988771349`, desktop `52988771354`, Qt5 package
+`52988771262`, production device checks `52988771198`, and standalone
+`52988771211` are all successful. The new device package is
+`Kobalt-ru-rc1-fb2-device-checks-UNVERIFIED-64cc2a7654919f3553695c26846ae67c1674c4e9`
+from run `52988771198`. Physical-device acceptance is still **UNVERIFIED**;
+see [the retest report](../../doc/reports/rc1-fb2-device-retest-2026-12-31.md)
+for the required on-device checks and screenshot.
