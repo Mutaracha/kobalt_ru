@@ -20094,42 +20094,44 @@ index 750b565..3b392fa 100644
      if (!scenariosPlaying && run.opening)
          scenarioOpening = run.opening->copy();
 diff --git a/src/hosts/kobo/nickel-qt5/reader_controller.cpp b/src/hosts/kobo/nickel-qt5/reader_controller.cpp
-index 30dba52..380a736 100644
+index 30dba52..e8057f5 100644
 --- a/src/hosts/kobo/nickel-qt5/reader_controller.cpp
 +++ b/src/hosts/kobo/nickel-qt5/reader_controller.cpp
-@@ -26,6 +26,7 @@
+@@ -26,6 +26,8 @@
  #include "hosts/kobo/common/native_ui.h"
  #include "hosts/kobo/common/crash_reports.h"
  #include "support/diagnostics.h"
 +#include "support/strings.h"
++#include "support/locale.h"
  #include "hosts/kobo/common/native_startup.h"
  #include "hosts/kobo/common/native_startup_wait.h"
  #include "hosts/kobo/common/reader_environment.h"
-@@ -564,6 +565,7 @@ private:
+@@ -564,6 +566,7 @@ private:
  
  int initialize()
  {
-+    kobalt::strings::setLocale(kobalt::strings::Locale::Russian);
++    kobalt::strings::setLocale(kobalt::resolveLocale());
      // Remove old files while Nickel is initializing. The coordinator requests
      // their library reconciliation once native startup has completed.
      if (!kobalt::storage::migratePreviews(QString::fromLatin1(configDir) + "/cache/previews", true))
 diff --git a/src/hosts/kobo/nickel-qt6/reader_controller.cpp b/src/hosts/kobo/nickel-qt6/reader_controller.cpp
-index 8bcb962..3975118 100644
+index 8bcb962..8632afb 100644
 --- a/src/hosts/kobo/nickel-qt6/reader_controller.cpp
 +++ b/src/hosts/kobo/nickel-qt6/reader_controller.cpp
-@@ -23,6 +23,7 @@
+@@ -23,6 +23,8 @@
  #include "hosts/kobo/common/native_ui.h"
  #include "hosts/kobo/common/crash_reports.h"
  #include "support/diagnostics.h"
 +#include "support/strings.h"
++#include "support/locale.h"
  #include "hosts/kobo/common/native_startup.h"
  #include "hosts/kobo/common/native_startup_wait.h"
  #include "hosts/kobo/common/reader_environment.h"
-@@ -616,6 +617,7 @@ private:
+@@ -616,6 +618,7 @@ private:
  
  int initialize()
  {
-+    kobalt::strings::setLocale(kobalt::strings::Locale::Russian);
++    kobalt::strings::setLocale(kobalt::resolveLocale());
      // Remove old files while Nickel is initializing. The coordinator requests
      // their library reconciliation once native startup has completed.
      if (!kobalt::storage::migratePreviews(QString::fromLatin1(configDir) + "/cache/previews", true))

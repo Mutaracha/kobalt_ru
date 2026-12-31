@@ -725,6 +725,30 @@ index 11fa7d7..951b87f 100644
      const auto chrome =
              headerfooter::select(preferences, isPhoneScreen(screen, ui::density())).layout;
      screen.rheight() -=
+diff --git a/src/app/reader/navigation/bottom_navigation.cpp b/src/app/reader/navigation/bottom_navigation.cpp
+index 328187d..6ef23a7 100644
+--- a/src/app/reader/navigation/bottom_navigation.cpp
++++ b/src/app/reader/navigation/bottom_navigation.cpp
+@@ -13,6 +13,7 @@
+ #include "chapter_graph.h"
+ #include "ui/controls/text.h"
+ #include "ui/style/fonts.h"
++#include "ui/style/locale_text.h"
+ #include "ui/style/metrics.h"
+ #include "ui/style/look.h"
+ #include "support/strings.h"
+@@ -158,8 +159,9 @@ protected:
+         painter.setPen(color);
+         painter.setFont(label);
+         ui::drawOpticalText(painter,
+-                            QRect(ui::px(2), icon.bottom() + 1 + chrome::bottomTabGap,
+-                                  width() - ui::px(4), capital),
++                            ui::localeLabelInkRect(
++                                    QRect(ui::px(2), icon.bottom() + 1 + chrome::bottomTabGap,
++                                          width() - ui::px(4), capital), text(), label),
+                             text(), true);
+     }
+ 
 diff --git a/src/app/reader/navigation/chapter_contents.cpp b/src/app/reader/navigation/chapter_contents.cpp
 index 7fd2fb3..112c8c6 100644
 --- a/src/app/reader/navigation/chapter_contents.cpp
@@ -823,10 +847,10 @@ index 52dac1f..9775992 100644
  };
 diff --git a/src/app/reader/navigation/fork_navigation.cpp b/src/app/reader/navigation/fork_navigation.cpp
 new file mode 100644
-index 0000000..e66ba65
+index 0000000..d1082d4
 --- /dev/null
 +++ b/src/app/reader/navigation/fork_navigation.cpp
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,42 @@
 +#include "ui/controls/rows/list_row.h"
 +#include "ui/controls/rows/control_row.h"
 +#include <QEvent>
@@ -841,17 +865,6 @@ index 0000000..e66ba65
 +namespace kobalt::reader {
 +namespace chrome = ui::metrics::chrome;
 +
-+// Use one shared ink height for all translated labels. Latin H alone is
-+// shorter than Cyrillic Д (in НАВИГАЦИЯ/РАСКЛАДКА); the private text painter
-+// clips to this area after centering, otherwise cutting both edges of Д.
-+QRect forkui::tabInkBounds(int pixels)
-+{
-+    QString sample = QStringLiteral("H");
-+    for (const auto *key : { "navigation.chapters", "navigation.seek", "navigation.text",
-+                             "navigation.layout", "navigation.light", "navigation.stats" })
-+        sample += QLatin1Char(' ') + strings::get(key);
-+    return ui::interfaceInkBounds(sample, ui::interfaceFont(pixels));
-+}
 +
 +void forkui::styleToolbarAction(QWidget *action, ui::Look &savedLook,
 +                                 ui::ButtonPaintMode &savedPaint)
@@ -883,17 +896,16 @@ index 0000000..e66ba65
 \ No newline at end of file
 diff --git a/src/app/reader/navigation/fork_navigation.h b/src/app/reader/navigation/fork_navigation.h
 new file mode 100644
-index 0000000..f9d46ae
+index 0000000..2a1abb2
 --- /dev/null
 +++ b/src/app/reader/navigation/fork_navigation.h
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,11 @@
 +#pragma once
 +#include "ui/controls/icons.h"
 +#include "ui/style/look.h"
 +#include <QRect>
 +class QWidget;
 +namespace kobalt::reader::forkui {
-+QRect tabInkBounds(int pixels);
 +// A navigation view temporarily borrows reader-owned toolbar buttons.
 +// Preserve each button's look and paint mode; its normal size is fixed by metrics.
 +void styleToolbarAction(QWidget *action, ui::Look &savedLook, ui::ButtonPaintMode &savedPaint);
@@ -3319,10 +3331,18 @@ index 6512676..fafff32 100644
      static std::atomic_bool enabled(qgetenv("KOBALT_SHOW_STRING_KEYS") == "1");
      return enabled;
 diff --git a/src/ui/controls/buttons/button.cpp b/src/ui/controls/buttons/button.cpp
-index e8617f3..fda809e 100644
+index e8617f3..977536b 100644
 --- a/src/ui/controls/buttons/button.cpp
 +++ b/src/ui/controls/buttons/button.cpp
-@@ -141,7 +141,8 @@ void Button::paintEvent(QPaintEvent *)
+@@ -1,6 +1,7 @@
+ #include "button.h"
+ #include "ui/controls/text.h"
+ #include "ui/style/private_text.h"
++#include "ui/style/locale_text.h"
+ #include "support/strings.h"
+ #include "assets/font_catalog.h"
+ #include "ui/style/fonts.h"
+@@ -141,7 +142,8 @@ void Button::paintEvent(QPaintEvent *)
              // Checkable controls, keyboard keys and primary actions use inverted content.
              const bool invertPressed = isCheckable() || WidgetTraits::invertsOnPress(this);
              const bool active = isEnabled()
@@ -3332,7 +3352,7 @@ index e8617f3..fda809e 100644
              const auto colors = primary
                      ? readerPalette(palette(), darkTheme(this), interfacePalette(this))
                      : palette();
-@@ -164,7 +165,8 @@ void Button::paintEvent(QPaintEvent *)
+@@ -164,7 +166,8 @@ void Button::paintEvent(QPaintEvent *)
                      paintTintedIcon(painter, icon(), area, painter.pen().color());
                  else
                      icon().paint(&painter, area, Qt::AlignCenter, QIcon::Normal,
@@ -3342,7 +3362,19 @@ index e8617f3..fda809e 100644
              };
              if (iconAboveLabel) {
                  // Capitals' height is the label's ink, so the icon and that
-@@ -229,7 +231,8 @@ void Button::paintEvent(QPaintEvent *)
+@@ -174,7 +177,10 @@ void Button::paintEvent(QPaintEvent *)
+                 const QRect area((width() - iconSize().width()) / 2, top, iconSize().width(),
+                                  iconSize().height());
+                 paintIcon(area);
+-                drawOpticalText(painter, QRect(0, area.bottom() + 1 + gap, width(), capital),
++                // Preserve the common baseline while allowing the full Cyrillic ink box.
++                drawOpticalText(painter,
++                                localeLabelInkRect(QRect(0, area.bottom() + 1 + gap, width(), capital),
++                                                   text(), font()),
+                                 text(), true);
+                 return;
+             }
+@@ -229,7 +235,8 @@ void Button::paintEvent(QPaintEvent *)
          return;
      }
      QPainter painter(this);
@@ -3352,7 +3384,7 @@ index e8617f3..fda809e 100644
      const auto ink = labelInk(this);
      const auto paper = fill == QPalette::Midlight ? sectionColor(this) : palette().color(fill);
      const bool toolbar =
-@@ -269,7 +272,8 @@ void Button::paintEvent(QPaintEvent *)
+@@ -269,7 +276,8 @@ void Button::paintEvent(QPaintEvent *)
              paintTintedIcon(painter, icon(), bounds, ink);
          } else {
              icon().paint(&painter, bounds, Qt::AlignCenter, QIcon::Normal,
@@ -4074,10 +4106,10 @@ index 5a79045..1ca9c34 100644
      QJsonObject startedOperation, endedOperation;
 diff --git a/tests/unit/ui/fork_presentation.cpp b/tests/unit/ui/fork_presentation.cpp
 new file mode 100644
-index 0000000..2ccaedc
+index 0000000..af8c57b
 --- /dev/null
 +++ b/tests/unit/ui/fork_presentation.cpp
-@@ -0,0 +1,490 @@
+@@ -0,0 +1,525 @@
 +#include "check.h"
 +#include "app/reader/activity/stats_cell.h"
 +#include "app/reader/sleep/sleep_letter_text.h"
@@ -4099,8 +4131,11 @@ index 0000000..2ccaedc
 +#include "ui/style/scale.h"
 +#include "ui/style/look.h"
 +#include "ui/style/private_text.h"
++#include "ui/style/fonts.h"
 +#include "build_info.h"
 +#include <QApplication>
++#include <QImage>
++#include <QPixmap>
 +#include <cstdio>
 +#include <QFileInfo>
 +#include <QtMath>
@@ -4416,6 +4451,37 @@ index 0000000..2ccaedc
 +        }
 +    }
 +}
++
++void cyrillicTabInk()
++{
++    // The icon-above-label painter anchors its label box on the Latin cap
++    // height; in the Russian locale the box must grow to the full Cyrillic
++    // ink (Д legs descend below the baseline), or the private-text painter
++    // clips them. Compare lower-band ink between locales on the same widget:
++    // English keeps the upstream cap box, Russian must draw more below it.
++    const auto lowerInk = [](strings::Locale locale) {
++        strings::setLocale(locale);
++        ui::Button button;
++        QPixmap glyph(8, 8);
++        glyph.fill(Qt::black);
++        button.setIcon(QIcon(glyph));
++        button.setText(QString::fromUtf8("РАСКЛАДКА"));
++        button.setIconAboveLabel(true);
++        button.setFont(ui::interfaceFont(ui::metrics::chrome::tabText));
++        button.resize(260, 140);
++        button.show();
++        const QImage image = button.grab().toImage();
++        require(!image.isNull(), "Cyrillic tab render unavailable");
++        int ink = 0;
++        for (int y = image.height() * 3 / 5; y < image.height() - 2; ++y)
++            for (int x = image.width() / 5; x < image.width() * 4 / 5; ++x)
++                if (qGray(image.pixel(x, y)) < 128)
++                    ++ink;
++        return ink;
++    };
++    require(lowerInk(strings::Locale::Russian) > lowerInk(strings::Locale::English),
++            "Cyrillic descender clipped by the Latin cap-height label box");
++}
 +} // namespace
 +// Checks retained presentation on both languages/densities without changing saved presets.
 +int main(int argc, char **argv)
@@ -4425,6 +4491,7 @@ index 0000000..2ccaedc
 +    letterTemplateSubstitution();
 +    savedPresetNames();
 +    require(ui::initializeInterfaceFonts(test::readerAssets()), "presentation fonts unavailable");
++    cyrillicTabInk();
 +    statisticsTextPresentation();
 +    navigationActionLifecycle();
 +    QImage letterSignatures[2][2];
