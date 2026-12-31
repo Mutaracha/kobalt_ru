@@ -1,8 +1,8 @@
 diff --git a/src/hosts/kobo/common/book_menu.cpp b/src/hosts/kobo/common/book_menu.cpp
-index 15e228f8..c63eb63a 100644
+index 15e228f8..16568bcb 100644
 --- a/src/hosts/kobo/common/book_menu.cpp
 +++ b/src/hosts/kobo/common/book_menu.cpp
-@@ -192,8 +192,14 @@ bool readerBookFormatSupported(const void *volume)
+@@ -192,8 +192,17 @@ bool readerBookFormatSupported(const void *volume)
          return false;
      const auto mime = values(volume).value("MimeType").toString();
      const auto id = bookIdentity(volume);
@@ -12,28 +12,36 @@ index 15e228f8..c63eb63a 100644
 +        return false;
 +    // Nickel's stored MimeType is authoritative when a provider claims it,
 +    // but sideloaded formats (FB2) can arrive with vendor mime strings no
-+    // provider declares. The identity suffix resolves those; it never
-+    // matches a provider without declared extensions.
-+    return menuCallbacks().providers->resolve({ id, id, mime })
-+            || menuCallbacks().providers->resolve({ id, id });
++    // provider declares. Only then does the identity suffix rescue the
++    // format; a mime claimed for another access (PDF) keeps its opening.
++    if (menuCallbacks().providers->resolve({ id, id, mime }))
++        return true;
++    if (menuCallbacks().providers->resolve({ id, id, mime, BookAccess::Native }))
++        return false;
++    return menuCallbacks().providers->resolve({ id, id });
  }
  
  static ReaderBookRoute bookRoute(const void *volume, QString *identity, QString *path,
-@@ -241,6 +247,13 @@ static ReaderBookRoute bookRoute(const void *volume, QString *identity, QString
+@@ -241,6 +250,18 @@ static ReaderBookRoute bookRoute(const void *volume, QString *identity, QString
      if (route != Route::Direct)
          return route;
      const auto *selected = menuCallbacks().providers->resolve(request);
 +    if (!selected) {
 +        // Same suffix fallback as the format check: Nickel's MimeType for
 +        // an FB2 volume need not be one the FB2 provider claims, while the
-+        // local filename suffix identifies the book unambiguously.
-+        const BookRequest bySuffix{ filename, id, QString(), request.access };
-+        selected = menuCallbacks().providers->resolve(bySuffix);
++        // local filename suffix identifies the book unambiguously. A mime
++        // claimed at the other access (PDF) is not rescued by suffix.
++        const BookRequest nativeRequest{ filename, id, request.mediaType,
++                                         BookAccess::Native };
++        if (!menuCallbacks().providers->resolve(nativeRequest)) {
++            const BookRequest bySuffix{ filename, id, QString(), request.access };
++            selected = menuCallbacks().providers->resolve(bySuffix);
++        }
 +    }
      if (!selected) {
          if (missingNative)
              *missingNative = request.access == BookAccess::Native;
-@@ -270,14 +283,28 @@ static ReaderBookRoute bookRoute(const void *volume, QString *identity, QString
+@@ -270,14 +291,28 @@ static ReaderBookRoute bookRoute(const void *volume, QString *identity, QString
      const bool accepted =
              inspection ? checked.inspect(file, &error) : checked.publication.inspect(file, &error);
      if (!accepted) {
