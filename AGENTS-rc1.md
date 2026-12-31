@@ -29,7 +29,12 @@ only as the historical beta 12 workflow.
   acceptance.
 
 Patch mechanics and ownership are in
-[doc/patch-only-build.md](doc/patch-only-build.md). Keep edits in the canonical
+[doc/patch-only-build.md](doc/patch-only-build.md). Code-content principles for
+what a fork patch may do to upstream code (minimal hunks against current RC1,
+no silent transfer losses, real-text ink measurement, single locale resolution
+path, no dead fork symbols, behavior-level tests) are normative in
+[doc/patch-principles.md](doc/patch-principles.md); every beta12-era fix ported
+to RC1 needs a recorded disposition there (P3). Keep edits in the canonical
 RC1 patches under `platforms/rc1/patches/`, regenerate each patch against
 “pristine RC1 + preceding RC1 layers”, and refresh its SHA-256 in
 `platforms/rc1/series.json`. The exported tree is never the source of truth.
