@@ -263,3 +263,11 @@ with coverage in `platform.nickel-book-menu`. The standalone chain is
 desktop-only and has no Kobo host routing, so it is unchanged; the
 canonical↔standalone FB2-path identity is unaffected. Planned comics moved
 `110-comics-epub` → `120-comics-epub`.
+CI evidence for layer 110 (2026-12-31, repo commit `880f96e8f`): RC1 desktop
+tests `52977754216` success (including `platform.nickel-book-menu` FB2 routing
+asserts and the pre-existing PDF/native and plain-EPUB asserts), RC1 Qt5 build
+`52977754344` success, FB2 device checks `52977754249` success. Two narrowing
+rounds were needed: suffix rescue initially broke mime precedence for a
+PDF-typed `.epub` volume, then an extra native supports() probe broke the
+menu test's provider-call counter; the final rule rescues only Local routes
+to the `fb2` provider when no provider claims the stored MimeType.
