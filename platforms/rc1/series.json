@@ -86,8 +86,8 @@
       "id": "110-fb2-kobo-routing",
       "status": "prepared",
       "path": "platforms/rc1/patches/110-fb2-kobo-routing.patch",
-      "sha256": "f8366fdc7c53a497ae5030bf13da366da5086a4ea2b9f49e714e513da3f0e1ec",
-      "bytes": 6880,
+      "sha256": "a2f1e4976260bd63753795300f9c2dfb2492e66f2da86b01bfc506ff399b77a1",
+      "bytes": 6932,
       "scope": "Kobo-хост маршрутизация FB2: Nickel volume с FB2-mime или суффиксом .fb2 доходит до production-провайдера (suffix fallback в readerBookFormatSupported и bookRoute), а не-ZIP публикация инспектируется самим провайдером вместо archive-inspect; без этого Nickel открывает FB2 своим стандартным просмотрщиком в обход Kobalt. Тест: platform.nickel-book-menu (FB2 routing по трём mime). Слой канонический: standalone-цепочка host-routing не содержит (desktop-only).",
       "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Apply-chain pristine→010→020→030→050…100→110 проверена локально (дерево идентично генерационному, CHAIN110_IDENTICAL); компиляция book_menu.cpp (Qt5) и тест nickel-book-menu — CI rc1-desktop/rc1-build."
     },

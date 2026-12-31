@@ -1,5 +1,5 @@
 diff --git a/src/hosts/kobo/common/book_menu.cpp b/src/hosts/kobo/common/book_menu.cpp
-index 15e228f8..713d68cd 100644
+index 15e228f8..ab2abf0c 100644
 --- a/src/hosts/kobo/common/book_menu.cpp
 +++ b/src/hosts/kobo/common/book_menu.cpp
 @@ -192,8 +192,19 @@ bool readerBookFormatSupported(const void *volume)
@@ -24,7 +24,7 @@ index 15e228f8..713d68cd 100644
  }
  
  static ReaderBookRoute bookRoute(const void *volume, QString *identity, QString *path,
-@@ -241,6 +252,19 @@ static ReaderBookRoute bookRoute(const void *volume, QString *identity, QString
+@@ -241,6 +252,20 @@ static ReaderBookRoute bookRoute(const void *volume, QString *identity, QString
      if (route != Route::Direct)
          return route;
      const auto *selected = menuCallbacks().providers->resolve(request);
@@ -34,7 +34,8 @@ index 15e228f8..713d68cd 100644
 +        // claimed at the other access (PDF) is never rescued.
 +        const BookRequest nativeRequest{ filename, id, request.mediaType,
 +                                         BookAccess::Native };
-+        if (!menuCallbacks().providers->resolve(nativeRequest)) {
++        if (request.access == BookAccess::Local
++            && !menuCallbacks().providers->resolve(nativeRequest)) {
 +            const BookRequest bySuffix{ filename, id, QString(), request.access };
 +            const auto *suffixProvider = menuCallbacks().providers->resolve(bySuffix);
 +            if (suffixProvider && suffixProvider->id == "fb2")
@@ -44,7 +45,7 @@ index 15e228f8..713d68cd 100644
      if (!selected) {
          if (missingNative)
              *missingNative = request.access == BookAccess::Native;
-@@ -270,14 +294,28 @@ static ReaderBookRoute bookRoute(const void *volume, QString *identity, QString
+@@ -270,14 +295,28 @@ static ReaderBookRoute bookRoute(const void *volume, QString *identity, QString
      const bool accepted =
              inspection ? checked.inspect(file, &error) : checked.publication.inspect(file, &error);
      if (!accepted) {

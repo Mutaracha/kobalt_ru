@@ -252,8 +252,8 @@
         "id": "110-fb2-kobo-routing",
         "from_beta12": "none (canonical Kobo host routing)",
         "path": "platforms/rc1/patches/110-fb2-kobo-routing.patch",
-        "bytes": 6880,
-        "sha256": "f8366fdc7c53a497ae5030bf13da366da5086a4ea2b9f49e714e513da3f0e1ec",
+        "bytes": 6932,
+        "sha256": "a2f1e4976260bd63753795300f9c2dfb2492e66f2da86b01bfc506ff399b77a1",
         "status": "prepared"
       }
     ],
