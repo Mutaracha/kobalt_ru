@@ -1489,7 +1489,7 @@ index a016c013..b14ea3da 100644
               QString(monospaceFontFace) };
  }
 diff --git a/src/app/reader/settings/settings_panel.cpp b/src/app/reader/settings/settings_panel.cpp
-index 906f9494..97f6a6ef 100644
+index 906f9494..e939a7c9 100644
 --- a/src/app/reader/settings/settings_panel.cpp
 +++ b/src/app/reader/settings/settings_panel.cpp
 @@ -27,7 +27,7 @@
@@ -1518,7 +1518,12 @@ index 906f9494..97f6a6ef 100644
          debugPage.showRadioHosts = [this](SimulatedRadios current, DebugPage::RadioChosen chosen) {
              showRadioHosts(current, std::move(chosen));
          };
-@@ -852,7 +855,7 @@ void SettingsPanel::styleTabs(bool list)
+@@ -848,11 +851,11 @@ void SettingsPanel::styleTabs(bool list)
+         if (chevron)
+             chevron->setVisible(list);
+         const int border = metrics::control::border;
+-        auto look = ui::looks::font(list ? int(chrome::labelText) : int(chrome::tabText))
++        auto look = ui::looks::font(list ? int(chrome::labelText) : qMax(1, qRound(int(chrome::tabText) * .94)))
                              .fixedHeight(height - border)
                              .edged(QMargins(0, 0, list ? 0 : border, border), ui::Tone::Divider)
                              .leftAligned()
