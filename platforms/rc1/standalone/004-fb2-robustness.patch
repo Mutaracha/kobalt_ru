@@ -1,0 +1,680 @@
+diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
+index eeca899..43b81fa 100644
+--- a/src/publication/fb2_epub.cpp
++++ b/src/publication/fb2_epub.cpp
+@@ -16,6 +16,8 @@
+ #include <QFile>
+ #include <QFileInfo>
+ #include <QImage>
++#include <QMutex>
++#include <QMutexLocker>
+ #include <QRegularExpression>
+ #include <QXmlStreamReader>
+ #include <QStringDecoder>
+@@ -47,59 +49,102 @@ struct XmlNode
+ // multiple top-level nodes are expected and no DTD can occur. Named XHTML
+ // entities resolve through the same table the publication layer uses for
+ // publisher XHTML (useXhtmlEntities); unknown names substitute empty.
++// Second-chance cleanup for fragments the strict parse rejected: unknown
++// named entities become spaces and stray ampersands are escaped. Known
++// XHTML entities are dropped too on this path - the parse already failed,
++// so a slightly degraded chapter beats a refused book (audit P1-18).
++QString sanitizeEntities(const QString &text)
++{
++    static const QRegularExpression named(
++            QStringLiteral("&([A-Za-z][A-Za-z0-9._-]*);"));
++    QString result;
++    result.reserve(text.size());
++    int pos = 0;
++    QRegularExpressionMatchIterator matches = named.globalMatch(text);
++    while (matches.hasNext()) {
++        const auto match = matches.next();
++        result += text.mid(pos, match.capturedStart() - pos);
++        const QString name = match.captured(1);
++        const bool predefined = name == QLatin1String("amp") || name == QLatin1String("lt")
++                || name == QLatin1String("gt") || name == QLatin1String("quot")
++                || name == QLatin1String("apos");
++        result += predefined ? match.captured(0) : QLatin1Char(' ');
++        pos = match.capturedEnd();
++    }
++    result += text.mid(pos);
++    static const QRegularExpression bareAmp(QStringLiteral(
++            "&(?!(?:#[0-9]+|#x[0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9._-]*);)"));
++    result.replace(bareAmp, QStringLiteral("&amp;"));
++    return result;
++}
++
+ std::unique_ptr<XmlNode> parseFragment(const QString &text, QString *error)
+ {
+-    // QXmlStreamReader insists on one root element, so the slice is parsed
+-    // inside a synthetic wrapper whose children become the fragment.
+-    QXmlStreamReader parser(QStringLiteral("<fb2unit>") + text
+-                            + QStringLiteral("</fb2unit>"));
+-    // Namespace processing stays off: the fragment carries no xmlns
+-    // declarations of its own, so l:href and friends would otherwise fail
+-    // as unbound prefixes. Element names are read as written.
+-    parser.setNamespaceProcessing(false);
+-    useXhtmlEntities(parser);
+-    auto root = std::make_unique<XmlNode>();
+-    root->name = QStringLiteral("#fragment");
+-    XmlNode *wrapper = nullptr;
+-    QVector<XmlNode *> open{ root.get() };
+-    while (!parser.atEnd()) {
+-        const auto token = parser.readNext();
+-        if (token == QXmlStreamReader::StartElement) {
+-            auto *node = new XmlNode;
+-            node->name = parser.name().toString();
+-            for (const auto &attribute : parser.attributes())
+-                node->attributes.insert(attribute.qualifiedName().toString(),
+-                                        attribute.value().toString());
+-            if (wrapper == nullptr && open.size() == 1
+-                && node->name == QLatin1String("fb2unit")) {
+-                wrapper = node;
+-            } else {
++    auto attempt = [](const QString &slice, QString *attemptError) {
++        // QXmlStreamReader insists on one root element, so the slice is
++        // parsed inside a synthetic wrapper whose children become the
++        // fragment.
++        QXmlStreamReader parser(QStringLiteral("<fb2unit>") + slice
++                                + QStringLiteral("</fb2unit>"));
++        // Namespace processing stays off: the fragment carries no xmlns
++        // declarations of its own, so l:href and friends would otherwise
++        // fail as unbound prefixes. Element names are read as written.
++        parser.setNamespaceProcessing(false);
++        useXhtmlEntities(parser);
++        auto root = std::make_unique<XmlNode>();
++        root->name = QStringLiteral("#fragment");
++        XmlNode *wrapper = nullptr;
++        QVector<XmlNode *> open{ root.get() };
++        while (!parser.atEnd()) {
++            const auto token = parser.readNext();
++            if (token == QXmlStreamReader::StartElement) {
++                auto *node = new XmlNode;
++                node->name = parser.name().toString();
++                for (const auto &attribute : parser.attributes())
++                    node->attributes.insert(attribute.qualifiedName().toString(),
++                                            attribute.value().toString());
++                if (wrapper == nullptr && open.size() == 1
++                    && node->name == QLatin1String("fb2unit")) {
++                    wrapper = node;
++                } else {
++                    open.last()->children.append(node);
++                }
++                open.append(node);
++            } else if (parser.isCharacters()) {
++                if (open.size() == 1)
++                    continue; // whitespace outside the wrapper (none expected)
++                auto *node = new XmlNode;
++                node->text = true;
++                node->value = parser.text().toString();
+                 open.last()->children.append(node);
++            } else if (token == QXmlStreamReader::EndElement) {
++                if (open.size() > 1)
++                    open.removeLast();
+             }
+-            open.append(node);
+-        } else if (parser.isCharacters()) {
+-            if (open.size() == 1)
+-                continue; // whitespace outside the wrapper (none expected)
+-            auto *node = new XmlNode;
+-            node->text = true;
+-            node->value = parser.text().toString();
+-            open.last()->children.append(node);
+-        } else if (token == QXmlStreamReader::EndElement) {
+-            if (open.size() > 1)
+-                open.removeLast();
+         }
+-    }
+-    if (parser.hasError() || wrapper == nullptr || open.size() != 1) {
+-        if (error)
+-            *error = parser.hasError() ? parser.errorString()
+-                                       : QStringLiteral("FB2 chapter XML is incomplete");
++        if (parser.hasError() || wrapper == nullptr || open.size() != 1) {
++            if (attemptError)
++                *attemptError = parser.hasError()
++                        ? parser.errorString()
++                        : QStringLiteral("FB2 chapter XML is incomplete");
++            delete wrapper;
++            return std::unique_ptr<XmlNode>();
++        }
++        root->children = wrapper->children;
++        wrapper->children.clear();
+         delete wrapper;
++        return root;
++    };
++
++    auto fragment = attempt(text, error);
++    if (fragment)
++        return fragment;
++    const QString cleaned = sanitizeEntities(text);
++    if (cleaned == text)
+         return nullptr;
+-    }
+-    root->children = wrapper->children;
+-    wrapper->children.clear();
+-    delete wrapper;
+-    return root;
++    QString retryError;
++    fragment = attempt(cleaned, &retryError);
++    return fragment; // on failure *error still holds the first, precise reason
+ }
+ 
+ bool isValidUtf8(const QByteArray &bytes)
+@@ -294,6 +339,54 @@ struct NoteReference
+     QString href; // chapter file + generated ref id (the backlink target)
+ };
+ 
++struct IndexSlot
++{
++    QMutex mutex;
++    QString path;
++    std::shared_ptr<UnitIndex> index;
++};
++
++IndexSlot &indexSlot()
++{
++    static IndexSlot slot;
++    return slot;
++}
++
++QMutex &verifyMutex()
++{
++    static QMutex mutex;
++    return mutex;
++}
++
++// Returns a built index for source: the cached one while the file identity
++// still matches (shelf preview and the following open then share a single
++// scan), otherwise a fresh build, retained for QFile sources. Nullptr with
++// *error set on failure.
++std::shared_ptr<UnitIndex> acquireIndex(QIODevice &source, QString *error)
++{
++    QString path;
++    if (auto *file = qobject_cast<QFile *>(&source))
++        path = file->fileName();
++    auto &slot = indexSlot();
++    if (!path.isEmpty()) {
++        QMutexLocker lock(&slot.mutex);
++        if (slot.index && slot.path == path && slot.index->matchesSource(source))
++            return slot.index;
++    }
++    auto index = std::make_shared<UnitIndex>();
++    if (!index->build(source, {})) {
++        if (error)
++            *error = indexErrorMessage(index->error());
++        return nullptr;
++    }
++    if (!path.isEmpty()) {
++        QMutexLocker lock(&slot.mutex);
++        slot.path = path;
++        slot.index = index;
++    }
++    return index;
++}
++
+ struct NavigationItem
+ {
+     QString title;
+@@ -314,6 +407,8 @@ public:
+     {
+         const UnitIndex::Metadata &meta = index_.metadata();
+         title_ = meta.title.isEmpty() ? QStringLiteral("Untitled") : meta.title;
++        publisher_ = meta.publisher;
++        isbn_ = meta.isbn;
+         if (QRegularExpression(QStringLiteral("^[A-Za-z]{2,3}(-[A-Za-z0-9]+)*$"))
+                     .match(meta.language)
+                     .hasMatch())
+@@ -328,16 +423,19 @@ public:
+             auto fragment = parseRange(section.content, error);
+             if (!fragment) return false;
+             if (!section.id.isEmpty()) {
+-                if (sourceIds_.contains(section.id)) {
++                if (spineIds_.contains(section.id) || sourceIds_.contains(section.id)) {
+                     *error = QStringLiteral("FB2 has a duplicate id: ") + section.id;
+                     return false;
+                 }
++                spineIds_.insert(section.id);
+                 sourceIds_.insert(section.id);
+             }
+             if (!walkIds(fragment.get(), error)) return false;
+             collectNoteIds(fragment.get());
+-            if (!section.id.isEmpty())
++            if (!section.id.isEmpty()) {
+                 noteIds_.insert(section.id);
++                seedNoteLabel(section.id, fragment.get());
++            }
+             footnoteNodes_.push_back(makeSectionNode(section.id, std::move(fragment)));
+         }
+         if (index_.units().empty()) {
+@@ -386,8 +484,11 @@ private:
+     QString title_ = QStringLiteral("Untitled");
+     QString language_;
+     QString coverId_; // binary id chosen as the cover, when identifiable
++    QString publisher_;
++    QString isbn_;
+     QString bookStylesheet_;
+     QSet<QString> sourceIds_;
++    QSet<QString> spineIds_; // unit and footnote-section ids: duplicates refuse the book
+     QSet<QString> noteIds_;
+     QHash<QString, QString> idToFile_;
+     QHash<QString, QVector<NoteReference>> noteReferences_;
+@@ -447,17 +548,19 @@ private:
+         return parseFragment(decodeBytes(bytes, encoding_), error);
+     }
+ 
+-    // Duplicate ids make cross-chapter links ambiguous; refuse the book
+-    // instead of linking to whichever copy the engine finds first.
++    // Duplicate-id policy (audit P3-18): an inner element repeating a
++    // spine anchor makes cross-chapter links ambiguous, so the book is
++    // refused; a repeated inner anchor keeps its first occurrence and the
++    // book stays readable.
+     bool walkIds(const XmlNode *node, QString *error)
+     {
+         const QString id = attribute(node, QStringLiteral("id"));
+         if (!id.isEmpty()) {
+-            if (sourceIds_.contains(id)) {
++            if (spineIds_.contains(id)) {
+                 *error = QStringLiteral("FB2 has a duplicate id: ") + id;
+                 return false;
+             }
+-            sourceIds_.insert(id);
++            sourceIds_.insert(id); // QSet: a repeated inner id is a no-op
+         }
+         if (node->text) return true;
+         for (XmlNode *child : node->children)
+@@ -495,7 +598,11 @@ private:
+                     return false;
+                 }
+             }
+-            const QByteArray bytes = index_.readVerified(source_, id);
++            QByteArray bytes;
++            {
++                QMutexLocker lock(&verifyMutex());
++                bytes = index_.readVerified(source_, id);
++            }
+             if (bytes.isEmpty() && index_.binaries().value(id).decodedSize > 0) {
+                 *error = QStringLiteral("FB2 image cannot be read: ") + id;
+                 return false;
+@@ -512,10 +619,11 @@ private:
+         auto fragment = parseRange(unit.content, error);
+         if (!fragment) return false;
+         if (!unit.id.isEmpty()) {
+-            if (sourceIds_.contains(unit.id)) {
++            if (spineIds_.contains(unit.id) || sourceIds_.contains(unit.id)) {
+                 *error = QStringLiteral("FB2 has a duplicate id: ") + unit.id;
+                 return false;
+             }
++            spineIds_.insert(unit.id);
+             sourceIds_.insert(unit.id);
+         }
+         if (!walkIds(fragment.get(), error)) return false;
+@@ -552,6 +660,34 @@ private:
+         return true;
+     }
+ 
++    // A note whose text starts with a number ("7. ...") labels its
++    // references with that number rather than a generated sequence.
++    void seedNoteLabel(const QString &id, const XmlNode *node)
++    {
++        if (noteLabels_.contains(id))
++            return;
++        const XmlNode *paragraph = firstDescendant(node, QStringLiteral("p"));
++        if (paragraph == nullptr)
++            return;
++        static const QRegularExpression leadingNumber(QStringLiteral("^(\\d+)"));
++        const auto match = leadingNumber.match(textOf(paragraph).trimmed());
++        if (match.hasMatch())
++            noteLabels_.insert(id, match.captured(1));
++    }
++
++    static const XmlNode *firstDescendant(const XmlNode *node, const QString &name)
++    {
++        if (node == nullptr || node->text)
++            return nullptr;
++        for (const XmlNode *child : node->children) {
++            if (child->name == name && !child->text)
++                return child;
++            if (const XmlNode *found = firstDescendant(child, name))
++                return found;
++        }
++        return nullptr;
++    }
++
+     void collectNoteIds(const XmlNode *node)
+     {
+         if (node->text) return;
+@@ -566,7 +702,7 @@ private:
+     {
+         if (node->text) return;
+         const QString id = attribute(node, QStringLiteral("id"));
+-        if (!id.isEmpty())
++        if (!id.isEmpty() && !idToFile_.contains(id))
+             idToFile_.insert(id, file);
+         for (XmlNode *child : node->children)
+             mapIds(child, file);
+@@ -725,9 +861,15 @@ private:
+             return QStringLiteral("<h3>") + renderInlineChildren(node) + QStringLiteral("</h3>");
+         if (name == QLatin1String("image"))
+             return renderImage(node);
+-        if (name == QLatin1String("p"))
++        if (name == QLatin1String("p")) {
++            // A paragraph carrying block children (nested <p>, a stanza
++            // inside <p>, ...) flattens into a flow sequence instead of
++            // generating invalid <p><div> nesting (fb2cng recovery rule).
++            if (hasBlockChild(node))
++                return renderFlowChildren(node, depth);
+             return QStringLiteral("<p") + styleAttribute(node) + idAttribute(node) + QLatin1Char('>')
+                     + renderInlineChildren(node) + QStringLiteral("</p>");
++        }
+         if (name == QLatin1String("empty-line"))
+             return QStringLiteral("<p><br/></p>");
+         if (name == QLatin1String("v"))
+@@ -770,6 +912,37 @@ private:
+         return renderChildren(node, depth);
+     }
+ 
++    bool hasBlockChild(const XmlNode *node) const
++    {
++        for (const XmlNode *child : node->children)
++            if (!child->text && !isInlineName(child->name))
++                return true;
++        return false;
++    }
++
++    // Inline runs keep their <p> wrapper; block children break out to flow.
++    QString renderFlowChildren(const XmlNode *node, int depth)
++    {
++        QString output;
++        QString inlineRun;
++        auto flush = [&]() {
++            if (!inlineRun.isEmpty()) {
++                output += QStringLiteral("<p>") + inlineRun + QStringLiteral("</p>");
++                inlineRun.clear();
++            }
++        };
++        for (const XmlNode *child : node->children) {
++            if (child->text || isInlineName(child->name)) {
++                inlineRun += renderNode(child, depth);
++            } else {
++                flush();
++                output += renderNode(child, depth);
++            }
++        }
++        flush();
++        return output;
++    }
++
+     QString renderChildren(const XmlNode *node, int depth)
+     {
+         QString output;
+@@ -819,6 +992,10 @@ private:
+             if (href.isEmpty())
+                 href = attribute(node, QStringLiteral("l:href"));
+             const QString type = attribute(node, QStringLiteral("type"));
++            const bool dangling = href.isEmpty()
++                    || (href.startsWith(QLatin1Char('#')) && !linkTargetKnown(href.mid(1)));
++            if (dangling)
++                return renderInlineChildren(node); // dead anchor: keep the text only
+             if (href.startsWith(QLatin1Char('#')) && noteIds_.contains(href.mid(1))) {
+                 const QString id = href.mid(1);
+                 QString refId;
+@@ -850,6 +1027,14 @@ private:
+                 + renderInlineChildren(node) + QStringLiteral("</span>");
+     }
+ 
++    // A source anchor resolves when the index mapped it to a unit, when it
++    // names a footnote section, or when this conversion already placed it.
++    bool linkTargetKnown(const QString &target) const
++    {
++        return noteIds_.contains(target) || idToFile_.contains(target)
++                || index_.idToUnit().constFind(target) != index_.idToUnit().cend();
++    }
++
+     QString styleAttribute(const XmlNode *node)
+     {
+         const QString style = attribute(node, QStringLiteral("style")).trimmed();
+@@ -991,6 +1176,12 @@ private:
+         if (!language_.isEmpty())
+             metadata += QStringLiteral("<dc:language>") + escaped(language_)
+                     + QStringLiteral("</dc:language>");
++        if (!publisher_.isEmpty())
++            metadata += QStringLiteral("<dc:publisher>") + escaped(publisher_)
++                    + QStringLiteral("</dc:publisher>");
++        if (!isbn_.isEmpty())
++            metadata += QStringLiteral("<dc:identifier id=\"isbn\">urn:isbn:")
++                    + escaped(isbn_) + QStringLiteral("</dc:identifier>");
+         if (!coverItem.isEmpty())
+             metadata += QStringLiteral("<meta name=\"cover\" content=\"") + coverItem
+                     + QStringLiteral("\"/>");
+@@ -1132,12 +1323,10 @@ bool buildPackage(QIODevice &source, Package *package, QString *error)
+         return false;
+     }
+     const QString encoding = sniffEncoding(source.read(8192));
+-    UnitIndex index;
+-    if (!index.build(source, {})) {
+-        *error = indexErrorMessage(index.error());
++    const auto index = acquireIndex(source, error);
++    if (!index)
+         return false;
+-    }
+-    Converter converter(index, source, encoding);
++    Converter converter(*index, source, encoding);
+     const bool converted = converter.convert(package, error);
+     if (!converted && error->isEmpty())
+         *error = QStringLiteral("FB2 conversion failed");
+@@ -1192,10 +1381,10 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
+ BookPreview preview(QIODevice &file, const QString &name, QSize)
+ {
+     BookPreview preview;
+-    UnitIndex index;
+-    if (!index.build(file, {}))
++    const auto index = acquireIndex(file, nullptr);
++    if (!index)
+         return preview;
+-    const UnitIndex::Metadata &meta = index.metadata();
++    const UnitIndex::Metadata &meta = index->metadata();
+     preview.title = meta.title.trimmed();
+     preview.author = meta.author;
+     preview.series = meta.series;
+@@ -1204,11 +1393,11 @@ BookPreview preview(QIODevice &file, const QString &name, QSize)
+         preview.title = QFileInfo(name).completeBaseName();
+     // The scan's CRC-32 content binding doubles as the preview fingerprint:
+     // same value the generated package carries as its dc:identifier.
+-    preview.fingerprint = index.binding();
++    preview.fingerprint = index->binding();
+ 
+     QString coverId = meta.coverId;
+     if (coverId.isEmpty()) {
+-        for (const QString &id : index.binaryOrder()) {
++        for (const QString &id : index->binaryOrder()) {
+             if (id.toLower().startsWith(QLatin1String("cover"))) {
+                 coverId = id;
+                 break;
+@@ -1217,9 +1406,10 @@ BookPreview preview(QIODevice &file, const QString &name, QSize)
+     }
+     // Only the cover's own ranges are read; the rest of the book streams
+     // past unread in preview time beyond the scan itself.
+-    if (!coverId.isEmpty() && index.binaries().constFind(coverId) != index.binaries().cend()
+-        && index.binaries().value(coverId).valid) {
+-        const QByteArray bytes = index.readVerified(file, coverId);
++    if (!coverId.isEmpty() && index->binaries().constFind(coverId) != index->binaries().cend()
++        && index->binaries().value(coverId).valid) {
++        QMutexLocker lock(&verifyMutex());
++        const QByteArray bytes = index->readVerified(file, coverId);
+         if (!bytes.isEmpty())
+             preview.cover = QImage::fromData(bytes);
+     }
+diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
+index 3e96355..0159eec 100644
+--- a/tests/unit/engine/fb2_provider.cpp
++++ b/tests/unit/engine/fb2_provider.cpp
+@@ -12,6 +12,7 @@
+ #include <QFile>
+ #include <QGuiApplication>
+ #include <QTemporaryDir>
++#include <QTemporaryFile>
+ #include <cstdio>
+ #include <lvdocview.h>
+ #include <lvtinydom.h>
+@@ -26,6 +27,153 @@ struct ReaderLocationProbe
+         return model.engine_ ? model.engine_->getDocument() : nullptr;
+     }
+ };
++// Robustness lanes for real-world FB2 damage shapes (audit layer 080
++// semantics, proven here on the standalone path): bare DOCTYPE and named
++// entities, duplicate-id policy, malformed paragraphs, dangling links,
++// binary inclusion policy, metadata fallbacks, legacy encodings in the
++// index-backed preview and numeric footnote labels.
++void robustnessChecks()
++{
++    QString error;
++    auto build = [&](const QByteArray &book, fb2::Package *package) {
++        return fb2::buildPackage(book, package, &error);
++    };
++
++    // Bare DOCTYPE (the mass FB2 case) plus named entities: known XHTML
++    // entities resolve, an unknown one degrades to a space instead of
++    // refusing the chapter.
++    {
++        fb2::Package pkg;
++        const QByteArray book =
++                "<?xml version=\"1.0\"?>"
++                "<!DOCTYPE FictionBook SYSTEM \"http://www.gribuser.ru/xml/fictionbook/2.0.dtd\">"
++                "<FictionBook><description><title-info><book-title>T</book-title></title-info></description>"
++                "<body><section><title><p>C</p></title>"
++                "<p>a&nbsp;b &mdash; c &custom;x R&D done</p></section></body></FictionBook>";
++        require(build(book, &pkg), qPrintable(error));
++        const QByteArray chapter = pkg.files.value(QStringLiteral("index00001.xhtml"));
++        require(chapter.contains("a") && chapter.contains("c") && chapter.contains("x")
++                        && chapter.contains("done")
++                        && !chapter.contains("&custom;"),
++                "DOCTYPE/entity book lost text or leaked the unknown entity");
++    }
++
++    // Duplicate inner anchors: first wins and the book opens (spine-anchor
++    // duplicates still refuse; covered in packageChecks).
++    {
++        fb2::Package pkg;
++        const QByteArray book =
++                "<FictionBook><body><section id=\"s1\"><title><p>T</p></title>"
++                "<p id=\"dup\">first copy</p><p id=\"dup\">second copy</p>"
++                "</section></body></FictionBook>";
++        require(build(book, &pkg), qPrintable(error));
++    }
++
++    // Malformed paragraph: block markup inside <p> flattens to flow
++    // instead of invalid nesting.
++    {
++        fb2::Package pkg;
++        const QByteArray book =
++                "<FictionBook><body><section><title><p>T</p></title>"
++                "<p>before <p>inner</p> after</p></section></body></FictionBook>";
++        require(build(book, &pkg), qPrintable(error));
++        const QByteArray chapter = pkg.files.value(QStringLiteral("index00001.xhtml"));
++        require(!chapter.contains("<p><p") && !chapter.contains("<p>before")
++                        && chapter.contains("before") && chapter.contains("inner")
++                        && chapter.contains("after"),
++                "malformed paragraph was not flattened");
++    }
++
++    // Dangling internal link: text survives, the dead anchor is dropped.
++    {
++        fb2::Package pkg;
++        const QByteArray book =
++                "<FictionBook><body><section><title><p>T</p></title>"
++                "<p>go <a l:href=\"#missing\">there</a> now</p></section></body></FictionBook>";
++        require(build(book, &pkg), qPrintable(error));
++        const QByteArray chapter = pkg.files.value(QStringLiteral("index00001.xhtml"));
++        require(chapter.contains("there") && !chapter.contains("href=\"#missing\""),
++                "dangling link kept its dead anchor or lost its text");
++    }
++
++    // Binary inclusion policy: referenced and valid is packed, broken
++    // base64 renders alt text, unreferenced payloads stay out entirely.
++    {
++        fb2::Package pkg;
++        const QByteArray book =
++                "<FictionBook><body><section><title><p>T</p></title>"
++                "<image l:href=\"#used.png\"/>"
++                "<image l:href=\"#broken.png\" alt=\"gone-pic\"/>"
++                "</section></body>"
++                "<binary id=\"used.png\" content-type=\"image/png\">aGVsbG8=</binary>"
++                "<binary id=\"broken.png\" content-type=\"image/png\">!!!not-base64!!!</binary>"
++                "<binary id=\"unused.png\" content-type=\"image/png\">aGVsbG8=</binary>"
++                "</FictionBook>";
++        require(build(book, &pkg), qPrintable(error));
++        require(pkg.files.value(QStringLiteral("images/used.png")) == "hello",
++                "referenced valid binary was not packed decoded");
++        require(!pkg.files.contains(QStringLiteral("images/broken.png"))
++                        && !pkg.files.contains(QStringLiteral("images/unused.png")),
++                "broken or unreferenced binary entered the package");
++        require(pkg.files.value(QStringLiteral("index00001.xhtml")).contains("gone-pic"),
++                "broken image did not degrade to its alt text");
++    }
++
++    // Metadata fallbacks: src-title-info carries the book, publish-info
++    // reaches the OPF.
++    {
++        fb2::Package pkg;
++        const QByteArray book =
++                "<FictionBook><description>"
++                "<src-title-info><book-title>Src Title</book-title></src-title-info>"
++                "<publish-info><publisher>PubHouse</publisher><isbn>978-1</isbn></publish-info>"
++                "</description><body><section><title><p>T</p></title><p>x</p></section></body></FictionBook>";
++        require(build(book, &pkg), qPrintable(error));
++        const QByteArray opf = pkg.files.value(QStringLiteral("book.opf"));
++        require(pkg.title == QLatin1String("Src Title")
++                        && opf.contains("<dc:publisher>PubHouse</dc:publisher>")
++                        && opf.contains("urn:isbn:978-1"),
++                "src-title-info/publish-info fallbacks missing");
++    }
++
++    // Legacy encoding through the index-backed preview: captures decode
++    // with the declared encoding, not as UTF-8.
++    {
++        QTemporaryFile temp;
++        require(temp.open(), "cannot create the cp1251 preview fixture");
++        const QByteArray book =
++                "<?xml version=\"1.0\" encoding=\"windows-1251\"?>"
++                "<FictionBook><description><title-info>"
++                "<book-title>\xce\xf1\xf2\xf0\xee\xe2</book-title>"
++                "<author><first-name>\xc0\xed\xed\xe0</first-name></author>"
++                "</title-info></description>"
++                "<body><section><title><p>T</p></title><p>x</p></section></body></FictionBook>";
++        require(temp.write(book) == book.size(), "cannot write the cp1251 preview fixture");
++        temp.close();
++        QFile file(temp.fileName());
++        require(file.open(QIODevice::ReadOnly), "cannot open the cp1251 preview fixture");
++        const auto preview = fb2::preview(file, temp.fileName(), {});
++        require(preview.result == BookPreview::Result::Ok
++                        && preview.title == QStringLiteral("Остров")
++                        && preview.author == QStringLiteral("Анна"),
++                "windows-1251 preview metadata decoded incorrectly");
++    }
++
++    // Numeric footnote label synthesized from the note's leading number.
++    {
++        fb2::Package pkg;
++        const QByteArray book =
++                "<FictionBook><body>"
++                "<section id=\"c1\"><title><p>T</p></title>"
++                "<p>ref <a l:href=\"#noteA\">[x]</a></p></section></body>"
++                "<body name=\"notes\"><section id=\"noteA\">"
++                "<p><strong>7.</strong> Seven text</p></section></body></FictionBook>";
++        require(build(book, &pkg), qPrintable(error));
++        require(pkg.files.value(QStringLiteral("index00001.xhtml")).contains("<sup>7</sup>"),
++                "footnote label was not taken from the note text");
++    }
++}
++
+ } // namespace kobalt
+ 
+ namespace {
+@@ -185,6 +333,7 @@ int main(int argc, char **argv)
+ {
+     QGuiApplication app(argc, argv);
+     packageChecks();
++    robustnessChecks();
+ 
+     QTemporaryDir directory;
+     require(directory.isValid(), "Cannot create an FB2 fixture folder");
