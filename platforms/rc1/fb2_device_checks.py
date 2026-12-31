@@ -5,8 +5,19 @@ This is the production counterpart of platforms/rc1/spike/device_prototype.py:
 the spike workflow packaged a diagnostic EPUB from a throwaway converter,
 while this one packages a raw FB2 book that the canonical series layers
 050--100 open through the production FB2 provider. The CI build validates the
-package; running the check scenarios on physical hardware («★ Kobalt
-Benchmark» evaluation) is device acceptance and is not claimed by the build.
+package; running the check scenarios on physical hardware is device
+acceptance and is not claimed by the build.
+
+Launch model (upstream scenario player on Kobo): the host can only reopen
+the book the user opened first, via a copy of its opening request, and the
+default "checks" run refuses to start unless that book is the benchmark
+EPUB (pairedBook). The FB2 checks therefore run like upstream's
+"opened/current" book measurements instead: the catalog carries a
+``filter`` (which also turns the benchmark gate off) and the FB2 entry is
+marked ``current``. The user opens fb2-device-check.fb2 from the Kobalt
+library (folder scan resolves it through the production provider); the
+scenarios then start by themselves. Opening ★ Kobalt Benchmark instead
+starts nothing for FB2 -- it opens the benchmark EPUB, by design.
 """
 import argparse
 import copy
@@ -221,14 +232,24 @@ def prepare_device_inputs(source):
         "kind": "kobalt-scenarios",
         "success_title": "FB2 device checks finished",
         "failure_title": "FB2 device checks failed",
-        "checks": True,
+        # A filter selects the opt-in check scenarios directly and turns
+        # the default checks run (and its benchmark-book gate) off; the
+        # FB2 entry is the "current" book the player may reopen. See the
+        # module docstring for the launch model.
+        "filter": "check.fb2",
+        "checks": False,
         "books": {
             "benchmark": {
                 "file": benchmark_file,
                 "sha256": benchmark["sha256"],
                 "package": True,
             },
-            BOOK_KEY: {"file": BOOK, "sha256": book_sha, "package": True},
+            BOOK_KEY: {
+                "file": BOOK,
+                "sha256": book_sha,
+                "package": True,
+                "current": True,
+            },
         },
         "scenarios": scenarios,
     }
@@ -271,6 +292,14 @@ def inspect_device_archive(package, commit):
         book = catalog.get("books", {}).get(BOOK_KEY, {})
         if book.get("file") != BOOK or book.get("package") is not True:
             raise ValueError("The device catalog does not package its FB2 book")
+        # The Kobo host can only reopen the book opened first; the FB2 entry
+        # must be that current book, selected through the catalog filter
+        # (which replaces the default benchmark-gated checks run).
+        if book.get("current") is not True or catalog.get("filter") != "check.fb2" \
+                or catalog.get("checks") is not False:
+            raise ValueError(
+                "FB2 device-checks catalog does not use the current-book "
+                "filter launch model")
         book_bytes = archive.read(PACKAGED_BOOK)
         if digest(book_bytes) != book.get("sha256"):
             raise ValueError("The packaged FB2 digest differs from the device catalog")
@@ -357,7 +386,15 @@ fb2-device-check.fb2 открывается production FB2-провайдеро�
 Распакуйте полный ZIP в корень Kobo с объединением папок; не заменяйте целиком
 .adds/kobalt или .kobo. Не распаковывайте KoboRoot.tgz вручную.
 Извлеките устройство безопасно и дождитесь перезагрузки.
-Откройте «★ Kobalt Benchmark» в Kobalt и дождитесь результата сценариев.
+
+Запуск (важно): НЕ открывайте «★ Kobalt Benchmark» — он открывает
+benchmark-epub, а сценарии FB2 ждут книгу fb2-device-check.fb2 как текущую.
+Вместо этого откройте книгу «Проверочные сценарии FB2» из библиотеки
+Kobalt: при необходимости добавьте папку kobalt-eval в сканируемые папки
+библиотеки Kobalt, пересканируйте и откройте файл fb2-device-check.fb2.
+Сценарии check.fb2.* стартуют сами после открытия книги; ключ каталога
+fb2check помечен current, а фильтр check.fb2 выбирает эти сценарии и
+отменяет benchmark-гейт обычной checks-проверки.
 Отчёты: .adds/kobalt/diagnostics/validation-report.json и scenarios.jsonl.
 После проверки верните обычный package и удалите evaluation-файлы по инструкции RC1.
 """,

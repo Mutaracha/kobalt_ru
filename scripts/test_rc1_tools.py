@@ -223,6 +223,13 @@ class Rc1SeriesToolTests(unittest.TestCase):
             fixture = (source / fb2_device_checks.BOOK).read_bytes()
             self.assertEqual(result['sha256'], fb2_device_checks.digest(fixture))
             self.assertEqual(catalog['books']['fb2check']['sha256'], result['sha256'])
+            # Launch model: the Kobo host can only reopen the book opened
+            # first, and the default checks run is benchmark-EPUB-gated.
+            # The filter selects our scenarios and the FB2 entry is the
+            # current book; ★ Kobalt Benchmark must not be the launcher.
+            self.assertEqual(catalog['filter'], 'check.fb2')
+            self.assertIs(catalog['checks'], False)
+            self.assertIs(catalog['books']['fb2check']['current'], True)
 
     def test_fb2_device_checks_workflow_uses_production_series(self):
         workflow = (ROOT / '.github/workflows/rc1-fb2-device-checks.yml').read_text()

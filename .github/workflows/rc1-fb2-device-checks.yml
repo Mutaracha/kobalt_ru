@@ -136,6 +136,10 @@ jobs:
           assert b'encoding="windows-1251"' in raw and b'long note' in raw
           assert all(row['kind'] == 'check' and row['book'] == 'fb2check'
                      for row in catalog['scenarios'])
+          # Launch model: the FB2 book is the current book selected by the
+          # catalog filter (the default checks run is benchmark-gated).
+          assert catalog['filter'] == 'check.fb2' and catalog['checks'] is False
+          assert book['current'] is True
           print('FB2 device scenarios:', ', '.join(sorted(expected)))
           PYCODE
       - name: Restore font-table dependencies
@@ -222,6 +226,7 @@ jobs:
             echo "  $package"
             echo
             echo "Scenarios: check.fb2.open, check.fb2.paging, check.fb2.toc, check.fb2.notes"
+            echo "Launch: open fb2-device-check.fb2 from the Kobalt library (not ★ Kobalt Benchmark); scenarios start on open."
             echo "Scope: production FB2 layers 050-100 over RC1; raw FB2 book opened by the production provider."
             echo "Physical-device acceptance remains the on-device scenario run and is unverified."
           } >> "$GITHUB_STEP_SUMMARY"
