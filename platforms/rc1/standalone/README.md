@@ -233,3 +233,10 @@ now casts the index to `int`. Amended into layers 002 and 003 (standalone)
 and 060 and 070 (canonical); patches regenerated in both chains and
 re-verified on pristine clones (`CANON2_IDENTICAL`, `STAND2_IDENTICAL`),
 FB2-path identity between chains preserved.
+Second follow-up: the next Qt5 round exposed a missed `token[i++]` cast site
+and a GCC 4.9 `std::pair::swap` defect (`std::sort` over
+`std::vector<std::pair<qint64, QString>>` in `verifyAll`). The pending list
+now uses a local `PendingBinary` ordering struct with the same
+lexicographic order. Amended into layer 002 (standalone) and 060
+(canonical); chains regenerated and re-verified (`CANON3_IDENTICAL`,
+`STAND3_IDENTICAL`).

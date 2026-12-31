@@ -211,16 +211,16 @@
         "id": "060-fb2-unit-index",
         "from_beta12": "standalone/002-fb2-unit-index",
         "path": "platforms/rc1/patches/060-fb2-unit-index.patch",
-        "bytes": 60919,
-        "sha256": "f67fe833676ddb74c66a608dea7f5d69da989bfb3140232ca949eb4e176c83eb",
+        "bytes": 61309,
+        "sha256": "ba43484dbe3d9116eea70c9a89fa7f5d216b33a47c253a085484a252d380301f",
         "status": "prepared"
       },
       {
         "id": "070-fb2-indexed-provider",
         "from_beta12": "standalone/003-fb2-indexed-provider",
         "path": "platforms/rc1/patches/070-fb2-indexed-provider.patch",
-        "bytes": 88232,
-        "sha256": "1c8bf16715d206703267c41fae2bd61239d8493d25806526860ae568d1871782",
+        "bytes": 88237,
+        "sha256": "c0c407facaf2edaae1fb671a8f91f28230a491e9cb5afd82d5d1b74dfdabe092",
         "status": "prepared"
       },
       {
@@ -236,7 +236,7 @@
         "from_beta12": "standalone/005-fb2-structure",
         "path": "platforms/rc1/patches/090-fb2-structure.patch",
         "bytes": 15145,
-        "sha256": "8342176bbe5845fe3f3e6b0e4800023131fe51f76dbb9aed21123e8cbeff466d",
+        "sha256": "73bfa98d62f79f01d460206d574719ec75ea4e5e9e0f7c9d3c15e719b3436cb2",
         "status": "prepared"
       },
       {

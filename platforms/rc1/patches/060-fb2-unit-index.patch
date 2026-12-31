@@ -50,10 +50,10 @@ index 00000000..c6b957b0
 +} // namespace kobalt
 diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
 new file mode 100644
-index 00000000..0d51db30
+index 00000000..669bd052
 --- /dev/null
 +++ b/src/publication/fb2_unit_index.cpp
-@@ -0,0 +1,1018 @@
+@@ -0,0 +1,1028 @@
 +#include "fb2_unit_index.h"
 +#include "crc32.h"
 +#include <QByteArray>
@@ -579,7 +579,7 @@ index 00000000..0d51db30
 +                    ++i;
 +                    while (i < tokenLen && isBase64Space(token[int(i)])) ++i;
 +                    if (i < tokenLen && (token[int(i)] == '"' || token[int(i)] == '\'')) {
-+                        const char quote = token[i++];
++                        const char quote = token[int(i++)];
 +                        const qint64 valueStart = i;
 +                        while (i < tokenLen && token[int(i)] != quote) ++i;
 +                        value = QString::fromUtf8(token.constData() + valueStart, int(i - valueStart));
@@ -945,7 +945,17 @@ index 00000000..0d51db30
 +        verifyError_ = Error::Changed;
 +        return false;
 +    }
-+    std::vector<std::pair<qint64, QString>> pending;
++    // A local ordering type instead of std::pair: std::sort swaps elements,
++    // and the Qt5 sysroot GCC 4.9 pair::swap is broken for (qint64, QString).
++    struct PendingBinary {
++        qint64 offset;
++        QString id;
++        bool operator<(const PendingBinary &other) const
++        {
++            return offset != other.offset ? offset < other.offset : id < other.id;
++        }
++    };
++    std::vector<PendingBinary> pending;
 +    {
 +        std::lock_guard<std::mutex> guard(entriesMutex_);
 +        for (const QString &id : binaryOrder_) {
@@ -954,14 +964,14 @@ index 00000000..0d51db30
 +                const qint64 offset = entry.ranges.empty()
 +                        ? qint64(4LL * 1024 * 1024 * 1024)
 +                        : entry.ranges.front().offset;
-+                pending.emplace_back(offset, id);
++                pending.push_back({offset, id});
 +            }
 +        }
 +    }
 +    std::sort(pending.begin(), pending.end());
 +    std::vector<QString> todo;
 +    todo.reserve(pending.size());
-+    for (auto &item : pending) todo.push_back(std::move(item.second));
++    for (auto &item : pending) todo.push_back(std::move(item.id));
 +
 +    QByteArray buffer;
 +    bool failed = false;

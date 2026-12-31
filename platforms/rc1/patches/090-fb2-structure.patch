@@ -187,7 +187,7 @@ index 995fe133..20cd6674 100644
                      result += QStringLiteral("footnotes.xhtml#") + escaped(target);
                  else
 diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
-index 3ad5b967..2a86d21d 100644
+index 4cb4b409..0f98e128 100644
 --- a/src/publication/fb2_unit_index.cpp
 +++ b/src/publication/fb2_unit_index.cpp
 @@ -538,6 +538,7 @@ bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,

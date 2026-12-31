@@ -1720,7 +1720,7 @@ index 9521522a..1c16034b 100644
  
  // BookProvider::open / preview entry points.
 diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
-index 0d51db30..3ad5b967 100644
+index 669bd052..4cb4b409 100644
 --- a/src/publication/fb2_unit_index.cpp
 +++ b/src/publication/fb2_unit_index.cpp
 @@ -2,6 +2,12 @@
@@ -1800,7 +1800,7 @@ index 0d51db30..3ad5b967 100644
              case CapTiTitle: ti.title += piece; break;
              case CapSrcTitle: src.title += piece; break;
 @@ -526,7 +579,7 @@ bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
-                         const char quote = token[i++];
+                         const char quote = token[int(i++)];
                          const qint64 valueStart = i;
                          while (i < tokenLen && token[int(i)] != quote) ++i;
 -                        value = QString::fromUtf8(token.constData() + valueStart, int(i - valueStart));

@@ -41,8 +41,8 @@
       "id": "060-fb2-unit-index",
       "status": "prepared",
       "path": "platforms/rc1/patches/060-fb2-unit-index.patch",
-      "sha256": "f67fe833676ddb74c66a608dea7f5d69da989bfb3140232ca949eb4e176c83eb",
-      "bytes": 60919,
+      "sha256": "ba43484dbe3d9116eea70c9a89fa7f5d216b33a47c253a085484a252d380301f",
+      "bytes": 61309,
       "scope": "Потоковый индекс юнитов за один проход (standalone 002, аудит P0-1): fb2_unit_index (диапазоны юнитов/сносок/бинарей), CRC-32 привязка источника, crc32.h, верифицированные чтения readVerified. Beta12-слой 040-fb2-binary-access superseded: ленивый доступ по диапазонам внутри индекса.",
       "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/002-fb2-unit-index), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
     },
@@ -50,8 +50,8 @@
       "id": "070-fb2-indexed-provider",
       "status": "prepared",
       "path": "platforms/rc1/patches/070-fb2-indexed-provider.patch",
-      "sha256": "1c8bf16715d206703267c41fae2bd61239d8493d25806526860ae568d1871782",
-      "bytes": 88232,
+      "sha256": "c0c407facaf2edaae1fb671a8f91f28230a491e9cb5afd82d5d1b74dfdabe092",
+      "bytes": 88237,
       "scope": "Индексированный провайдер (standalone 003): конвертер поверх UnitIndex, ленивые только ссылаемые бинари, санитизация встроенного stylesheet, сноски фрагментами, dc:identifier urn:kobalt:fb2:+CRC. Декодирование источника — Qt5/Qt6-совместимая ветка (QStringDecoder под Qt6, QTextCodec под Qt5 с UTF-8 fallback): устройство собирается под Qt5, standalone-desktop — под Qt6.",
       "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/003-fb2-indexed-provider), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
     },
@@ -68,7 +68,7 @@
       "id": "090-fb2-structure",
       "status": "prepared",
       "path": "platforms/rc1/patches/090-fb2-structure.patch",
-      "sha256": "8342176bbe5845fe3f3e6b0e4800023131fe51f76dbb9aed21123e8cbeff466d",
+      "sha256": "73bfa98d62f79f01d460206d574719ec75ea4e5e9e0f7c9d3c15e719b3436cb2",
       "bytes": 15145,
       "scope": "Структура тела (standalone 005): синтетические юниты плоских книг ~64K символов, вливание безымянных секций, non-linear прочие тела.",
       "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/005-fb2-structure), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
@@ -91,6 +91,6 @@
     }
   ],
   "note": "Профиль RC1: prepared 010, 020, 030 и FB2-слои 050-100 (standalone-цепочка 001-006, контейнерная модель); planned только 110-comics-epub. Применяемость prepared-префикса проверяется verify_series.py. Нумерация RC1 — своя: 020-build-integration = beta12-слой 060; прежние planned 050..080 (beta12 020/040/050/070) superseded standalone-реализацией и заменены слоями 050-100. Отложенные пункты аудита FB2 (P0-2 ленивая Sink-конвертация, P1-4 фоновая верификация, P1-5 дисковый кеш индекса, P1-19 оценки, P2-20 поюнитный отпечаток, P3-19 бюджеты) — будущие слои после 110. Порядок обязателен: prepared-слои идут упорядоченным префиксом (load_series).",
-  "status_change_note": "2026-12-28: prepared 010, 020, 030; 040-comics-epub вынесен отдельным слоем (в RC1 комиксов нет). Отображение FB2-слоёв: beta12 020-fb2-engine-core → RC1 050-fb2-engine-core, beta12 040-fb2-binary-access → RC1 060-fb2-binary-access, beta12 050-fb2-gate-telemetry → RC1 070-fb2-gate-telemetry, beta12 070-fb2-optimizations → RC1 080-fb2-optimizations; beta12 060-build-integration → RC1 020-build-integration. Verify_series подтверждает только prepared-prefix apply chain, не native build, package или device acceptance. 2026-12-31: standalone FB2 001-006 folded as prepared 050-100 on top of 010+020+030 (regenerated from pristine + preceding layers; FB2 code unchanged vs standalone, verified by tree identity); beta12-based planned 050-080 superseded; comics renumbered 040-comics-epub -> 110-comics-epub to keep the prepared prefix contiguous. 2026-12-31: Qt5 device build failed on QStringDecoder (Qt6-only) in layer 070; decode sites gained a QTextCodec branch, layers 070-100 regenerated in both canonical and standalone chains (FB2 trees stay identical). 2026-12-31 (follow-up): Qt5 build then failed on ambiguous QByteArray::operator[] with qint64 indexes (Qt5 int/uint overloads); indexes cast to int in layers 060/070, both chains regenerated and re-verified identical.",
+  "status_change_note": "2026-12-28: prepared 010, 020, 030; 040-comics-epub вынесен отдельным слоем (в RC1 комиксов нет). Отображение FB2-слоёв: beta12 020-fb2-engine-core → RC1 050-fb2-engine-core, beta12 040-fb2-binary-access → RC1 060-fb2-binary-access, beta12 050-fb2-gate-telemetry → RC1 070-fb2-gate-telemetry, beta12 070-fb2-optimizations → RC1 080-fb2-optimizations; beta12 060-build-integration → RC1 020-build-integration. Verify_series подтверждает только prepared-prefix apply chain, не native build, package или device acceptance. 2026-12-31: standalone FB2 001-006 folded as prepared 050-100 on top of 010+020+030 (regenerated from pristine + preceding layers; FB2 code unchanged vs standalone, verified by tree identity); beta12-based planned 050-080 superseded; comics renumbered 040-comics-epub -> 110-comics-epub to keep the prepared prefix contiguous. 2026-12-31: Qt5 device build failed on QStringDecoder (Qt6-only) in layer 070; decode sites gained a QTextCodec branch, layers 070-100 regenerated in both canonical and standalone chains (FB2 trees stay identical). 2026-12-31 (follow-up): Qt5 build then failed on ambiguous QByteArray::operator[] with qint64 indexes (Qt5 int/uint overloads); indexes cast to int in layers 060/070, both chains regenerated and re-verified identical. 2026-12-31 (follow-up 2): next Qt5 failures were a missed token[i++] cast and GCC 4.9 std::pair::swap breakage in verifyAll sorting; pending list now uses a local ordering struct (same order), layers 060-100 regenerated.",
   "version": "v1.0-RC.1"
 }
