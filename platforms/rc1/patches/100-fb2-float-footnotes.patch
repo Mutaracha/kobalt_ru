@@ -1,8 +1,8 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index 510c26f0..9394fc09 100644
+index bd312074..cda70227 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
-@@ -843,6 +843,17 @@ private:
+@@ -859,6 +859,17 @@ private:
                              + QStringLiteral("</p></div>");
                  }
              }

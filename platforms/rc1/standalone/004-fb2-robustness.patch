@@ -1,5 +1,5 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index eeca899..d25d402 100644
+index 85d76dc8..4561398e 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
 @@ -16,6 +16,8 @@
@@ -10,8 +10,8 @@ index eeca899..d25d402 100644
 +#include <QMutexLocker>
  #include <QRegularExpression>
  #include <QXmlStreamReader>
- #include <QStringDecoder>
-@@ -47,59 +49,102 @@ struct XmlNode
+ #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+@@ -51,59 +53,102 @@ struct XmlNode
  // multiple top-level nodes are expected and no DTD can occur. Named XHTML
  // entities resolve through the same table the publication layer uses for
  // publisher XHTML (useXhtmlEntities); unknown names substitute empty.
@@ -160,7 +160,7 @@ index eeca899..d25d402 100644
  }
  
  bool isValidUtf8(const QByteArray &bytes)
-@@ -294,6 +339,54 @@ struct NoteReference
+@@ -310,6 +355,54 @@ struct NoteReference
      QString href; // chapter file + generated ref id (the backlink target)
  };
  
@@ -215,7 +215,7 @@ index eeca899..d25d402 100644
  struct NavigationItem
  {
      QString title;
-@@ -314,6 +407,8 @@ public:
+@@ -330,6 +423,8 @@ public:
      {
          const UnitIndex::Metadata &meta = index_.metadata();
          title_ = meta.title.isEmpty() ? QStringLiteral("Untitled") : meta.title;
@@ -224,7 +224,7 @@ index eeca899..d25d402 100644
          if (QRegularExpression(QStringLiteral("^[A-Za-z]{2,3}(-[A-Za-z0-9]+)*$"))
                      .match(meta.language)
                      .hasMatch())
-@@ -328,16 +423,19 @@ public:
+@@ -344,16 +439,19 @@ public:
              auto fragment = parseRange(section.content, error);
              if (!fragment) return false;
              if (!section.id.isEmpty()) {
@@ -246,7 +246,7 @@ index eeca899..d25d402 100644
              footnoteNodes_.push_back(makeSectionNode(section.id, std::move(fragment)));
          }
          if (index_.units().empty()) {
-@@ -386,8 +484,11 @@ private:
+@@ -402,8 +500,11 @@ private:
      QString title_ = QStringLiteral("Untitled");
      QString language_;
      QString coverId_; // binary id chosen as the cover, when identifiable
@@ -258,7 +258,7 @@ index eeca899..d25d402 100644
      QSet<QString> noteIds_;
      QHash<QString, QString> idToFile_;
      QHash<QString, QVector<NoteReference>> noteReferences_;
-@@ -447,17 +548,19 @@ private:
+@@ -463,17 +564,19 @@ private:
          return parseFragment(decodeBytes(bytes, encoding_), error);
      }
  
@@ -282,7 +282,7 @@ index eeca899..d25d402 100644
          }
          if (node->text) return true;
          for (XmlNode *child : node->children)
-@@ -495,7 +598,11 @@ private:
+@@ -511,7 +614,11 @@ private:
                      return false;
                  }
              }
@@ -295,7 +295,7 @@ index eeca899..d25d402 100644
              if (bytes.isEmpty() && index_.binaries().value(id).decodedSize > 0) {
                  *error = QStringLiteral("FB2 image cannot be read: ") + id;
                  return false;
-@@ -512,10 +619,11 @@ private:
+@@ -528,10 +635,11 @@ private:
          auto fragment = parseRange(unit.content, error);
          if (!fragment) return false;
          if (!unit.id.isEmpty()) {
@@ -308,7 +308,7 @@ index eeca899..d25d402 100644
              sourceIds_.insert(unit.id);
          }
          if (!walkIds(fragment.get(), error)) return false;
-@@ -552,6 +660,34 @@ private:
+@@ -568,6 +676,34 @@ private:
          return true;
      }
  
@@ -343,7 +343,7 @@ index eeca899..d25d402 100644
      void collectNoteIds(const XmlNode *node)
      {
          if (node->text) return;
-@@ -566,7 +702,7 @@ private:
+@@ -582,7 +718,7 @@ private:
      {
          if (node->text) return;
          const QString id = attribute(node, QStringLiteral("id"));
@@ -352,7 +352,7 @@ index eeca899..d25d402 100644
              idToFile_.insert(id, file);
          for (XmlNode *child : node->children)
              mapIds(child, file);
-@@ -725,9 +861,15 @@ private:
+@@ -741,9 +877,15 @@ private:
              return QStringLiteral("<h3>") + renderInlineChildren(node) + QStringLiteral("</h3>");
          if (name == QLatin1String("image"))
              return renderImage(node);
@@ -369,7 +369,7 @@ index eeca899..d25d402 100644
          if (name == QLatin1String("empty-line"))
              return QStringLiteral("<p><br/></p>");
          if (name == QLatin1String("v"))
-@@ -770,6 +912,37 @@ private:
+@@ -786,6 +928,37 @@ private:
          return renderChildren(node, depth);
      }
  
@@ -407,7 +407,7 @@ index eeca899..d25d402 100644
      QString renderChildren(const XmlNode *node, int depth)
      {
          QString output;
-@@ -819,6 +992,10 @@ private:
+@@ -835,6 +1008,10 @@ private:
              if (href.isEmpty())
                  href = attribute(node, QStringLiteral("l:href"));
              const QString type = attribute(node, QStringLiteral("type"));
@@ -418,7 +418,7 @@ index eeca899..d25d402 100644
              if (href.startsWith(QLatin1Char('#')) && noteIds_.contains(href.mid(1))) {
                  const QString id = href.mid(1);
                  QString refId;
-@@ -850,6 +1027,14 @@ private:
+@@ -866,6 +1043,14 @@ private:
                  + renderInlineChildren(node) + QStringLiteral("</span>");
      }
  
@@ -433,7 +433,7 @@ index eeca899..d25d402 100644
      QString styleAttribute(const XmlNode *node)
      {
          const QString style = attribute(node, QStringLiteral("style")).trimmed();
-@@ -991,6 +1176,12 @@ private:
+@@ -1007,6 +1192,12 @@ private:
          if (!language_.isEmpty())
              metadata += QStringLiteral("<dc:language>") + escaped(language_)
                      + QStringLiteral("</dc:language>");
@@ -446,7 +446,7 @@ index eeca899..d25d402 100644
          if (!coverItem.isEmpty())
              metadata += QStringLiteral("<meta name=\"cover\" content=\"") + coverItem
                      + QStringLiteral("\"/>");
-@@ -1132,12 +1323,10 @@ bool buildPackage(QIODevice &source, Package *package, QString *error)
+@@ -1148,12 +1339,10 @@ bool buildPackage(QIODevice &source, Package *package, QString *error)
          return false;
      }
      const QString encoding = sniffEncoding(source.read(8192));
@@ -462,7 +462,7 @@ index eeca899..d25d402 100644
      const bool converted = converter.convert(package, error);
      if (!converted && error->isEmpty())
          *error = QStringLiteral("FB2 conversion failed");
-@@ -1192,10 +1381,10 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
+@@ -1208,10 +1397,10 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
  BookPreview preview(QIODevice &file, const QString &name, QSize)
  {
      BookPreview preview;
@@ -476,7 +476,7 @@ index eeca899..d25d402 100644
      preview.title = meta.title.trimmed();
      preview.author = meta.author;
      preview.series = meta.series;
-@@ -1204,11 +1393,11 @@ BookPreview preview(QIODevice &file, const QString &name, QSize)
+@@ -1220,11 +1409,11 @@ BookPreview preview(QIODevice &file, const QString &name, QSize)
          preview.title = QFileInfo(name).completeBaseName();
      // The scan's CRC-32 content binding doubles as the preview fingerprint:
      // same value the generated package carries as its dc:identifier.
@@ -490,7 +490,7 @@ index eeca899..d25d402 100644
              if (id.toLower().startsWith(QLatin1String("cover"))) {
                  coverId = id;
                  break;
-@@ -1217,9 +1406,10 @@ BookPreview preview(QIODevice &file, const QString &name, QSize)
+@@ -1233,9 +1422,10 @@ BookPreview preview(QIODevice &file, const QString &name, QSize)
      }
      // Only the cover's own ranges are read; the rest of the book streams
      // past unread in preview time beyond the scan itself.
@@ -505,7 +505,7 @@ index eeca899..d25d402 100644
              preview.cover = QImage::fromData(bytes);
      }
 diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
-index 3e96355..526c120 100644
+index 3e96355d..526c120d 100644
 --- a/tests/unit/engine/fb2_provider.cpp
 +++ b/tests/unit/engine/fb2_provider.cpp
 @@ -12,6 +12,7 @@

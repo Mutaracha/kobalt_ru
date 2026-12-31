@@ -50,17 +50,17 @@
       "id": "070-fb2-indexed-provider",
       "status": "prepared",
       "path": "platforms/rc1/patches/070-fb2-indexed-provider.patch",
-      "sha256": "3d6249cd274648668b1d8e135a0dc20ca33dbc4e27688bd85650c5684b84cdc4",
-      "bytes": 87106,
-      "scope": "Индексированный провайдер (standalone 003): конвертер поверх UnitIndex, ленивые только ссылаемые бинари, санитизация встроенного stylesheet, сноски фрагментами, dc:identifier urn:kobalt:fb2:+CRC.",
+      "sha256": "c1eb3496390ace7c76ea0f4143abe4a64dd899cc287a22adf7a04c4d61d38230",
+      "bytes": 88207,
+      "scope": "Индексированный провайдер (standalone 003): конвертер поверх UnitIndex, ленивые только ссылаемые бинари, санитизация встроенного stylesheet, сноски фрагментами, dc:identifier urn:kobalt:fb2:+CRC. Декодирование источника — Qt5/Qt6-совместимая ветка (QStringDecoder под Qt6, QTextCodec под Qt5 с UTF-8 fallback): устройство собирается под Qt5, standalone-desktop — под Qt6.",
       "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/003-fb2-indexed-provider), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
     },
     {
       "id": "080-fb2-robustness",
       "status": "prepared",
       "path": "platforms/rc1/patches/080-fb2-robustness.patch",
-      "sha256": "4bc0d53e4c64df2c67576e24c928450fbc7bba36b9bddafb3ed76072a2758dfc",
-      "bytes": 29938,
+      "sha256": "e096a8bc071605cb7fe76c9c8e6ca4f2274ffab03ec05ade9f6f2e51bb77c0a0",
+      "bytes": 29958,
       "scope": "Устойчивость к реальному корпусу (standalone 004): санитизация сущностей с fallback, политика дублирующихся id, восстановление битых абзацев, numeric-метки сносок, переиспользование индекса preview→open.",
       "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/004-fb2-robustness), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
     },
@@ -68,7 +68,7 @@
       "id": "090-fb2-structure",
       "status": "prepared",
       "path": "platforms/rc1/patches/090-fb2-structure.patch",
-      "sha256": "e8ee0bd72d99ca66598c0758c580e3816a269c026c5be4445ebc83e6de238a78",
+      "sha256": "580708b19fb1eca8c6e25a18358c10089998459c614203b00c091fe3f29da629",
       "bytes": 15145,
       "scope": "Структура тела (standalone 005): синтетические юниты плоских книг ~64K символов, вливание безымянных секций, non-linear прочие тела.",
       "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/005-fb2-structure), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
@@ -77,7 +77,7 @@
       "id": "100-fb2-float-footnotes",
       "status": "prepared",
       "path": "platforms/rc1/patches/100-fb2-float-footnotes.patch",
-      "sha256": "e01870f8540cb59e0b0a0e4ecb162d3963f4e84b85ddeb77731c32685040f64a",
+      "sha256": "50e3a5ce686c3102408e25a76e6e8c6770dd1acea0e80b5751d8d700b99656d6",
       "bytes": 2099,
       "scope": "Float-семантика сносок (standalone 006, аудит P2-21): тела сносок как aside epub:type=footnote для in-page сбора движком; перенумерация floatRenumbered не реализуется.",
       "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/006-fb2-float-footnotes), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
@@ -91,6 +91,6 @@
     }
   ],
   "note": "Профиль RC1: prepared 010, 020, 030 и FB2-слои 050-100 (standalone-цепочка 001-006, контейнерная модель); planned только 110-comics-epub. Применяемость prepared-префикса проверяется verify_series.py. Нумерация RC1 — своя: 020-build-integration = beta12-слой 060; прежние planned 050..080 (beta12 020/040/050/070) superseded standalone-реализацией и заменены слоями 050-100. Отложенные пункты аудита FB2 (P0-2 ленивая Sink-конвертация, P1-4 фоновая верификация, P1-5 дисковый кеш индекса, P1-19 оценки, P2-20 поюнитный отпечаток, P3-19 бюджеты) — будущие слои после 110. Порядок обязателен: prepared-слои идут упорядоченным префиксом (load_series).",
-  "status_change_note": "2026-12-28: prepared 010, 020, 030; 040-comics-epub вынесен отдельным слоем (в RC1 комиксов нет). Отображение FB2-слоёв: beta12 020-fb2-engine-core → RC1 050-fb2-engine-core, beta12 040-fb2-binary-access → RC1 060-fb2-binary-access, beta12 050-fb2-gate-telemetry → RC1 070-fb2-gate-telemetry, beta12 070-fb2-optimizations → RC1 080-fb2-optimizations; beta12 060-build-integration → RC1 020-build-integration. Verify_series подтверждает только prepared-prefix apply chain, не native build, package или device acceptance. 2026-12-31: standalone FB2 001-006 folded as prepared 050-100 on top of 010+020+030 (regenerated from pristine + preceding layers; FB2 code unchanged vs standalone, verified by tree identity); beta12-based planned 050-080 superseded; comics renumbered 040-comics-epub -> 110-comics-epub to keep the prepared prefix contiguous.",
+  "status_change_note": "2026-12-28: prepared 010, 020, 030; 040-comics-epub вынесен отдельным слоем (в RC1 комиксов нет). Отображение FB2-слоёв: beta12 020-fb2-engine-core → RC1 050-fb2-engine-core, beta12 040-fb2-binary-access → RC1 060-fb2-binary-access, beta12 050-fb2-gate-telemetry → RC1 070-fb2-gate-telemetry, beta12 070-fb2-optimizations → RC1 080-fb2-optimizations; beta12 060-build-integration → RC1 020-build-integration. Verify_series подтверждает только prepared-prefix apply chain, не native build, package или device acceptance. 2026-12-31: standalone FB2 001-006 folded as prepared 050-100 on top of 010+020+030 (regenerated from pristine + preceding layers; FB2 code unchanged vs standalone, verified by tree identity); beta12-based planned 050-080 superseded; comics renumbered 040-comics-epub -> 110-comics-epub to keep the prepared prefix contiguous. 2026-12-31: Qt5 device build failed on QStringDecoder (Qt6-only) in layer 070; decode sites gained a QTextCodec branch, layers 070-100 regenerated in both canonical and standalone chains (FB2 trees stay identical).",
   "version": "v1.0-RC.1"
 }

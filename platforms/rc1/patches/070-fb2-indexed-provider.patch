@@ -1,8 +1,8 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index 66ab249b..eeca899e 100644
+index 66ab249b..85d76dc8 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
-@@ -7,17 +7,18 @@
+@@ -7,17 +7,22 @@
  // limits (single image per section, tolerant unknown-inline handling)
  // replaced by controlled refusals where the engine would otherwise guess.
  #include "fb2_epub.h"
@@ -19,11 +19,15 @@ index 66ab249b..eeca899e 100644
  #include <QImage>
  #include <QRegularExpression>
  #include <QXmlStreamReader>
++#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 +#include <QStringDecoder>
++#else
++#include <QTextCodec>
++#endif
  #include <QtEndian>
  #include <zlib.h>
  
-@@ -42,11 +43,25 @@ struct XmlNode
+@@ -42,11 +47,25 @@ struct XmlNode
      }
  };
  
@@ -53,7 +57,7 @@ index 66ab249b..eeca899e 100644
      while (!parser.atEnd()) {
          const auto token = parser.readNext();
          if (token == QXmlStreamReader::StartElement) {
-@@ -55,43 +70,124 @@ std::unique_ptr<XmlNode> parseXml(const QByteArray &bytes, QString *error)
+@@ -55,43 +74,136 @@ std::unique_ptr<XmlNode> parseXml(const QByteArray &bytes, QString *error)
              for (const auto &attribute : parser.attributes())
                  node->attributes.insert(attribute.qualifiedName().toString(),
                                          attribute.value().toString());
@@ -151,6 +155,7 @@ index 66ab249b..eeca899e 100644
 +
 +QString decodeBytes(const QByteArray &bytes, const QString &encoding)
 +{
++#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 +    QStringDecoder decoder(encoding.toLatin1());
 +    QString text = decoder.decode(bytes);
 +    if (decoder.hasError()) {
@@ -158,6 +163,17 @@ index 66ab249b..eeca899e 100644
 +        text = utf8.decode(bytes);
 +    }
 +    return text;
++#else
++    // Qt5 has no QStringDecoder; QTextCodec is its predecessor. An unknown
++    // encoding name or a conversion failure falls back to UTF-8, matching
++    // the Qt6 branch above.
++    const QTextCodec *codec = QTextCodec::codecForName(encoding.toLatin1());
++    if (!codec) return QString::fromUtf8(bytes);
++    QTextCodec::ConverterState state;
++    const QString text = codec->toUnicode(bytes.constData(), bytes.size(), &state);
++    if (state.invalidChars > 0) return QString::fromUtf8(bytes);
++    return text;
++#endif
 +}
 +
 +bool readRange(QIODevice &source, const UnitIndex::Range &range, QByteArray *out)
@@ -195,7 +211,7 @@ index 66ab249b..eeca899e 100644
  QVector<XmlNode *> elements(const XmlNode *node, const QString &name = {})
  {
      QVector<XmlNode *> result;
-@@ -114,12 +210,6 @@ QString attribute(const XmlNode *node, const QString &name)
+@@ -114,12 +226,6 @@ QString attribute(const XmlNode *node, const QString &name)
      return node ? node->attributes.value(name) : QString();
  }
  
@@ -208,7 +224,7 @@ index 66ab249b..eeca899e 100644
  QString textOf(const XmlNode *node)
  {
      if (!node)
-@@ -142,18 +232,6 @@ QString escaped(const QString &value)
+@@ -142,18 +248,6 @@ QString escaped(const QString &value)
      return result;
  }
  
@@ -227,7 +243,7 @@ index 66ab249b..eeca899e 100644
  QString titleText(const XmlNode *title)
  {
      QStringList parts;
-@@ -208,7 +286,6 @@ QString mediaTypeOf(const QString &contentType, const QString &path)
+@@ -208,7 +302,6 @@ QString mediaTypeOf(const QString &contentType, const QString &path)
  struct Binary
  {
      QString path; // package member, e.g. images/cover.png
@@ -235,7 +251,7 @@ index 66ab249b..eeca899e 100644
      QString mediaType;
  };
  
-@@ -227,38 +304,51 @@ struct NavigationItem
+@@ -227,38 +320,51 @@ struct NavigationItem
  class Converter
  {
  public:
@@ -309,7 +325,7 @@ index 66ab249b..eeca899e 100644
          if (spine_.isEmpty()) {
              *error = QStringLiteral("FB2 has no readable chapter");
              return false;
-@@ -268,9 +358,8 @@ public:
+@@ -268,9 +374,8 @@ public:
          package->title = title_;
          package->language = language_;
          package->files = rendered;
@@ -321,7 +337,7 @@ index 66ab249b..eeca899e 100644
          package->files[QStringLiteral("toc.ncx")] = navigationXml().toUtf8();
          package->files[QStringLiteral("mimetype")] = "application/epub+zip";
          package->files[QStringLiteral("META-INF/container.xml")] =
-@@ -278,7 +367,7 @@ public:
+@@ -278,7 +383,7 @@ public:
                  "<container xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\" "
                  "version=\"1.0\"><rootfiles><rootfile full-path=\"book.opf\" "
                  "media-type=\"application/oebps-package+xml\"/></rootfiles></container>";
@@ -330,7 +346,7 @@ index 66ab249b..eeca899e 100644
  
          qint64 expanded = 0;
          for (auto it = package->files.cbegin(); it != package->files.cend(); ++it)
-@@ -291,15 +380,22 @@ public:
+@@ -291,15 +396,22 @@ public:
      }
  
  private:
@@ -355,7 +371,7 @@ index 66ab249b..eeca899e 100644
      QStringList spine_;
      QSet<QString> nonLinear_;
      QVector<NavigationItem> navigation_;
-@@ -307,32 +403,22 @@ private:
+@@ -307,32 +419,22 @@ private:
      int chapterNumber_ = 0;
      int referenceNumber_ = 0;
  
@@ -403,7 +419,7 @@ index 66ab249b..eeca899e 100644
                      coverId_ = id;
                      break;
                  }
-@@ -340,598 +426,506 @@ private:
+@@ -340,598 +442,506 @@ private:
          }
      }
  
@@ -1407,7 +1423,7 @@ index 66ab249b..eeca899e 100644
      }
  
      QString navigationXml() const
-@@ -942,34 +936,21 @@ private:
+@@ -942,34 +952,21 @@ private:
                                          "content=\"")
                  + escaped(title_) + QStringLiteral("\"/></head><docTitle><text>")
                  + escaped(title_) + QStringLiteral("</text></docTitle><navMap>");
@@ -1446,7 +1462,7 @@ index 66ab249b..eeca899e 100644
          QString manifest;
          int item = 0;
          auto addItem = [&](const QString &href, const QString &mediaType) {
-@@ -984,7 +965,7 @@ private:
+@@ -984,7 +981,7 @@ private:
          const QString ncxId = addItem(QStringLiteral("toc.ncx"),
                                        QStringLiteral("application/x-dtbncx+xml"));
          QString coverItem;
@@ -1455,7 +1471,7 @@ index 66ab249b..eeca899e 100644
              const QString id = addItem(it.value().path, it.value().mediaType);
              if (it.key() == coverId_)
                  coverItem = id;
-@@ -1000,11 +981,10 @@ private:
+@@ -1000,11 +997,10 @@ private:
              spineXml += QStringLiteral("/>");
          }
  
@@ -1470,7 +1486,7 @@ index 66ab249b..eeca899e 100644
          QString metadata = QStringLiteral("<dc:title>") + escaped(title_)
                  + QStringLiteral("</dc:title><dc:identifier id=\"bookid\">")
                  + escaped(identifier) + QStringLiteral("</dc:identifier>");
-@@ -1024,46 +1004,6 @@ private:
+@@ -1024,46 +1020,6 @@ private:
      }
  };
  
@@ -1517,7 +1533,7 @@ index 66ab249b..eeca899e 100644
  // Minimal stored-zip writer: enough for Publication::inspect (which then
  // supplies names, sizes and the archive fingerprint exactly as for a real
  // EPUB) and deterministic, so the fingerprint is stable across openings.
-@@ -1183,42 +1123,37 @@ private:
+@@ -1183,42 +1139,37 @@ private:
      std::shared_ptr<const QMap<QString, QByteArray>> files_;
  };
  
@@ -1580,7 +1596,7 @@ index 66ab249b..eeca899e 100644
  }
  
  std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
-@@ -1226,11 +1161,9 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
+@@ -1226,11 +1177,9 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
  {
      QFile file(request.path);
      const QFileInfo info(file);
@@ -1593,7 +1609,7 @@ index 66ab249b..eeca899e 100644
          if (error)
              *error = strings::get("error.cannot_read_the_publication");
          return {};
-@@ -1259,49 +1192,36 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
+@@ -1259,49 +1208,36 @@ std::unique_ptr<native::PublicationEndpoint> open(const BookRequest &request,
  BookPreview preview(QIODevice &file, const QString &name, QSize)
  {
      BookPreview preview;
@@ -1704,19 +1720,23 @@ index 9521522a..1c16034b 100644
  
  // BookProvider::open / preview entry points.
 diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
-index 844d20eb..5a714dda 100644
+index 844d20eb..159143c0 100644
 --- a/src/publication/fb2_unit_index.cpp
 +++ b/src/publication/fb2_unit_index.cpp
-@@ -2,6 +2,8 @@
+@@ -2,6 +2,12 @@
  #include "crc32.h"
  #include <QByteArray>
  #include <QFile>
 +#include <QRegularExpression>
++#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 +#include <QStringDecoder>
++#else
++#include <QTextCodec>
++#endif
  #include <QtEndian>
  #include <algorithm>
  #include <utility>
-@@ -266,6 +268,45 @@ bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
+@@ -266,6 +272,53 @@ bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
      sourceSize_ = length;
      if (!source.seek(0)) return fail(Error::Io);
  
@@ -1755,14 +1775,22 @@ index 844d20eb..5a714dda 100644
 +        if (!source.seek(0)) return fail(Error::Io);
 +    }
 +    auto decodeText = [&](const char *data, qint64 len) -> QString {
++#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 +        QStringDecoder decoder(encodingName);
 +        return decoder.decode(QByteArrayView(data, size_t(len)));
++#else
++        // Qt5 counterpart of the QStringDecoder branch above (see
++        // fb2_epub.cpp decodeBytes).
++        const QTextCodec *codec = QTextCodec::codecForName(encodingName);
++        if (!codec) return QString::fromUtf8(data, int(len));
++        return codec->toUnicode(data, int(len));
++#endif
 +    };
 +
      zip::FileIdentity before{};
      const bool haveBefore = zip::identity(source, before);
      if (haveBefore) {
-@@ -409,7 +450,7 @@ bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
+@@ -409,7 +462,7 @@ bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
          for (int i = int(stack.size()) - 1; i >= 0; --i) {
              const int capture = stack[i].capture;
              if (capture == CapNone) continue;
@@ -1771,7 +1799,7 @@ index 844d20eb..5a714dda 100644
              switch (capture) {
              case CapTiTitle: ti.title += piece; break;
              case CapSrcTitle: src.title += piece; break;
-@@ -526,7 +567,7 @@ bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
+@@ -526,7 +579,7 @@ bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
                          const char quote = token[i++];
                          const qint64 valueStart = i;
                          while (i < tokenLen && token[i] != quote) ++i;

@@ -1,8 +1,8 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index d25d402..510c26f 100644
+index 4561398e..bd312074 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
-@@ -443,19 +443,19 @@ public:
+@@ -459,19 +459,19 @@ public:
              return false;
          }
  
@@ -27,7 +27,7 @@ index d25d402..510c26f 100644
          package->files[QStringLiteral("stylesheet.css")] = stylesheet().toUtf8();
          if (!packBinaries(&package->files, error)) return false;
          package->files[QStringLiteral("toc.ncx")] = navigationXml().toUtf8();
-@@ -500,6 +500,16 @@ private:
+@@ -516,6 +516,16 @@ private:
      QStringList spine_;
      QSet<QString> nonLinear_;
      QVector<NavigationItem> navigation_;
@@ -44,7 +44,7 @@ index d25d402..510c26f 100644
      QString currentFile_;
      int chapterNumber_ = 0;
      int referenceNumber_ = 0;
-@@ -613,8 +623,7 @@ private:
+@@ -629,8 +639,7 @@ private:
          return true;
      }
  
@@ -54,7 +54,7 @@ index d25d402..510c26f 100644
      {
          auto fragment = parseRange(unit.content, error);
          if (!fragment) return false;
-@@ -627,12 +636,14 @@ private:
+@@ -643,12 +652,14 @@ private:
              sourceIds_.insert(unit.id);
          }
          if (!walkIds(fragment.get(), error)) return false;
@@ -71,7 +71,7 @@ index d25d402..510c26f 100644
              const QString prefix = renderBodyPrefix(fragment.get());
              const QString generatedId = currentFile_.left(currentFile_.size() - 6);
              idToFile_[generatedId] = currentFile_;
-@@ -641,10 +652,20 @@ private:
+@@ -657,10 +668,20 @@ private:
                      + prefix + QStringLiteral("</div>");
              const QString chapterTitle =
                      titleText(firstElement(fragment.get(), QStringLiteral("title")));
@@ -93,7 +93,7 @@ index d25d402..510c26f 100644
          auto section = makeSectionNode(unit.id, std::move(fragment));
          mapIds(section.get(), currentFile_);
          QString content = QStringLiteral("<div class=\"") + bodyClass + QLatin1Char('"');
-@@ -654,9 +675,57 @@ private:
+@@ -670,9 +691,57 @@ private:
                  + renderSectionContent(section.get(), 1, 1) + QStringLiteral("</div>");
          const QString chapterTitle =
                  titleText(firstElement(section.get(), QStringLiteral("title")));
@@ -152,7 +152,7 @@ index d25d402..510c26f 100644
          return true;
      }
  
-@@ -747,7 +816,7 @@ private:
+@@ -763,7 +832,7 @@ private:
          return output;
      }
  
@@ -161,7 +161,7 @@ index d25d402..510c26f 100644
      {
          if (footnoteNodes_.empty()) return;
          const QString file = QStringLiteral("footnotes.xhtml");
-@@ -777,7 +846,7 @@ private:
+@@ -793,7 +862,7 @@ private:
              content += body;
          }
          content += QStringLiteral("</div>");
@@ -170,7 +170,7 @@ index d25d402..510c26f 100644
          spine_.append(file);
          nonLinear_.insert(file);
          navigation_.push_back({ QStringLiteral("Notes"), file });
-@@ -807,9 +876,13 @@ private:
+@@ -823,9 +892,13 @@ private:
                              + escaped(target);
                  else if (const auto it = index_.idToUnit().constFind(target);
                           it != index_.idToUnit().cend() && it.value() >= 0
@@ -187,10 +187,10 @@ index d25d402..510c26f 100644
                      result += QStringLiteral("footnotes.xhtml#") + escaped(target);
                  else
 diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
-index 5a714dd..3d305d0 100644
+index 159143c0..f9c9dbf0 100644
 --- a/src/publication/fb2_unit_index.cpp
 +++ b/src/publication/fb2_unit_index.cpp
-@@ -526,6 +526,7 @@ bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
+@@ -538,6 +538,7 @@ bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
              body.contentEnd = tokenStart;
              if (body.kind != BodyKind::Footnotes && !body.hasSections && body.hasContent) {
                  Unit unit;
@@ -199,7 +199,7 @@ index 5a714dd..3d305d0 100644
                  unit.bodyKind = body.kind;
                  unit.bodyIndex = frame.bodyIndex;
 diff --git a/src/publication/fb2_unit_index.h b/src/publication/fb2_unit_index.h
-index 9da9974..e01c460 100644
+index 9da99748..e01c4600 100644
 --- a/src/publication/fb2_unit_index.h
 +++ b/src/publication/fb2_unit_index.h
 @@ -52,6 +52,7 @@ public:
@@ -211,7 +211,7 @@ index 9da9974..e01c460 100644
          qint64 headingChars = 0;
          int imageCount = 0;
 diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
-index 526c120..254a2b4 100644
+index 526c120d..254a2b46 100644
 --- a/tests/unit/engine/fb2_provider.cpp
 +++ b/tests/unit/engine/fb2_provider.cpp
 @@ -327,6 +327,95 @@ void previewCheck(const QString &path)

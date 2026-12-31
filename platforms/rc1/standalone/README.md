@@ -208,3 +208,19 @@ clone and compared with the generation tree (`CHAIN_IDENTICAL`). The planned
 comics layer was renumbered `040-comics-epub` → `110-comics-epub` to keep the
 prepared prefix contiguous. `series.json`/`migration.json` pins refreshed;
 script tests updated.
+
+## Qt5 device-build compatibility (2026-12-31)
+
+The first canonical-series Qt5 device build (run `52960069238` on
+`976fe2313`) failed at compile time: layer 003/070 had switched decoding to
+`<QStringDecoder>`, which does not exist in Qt5 (the desktop lane builds
+against Qt6, so the standalone chain stayed green). Both decode sites
+(`fb2_epub.cpp` `decodeBytes`, `fb2_unit_index.cpp` `decodeText`) and their
+includes now carry a `QT_VERSION >= 6.0.0` guard with a Qt5 `QTextCodec`
+branch (unknown encoding name or conversion failure falls back to UTF-8,
+mirroring the Qt6 branch). The fix was amended into layer 003 (standalone)
+and layer 070 (canonical) and patches 003-006 / 070-100 regenerated in both
+chains; final-tree diffs against the pre-fix trees are exactly the two
+guarded hunks, and canonical↔standalone FB2-path identity is preserved.
+Applied chains were re-verified against fresh pristine checkouts
+(`CANON_CHAIN_IDENTICAL`, `STANDALONE_CHAIN_IDENTICAL`).
