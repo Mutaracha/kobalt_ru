@@ -1,5 +1,5 @@
 diff --git a/assets/CMakeLists.txt b/assets/CMakeLists.txt
-index b14c890..22d3af7 100644
+index b14c8902..22d3af74 100644
 --- a/assets/CMakeLists.txt
 +++ b/assets/CMakeLists.txt
 @@ -131,6 +131,13 @@ kobalt_add_strings("${CMAKE_CURRENT_SOURCE_DIR}/ru.strings" "${source_dir}"
@@ -17,7 +17,7 @@ index b14c890..22d3af7 100644
  # Data that C++ code embeds goes next to the generated strings, in the
  # platform's binary folder, which every platform adds to its include path.
 diff --git a/assets/en.strings b/assets/en.strings
-index fd06d09..1bcce4a 100644
+index fd06d098..1bcce4a3 100644
 --- a/assets/en.strings
 +++ b/assets/en.strings
 @@ -323,7 +323,7 @@
@@ -185,7 +185,7 @@ index fd06d09..1bcce4a 100644
 +"standalone.tab" = "Kobalt";
 +
 diff --git a/assets/export/annotations.css b/assets/export/annotations.css
-index a097f82..7b4d709 100644
+index a097f82a..7b4d7094 100644
 --- a/assets/export/annotations.css
 +++ b/assets/export/annotations.css
 @@ -34,7 +34,7 @@ h2 { margin: 0; padding: 7px 10px; border-radius: 3px; background: #f1f4f8; font
@@ -198,7 +198,7 @@ index a097f82..7b4d709 100644
  blockquote p + p { margin-top: 10px; }
  .passage-mark { -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 diff --git a/cmake/kobo/syntax.cmake b/cmake/kobo/syntax.cmake
-index 7b85e52..789c5b6 100644
+index 7b85e52a..789c5b64 100644
 --- a/cmake/kobo/syntax.cmake
 +++ b/cmake/kobo/syntax.cmake
 @@ -274,7 +274,7 @@ if(NOT EXISTS "${desktop}/bundled_font_data.inc")
@@ -211,7 +211,7 @@ index 7b85e52..789c5b6 100644
          message(FATAL_ERROR "Missing ${desktop}/${name}. Configure the desktop build again.")
      endif()
 diff --git a/cmake/strings.cmake b/cmake/strings.cmake
-index 70d98eb..1a7b397 100644
+index 70d98ebe..1a7b3972 100644
 --- a/cmake/strings.cmake
 +++ b/cmake/strings.cmake
 @@ -105,14 +105,23 @@ function(kobalt_add_strings input source_dir output)
@@ -241,7 +241,7 @@ index 70d98eb..1a7b397 100644
  
  if(CMAKE_SCRIPT_MODE_FILE STREQUAL CMAKE_CURRENT_LIST_FILE)
 diff --git a/src/app/about/about_page.cpp b/src/app/about/about_page.cpp
-index 6a5ef8e..233a94a 100644
+index 6a5ef8e1..233a94a0 100644
 --- a/src/app/about/about_page.cpp
 +++ b/src/app/about/about_page.cpp
 @@ -1,6 +1,7 @@
@@ -271,7 +271,7 @@ index 6a5ef8e..233a94a 100644
          auto *section = new QVBoxLayout;
 diff --git a/src/app/about/fork_about.cpp b/src/app/about/fork_about.cpp
 new file mode 100644
-index 0000000..b096fee
+index 00000000..b096fee0
 --- /dev/null
 +++ b/src/app/about/fork_about.cpp
 @@ -0,0 +1,26 @@
@@ -303,7 +303,7 @@ index 0000000..b096fee
 +} // namespace kobalt::reader
 diff --git a/src/app/about/fork_about.h b/src/app/about/fork_about.h
 new file mode 100644
-index 0000000..63950b9
+index 00000000..63950b93
 --- /dev/null
 +++ b/src/app/about/fork_about.h
 @@ -0,0 +1,8 @@
@@ -316,7 +316,7 @@ index 0000000..63950b9
 +void appendForkBuildRow(QWidget *page, QBoxLayout *rows, QWidget *host);
 +} // namespace kobalt::reader
 diff --git a/src/app/library/library_view.cpp b/src/app/library/library_view.cpp
-index 7264e38..5351bfa 100644
+index 7264e386..5351bfa0 100644
 --- a/src/app/library/library_view.cpp
 +++ b/src/app/library/library_view.cpp
 @@ -1,5 +1,6 @@
@@ -346,7 +346,7 @@ index 7264e38..5351bfa 100644
      wordList->setExcerptFont(bookFamily);
      wordList->setGlossFont(dictionaryFamily.isEmpty() ? bookFamily : dictionaryFamily);
 diff --git a/src/app/reader/activity/activity_calendar.cpp b/src/app/reader/activity/activity_calendar.cpp
-index f0884c0..f678483 100644
+index f0884c05..f678483b 100644
 --- a/src/app/reader/activity/activity_calendar.cpp
 +++ b/src/app/reader/activity/activity_calendar.cpp
 @@ -15,7 +15,6 @@
@@ -375,7 +375,7 @@ index f0884c0..f678483 100644
  
  void ActivityCalendar::arrange()
 diff --git a/src/app/reader/activity/activity_style.cpp b/src/app/reader/activity/activity_style.cpp
-index c0ba862..e902b65 100644
+index c0ba8621..e902b65a 100644
 --- a/src/app/reader/activity/activity_style.cpp
 +++ b/src/app/reader/activity/activity_style.cpp
 @@ -9,15 +9,9 @@
@@ -412,7 +412,7 @@ index c0ba862..e902b65 100644
  {
      return QColor::fromRgbF(paper.redF() + (ink.redF() - paper.redF()) * amount,
 diff --git a/src/app/reader/activity/activity_style.h b/src/app/reader/activity/activity_style.h
-index 8dd3902..d29b728 100644
+index 8dd39028..d29b7286 100644
 --- a/src/app/reader/activity/activity_style.h
 +++ b/src/app/reader/activity/activity_style.h
 @@ -12,12 +12,12 @@ class QWidget;
@@ -431,7 +431,7 @@ index 8dd3902..d29b728 100644
  QColor mix(const QColor &paper, const QColor &ink, qreal amount);
  QColor levelColor(const QColor &paper, const QColor &ink, int value, bool strong);
 diff --git a/src/app/reader/activity/activity_view.cpp b/src/app/reader/activity/activity_view.cpp
-index 3e91255..c37523c 100644
+index 3e91255a..c37523c1 100644
 --- a/src/app/reader/activity/activity_view.cpp
 +++ b/src/app/reader/activity/activity_view.cpp
 @@ -1,3 +1,4 @@
@@ -457,7 +457,7 @@ index 3e91255..c37523c 100644
          const auto source = labels.value(sources[i]);
          copiesPage->copyCaptions.insert(
 diff --git a/src/app/reader/activity/charts/month_grid.cpp b/src/app/reader/activity/charts/month_grid.cpp
-index 0d25e47..f680ec2 100644
+index 0d25e47c..f680ec24 100644
 --- a/src/app/reader/activity/charts/month_grid.cpp
 +++ b/src/app/reader/activity/charts/month_grid.cpp
 @@ -36,7 +36,7 @@ void MonthGrid::setMonth(const QDate &first, const QMap<QDate, qint64> &values,
@@ -479,7 +479,7 @@ index 0d25e47..f680ec2 100644
      const int rowHeight = (height() - head) / 6;
      const QFont numeral(ui::captionFont());
 diff --git a/src/app/reader/activity/charts/week_bars.cpp b/src/app/reader/activity/charts/week_bars.cpp
-index 9239b72..d9c5e31 100644
+index 9239b728..d9c5e311 100644
 --- a/src/app/reader/activity/charts/week_bars.cpp
 +++ b/src/app/reader/activity/charts/week_bars.cpp
 @@ -37,7 +37,7 @@ void WeekBars::setWeek(const QVector<qint64> &values, int todayIndex)
@@ -501,7 +501,7 @@ index 9239b72..d9c5e31 100644
                          && ui::interfaceTextWidth(strings::get("activity.today").toUpper(), label)
                                  <= columnWidth - ui::px(4)
 diff --git a/src/app/reader/activity/charts/year_strip.cpp b/src/app/reader/activity/charts/year_strip.cpp
-index c197510..2074ca0 100644
+index c1975108..2074ca0f 100644
 --- a/src/app/reader/activity/charts/year_strip.cpp
 +++ b/src/app/reader/activity/charts/year_strip.cpp
 @@ -53,7 +53,7 @@ int YearStrip::setYear(const QMap<QDate, qint64> &values, const QDate &now, cons
@@ -523,7 +523,7 @@ index c197510..2074ca0 100644
      }
  }
 diff --git a/src/app/reader/activity/pages/activity_book_page.cpp b/src/app/reader/activity/pages/activity_book_page.cpp
-index 2f9a253..2cae633 100644
+index 2f9a2537..2cae633e 100644
 --- a/src/app/reader/activity/pages/activity_book_page.cpp
 +++ b/src/app/reader/activity/pages/activity_book_page.cpp
 @@ -33,7 +33,6 @@ using activity_ui::day;
@@ -553,7 +553,7 @@ index 2f9a253..2cae633 100644
          QString range;
          if (extras.ranges.contains(session.started)) {
 diff --git a/src/app/reader/activity/pages/activity_books.cpp b/src/app/reader/activity/pages/activity_books.cpp
-index 793b7ee..bcee486 100644
+index 793b7ee4..bcee4867 100644
 --- a/src/app/reader/activity/pages/activity_books.cpp
 +++ b/src/app/reader/activity/pages/activity_books.cpp
 @@ -36,7 +36,6 @@ using activity_ui::drawCaption;
@@ -574,7 +574,7 @@ index 793b7ee..bcee486 100644
                          (showCopySource
                                   ? strings::get("activity.copies_count").arg(month.books.size())
 diff --git a/src/app/reader/activity/pages/activity_records_page.cpp b/src/app/reader/activity/pages/activity_records_page.cpp
-index 2212ac1..66dbea7 100644
+index 2212ac1b..66dbea7c 100644
 --- a/src/app/reader/activity/pages/activity_records_page.cpp
 +++ b/src/app/reader/activity/pages/activity_records_page.cpp
 @@ -31,7 +31,6 @@ using activity_ui::drawCaption;
@@ -595,7 +595,7 @@ index 2212ac1..66dbea7 100644
                              + plural("activity.book_count", "activity.books_count",
                                       summary.bestDayBooks)
 diff --git a/src/app/reader/activity/stats_cell.cpp b/src/app/reader/activity/stats_cell.cpp
-index 8083083..3359a94 100644
+index 80830830..3359a948 100644
 --- a/src/app/reader/activity/stats_cell.cpp
 +++ b/src/app/reader/activity/stats_cell.cpp
 @@ -16,7 +16,9 @@ StatsCell::StatsCell(QWidget *parent, const QString &prefix, const QString &titl
@@ -619,7 +619,7 @@ index 8083083..3359a94 100644
      const int shift = compact ? compactShift() : 0;
      const int top = ui::metrics::chapters::cellPadding - shift;
 diff --git a/src/app/reader/activity/stats_cell.h b/src/app/reader/activity/stats_cell.h
-index 7998164..5e1b3ab 100644
+index 79981641..5e1b3ab2 100644
 --- a/src/app/reader/activity/stats_cell.h
 +++ b/src/app/reader/activity/stats_cell.h
 @@ -1,3 +1,4 @@
@@ -678,7 +678,7 @@ index 7998164..5e1b3ab 100644
  // grey line of detail. A short screen adds the word total as a second line.
  class StatsCell : public QWidget
 diff --git a/src/app/reader/annotations/annotation_list.cpp b/src/app/reader/annotations/annotation_list.cpp
-index 3533fd0..5aa76f6 100644
+index 3533fd05..5aa76f68 100644
 --- a/src/app/reader/annotations/annotation_list.cpp
 +++ b/src/app/reader/annotations/annotation_list.cpp
 @@ -2,6 +2,7 @@
@@ -700,7 +700,7 @@ index 3533fd0..5aa76f6 100644
          QFile font(path);
          if (!font.open(QIODevice::ReadOnly))
 diff --git a/src/app/reader/interface.cpp b/src/app/reader/interface.cpp
-index 11fa7d7..951b87f 100644
+index 11fa7d73..951b87f4 100644
 --- a/src/app/reader/interface.cpp
 +++ b/src/app/reader/interface.cpp
 @@ -1,6 +1,8 @@
@@ -726,7 +726,7 @@ index 11fa7d7..951b87f 100644
              headerfooter::select(preferences, isPhoneScreen(screen, ui::density())).layout;
      screen.rheight() -=
 diff --git a/src/app/reader/navigation/bottom_navigation.cpp b/src/app/reader/navigation/bottom_navigation.cpp
-index 328187d..6ef23a7 100644
+index 328187d4..6ef23a71 100644
 --- a/src/app/reader/navigation/bottom_navigation.cpp
 +++ b/src/app/reader/navigation/bottom_navigation.cpp
 @@ -13,6 +13,7 @@
@@ -750,7 +750,7 @@ index 328187d..6ef23a7 100644
      }
  
 diff --git a/src/app/reader/navigation/chapter_contents.cpp b/src/app/reader/navigation/chapter_contents.cpp
-index 7fd2fb3..112c8c6 100644
+index 7fd2fb36..112c8c6e 100644
 --- a/src/app/reader/navigation/chapter_contents.cpp
 +++ b/src/app/reader/navigation/chapter_contents.cpp
 @@ -460,11 +460,12 @@ void ChapterContents::setBoundaries(int start, int end, int firstPage, int lastP
@@ -803,7 +803,7 @@ index 7fd2fb3..112c8c6 100644
          }
          record(4);
 diff --git a/src/app/reader/navigation/chapter_contents.h b/src/app/reader/navigation/chapter_contents.h
-index c5ead61..0daf525 100644
+index c5ead61e..0daf525c 100644
 --- a/src/app/reader/navigation/chapter_contents.h
 +++ b/src/app/reader/navigation/chapter_contents.h
 @@ -42,7 +42,7 @@ public:
@@ -823,7 +823,7 @@ index c5ead61..0daf525 100644
  };
  } // namespace kobalt
 diff --git a/src/app/reader/navigation/chapter_graph.cpp b/src/app/reader/navigation/chapter_graph.cpp
-index 52dac1f..9775992 100644
+index 52dac1f7..9775992b 100644
 --- a/src/app/reader/navigation/chapter_graph.cpp
 +++ b/src/app/reader/navigation/chapter_graph.cpp
 @@ -1,6 +1,7 @@
@@ -847,7 +847,7 @@ index 52dac1f..9775992 100644
  };
 diff --git a/src/app/reader/navigation/fork_navigation.cpp b/src/app/reader/navigation/fork_navigation.cpp
 new file mode 100644
-index 0000000..d1082d4
+index 00000000..d1082d43
 --- /dev/null
 +++ b/src/app/reader/navigation/fork_navigation.cpp
 @@ -0,0 +1,42 @@
@@ -896,7 +896,7 @@ index 0000000..d1082d4
 \ No newline at end of file
 diff --git a/src/app/reader/navigation/fork_navigation.h b/src/app/reader/navigation/fork_navigation.h
 new file mode 100644
-index 0000000..2a1abb2
+index 00000000..2a1abb2a
 --- /dev/null
 +++ b/src/app/reader/navigation/fork_navigation.h
 @@ -0,0 +1,11 @@
@@ -913,7 +913,7 @@ index 0000000..2a1abb2
 +} // namespace kobalt::reader::forkui
 \ No newline at end of file
 diff --git a/src/app/reader/navigation/navigation.cpp b/src/app/reader/navigation/navigation.cpp
-index bb936dc..576d3d2 100644
+index bb936dc4..576d3d2e 100644
 --- a/src/app/reader/navigation/navigation.cpp
 +++ b/src/app/reader/navigation/navigation.cpp
 @@ -1,3 +1,4 @@
@@ -982,7 +982,7 @@ index bb936dc..576d3d2 100644
  
  bool Navigation::contains(QPoint global) const
 diff --git a/src/app/reader/navigation/navigation.h b/src/app/reader/navigation/navigation.h
-index 5191fb8..cd972f6 100644
+index 5191fb87..cd972f61 100644
 --- a/src/app/reader/navigation/navigation.h
 +++ b/src/app/reader/navigation/navigation.h
 @@ -43,12 +43,14 @@ struct ToolbarComposition
@@ -1030,7 +1030,7 @@ index 5191fb8..cd972f6 100644
  };
  } // namespace kobalt::reader
 diff --git a/src/app/reader/navigation/navigation_controller.cpp b/src/app/reader/navigation/navigation_controller.cpp
-index 1e9e4ea..294d5e3 100644
+index 1e9e4ea0..294d5e39 100644
 --- a/src/app/reader/navigation/navigation_controller.cpp
 +++ b/src/app/reader/navigation/navigation_controller.cpp
 @@ -5,13 +5,24 @@
@@ -1156,7 +1156,7 @@ index 1e9e4ea..294d5e3 100644
  
  void NavigationController::stopSearch()
 diff --git a/src/app/reader/navigation/navigation_controller.h b/src/app/reader/navigation/navigation_controller.h
-index 3f1cab9..81da41c 100644
+index 3f1cab96..81da41c9 100644
 --- a/src/app/reader/navigation/navigation_controller.h
 +++ b/src/app/reader/navigation/navigation_controller.h
 @@ -141,6 +141,10 @@ private:
@@ -1171,7 +1171,7 @@ index 3f1cab9..81da41c 100644
      bool currentSearch(quint64 epoch) const;
      void captureSearchOrigin();
 diff --git a/src/app/reader/navigation/navigation_zen.cpp b/src/app/reader/navigation/navigation_zen.cpp
-index b347938..133002c 100644
+index b347938e..133002cb 100644
 --- a/src/app/reader/navigation/navigation_zen.cpp
 +++ b/src/app/reader/navigation/navigation_zen.cpp
 @@ -132,6 +132,8 @@ void Navigation::resetZenToolbar()
@@ -1184,7 +1184,7 @@ index b347938..133002c 100644
      // status line with the Zen mark, the clock and a low battery. The other
      // actions are tabs in the bottom group, or hidden. Like the bottom group,
 diff --git a/src/app/reader/panels/choice_screen.cpp b/src/app/reader/panels/choice_screen.cpp
-index c5f8082..df5c623 100644
+index c5f8082d..df5c6230 100644
 --- a/src/app/reader/panels/choice_screen.cpp
 +++ b/src/app/reader/panels/choice_screen.cpp
 @@ -1,5 +1,8 @@
@@ -1218,7 +1218,7 @@ index c5f8082..df5c623 100644
      // The default slot draws its Aa with the private renderer.
      fontCell->helpFont = QFont(family);
 diff --git a/src/app/reader/panels/choice_screen.h b/src/app/reader/panels/choice_screen.h
-index 9f2fec3..37397ff 100644
+index 9f2fec36..37397ffb 100644
 --- a/src/app/reader/panels/choice_screen.h
 +++ b/src/app/reader/panels/choice_screen.h
 @@ -60,7 +60,7 @@ public:
@@ -1231,7 +1231,7 @@ index 9f2fec3..37397ff 100644
      void setChapterBoundaries(int start, int end, int firstPage, int lastPage)
      {
 diff --git a/src/app/reader/panels/search_panel.cpp b/src/app/reader/panels/search_panel.cpp
-index 306799f..6fe5944 100644
+index 306799fc..6fe59445 100644
 --- a/src/app/reader/panels/search_panel.cpp
 +++ b/src/app/reader/panels/search_panel.cpp
 @@ -611,6 +611,27 @@ void SearchPanel::run(bool restorePage)
@@ -1263,7 +1263,7 @@ index 306799f..6fe5944 100644
  {
      if (batch.reset) {
 diff --git a/src/app/reader/panels/search_panel.h b/src/app/reader/panels/search_panel.h
-index b3999a4..2382998 100644
+index b3999a4e..23829982 100644
 --- a/src/app/reader/panels/search_panel.h
 +++ b/src/app/reader/panels/search_panel.h
 @@ -43,6 +43,9 @@ public:
@@ -1277,7 +1277,7 @@ index b3999a4..2382998 100644
      void detach();
      // Discard the query, excerpts and editor before returning the panel to the host.
 diff --git a/src/app/reader/settings/appearance_controller.cpp b/src/app/reader/settings/appearance_controller.cpp
-index d4d07db..fad7fdd 100644
+index d4d07db1..fad7fdd9 100644
 --- a/src/app/reader/settings/appearance_controller.cpp
 +++ b/src/app/reader/settings/appearance_controller.cpp
 @@ -206,6 +206,13 @@ void AppearanceController::resize(QSize viewport)
@@ -1330,7 +1330,7 @@ index d4d07db..fad7fdd 100644
      content.verticalMargin = qMin(content.verticalMargin, limit);
      if (!settled)
 diff --git a/src/app/reader/settings/button_controls.cpp b/src/app/reader/settings/button_controls.cpp
-index 9c6350d..15fafdd 100644
+index 9c6350d1..15fafdde 100644
 --- a/src/app/reader/settings/button_controls.cpp
 +++ b/src/app/reader/settings/button_controls.cpp
 @@ -206,6 +206,11 @@ void SettingsPanel::showButtonControls(const pageButtons::Buttons &buttons,
@@ -1346,7 +1346,7 @@ index 9c6350d..15fafdd 100644
          if (landscape && buttons.size() == 2) {
              if (invert->isChecked())
 diff --git a/src/app/reader/settings/connections.cpp b/src/app/reader/settings/connections.cpp
-index 304ec10..fc403c5 100644
+index 304ec100..fc403c59 100644
 --- a/src/app/reader/settings/connections.cpp
 +++ b/src/app/reader/settings/connections.cpp
 @@ -1,5 +1,5 @@
@@ -1357,7 +1357,7 @@ index 304ec10..fc403c5 100644
  #include "support/qt_compat.h"
  #include "support/strings.h"
 diff --git a/src/app/reader/settings/debug_language_dialog.cpp b/src/app/reader/settings/debug_language_dialog.cpp
-index eeb0bbf..747159c 100644
+index eeb0bbf4..747159cf 100644
 --- a/src/app/reader/settings/debug_language_dialog.cpp
 +++ b/src/app/reader/settings/debug_language_dialog.cpp
 @@ -1,12 +1,15 @@
@@ -1378,7 +1378,7 @@ index eeb0bbf..747159c 100644
  #include <QPushButton>
  #include <utility>
 diff --git a/src/app/reader/settings/interface_style.h b/src/app/reader/settings/interface_style.h
-index 5f1d23b..91032c8 100644
+index 5f1d23be..91032c83 100644
 --- a/src/app/reader/settings/interface_style.h
 +++ b/src/app/reader/settings/interface_style.h
 @@ -1,5 +1,6 @@
@@ -1409,7 +1409,7 @@ index 5f1d23b..91032c8 100644
              preferences.value("ui_icon_style")
                      .toString(preferences.value("ui_colorful_icons").toBool() ? "pastel"
 diff --git a/src/app/reader/settings/pages/debug_page.cpp b/src/app/reader/settings/pages/debug_page.cpp
-index 30361fc..459b726 100644
+index 30361fc4..459b726e 100644
 --- a/src/app/reader/settings/pages/debug_page.cpp
 +++ b/src/app/reader/settings/pages/debug_page.cpp
 @@ -1,6 +1,8 @@
@@ -1447,7 +1447,7 @@ index 30361fc..459b726 100644
  QString radioHostLabel(SimulatedRadios host)
  {
 diff --git a/src/app/reader/settings/pages/debug_page.h b/src/app/reader/settings/pages/debug_page.h
-index 49ad34c..83ddac5 100644
+index 49ad34ce..83ddac54 100644
 --- a/src/app/reader/settings/pages/debug_page.h
 +++ b/src/app/reader/settings/pages/debug_page.h
 @@ -42,6 +42,8 @@ public:
@@ -1468,7 +1468,7 @@ index 49ad34c..83ddac5 100644
  };
  } // namespace reader
 diff --git a/src/app/reader/settings/settings_draft.cpp b/src/app/reader/settings/settings_draft.cpp
-index a016c01..b14ea3d 100644
+index a016c013..b14ea3da 100644
 --- a/src/app/reader/settings/settings_draft.cpp
 +++ b/src/app/reader/settings/settings_draft.cpp
 @@ -1,4 +1,5 @@
@@ -1489,7 +1489,7 @@ index a016c01..b14ea3d 100644
               QString(monospaceFontFace) };
  }
 diff --git a/src/app/reader/settings/settings_panel.cpp b/src/app/reader/settings/settings_panel.cpp
-index 906f949..97f6a6e 100644
+index 906f9494..97f6a6ef 100644
 --- a/src/app/reader/settings/settings_panel.cpp
 +++ b/src/app/reader/settings/settings_panel.cpp
 @@ -27,7 +27,7 @@
@@ -1546,7 +1546,7 @@ index 906f949..97f6a6e 100644
  
  } // namespace kobalt::reader
 diff --git a/src/app/reader/settings/settings_panel.h b/src/app/reader/settings/settings_panel.h
-index 66e0014..6c2abbd 100644
+index 66e0014c..6c2abbd8 100644
 --- a/src/app/reader/settings/settings_panel.h
 +++ b/src/app/reader/settings/settings_panel.h
 @@ -4,7 +4,7 @@
@@ -1559,7 +1559,7 @@ index 66e0014..6c2abbd 100644
  #include "ui/controls/buttons/tab_button.h"
  #include "ui/controls/buttons/cell_button.h"
 diff --git a/src/app/reader/settings/settings_rows.cpp b/src/app/reader/settings/settings_rows.cpp
-index e64113b..e4cef5f 100644
+index e64113bb..e4cef5f4 100644
 --- a/src/app/reader/settings/settings_rows.cpp
 +++ b/src/app/reader/settings/settings_rows.cpp
 @@ -1,4 +1,4 @@
@@ -1569,7 +1569,7 @@ index e64113b..e4cef5f 100644
  #include "ui/controls/options/described_option.h"
  #include "ui/controls/rows/list_header.h"
 diff --git a/src/app/reader/settings/style_illustrations.cpp b/src/app/reader/settings/style_illustrations.cpp
-index f956854..37a26bc 100644
+index f9568542..37a26bcb 100644
 --- a/src/app/reader/settings/style_illustrations.cpp
 +++ b/src/app/reader/settings/style_illustrations.cpp
 @@ -1,6 +1,7 @@
@@ -1590,7 +1590,7 @@ index f956854..37a26bc 100644
              font.setItalic(word.italic);
              auto text = ui::renderPrivateText(QString::fromUtf8(texts[word.text]), font, 0, {}, {},
 diff --git a/src/app/reader/settings/text_presets_controller.cpp b/src/app/reader/settings/text_presets_controller.cpp
-index 5aeca07..e0e76d6 100644
+index 5aeca073..e0e76d6c 100644
 --- a/src/app/reader/settings/text_presets_controller.cpp
 +++ b/src/app/reader/settings/text_presets_controller.cpp
 @@ -374,7 +374,8 @@ void TextPresetsController::sync()
@@ -1641,7 +1641,7 @@ index 5aeca07..e0e76d6 100644
                                                     : "settings.new_book_last_used"));
  }
 diff --git a/src/app/reader/sleep/sleep_controller.cpp b/src/app/reader/sleep/sleep_controller.cpp
-index d97944a..4571b24 100644
+index d97944ac..4571b243 100644
 --- a/src/app/reader/sleep/sleep_controller.cpp
 +++ b/src/app/reader/sleep/sleep_controller.cpp
 @@ -12,6 +12,7 @@
@@ -1674,7 +1674,7 @@ index d97944a..4571b24 100644
      details.greeting = preferences.value(sleep::greetingKey).toString();
      details.left = sleepDuration(remainingMilliseconds, remainingTime::approximate(preferences));
 diff --git a/src/app/reader/sleep/sleep_controller.h b/src/app/reader/sleep/sleep_controller.h
-index 36f1159..bc33abc 100644
+index 36f11592..bc33abc3 100644
 --- a/src/app/reader/sleep/sleep_controller.h
 +++ b/src/app/reader/sleep/sleep_controller.h
 @@ -73,6 +73,8 @@ public:
@@ -1687,7 +1687,7 @@ index 36f1159..bc33abc 100644
      void captureExit(State state, bool poweredOff);
  
 diff --git a/src/app/reader/sleep/sleep_design_style.cpp b/src/app/reader/sleep/sleep_design_style.cpp
-index b8fec50..ff54deb 100644
+index b8fec502..ff54deb2 100644
 --- a/src/app/reader/sleep/sleep_design_style.cpp
 +++ b/src/app/reader/sleep/sleep_design_style.cpp
 @@ -1,5 +1,8 @@
@@ -1729,7 +1729,7 @@ index b8fec50..ff54deb 100644
  
  std::unique_ptr<Block> titleBlock(const QString &value, const QFont &font, qreal width,
 diff --git a/src/app/reader/sleep/sleep_designs.cpp b/src/app/reader/sleep/sleep_designs.cpp
-index 814cd51..b69c40d 100644
+index 814cd518..b69c40d5 100644
 --- a/src/app/reader/sleep/sleep_designs.cpp
 +++ b/src/app/reader/sleep/sleep_designs.cpp
 @@ -1,5 +1,7 @@
@@ -1832,7 +1832,7 @@ index 814cd51..b69c40d 100644
          QRectF(0, frame.y(20), size.width(), qMax<qreal>(0, bottom - frame.y(20))).toAlignedRect()
 diff --git a/src/app/reader/sleep/sleep_letter_text.h b/src/app/reader/sleep/sleep_letter_text.h
 new file mode 100644
-index 0000000..c745497
+index 00000000..c7454976
 --- /dev/null
 +++ b/src/app/reader/sleep/sleep_letter_text.h
 @@ -0,0 +1,25 @@
@@ -1863,7 +1863,7 @@ index 0000000..c745497
 +} // namespace kobalt::reader::sleeptext
 diff --git a/src/app/reader/sleep/sleep_ribbon_text.cpp b/src/app/reader/sleep/sleep_ribbon_text.cpp
 new file mode 100644
-index 0000000..ac49d9e
+index 00000000..ac49d9ed
 --- /dev/null
 +++ b/src/app/reader/sleep/sleep_ribbon_text.cpp
 @@ -0,0 +1,26 @@
@@ -1894,7 +1894,7 @@ index 0000000..ac49d9e
 +}
 +}
 diff --git a/src/app/reader/sleep/sleep_screen.cpp b/src/app/reader/sleep/sleep_screen.cpp
-index ebca621..2873cdb 100644
+index ebca6214..2873cdba 100644
 --- a/src/app/reader/sleep/sleep_screen.cpp
 +++ b/src/app/reader/sleep/sleep_screen.cpp
 @@ -1,3 +1,4 @@
@@ -1962,7 +1962,7 @@ index ebca621..2873cdb 100644
  } // namespace
  
 diff --git a/src/app/reader/sleep/sleep_screen.h b/src/app/reader/sleep/sleep_screen.h
-index 437d659..ad76bb9 100644
+index 437d6596..ad76bb95 100644
 --- a/src/app/reader/sleep/sleep_screen.h
 +++ b/src/app/reader/sleep/sleep_screen.h
 @@ -4,6 +4,7 @@
@@ -1982,7 +1982,7 @@ index 437d659..ad76bb9 100644
  QString sleepDuration(qint64 milliseconds, bool approximate = false);
  // Fits the cover without cropping. Unused space is always black.
 diff --git a/src/app/reader/views/reading_page.cpp b/src/app/reader/views/reading_page.cpp
-index 2048fdf..12204a2 100644
+index 2048fdf4..12204a27 100644
 --- a/src/app/reader/views/reading_page.cpp
 +++ b/src/app/reader/views/reading_page.cpp
 @@ -7,6 +7,7 @@
@@ -2079,7 +2079,7 @@ index 2048fdf..12204a2 100644
  {
      if (!height)
 diff --git a/src/app/reader/views/reading_page.h b/src/app/reader/views/reading_page.h
-index 2ca46b4..0559fe8 100644
+index 2ca46b4a..0559fe8b 100644
 --- a/src/app/reader/views/reading_page.h
 +++ b/src/app/reader/views/reading_page.h
 @@ -18,6 +18,7 @@
@@ -2153,7 +2153,7 @@ index 2ca46b4..0559fe8 100644
      enum class HoldTarget { Current, Stale };
 diff --git a/src/app/reader/window/fork_reader_actions.cpp b/src/app/reader/window/fork_reader_actions.cpp
 new file mode 100644
-index 0000000..8d78832
+index 00000000..8d788324
 --- /dev/null
 +++ b/src/app/reader/window/fork_reader_actions.cpp
 @@ -0,0 +1,77 @@
@@ -2235,7 +2235,7 @@ index 0000000..8d78832
 +
 +} // namespace kobalt::reader
 diff --git a/src/app/reader/window/reader.cpp b/src/app/reader/window/reader.cpp
-index 4087f6f..49d72b2 100644
+index 4087f6f3..49d72b2a 100644
 --- a/src/app/reader/window/reader.cpp
 +++ b/src/app/reader/window/reader.cpp
 @@ -31,6 +31,7 @@
@@ -2319,7 +2319,7 @@ index 4087f6f..49d72b2 100644
      state["menu_battery_font"] = QFontInfo(menuBattery->font()).family();
      state["ui_icon_set"] = QStringLiteral("Phosphor");
 diff --git a/src/app/reader/window/reader_annotations.cpp b/src/app/reader/window/reader_annotations.cpp
-index c1fa584..de4d8cb 100644
+index c1fa5844..de4d8cb1 100644
 --- a/src/app/reader/window/reader_annotations.cpp
 +++ b/src/app/reader/window/reader_annotations.cpp
 @@ -4,6 +4,7 @@
@@ -2386,7 +2386,7 @@ index c1fa584..de4d8cb 100644
                               annotation->setMode(false);
                               annotation->resetAppearance();
 diff --git a/src/app/reader/window/reader_build.cpp b/src/app/reader/window/reader_build.cpp
-index ae9b7d9..b2b0347 100644
+index ae9b7d9f..acdc4bee 100644
 --- a/src/app/reader/window/reader_build.cpp
 +++ b/src/app/reader/window/reader_build.cpp
 @@ -38,6 +38,7 @@
@@ -2440,7 +2440,15 @@ index ae9b7d9..b2b0347 100644
  }
  
  // A hidden widget belongs to the host until a book needs it. Once bound, its
-@@ -1268,6 +1284,17 @@ void Reader::buildToolbar()
+@@ -1155,6 +1171,7 @@ bool prepareControls(std::shared_ptr<PreparedControls> &controls, const ReaderDi
+         const auto &old = controls->appearanceInputs;
+         if (controls->density != ui::density() || controls->scale != ui::textScale()
+             || controls->iconScale != ui::detail::iconScale || controls->font != ui::interfaceFont()
++            || controls->locale != strings::locale()
+             || controls->includeWords != annotationDatabaseEnabled()
+             || controls->systemGrayscale != bool(display.setSystemGrayscale)
+             || controls->readingTimeoutSupported != bool(display.setReadingTimeout)
+@@ -1268,6 +1285,17 @@ void Reader::buildToolbar()
      menuBattery = toolbarComposition.battery;
      menuBluetooth = toolbarComposition.bluetooth;
      menuWifi = toolbarComposition.wifi;
@@ -2458,7 +2466,7 @@ index ae9b7d9..b2b0347 100644
      updateMenuStatus();
      connect(toolbarComposition.exitAction, &QPushButton::clicked, this, [this] {
          const auto &library = services.integrations.showKobaltLibrary;
-@@ -1297,6 +1324,13 @@ void Reader::buildToolbar()
+@@ -1297,6 +1325,13 @@ void Reader::buildToolbar()
          return navigation ? navigation->contentBottom(size()) - navigation->toolbarHeight()
                            : height() - 2 * int(metrics::panel::toolbarHeight);
      };
@@ -2472,7 +2480,7 @@ index ae9b7d9..b2b0347 100644
      connect(toolbarComposition.search, &QPushButton::clicked, this,
              [this] { activateNavigation(kobalt::NavigationDestination::Search); });
      connect(toolbarComposition.sync, &QPushButton::clicked, this,
-@@ -2289,11 +2323,11 @@ void Reader::showFontPicker()
+@@ -2289,11 +2324,11 @@ void Reader::showFontPicker()
                               strings::get("reader.recommended_fonts") } };
      pickerNativeFamilies = services.display.fontFamilies();
      const auto state = settings->state();
@@ -2486,7 +2494,7 @@ index ae9b7d9..b2b0347 100644
              items[0].fontFiles = font.files;
      for (int row = fonts.size() - 1; row >= 0; --row) {
          const auto &font = fonts[row];
-@@ -2323,13 +2357,13 @@ void Reader::showFontPicker()
+@@ -2323,13 +2358,13 @@ void Reader::showFontPicker()
          if (items[i].value == defaultFace)
              defaultIndex = i;
      if (defaultIndex < 0 && !settings->fontFaces().contains(defaultFace)) {
@@ -2502,7 +2510,7 @@ index ae9b7d9..b2b0347 100644
      items[personalCount].detail = embedded > 0
              ? (embedded == 1 ? strings::get("reader.one_embedded_font")
                               : strings::get("reader.embedded_fonts").arg(embedded))
-@@ -2347,7 +2381,7 @@ void Reader::showFontPicker()
+@@ -2347,7 +2382,7 @@ void Reader::showFontPicker()
      slot.placeholder = true;
      // The Publisher fonts row samples Libron to fit its two-line caption.
      // Without this registration the sample can measure a fallback face.
@@ -2512,7 +2520,7 @@ index ae9b7d9..b2b0347 100644
          // Registration reads only metadata. The slot's Aa loads its face when drawn.
          registerPickerFonts(defaultFace);
 diff --git a/src/app/reader/window/reader_dialogs.cpp b/src/app/reader/window/reader_dialogs.cpp
-index fc8e855..c7894a1 100644
+index fc8e8555..c7894a18 100644
 --- a/src/app/reader/window/reader_dialogs.cpp
 +++ b/src/app/reader/window/reader_dialogs.cpp
 @@ -35,6 +35,7 @@
@@ -2542,7 +2550,7 @@ index fc8e855..c7894a1 100644
          instructions || alreadyDefault ? strings::get("reader.your_default_font")
                                         : strings::get("reader.make_default_font").arg(label),
 diff --git a/src/app/reader/window/reader_p.h b/src/app/reader/window/reader_p.h
-index 9d2f120..4fcf283 100644
+index 9d2f120e..f2eae9d6 100644
 --- a/src/app/reader/window/reader_p.h
 +++ b/src/app/reader/window/reader_p.h
 @@ -30,6 +30,7 @@
@@ -2570,7 +2578,15 @@ index 9d2f120..4fcf283 100644
  struct PreparedWidgets
  {
      BookmarkTray *pins = nullptr;
-@@ -237,6 +248,7 @@ struct ReaderBookState
+@@ -177,6 +188,7 @@ struct PreparedControls : PreparedWidgets
+     qreal scale = ui::textScale();
+     qreal iconScale = ui::detail::iconScale;
+     QFont font = ui::interfaceFont();
++    strings::Locale locale = strings::locale();
+     bool includeWords = annotationDatabaseEnabled();
+     QString returnLabel;
+     AppearancePanelInputs appearanceInputs;
+@@ -237,6 +249,7 @@ struct ReaderBookState
      bool clockUsesDesktopFill = false;
      QLabel *menuClock = nullptr;
      MenuSessionLabel *menuSession = nullptr;
@@ -2578,7 +2594,7 @@ index 9d2f120..4fcf283 100644
      kobalt::ui::BatteryIndicator *menuBattery = nullptr;
      kobalt::ui::BluetoothIndicator *menuBluetooth = nullptr;
      kobalt::ui::WifiIndicator *menuWifi = nullptr;
-@@ -678,6 +690,9 @@ private:
+@@ -678,6 +691,9 @@ private:
      kobalt::reader::Connections &radioConnections();
      void buildSleepController();
      SleepController::State sleepState() const;
@@ -2588,7 +2604,7 @@ index 9d2f120..4fcf283 100644
      void buildToolbar();
      void buildScrubber();
      kobalt::reader::AppearanceLayout buildMenu();
-@@ -776,6 +791,12 @@ private:
+@@ -776,6 +792,12 @@ private:
      QTimer renderNoticeTimer, resizeTimer, rotationTimer;
      void presentRotation();
      void cancelRotation();
@@ -2601,7 +2617,7 @@ index 9d2f120..4fcf283 100644
      void reopenAnnotationActions();
      OverlayManager::Inventory overlayInventory() const;
      OverlayManager overlays{ [this] { return overlayInventory(); } };
-@@ -861,6 +882,10 @@ private:
+@@ -861,6 +883,10 @@ private:
          return [this](int page) { return session->displayPageLabel(page, secondaryNumberStyle()); };
      }
  
@@ -2613,7 +2629,7 @@ index 9d2f120..4fcf283 100644
      {
          return preferences.value(secondaryNumberKey).toString(secondaryNumberStyles().first());
 diff --git a/src/app/reader/window/reader_refresh.cpp b/src/app/reader/window/reader_refresh.cpp
-index 4c54582..2908bbd 100644
+index 4c54582f..2908bbd7 100644
 --- a/src/app/reader/window/reader_refresh.cpp
 +++ b/src/app/reader/window/reader_refresh.cpp
 @@ -3,6 +3,7 @@
@@ -2799,7 +2815,7 @@ index 4c54582..2908bbd 100644
  
  // Stats and the reading strips use the same platform or session estimates.
 diff --git a/src/app/reader/window/reader_settings.cpp b/src/app/reader/window/reader_settings.cpp
-index 77ac6fa..f4e2f99 100644
+index 77ac6fa7..f4e2f999 100644
 --- a/src/app/reader/window/reader_settings.cpp
 +++ b/src/app/reader/window/reader_settings.cpp
 @@ -27,6 +27,7 @@
@@ -2832,7 +2848,7 @@ index 77ac6fa..f4e2f99 100644
                  continue;
          }
 diff --git a/src/engine/engine_activity.h b/src/engine/engine_activity.h
-index e277bcd..cb59bcf 100644
+index e277bcd2..cb59bcfa 100644
 --- a/src/engine/engine_activity.h
 +++ b/src/engine/engine_activity.h
 @@ -43,6 +43,20 @@ public:
@@ -2857,7 +2873,7 @@ index e277bcd..cb59bcf 100644
      friend class EngineDrain;
      std::mutex mutex;
 diff --git a/src/hosts/kobo/common/home_sleep_screen.cpp b/src/hosts/kobo/common/home_sleep_screen.cpp
-index 7b5442e..af9f80d 100644
+index 7b5442e3..af9f80d7 100644
 --- a/src/hosts/kobo/common/home_sleep_screen.cpp
 +++ b/src/hosts/kobo/common/home_sleep_screen.cpp
 @@ -492,6 +492,26 @@ bool HomeSleepScreen::prepareHomeScreen(bool powerOff, const QString &requestedI
@@ -2888,7 +2904,7 @@ index 7b5442e..af9f80d 100644
      } else if (look.mode == sleep::Mode::Wallpaper) {
          const auto custom = sleep::custom(preferences.object);
 diff --git a/src/hosts/kobo/common/standby_input.cpp b/src/hosts/kobo/common/standby_input.cpp
-index 007234e..c33924c 100644
+index 007234ec..c33924c6 100644
 --- a/src/hosts/kobo/common/standby_input.cpp
 +++ b/src/hosts/kobo/common/standby_input.cpp
 @@ -17,6 +17,9 @@ std::atomic<qint64> acquiredAt{ -1 };
@@ -2944,7 +2960,7 @@ index 007234e..c33924c 100644
      }
      errno = error;
 diff --git a/src/hosts/kobo/common/standby_input.h b/src/hosts/kobo/common/standby_input.h
-index 5f46cbe..9f38acb 100644
+index 5f46cbea..9f38acb6 100644
 --- a/src/hosts/kobo/common/standby_input.h
 +++ b/src/hosts/kobo/common/standby_input.h
 @@ -2,6 +2,11 @@
@@ -2960,7 +2976,7 @@ index 5f46cbe..9f38acb 100644
  void standbyTouchAcquired();
  
 diff --git a/src/model/appearance.h b/src/model/appearance.h
-index 9668362..676edc1 100644
+index 9668362c..676edc1a 100644
 --- a/src/model/appearance.h
 +++ b/src/model/appearance.h
 @@ -19,9 +19,10 @@ namespace appearance {
@@ -2976,7 +2992,7 @@ index 9668362..676edc1 100644
                                                      "line_spacing",
                                                      "paragraph_spacing",
 diff --git a/src/reading/appearance_settings.cpp b/src/reading/appearance_settings.cpp
-index 3153f2a..696c533 100644
+index 3153f2ae..696c5335 100644
 --- a/src/reading/appearance_settings.cpp
 +++ b/src/reading/appearance_settings.cpp
 @@ -3,6 +3,7 @@
@@ -3019,7 +3035,7 @@ index 3153f2a..696c533 100644
                { "line_spacing_version", 1 },
 diff --git a/src/reading/menu_status.h b/src/reading/menu_status.h
 new file mode 100644
-index 0000000..93c2280
+index 00000000..93c22806
 --- /dev/null
 +++ b/src/reading/menu_status.h
 @@ -0,0 +1,31 @@
@@ -3055,7 +3071,7 @@ index 0000000..93c2280
 +}
 +} // namespace kobalt::menustatus
 diff --git a/src/reading/opening_job.cpp b/src/reading/opening_job.cpp
-index 227f68f..4b7938f 100644
+index 227f68fc..4b7938f5 100644
 --- a/src/reading/opening_job.cpp
 +++ b/src/reading/opening_job.cpp
 @@ -220,6 +220,7 @@ void inspectSource(OpeningJob &job, OpeningState &state)
@@ -3075,7 +3091,7 @@ index 227f68f..4b7938f 100644
      saved["dark_mode"] = dark;
      saved["hide_nonlinear_fragments"] = hideNonlinear;
 diff --git a/src/reading/style_sample.cpp b/src/reading/style_sample.cpp
-index d0e3e7d..21aea47 100644
+index d0e3e7d5..21aea47a 100644
 --- a/src/reading/style_sample.cpp
 +++ b/src/reading/style_sample.cpp
 @@ -6,6 +6,7 @@
@@ -3087,7 +3103,7 @@ index d0e3e7d..21aea47 100644
  #include <QPointer>
  #include <QFile>
 diff --git a/src/settings/features.h b/src/settings/features.h
-index 157378e..cc7e9fe 100644
+index 157378ec..cc7e9fea 100644
 --- a/src/settings/features.h
 +++ b/src/settings/features.h
 @@ -6,7 +6,9 @@ inline constexpr const char *keys[] = {
@@ -3122,7 +3138,7 @@ index 157378e..cc7e9fe 100644
          preferences.remove("dense_stats_chart");
          preferences.remove("stats_word_scope");
 diff --git a/src/settings/preferences.cpp b/src/settings/preferences.cpp
-index 68f0a2f..449360e 100644
+index 68f0a2f3..449360e1 100644
 --- a/src/settings/preferences.cpp
 +++ b/src/settings/preferences.cpp
 @@ -6,6 +6,7 @@
@@ -3159,7 +3175,7 @@ index 68f0a2f..449360e 100644
      choice("page_navigation", { "taps_and_swipes", "taps_only", "swipes_only", "buttons_only" });
      if (preferences.contains(pageNavigation::longPressKey)
 diff --git a/src/settings/typography.h b/src/settings/typography.h
-index 9fda872..a5a4f73 100644
+index 9fda8727..a5a4f735 100644
 --- a/src/settings/typography.h
 +++ b/src/settings/typography.h
 @@ -6,6 +6,15 @@ namespace kobalt::appearance {
@@ -3179,7 +3195,7 @@ index 9fda872..a5a4f73 100644
  inline QJsonObject beautifierSettings(const QJsonObject &settings)
  {
 diff --git a/src/storage/annotation_export.cpp b/src/storage/annotation_export.cpp
-index 4bffbf3..5550331 100644
+index 4bffbf3f..5550331d 100644
 --- a/src/storage/annotation_export.cpp
 +++ b/src/storage/annotation_export.cpp
 @@ -137,7 +137,7 @@ QByteArray document(const QString &title, const QString &author, const QVector<H
@@ -3201,7 +3217,7 @@ index 4bffbf3..5550331 100644
              + "</script></body></html>";
      return html.toUtf8();
 diff --git a/src/support/CMakeLists.txt b/src/support/CMakeLists.txt
-index a37a34c..9974754 100644
+index a37a34c6..99747542 100644
 --- a/src/support/CMakeLists.txt
 +++ b/src/support/CMakeLists.txt
 @@ -1,5 +1,5 @@
@@ -3212,7 +3228,7 @@ index a37a34c..9974754 100644
  set_target_properties(kobalt_support PROPERTIES AUTOMOC OFF POSITION_INDEPENDENT_CODE ON)
  target_link_libraries(kobalt_support PUBLIC ${qt_core})
 diff --git a/src/support/build_info.h.in b/src/support/build_info.h.in
-index d17d0e8..aca952b 100644
+index d17d0e8a..aca952b1 100644
 --- a/src/support/build_info.h.in
 +++ b/src/support/build_info.h.in
 @@ -7,3 +7,8 @@ constexpr auto kobaltCommit = "@KOBALT_COMMIT@";
@@ -3226,7 +3242,7 @@ index d17d0e8..aca952b 100644
 +constexpr auto kobaltBuildTime = "@KOBALT_BUILD_TIME@";
 diff --git a/src/support/string_locale.cpp b/src/support/string_locale.cpp
 new file mode 100644
-index 0000000..e2b0bbd
+index 00000000..e2b0bbd7
 --- /dev/null
 +++ b/src/support/string_locale.cpp
 @@ -0,0 +1,12 @@
@@ -3243,7 +3259,7 @@ index 0000000..e2b0bbd
 +}
 +} // namespace kobalt::strings::detail
 diff --git a/src/support/string_locale.h b/src/support/string_locale.h
-index 1cd359a..b340131 100644
+index 1cd359a7..b340131d 100644
 --- a/src/support/string_locale.h
 +++ b/src/support/string_locale.h
 @@ -10,14 +10,9 @@ namespace kobalt::strings {
@@ -3265,7 +3281,7 @@ index 1cd359a..b340131 100644
  
  inline std::atomic_int &localeStore()
 diff --git a/src/support/strings.cpp b/src/support/strings.cpp
-index 1ae95d0..4fb7172 100644
+index 1ae95d07..4fb71727 100644
 --- a/src/support/strings.cpp
 +++ b/src/support/strings.cpp
 @@ -1,7 +1,8 @@
@@ -3290,7 +3306,7 @@ index 1ae95d0..4fb7172 100644
 +}
  } // namespace kobalt::strings
 diff --git a/src/support/strings.h b/src/support/strings.h
-index 6512676..fafff32 100644
+index 6512676a..fafff320 100644
 --- a/src/support/strings.h
 +++ b/src/support/strings.h
 @@ -6,27 +6,18 @@
@@ -3331,7 +3347,7 @@ index 6512676..fafff32 100644
      static std::atomic_bool enabled(qgetenv("KOBALT_SHOW_STRING_KEYS") == "1");
      return enabled;
 diff --git a/src/ui/controls/buttons/button.cpp b/src/ui/controls/buttons/button.cpp
-index e8617f3..977536b 100644
+index e8617f33..977536bb 100644
 --- a/src/ui/controls/buttons/button.cpp
 +++ b/src/ui/controls/buttons/button.cpp
 @@ -1,6 +1,7 @@
@@ -3395,7 +3411,7 @@ index e8617f3..977536b 100644
      }
  }
 diff --git a/src/ui/controls/buttons/button.h b/src/ui/controls/buttons/button.h
-index c88a1d8..87710a6 100644
+index c88a1d8d..87710a6d 100644
 --- a/src/ui/controls/buttons/button.h
 +++ b/src/ui/controls/buttons/button.h
 @@ -16,6 +16,14 @@ class Button : public QPushButton
@@ -3435,7 +3451,7 @@ index c88a1d8..87710a6 100644
  };
 diff --git a/src/ui/controls/fork_icon_geometry.cpp b/src/ui/controls/fork_icon_geometry.cpp
 new file mode 100644
-index 0000000..5924d59
+index 00000000..5924d595
 --- /dev/null
 +++ b/src/ui/controls/fork_icon_geometry.cpp
 @@ -0,0 +1,36 @@
@@ -3477,7 +3493,7 @@ index 0000000..5924d59
 +} // namespace kobalt::ui::forkicons
 diff --git a/src/ui/controls/fork_icon_geometry.h b/src/ui/controls/fork_icon_geometry.h
 new file mode 100644
-index 0000000..5fa2a87
+index 00000000..5fa2a879
 --- /dev/null
 +++ b/src/ui/controls/fork_icon_geometry.h
 @@ -0,0 +1,8 @@
@@ -3490,7 +3506,7 @@ index 0000000..5fa2a87
 +void darkThemeGeometry(QPainterPath &path);
 +} // namespace kobalt::ui::forkicons
 diff --git a/src/ui/controls/icons.cpp b/src/ui/controls/icons.cpp
-index 1ef479e..d05beb9 100644
+index 1ef479e9..d05beb9e 100644
 --- a/src/ui/controls/icons.cpp
 +++ b/src/ui/controls/icons.cpp
 @@ -1,5 +1,8 @@
@@ -3521,7 +3537,7 @@ index 1ef479e..d05beb9 100644
          static const char *const names[] = { "magnifying-glass",
                                               "sun",
 diff --git a/src/ui/controls/icons.h b/src/ui/controls/icons.h
-index ee3c9eb..5d94a55 100644
+index ee3c9eb7..5d94a558 100644
 --- a/src/ui/controls/icons.h
 +++ b/src/ui/controls/icons.h
 @@ -91,6 +91,9 @@ enum class ControlIcon {
@@ -3552,7 +3568,7 @@ index ee3c9eb..5d94a55 100644
  
 diff --git a/src/ui/controls/return_title_text.h b/src/ui/controls/return_title_text.h
 new file mode 100644
-index 0000000..bd45e2b
+index 00000000..bd45e2b1
 --- /dev/null
 +++ b/src/ui/controls/return_title_text.h
 @@ -0,0 +1,79 @@
@@ -3636,7 +3652,7 @@ index 0000000..bd45e2b
 +}
 +} // namespace kobalt::ui
 diff --git a/tests/areas.cmake b/tests/areas.cmake
-index 733345d..686accc 100644
+index 733345d0..686accc6 100644
 --- a/tests/areas.cmake
 +++ b/tests/areas.cmake
 @@ -6,6 +6,15 @@
@@ -3669,7 +3685,7 @@ index 733345d..686accc 100644
      "layout:^(engine\\..*|corpus\\..*|desktop\\.(columns|globalLayout|pageMargins|phoneMargins|advancedText|ruledLines|fineTypography|verticalJustification|stylesheet)|model\\.layout-(cache|compatibility))$"
      "reading:^(desktop\\.(startup|reading|pollingWithoutCheckpoint|directOpeningDefersLibrary|directOpeningWaitsForPaint|libraryOpeningDelay|openingProgressStages|readerInspection|readerFindsMovedBook|readerReopensParsedBook|readerReleasesClosedBook|readerInterruptedProgress|readerOpeningPassageFollowsRequest|readerReusesEmbeddedControls|readerReadingClock|errors|formattingWarning|memoryLimitWarning|features)|lifecycle\\.(preloadedBookOpensWithFreshHost|readerAsPageOfAnotherWindow)|ui\\.openingLogoLayout|session\\.(reader-session|validation-book)|model\\.(local-resources|zip-resource|resource-cache|plain-archive))$"
 diff --git a/tests/integration/lifecycle/sleep.cpp b/tests/integration/lifecycle/sleep.cpp
-index 9bb9baf..469f57a 100644
+index 9bb9baf6..469f57ab 100644
 --- a/tests/integration/lifecycle/sleep.cpp
 +++ b/tests/integration/lifecycle/sleep.cpp
 @@ -3,7 +3,7 @@
@@ -3691,7 +3707,7 @@ index 9bb9baf..469f57a 100644
      QFETCH(QString, mode);
      QFETCH(bool, dark);
 diff --git a/tests/integration/lifecycle/status.cpp b/tests/integration/lifecycle/status.cpp
-index 0b568c3..d0e7b0e 100644
+index 0b568c32..d0e7b0ec 100644
 --- a/tests/integration/lifecycle/status.cpp
 +++ b/tests/integration/lifecycle/status.cpp
 @@ -981,9 +981,10 @@ void ReaderLifecycleTests::readingMenuStatusToggle()
@@ -3709,7 +3725,7 @@ index 0b568c3..d0e7b0e 100644
                  QVERIFY(label->isVisible());
                  QVERIFY(!label->text().isEmpty());
 diff --git a/tests/integration/lifecycle/suite.h b/tests/integration/lifecycle/suite.h
-index 03e929b..a122cdb 100644
+index 03e929b0..a122cdb7 100644
 --- a/tests/integration/lifecycle/suite.h
 +++ b/tests/integration/lifecycle/suite.h
 @@ -337,6 +337,9 @@ private slots:
@@ -3723,7 +3739,7 @@ index 03e929b..a122cdb 100644
      static bool showsSyncTime(QWidget *window);
      void verifyKosyncManualHandoff(const QString &state);
 diff --git a/tests/integration/lifecycle/tests.cmake b/tests/integration/lifecycle/tests.cmake
-index 29efa5e..5cf406b 100644
+index 29efa5e1..5cf406b3 100644
 --- a/tests/integration/lifecycle/tests.cmake
 +++ b/tests/integration/lifecycle/tests.cmake
 @@ -91,7 +91,7 @@ foreach(check teardownRemovesApplicationFilter settingsTeardownReleasesConfirmat
@@ -3735,8 +3751,73 @@ index 29efa5e..5cf406b 100644
          textPresetsWithoutOpeningWait preparedSettings settingsPageBindings settingsBindingBuildsAnotherPage closeWithoutWaitingForHost closeKeepsMenuUntilExitCompletes finishChoiceSurvivesSleepAndRequiresActiveReader finishPromptPersistence progressPercentagesAgree kosyncAccountGating kosyncSignInValidation kosyncOpening kosyncAutoApplyForward kosyncNetwork kosyncBackgroundWifi kosyncWifiRelease kosyncMoments minuteClock clockRestsWithoutConsumers clockAsksPaceForTimeLeft liveBatteryIndicators headerFooterSlotOptions turnSkipsHiddenControls idleTimers readerStandbySetting wifiPowerSaver wifiPowerSaverAtSleep kosyncManualToolbar kosyncManualConnection kosyncDialogResume kosyncBufferedTurn kosyncInvalidPosition kosyncFailure kosyncMissingProgress kosyncMetadata kosyncPasswordSleep kosyncSignInSleep kosyncSleepSavesSyncTime kosyncPause kosyncFinal nativeProgressWaitsForSleep appearanceRetryCooldown closeWithUnusableSettings automaticUpdateOnOpen recoveryNoticeAfterFirstPage benchmarkNoticeAfterRun benchmarkChapterNavigation activityBatchesAndLowBattery shutdownFinalSave developmentOptions developmentStateReports annotationExportHandoff annotationExportOwnerDestruction
          kosyncHome progressDefaultNavigate progressChoiceKeepAndGo progressChoiceWaitsForSettings progressChoiceWaitsForBookmarks
          finishedSyncWithoutPositionKeepsLocalReading
+diff --git a/tests/integration/reader_ui/opening.cpp b/tests/integration/reader_ui/opening.cpp
+index 3dd11b07..a36413e7 100644
+--- a/tests/integration/reader_ui/opening.cpp
++++ b/tests/integration/reader_ui/opening.cpp
+@@ -14,6 +14,7 @@
+ #include <QLabel>
+ #include <QLocale>
+ #include <QProgressBar>
++#include <QPushButton>
+ #include <QResizeEvent>
+ #include <QSignalSpy>
+ #include <QTest>
+@@ -71,6 +72,40 @@ void ReaderUiTests::preparedReaderSurvivesAnimationChange()
+     QVERIFY(next.findChild<QWidget *>("readingMenuSettings"));
+ }
+ 
++
++// Prepared panels cache every string fetched at construction. A locale switch
++// between sessions must invalidate them like a density/scale change, or the
++// reused panels keep the previous language while lazy-built pages use the new
++// one (the debug-language half-switch).
++void ReaderUiTests::preparedControlsRebuildOnLocaleChange()
++{
++    const auto original = strings::locale();
++    const QScopeGuard restore([&] { strings::setLocale(original); });
++    ReaderDisplay display;
++    ReaderHardware hardware;
++    ReaderIntegrations integrations;
++    hardware.pageButtons = hardware.reverseLandscapeButtons = [] { return false; };
++    QJsonObject preferences;
++    std::shared_ptr<reader::PreparedControls> controls;
++    QWidget host;
++    const auto layoutTab = [](QWidget *root) {
++        const QString wanted = strings::get("navigation.layout");
++        for (auto *button : root->findChildren<QPushButton *>())
++            if (button->text() == wanted)
++                return button;
++        return static_cast<QPushButton *>(nullptr);
++    };
++    strings::setLocale(strings::Locale::English);
++    reader::prepareControls(controls, display, hardware, integrations, false, &preferences, &host);
++    QPointer<QWidget> englishRoot = host.findChild<QWidget *>("preparedReaderControls");
++    QVERIFY(englishRoot && layoutTab(englishRoot));
++    strings::setLocale(strings::Locale::Russian);
++    reader::prepareControls(controls, display, hardware, integrations, false, &preferences, &host);
++    QVERIFY(!englishRoot);
++    QWidget *russianRoot = host.findChild<QWidget *>("preparedReaderControls");
++    QVERIFY(russianRoot && layoutTab(russianRoot));
++}
++
+ // A book can open before all controls exist. The hook starts in between.
+ void ReaderUiTests::partlyPreparedReaderSeesAnimationChange()
+ {
+diff --git a/tests/integration/reader_ui/reader_ui.h b/tests/integration/reader_ui/reader_ui.h
+index 9a97b3f1..8c79643a 100644
+--- a/tests/integration/reader_ui/reader_ui.h
++++ b/tests/integration/reader_ui/reader_ui.h
+@@ -127,6 +127,7 @@ private slots:
+     void openingProgressPaintsAfterTheEventLoop();
+     void preparedReaderSurvivesAnimationChange();
+     void partlyPreparedReaderSeesAnimationChange();
++    void preparedControlsRebuildOnLocaleChange();
+     void openingProgressStepsPaintAtOnce();
+     void openingLogoLayout();
+     void openingHandoffLayout_data();
 diff --git a/tests/integration/sleep/kobo_power_screen.cpp b/tests/integration/sleep/kobo_power_screen.cpp
-index ea8fa6b..a36428f 100644
+index ea8fa6b0..a36428f3 100644
 --- a/tests/integration/sleep/kobo_power_screen.cpp
 +++ b/tests/integration/sleep/kobo_power_screen.cpp
 @@ -881,6 +881,62 @@ private slots:
@@ -3803,7 +3884,7 @@ index ea8fa6b..a36428f 100644
          choose(sleep::Design::Page);
          QVERIFY(owner.prepareHomeScreen(true));
 diff --git a/tests/regressions.cmake b/tests/regressions.cmake
-index 55d4afb..a67da33 100644
+index 55d4afb1..a67da33d 100644
 --- a/tests/regressions.cmake
 +++ b/tests/regressions.cmake
 @@ -370,7 +370,9 @@ kobalt_regressions(component
@@ -3818,7 +3899,7 @@ index 55d4afb..a67da33 100644
  endforeach()
  target_sources(kobalt-ui-tests PRIVATE
 diff --git a/tests/unit/hosts/kobo/nickel_book_menu.cpp b/tests/unit/hosts/kobo/nickel_book_menu.cpp
-index dc4dd57..96426e8 100644
+index dc4dd579..96426e88 100644
 --- a/tests/unit/hosts/kobo/nickel_book_menu.cpp
 +++ b/tests/unit/hosts/kobo/nickel_book_menu.cpp
 @@ -743,4 +743,8 @@ int main(int argc, char **argv)
@@ -3831,7 +3912,7 @@ index dc4dd57..96426e8 100644
 +
  }
 diff --git a/tests/unit/reading/appearance_settings.cpp b/tests/unit/reading/appearance_settings.cpp
-index 28678b1..f4a9388 100644
+index 28678b10..f4a93883 100644
 --- a/tests/unit/reading/appearance_settings.cpp
 +++ b/tests/unit/reading/appearance_settings.cpp
 @@ -8,19 +8,145 @@
@@ -4037,7 +4118,7 @@ index 28678b1..f4a9388 100644
      return 0;
  }
 diff --git a/tests/unit/reading/text_presets.cpp b/tests/unit/reading/text_presets.cpp
-index 962a23e..b5ddf57 100644
+index 962a23e6..b5ddf57e 100644
 --- a/tests/unit/reading/text_presets.cpp
 +++ b/tests/unit/reading/text_presets.cpp
 @@ -1,5 +1,6 @@
@@ -4077,7 +4158,7 @@ index 962a23e..b5ddf57 100644
      editorialValues["font_face"] = "Amaron";
      require(shipped[4].id == "editorial" && shipped[4].name == "Editorial"
 diff --git a/tests/unit/support/diagnostics.cpp b/tests/unit/support/diagnostics.cpp
-index 5a79045..1ca9c34 100644
+index 5a790457..1ca9c34e 100644
 --- a/tests/unit/support/diagnostics.cpp
 +++ b/tests/unit/support/diagnostics.cpp
 @@ -247,6 +247,23 @@ static void checkDiagnostics(QCoreApplication &app)
@@ -4106,7 +4187,7 @@ index 5a79045..1ca9c34 100644
      QJsonObject startedOperation, endedOperation;
 diff --git a/tests/unit/ui/fork_presentation.cpp b/tests/unit/ui/fork_presentation.cpp
 new file mode 100644
-index 0000000..4d3f2e1
+index 00000000..4d3f2e1b
 --- /dev/null
 +++ b/tests/unit/ui/fork_presentation.cpp
 @@ -0,0 +1,525 @@
@@ -4637,7 +4718,7 @@ index 0000000..4d3f2e1
 +}
 diff --git a/tests/unit/ui/reader_controls.cpp b/tests/unit/ui/reader_controls.cpp
 new file mode 100644
-index 0000000..4e36859
+index 00000000..4e368592
 --- /dev/null
 +++ b/tests/unit/ui/reader_controls.cpp
 @@ -0,0 +1,96 @@
