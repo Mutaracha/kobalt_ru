@@ -1,5 +1,5 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index 66ab249b..85d76dc8 100644
+index 66ab249b..c8dc783c 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
 @@ -7,17 +7,22 @@
@@ -114,7 +114,7 @@ index 66ab249b..85d76dc8 100644
 +{
 +    qint64 i = 0;
 +    while (i < bytes.size()) {
-+        const auto lead = uchar(bytes[i]);
++        const auto lead = uchar(bytes[int(i)]);
 +        if (lead < 0x80) {
 +            ++i;
 +            continue;
@@ -126,7 +126,7 @@ index 66ab249b..85d76dc8 100644
 +        else return false;
 +        if (i + extra >= bytes.size()) return true; // truncated by the peek window
 +        for (int k = 1; k <= extra; ++k)
-+            if ((uchar(bytes[i + k]) & 0xC0) != 0x80) return false;
++            if ((uchar(bytes[int(i + k)]) & 0xC0) != 0x80) return false;
 +        i += extra + 1;
 +    }
 +    return true;
@@ -1720,7 +1720,7 @@ index 9521522a..1c16034b 100644
  
  // BookProvider::open / preview entry points.
 diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
-index 844d20eb..159143c0 100644
+index 0d51db30..3ad5b967 100644
 --- a/src/publication/fb2_unit_index.cpp
 +++ b/src/publication/fb2_unit_index.cpp
 @@ -2,6 +2,12 @@
@@ -1754,7 +1754,7 @@ index 844d20eb..159143c0 100644
 +            bool nonAscii = false;
 +            bool validUtf8 = true;
 +            for (qint64 i = 0; i < head.size() && validUtf8;) {
-+                const auto lead = uchar(head[i]);
++                const auto lead = uchar(head[int(i)]);
 +                if (lead >= 0x80) nonAscii = true;
 +                if (lead < 0x80) { ++i; continue; }
 +                int extra = 0;
@@ -1764,7 +1764,7 @@ index 844d20eb..159143c0 100644
 +                else { validUtf8 = false; break; }
 +                if (i + extra >= head.size()) { i = head.size(); break; }
 +                for (int k = 1; k <= extra; ++k)
-+                    if ((uchar(head[i + k]) & 0xC0) != 0x80) validUtf8 = false;
++                    if ((uchar(head[int(i + k)]) & 0xC0) != 0x80) validUtf8 = false;
 +                i += extra + 1;
 +            }
 +            if (declared.compare(QStringLiteral("UTF-8"), Qt::CaseInsensitive) != 0
@@ -1802,7 +1802,7 @@ index 844d20eb..159143c0 100644
 @@ -526,7 +579,7 @@ bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
                          const char quote = token[i++];
                          const qint64 valueStart = i;
-                         while (i < tokenLen && token[i] != quote) ++i;
+                         while (i < tokenLen && token[int(i)] != quote) ++i;
 -                        value = QString::fromUtf8(token.constData() + valueStart, int(i - valueStart));
 +                        value = decodeText(token.constData() + valueStart, i - valueStart);
                          if (i < tokenLen) ++i;

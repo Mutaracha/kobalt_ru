@@ -1,5 +1,5 @@
 diff --git a/src/publication/CMakeLists.txt b/src/publication/CMakeLists.txt
-index f8420fb..901ccf0 100644
+index f8420fb6..901ccf00 100644
 --- a/src/publication/CMakeLists.txt
 +++ b/src/publication/CMakeLists.txt
 @@ -1,6 +1,7 @@
@@ -12,7 +12,7 @@ index f8420fb..901ccf0 100644
      native_resources.cpp
 diff --git a/src/publication/crc32.h b/src/publication/crc32.h
 new file mode 100644
-index 0000000..c6b957b
+index 00000000..c6b957b0
 --- /dev/null
 +++ b/src/publication/crc32.h
 @@ -0,0 +1,32 @@
@@ -50,7 +50,7 @@ index 0000000..c6b957b
 +} // namespace kobalt
 diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
 new file mode 100644
-index 0000000..844d20e
+index 00000000..0d51db30
 --- /dev/null
 +++ b/src/publication/fb2_unit_index.cpp
 @@ -0,0 +1,1018 @@
@@ -558,30 +558,30 @@ index 0000000..844d20e
 +        bool closing = tokenLen > 1 && token[1] == '/';
 +        qint64 i = closing ? 2 : 1;
 +        const qint64 nameStart = i;
-+        while (i < tokenLen && isNameChar(token[i])) ++i;
++        while (i < tokenLen && isNameChar(token[int(i)])) ++i;
 +        const QString name = QString::fromUtf8(token.constData() + nameStart, int(i - nameStart));
-+        const bool selfClosing = !closing && tokenLen >= 2 && token[tokenLen - 2] == '/';
++        const bool selfClosing = !closing && tokenLen >= 2 && token[int(tokenLen - 2)] == '/';
 +        const qint64 afterTag = tokenStart + tokenLen;
 +
 +        QHash<QString, QString> attrs;
 +        if (!closing) {
 +            while (i < tokenLen) {
-+                while (i < tokenLen && isBase64Space(token[i])) ++i;
-+                if (i >= tokenLen || token[i] == '>' || token[i] == '/') break;
++                while (i < tokenLen && isBase64Space(token[int(i)])) ++i;
++                if (i >= tokenLen || token[int(i)] == '>' || token[int(i)] == '/') break;
 +                const qint64 attrStart = i;
-+                while (i < tokenLen && !isBase64Space(token[i]) && token[i] != '='
-+                       && token[i] != '>' && token[i] != '/') ++i;
++                while (i < tokenLen && !isBase64Space(token[int(i)]) && token[int(i)] != '='
++                       && token[int(i)] != '>' && token[int(i)] != '/') ++i;
 +                const QString attrName =
 +                        QString::fromUtf8(token.constData() + attrStart, int(i - attrStart));
-+                while (i < tokenLen && isBase64Space(token[i])) ++i;
++                while (i < tokenLen && isBase64Space(token[int(i)])) ++i;
 +                QString value;
-+                if (i < tokenLen && token[i] == '=') {
++                if (i < tokenLen && token[int(i)] == '=') {
 +                    ++i;
-+                    while (i < tokenLen && isBase64Space(token[i])) ++i;
-+                    if (i < tokenLen && (token[i] == '"' || token[i] == '\'')) {
++                    while (i < tokenLen && isBase64Space(token[int(i)])) ++i;
++                    if (i < tokenLen && (token[int(i)] == '"' || token[int(i)] == '\'')) {
 +                        const char quote = token[i++];
 +                        const qint64 valueStart = i;
-+                        while (i < tokenLen && token[i] != quote) ++i;
++                        while (i < tokenLen && token[int(i)] != quote) ++i;
 +                        value = QString::fromUtf8(token.constData() + valueStart, int(i - valueStart));
 +                        if (i < tokenLen) ++i;
 +                    }
@@ -791,7 +791,7 @@ index 0000000..844d20e
 +            char quote = 0;
 +            int bracketDepth = 0;
 +            for (qint64 i = pos; i < block.size(); ++i) {
-+                const char c = block[i];
++                const char c = block[int(i)];
 +                if (quote) {
 +                    if (c == quote) quote = 0;
 +                } else if (c == '"' || c == '\'') {
@@ -820,7 +820,7 @@ index 0000000..844d20e
 +    while (!atEnd()) {
 +        if (error_ != Error::None) return fail(error_);
 +        if (cancelled && cancelled()) return fail(Error::Cancelled);
-+        if (block[pos] != '<') {
++        if (block[int(pos)] != '<') {
 +            const qint64 at = findLessThan(block.constData() + pos, block.size() - pos);
 +            const qint64 segEnd = at < 0 ? block.size() : pos + at;
 +            processText(block.constData() + pos, segEnd - pos, absPos());
@@ -1074,7 +1074,7 @@ index 0000000..844d20e
 +} // namespace kobalt::fb2
 diff --git a/src/publication/fb2_unit_index.h b/src/publication/fb2_unit_index.h
 new file mode 100644
-index 0000000..9da9974
+index 00000000..9da99748
 --- /dev/null
 +++ b/src/publication/fb2_unit_index.h
 @@ -0,0 +1,135 @@
@@ -1214,7 +1214,7 @@ index 0000000..9da9974
 +
 +} // namespace kobalt::fb2
 diff --git a/tests/areas.cmake b/tests/areas.cmake
-index 733345d..a535796 100644
+index 733345d0..a5357962 100644
 --- a/tests/areas.cmake
 +++ b/tests/areas.cmake
 @@ -28,7 +28,7 @@ set(kobalt_test_areas
@@ -1227,7 +1227,7 @@ index 733345d..a535796 100644
  get_property(registered_tests DIRECTORY PROPERTY TESTS)
  foreach(test IN LISTS registered_tests)
 diff --git a/tests/regressions.cmake b/tests/regressions.cmake
-index 6b6ba12..3a5a5ff 100644
+index 6b6ba12c..3a5a5ff1 100644
 --- a/tests/regressions.cmake
 +++ b/tests/regressions.cmake
 @@ -283,7 +283,7 @@ kobalt_regressions(model
@@ -1241,7 +1241,7 @@ index 6b6ba12..3a5a5ff 100644
      publication/local_resources publication/zip_resource
 diff --git a/tests/unit/publication/fb2_unit_index.cpp b/tests/unit/publication/fb2_unit_index.cpp
 new file mode 100644
-index 0000000..dd545aa
+index 00000000..dd545aa1
 --- /dev/null
 +++ b/tests/unit/publication/fb2_unit_index.cpp
 @@ -0,0 +1,188 @@

@@ -211,16 +211,16 @@
         "id": "060-fb2-unit-index",
         "from_beta12": "standalone/002-fb2-unit-index",
         "path": "platforms/rc1/patches/060-fb2-unit-index.patch",
-        "bytes": 60834,
-        "sha256": "aae42731d38c416762dfb224771564b667fe4b00f38d331b6bd03b08b638dd88",
+        "bytes": 60919,
+        "sha256": "f67fe833676ddb74c66a608dea7f5d69da989bfb3140232ca949eb4e176c83eb",
         "status": "prepared"
       },
       {
         "id": "070-fb2-indexed-provider",
         "from_beta12": "standalone/003-fb2-indexed-provider",
         "path": "platforms/rc1/patches/070-fb2-indexed-provider.patch",
-        "bytes": 88207,
-        "sha256": "c1eb3496390ace7c76ea0f4143abe4a64dd899cc287a22adf7a04c4d61d38230",
+        "bytes": 88232,
+        "sha256": "1c8bf16715d206703267c41fae2bd61239d8493d25806526860ae568d1871782",
         "status": "prepared"
       },
       {
@@ -228,7 +228,7 @@
         "from_beta12": "standalone/004-fb2-robustness",
         "path": "platforms/rc1/patches/080-fb2-robustness.patch",
         "bytes": 29958,
-        "sha256": "e096a8bc071605cb7fe76c9c8e6ca4f2274ffab03ec05ade9f6f2e51bb77c0a0",
+        "sha256": "3b305a5691a7429c20534519ce0787664125886d2b038db0578803ba8a82fde3",
         "status": "prepared"
       },
       {
@@ -236,7 +236,7 @@
         "from_beta12": "standalone/005-fb2-structure",
         "path": "platforms/rc1/patches/090-fb2-structure.patch",
         "bytes": 15145,
-        "sha256": "580708b19fb1eca8c6e25a18358c10089998459c614203b00c091fe3f29da629",
+        "sha256": "8342176bbe5845fe3f3e6b0e4800023131fe51f76dbb9aed21123e8cbeff466d",
         "status": "prepared"
       },
       {
@@ -244,7 +244,7 @@
         "from_beta12": "standalone/006-fb2-float-footnotes",
         "path": "platforms/rc1/patches/100-fb2-float-footnotes.patch",
         "bytes": 2099,
-        "sha256": "50e3a5ce686c3102408e25a76e6e8c6770dd1acea0e80b5751d8d700b99656d6",
+        "sha256": "d4ee48440beaed8d00d5332d5e3141cf11e9429ba8c1c6871e844ca107c38b28",
         "status": "prepared"
       }
     ],

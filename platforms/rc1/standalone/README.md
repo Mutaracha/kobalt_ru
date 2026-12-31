@@ -224,3 +224,12 @@ chains; final-tree diffs against the pre-fix trees are exactly the two
 guarded hunks, and canonical↔standalone FB2-path identity is preserved.
 Applied chains were re-verified against fresh pristine checkouts
 (`CANON_CHAIN_IDENTICAL`, `STANDALONE_CHAIN_IDENTICAL`).
+Follow-up the same day: with decoding fixed, the Qt5 build next failed on
+ambiguous `QByteArray::operator[]` for `qint64` indexes (Qt5 exposes both
+`int` and `uint` overloads; Qt6 has a single `qsizetype` one). All FB2
+`QByteArray` indexing by computed offsets (`bytes`/`head` UTF-8 scans,
+`token[i]` in tag parsing, `block[i]`/`block[pos]` in the streaming scan)
+now casts the index to `int`. Amended into layers 002 and 003 (standalone)
+and 060 and 070 (canonical); patches regenerated in both chains and
+re-verified on pristine clones (`CANON2_IDENTICAL`, `STAND2_IDENTICAL`),
+FB2-path identity between chains preserved.

@@ -1,5 +1,5 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index 4561398e..bd312074 100644
+index 995fe133..20cd6674 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
 @@ -459,19 +459,19 @@ public:
@@ -187,7 +187,7 @@ index 4561398e..bd312074 100644
                      result += QStringLiteral("footnotes.xhtml#") + escaped(target);
                  else
 diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
-index 159143c0..f9c9dbf0 100644
+index 3ad5b967..2a86d21d 100644
 --- a/src/publication/fb2_unit_index.cpp
 +++ b/src/publication/fb2_unit_index.cpp
 @@ -538,6 +538,7 @@ bool UnitIndex::build(QIODevice &source, const QByteArray &expectedBinding,
