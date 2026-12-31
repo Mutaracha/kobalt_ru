@@ -174,13 +174,34 @@ class Rc1SeriesToolTests(unittest.TestCase):
             {'open': 'fb2check'}, {'settle': True}])
         self.assertIn({'visible': 'chapter1'}, notes['setup'])
         self.assertIn({'press': 'chapter1'}, notes['setup'])
-        self.assertEqual(notes['steps'][0], {'hold': {'link': 'long note'}})
+        self.assertEqual(notes['steps'][0],
+                         {'hold': {'link': fb2_device_checks.NOTE_LINK_LABEL}})
         self.assertTrue(any(
             step.get('widget') == 'linkPanel' and step.get('check')
             for step in notes['steps']))
         # Production float footnotes open the preview panel; the check does
         # not assume the spike converter's navigate-to-notes behaviour.
         self.assertFalse(any(step.get('expect') == 'position' for step in notes['steps']))
+
+    def test_fb2_device_checks_retargets_inherited_template_opens(self):
+        catalog = {'scenarios': [
+            {'id': 'check.page-turns', 'book': 'benchmark',
+             'setup': [{'open': 'benchmark'}],
+             'steps': [{'open': 'benchmark'}]},
+            {'id': 'check.chapters', 'book': 'benchmark',
+             'setup': [{'open': 'benchmark'}],
+             'steps': [{'open': 'benchmark'}]},
+        ]}
+        scenarios = fb2_device_checks.device_scenarios(catalog)
+        by_id = {scenario['id']: scenario for scenario in scenarios}
+        for identifier in ('check.fb2.paging', 'check.fb2.toc'):
+            scenario = by_id[identifier]
+            self.assertEqual(scenario['book'], 'fb2check')
+            self.assertEqual(scenario['setup'][0]['open'], 'fb2check')
+            self.assertEqual(scenario['steps'][0]['open'], 'fb2check')
+            self.assertFalse(any(
+                target == 'benchmark'
+                for target in fb2_device_checks._open_targets(scenario)))
 
     def test_fb2_device_check_fixture_is_deterministic_cp1251(self):
         fixture = fb2_device_checks.build_fixture()

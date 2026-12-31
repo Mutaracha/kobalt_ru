@@ -38,6 +38,9 @@ PACKAGED_BOOK = "kobalt-eval/fb2-device-check.fb2"
 SCENARIO_CATALOG = ".adds/kobalt/scenarios/scenarios.json"
 BUILD_INFO = ".adds/kobalt/scenarios/build.json"
 BOOK_KEY = "fb2check"
+# The converter renders an FB2 note reference with its numeric label; the
+# source caption ("long note" in the fixture) is not present in generated XHTML.
+NOTE_LINK_LABEL = "1"
 DEVICE_SCENARIOS = (
     "check.fb2.open",
     "check.fb2.paging",
@@ -119,8 +122,34 @@ def build_fixture():
     return text.encode("cp1251")
 
 
+def _retarget_benchmark_book(value, key=None):
+    """Retarget inherited template book references without changing labels."""
+    if isinstance(value, dict):
+        return {
+            name: _retarget_benchmark_book(item, name)
+            for name, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_retarget_benchmark_book(item) for item in value]
+    if key in {"open", "book"} and value == "benchmark":
+        return BOOK_KEY
+    return value
+
+
+def _open_targets(value):
+    """Yield every inherited open target, including nested step lists."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "open":
+                yield item
+            yield from _open_targets(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _open_targets(item)
+
+
 def _check_scenario(template, identifier):
-    scenario = copy.deepcopy(template)
+    scenario = _retarget_benchmark_book(copy.deepcopy(template))
     scenario["id"] = identifier
     scenario["book"] = BOOK_KEY
     scenario["kind"] = "check"
@@ -160,13 +189,13 @@ def device_scenarios(catalog):
     paging = _check_scenario(templates["check.page-turns"], DEVICE_SCENARIOS[1])
     # The fixture has at least five navigation entries (introduction, four
     # titled chapters and one nested section), so chapter4 exists as in the
-    # upstream template and no step rewriting is needed.
+    # upstream template. _check_scenario retargets its inherited book opens.
     toc = _check_scenario(templates["check.chapters"], DEVICE_SCENARIOS[2])
 
-    # The link panel is a real UI path: hold the note link on the first page
-    # of chapter1 and open its preview. The production converter emits the
-    # note body as a typed footnote aside, which is what the engine collects
-    # for the in-page footnote preview.
+    # The link panel is a real UI path: hold the numeric note reference on
+    # the first page of chapter1 and open its preview. The production
+    # converter emits the note body as a typed footnote aside, which is what
+    # the engine collects for the in-page footnote preview.
     notes = {
         "id": DEVICE_SCENARIOS[3],
         "kind": "check",
@@ -187,7 +216,7 @@ def device_scenarios(catalog):
             {"settle": True},
         ],
         "steps": [
-            {"hold": {"link": "long note"}},
+            {"hold": {"link": NOTE_LINK_LABEL}},
             {"visible": "selectionLink"},
             {"press": "selectionLink"},
             {"widget": "linkPanel", "property": "visible", "is": True,
@@ -215,6 +244,9 @@ def prepare_device_inputs(source):
     catalog_path = source / CATALOG
     original = json.loads(catalog_path.read_text())
     scenarios = device_scenarios(original)
+    if any(target == "benchmark" for scenario in scenarios
+           for target in _open_targets(scenario)):
+        raise ValueError("An FB2 device scenario still tries to open the benchmark book")
     # Upstream check-evaluation requires the installed benchmark book file
     # (kobalt-benchmark.kepub.epub) in every evaluation package, regardless
     # of which book the scenarios open. Keep the pristine benchmark entry
@@ -313,6 +345,9 @@ def inspect_device_archive(package, commit):
         if any(entry.get("kind") != "check" or entry.get("book") != BOOK_KEY
                for entry in catalog.get("scenarios", [])):
             raise ValueError("FB2 device-checks scenarios must target the FB2 book as checks")
+        if any(target == "benchmark" for entry in catalog.get("scenarios", [])
+               for target in _open_targets(entry)):
+            raise ValueError("The packaged FB2 scenarios still contain a benchmark open step")
         return {
             "book_sha256": digest(book_bytes),
             "scenarios": sorted(actual),
@@ -379,9 +414,10 @@ fb2-device-check.fb2 открывается production FB2-провайдеро�
 - check.fb2.open — открытие FB2 и возврат на сохранённую позицию;
 - check.fb2.paging — перелистывание вперёд/назад;
 - check.fb2.toc — оглавление, переход по главе, reopen на той же позиции;
-- check.fb2.notes — удерживание ссылки «long note» и превью сноски.
-Фикстура в windows-1251: кириллические заголовки и текст проверяют
-декодирование на устройстве.
+- check.fb2.notes — удерживание числовой ссылки «1» и превью сноски.
+Конвертер показывает числовой label ссылки, а исходный caption «long note»
+в generated XHTML не сохраняется. Фикстура в windows-1251: кириллические
+заголовки и текст проверяют декодирование на устройстве.
 
 Установка: закройте Kobalt, сохраните резервную копию .adds/kobalt и .kobo.
 Распакуйте полный ZIP в корень Kobo с объединением папок; не заменяйте целиком

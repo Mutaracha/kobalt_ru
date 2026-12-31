@@ -1,11 +1,83 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index 20cd6674..2318c5a3 100644
+index 20cd6674..1eb5fb07 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
-@@ -859,6 +859,17 @@ private:
+@@ -840,25 +840,76 @@ private:
+         for (auto &node : footnoteNodes_) {
+             QString body = renderSectionNode(node.get(), 1);
+             const QString sectionId = attribute(node.get(), QStringLiteral("id"));
+-            const auto refs = noteReferences_.value(sectionId);
+-            if (!refs.isEmpty()) {
+-                QString links;
+-                for (const NoteReference &ref : refs) {
+-                    if (ref.href.isEmpty())
+-                        continue;
+-                    if (!links.isEmpty())
+-                        links += QLatin1Char(' ');
+-                    links += QStringLiteral("<a class=\"link-backlink\" href=\"")
+-                            + escaped(ref.href)
+-                            + QStringLiteral("\" epub:type=\"backlink\">&#8617;</a>");
++
++            // A FB2 note title is a label for the note, not a chapter heading.
++            // Remove the block heading and put its inline form at the start of
++            // the first paragraph, so the in-page footnote panel does not show
++            // a lone centred bold number above the note text.
++            QString label;
++            for (XmlNode *child : node->children) {
++                if (child->name != QLatin1String("title"))
++                    continue;
++                const QString heading = renderTitle(child, 1);
++                const int at = body.indexOf(heading);
++                if (at >= 0)
++                    body.remove(at, heading.size());
++                const int headingOpen = heading.indexOf(QLatin1Char('>'));
++                const int headingClose = heading.lastIndexOf(QLatin1String("</h"));
++                if (headingOpen >= 0 && headingClose > headingOpen)
++                    label = heading.mid(headingOpen + 1, headingClose - headingOpen - 1);
++                break;
++            }
++            if (!label.isEmpty()) {
++                const QString marked = QStringLiteral("<span class=\"footnote-label\">")
++                        + label + QStringLiteral("</span> ");
++                const int paragraph = body.indexOf(QLatin1String("<p"));
++                const int openingEnd = paragraph < 0 ? -1
++                        : body.indexOf(QLatin1Char('>'), paragraph);
++                if (openingEnd >= 0) {
++                    body.insert(openingEnd + 1, marked);
++                } else {
++                    // A note without a paragraph still keeps its label.
++                    body.chop(6);
++                    body += QStringLiteral("<p>") + marked + QStringLiteral("</p></div>");
+                 }
+-                if (!links.isEmpty()) {
+-                    // renderSectionNode closes with </div>: insert before it.
++            }
++
++            const auto refs = noteReferences_.value(sectionId);
++            QString links;
++            for (const NoteReference &ref : refs) {
++                if (ref.href.isEmpty())
++                    continue;
++                if (!links.isEmpty())
++                    links += QLatin1Char(' ');
++                links += QStringLiteral("<a class=\"link-backlink\" href=\"")
++                        + escaped(ref.href)
++                        + QStringLiteral("\" epub:type=\"backlink\">&#8617;</a>");
++            }
++            if (!links.isEmpty()) {
++                // Keep the return link in the note's text flow. A separate
++                // backlink paragraph is laid out as another page-note block
++                // and leaves the arrow stranded at the bottom of the panel.
++                const int paragraphEnd = body.lastIndexOf(QLatin1String("</p>"));
++                if (paragraphEnd >= 0) {
++                    body.insert(paragraphEnd, QStringLiteral("&#160;") + links);
++                } else {
+                     body.chop(6);
+                     body += QStringLiteral("<p class=\"backlink\">") + links
                              + QStringLiteral("</p></div>");
                  }
              }
++
 +            // Float semantics (fb2cng float mode): the reading engine collects
 +            // in-page footnotes only from elements typed as footnotes. A plain
 +            // section div is reachable only by navigating to this document, so
@@ -21,10 +93,10 @@ index 20cd6674..2318c5a3 100644
          }
          content += QStringLiteral("</div>");
 diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
-index 254a2b46..adfbd1f4 100644
+index 254a2b46..f1035a8c 100644
 --- a/tests/unit/engine/fb2_provider.cpp
 +++ b/tests/unit/engine/fb2_provider.cpp
-@@ -284,6 +284,11 @@ void packageChecks()
+@@ -284,6 +284,23 @@ void packageChecks()
      require(notes.contains("id=\"note-one\"") && notes.contains("link-backlink")
                      && notes.contains("href=\"index00002.xhtml#fb2-ref-1\""),
              "notes document or its backlink differs");
@@ -33,6 +105,18 @@ index 254a2b46..adfbd1f4 100644
 +    require(notes.contains("<aside class=\"section\" epub:type=\"footnote\" id=\"note-one\">")
 +                    && notes.contains("</aside>"),
 +            "note body is not emitted as a typed footnote aside");
++    const int noteAside = notes.indexOf(
++            "<aside class=\"section\" epub:type=\"footnote\" id=\"note-one\">");
++    const int noteEnd = notes.indexOf("</aside>", noteAside);
++    const QByteArray floatNote = notes.mid(noteAside, noteEnd - noteAside);
++    const int label = floatNote.indexOf("<span class=\"footnote-label\">1</span>");
++    const int noteText = floatNote.indexOf("Note ");
++    const int backlink = floatNote.indexOf("class=\"link-backlink\"");
++    require(noteAside >= 0 && noteEnd > noteAside && label >= 0 && label < noteText
++                    && backlink > noteText && floatNote.indexOf("</p>", backlink) > backlink
++                    && !floatNote.contains("<h1")
++                    && !floatNote.contains("<p class=\"backlink\">"),
++            "float note label or backlink is not kept in the note text flow");
  
      // A windows-1251 source declares its encoding; the generated XHTML
      // must carry the same text in UTF-8, as every EPUB chapter does.

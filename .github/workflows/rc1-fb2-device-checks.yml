@@ -139,6 +139,17 @@ jobs:
           assert b'encoding="windows-1251"' in raw and b'long note' in raw
           assert all(row['kind'] == 'check' and row['book'] == 'fb2check'
                      for row in catalog['scenarios'])
+          def open_targets(value):
+              if isinstance(value, dict):
+                  for key, item in value.items():
+                      if key == 'open':
+                          yield item
+                      yield from open_targets(item)
+              elif isinstance(value, list):
+                  for item in value:
+                      yield from open_targets(item)
+          assert all(target != 'benchmark' for row in catalog['scenarios']
+                     for target in open_targets(row))
           # Launch model: the FB2 book is the current book selected by the
           # catalog filter (the default checks run is benchmark-gated).
           assert catalog['filter'] == 'check.fb2' and catalog['checks'] is False
