@@ -112,7 +112,7 @@ index 20cd6674..ce22295e 100644
          if (!bookStylesheet_.isEmpty())
              css += QLatin1Char('\n') + bookStylesheet_;
 diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
-index 254a2b46..233cdca2 100644
+index 254a2b46..c542213b 100644
 --- a/tests/unit/engine/fb2_provider.cpp
 +++ b/tests/unit/engine/fb2_provider.cpp
 @@ -15,6 +15,7 @@
@@ -225,7 +225,7 @@ index 254a2b46..233cdca2 100644
          require(model.pages() > 1, "FB2 book did not paginate");
          require(model.title() == QLatin1String("FB2 Provider Test"),
                  qPrintable("Wrong generated-EPUB title: " + model.title()));
-@@ -483,9 +548,36 @@ int main(int argc, char **argv)
+@@ -483,9 +548,40 @@ int main(int argc, char **argv)
                  "FB2 chapter titles did not reach the contents");
          anchor = chapters.last().position;
  
@@ -233,6 +233,10 @@ index 254a2b46..233cdca2 100644
 +        // Chapter window, then the note link and its computed in-page style.
          QString windowError;
          require(model.showSpineItems(1, 1, &windowError), qPrintable(windowError));
++        // With linked page notes, showSpineItems() reopens the whole book and
++        // keeps its current page. Explicitly enter the chapter under test.
++        require(model.goTo(chapters.at(1).position),
++                qPrintable("Cannot enter the FB2 chapter containing the note reference"));
 +        bool popupLabel = false;
 +        auto *diagnosticDocument = ReaderLocationProbe::dom(model);
 +        auto *diagnosticReference = findId(diagnosticDocument ? diagnosticDocument->getRootNode() : nullptr,
@@ -263,7 +267,7 @@ index 254a2b46..233cdca2 100644
          auto *document = ReaderLocationProbe::dom(model);
          require(document && document->nodeFromXPath(U"/body/DocFragment[1]") != nullptr
                          && findId(document->getRootNode(), QStringLiteral("chapter-one")),
-@@ -497,12 +589,34 @@ int main(int argc, char **argv)
+@@ -497,12 +593,34 @@ int main(int argc, char **argv)
          const QString href = nativeText(reference->getAttributeValue(U"href"));
          require(model.goTo(href), qPrintable("Cannot follow the FB2 note link: " + href));
          document = ReaderLocationProbe::dom(model);
