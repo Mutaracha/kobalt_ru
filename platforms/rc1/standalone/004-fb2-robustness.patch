@@ -1,5 +1,5 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index eeca899..43b81fa 100644
+index eeca899..d25d402 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
 @@ -16,6 +16,8 @@
@@ -34,7 +34,7 @@ index eeca899..43b81fa 100644
 +        const bool predefined = name == QLatin1String("amp") || name == QLatin1String("lt")
 +                || name == QLatin1String("gt") || name == QLatin1String("quot")
 +                || name == QLatin1String("apos");
-+        result += predefined ? match.captured(0) : QLatin1Char(' ');
++        result += predefined ? match.captured(0) : QStringLiteral(" ");
 +        pos = match.capturedEnd();
 +    }
 +    result += text.mid(pos);
