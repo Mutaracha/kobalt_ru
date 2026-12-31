@@ -196,6 +196,34 @@ class Rc1SeriesToolTests(unittest.TestCase):
         self.assertIn("Проверочные сценарии FB2", text)
         self.assertIn("long note", text)
 
+    def test_fb2_device_checks_prepare_keeps_benchmark_book(self):
+        # Upstream check-evaluation rejects an eval package without the
+        # installed kobalt-benchmark.kepub.epub file, so prepare must keep
+        # the pristine benchmark entry packaged next to the FB2 fixture.
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            benchmark = source / 'tests/fixtures/benchmark.epub'
+            benchmark.parent.mkdir(parents=True)
+            benchmark.write_bytes(b'upstream-benchmark-bytes')
+            catalog_dir = source / 'tools/eval'
+            catalog_dir.mkdir(parents=True)
+            (catalog_dir / 'scenarios.json').write_text(json.dumps({
+                'books': {'benchmark': {
+                    'file': 'tests/fixtures/benchmark.epub',
+                    'sha256': fb2_device_checks.digest(benchmark.read_bytes()),
+                    'package': True}},
+                'scenarios': [{'id': 'check.page-turns'}, {'id': 'check.chapters'}],
+            }))
+            result = fb2_device_checks.prepare_device_inputs(source)
+            catalog = json.loads(
+                (catalog_dir / 'scenarios.json').read_text())
+            self.assertEqual(set(catalog['books']), {'benchmark', 'fb2check'})
+            self.assertEqual(catalog['books']['benchmark']['sha256'],
+                             fb2_device_checks.digest(b'upstream-benchmark-bytes'))
+            fixture = (source / fb2_device_checks.BOOK).read_bytes()
+            self.assertEqual(result['sha256'], fb2_device_checks.digest(fixture))
+            self.assertEqual(catalog['books']['fb2check']['sha256'], result['sha256'])
+
     def test_fb2_device_checks_workflow_uses_production_series(self):
         workflow = (ROOT / '.github/workflows/rc1-fb2-device-checks.yml').read_text()
         self.assertIn('scripts/prepare_source.py --offline --version rc1', workflow)

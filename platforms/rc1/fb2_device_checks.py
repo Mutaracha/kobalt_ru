@@ -203,6 +203,19 @@ def prepare_device_inputs(source):
     catalog_path = source / CATALOG
     original = json.loads(catalog_path.read_text())
     scenarios = device_scenarios(original)
+    # Upstream check-evaluation requires the installed benchmark book file
+    # (kobalt-benchmark.kepub.epub) in every evaluation package, regardless
+    # of which book the scenarios open. Keep the pristine benchmark entry
+    # packaged next to the FB2 fixture; our scenarios target BOOK_KEY.
+    benchmark = original.get("books", {}).get("benchmark", {})
+    benchmark_file = benchmark.get("file", "")
+    benchmark_path = source / benchmark_file if benchmark_file else None
+    if (benchmark.get("package") is not True or benchmark_path is None
+            or not benchmark_path.is_file()
+            or digest(benchmark_path.read_bytes()) != benchmark.get("sha256")):
+        raise ValueError(
+            "Upstream benchmark book is missing or differs from its pinned "
+            "checksum; evaluation packaging requires it: " + str(benchmark_file))
     catalog = {
         "schema": 1,
         "kind": "kobalt-scenarios",
@@ -210,6 +223,11 @@ def prepare_device_inputs(source):
         "failure_title": "FB2 device checks failed",
         "checks": True,
         "books": {
+            "benchmark": {
+                "file": benchmark_file,
+                "sha256": benchmark["sha256"],
+                "package": True,
+            },
             BOOK_KEY: {"file": BOOK, "sha256": book_sha, "package": True},
         },
         "scenarios": scenarios,
@@ -246,6 +264,10 @@ def inspect_device_archive(package, commit):
         if build.get("commit") != commit or build.get("modified") is not False:
             raise ValueError("FB2 device-checks source identity does not match the CI commit")
         catalog = json.loads(archive.read(SCENARIO_CATALOG))
+        if "kobalt-eval/kobalt-benchmark.kepub.epub" not in names:
+            raise ValueError(
+                "FB2 device-checks package lacks the benchmark book required "
+                "by upstream evaluation packaging")
         book = catalog.get("books", {}).get(BOOK_KEY, {})
         if book.get("file") != BOOK or book.get("package") is not True:
             raise ValueError("The device catalog does not package its FB2 book")

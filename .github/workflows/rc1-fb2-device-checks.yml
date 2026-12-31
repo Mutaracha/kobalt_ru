@@ -129,6 +129,8 @@ jobs:
           assert {row['id'] for row in catalog['scenarios']} == expected
           book = catalog['books']['fb2check']
           assert book['package'] is True
+          # Upstream evaluation packaging requires the benchmark book too.
+          assert catalog['books']['benchmark']['package'] is True
           raw = (root / book['file']).read_bytes()
           assert hashlib.sha256(raw).hexdigest() == book['sha256']
           assert b'encoding="windows-1251"' in raw and b'long note' in raw
