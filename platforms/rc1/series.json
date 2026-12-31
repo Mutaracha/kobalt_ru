@@ -10,7 +10,7 @@
       "scope": "RU strings, шрифтовые роли/ассеты/лицензии, locale-слой и UI языка; перенесён на RC1.",
       "validation": "Применяется к чистому v1.0-RC.1 (git apply --check). Слияние: 3 файла разрешены вручную (font_catalog.cpp — оба include; text_presets.cpp — единицы quarter-points RC1 + locale-обёртки форка; strings.h — struct Entry RC1 + сгенерированная таблица форка). Включения новых файлов сверены с раскладкой RC1 (modals.h→modal_overlay/modal_action, options.h→options/*, panels/stats_cell.h→activity/, views/sleep_screen.h→sleep/, reading/text_presets.h→settings/); висячих include не осталось. Компиляция не проверялась: в окружении нет тулчейна; гейт — CI-линия rc1. RU-таблица перенесена сюда целиком: 2405 ключа, 279 предложенных переводов и 57 исправлений из вложений; четыре форматно-брендовые строки оставлены на английском. Паритет ключей и мультимножеств %n проверен локально; 030 больше не добавляет PENDING RU TRANSLATION.",
       "path": "platforms/rc1/patches/010-ru-localization.patch",
-      "sha256": "43b7e52c6b8c6b6a7162d4646743d9e81ebc25c576ab2020658b695f6f9f9b86"
+      "sha256": "42b69af902a9e8925f482fedb4ef9802bd83d2c569856a88cde60ca531c37786"
     },
     {
       "id": "020-build-integration",

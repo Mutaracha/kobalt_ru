@@ -21465,7 +21465,7 @@ index 00000000..d3686ebd
 +}
 diff --git a/tests/unit/ui/ru_control_ui.cpp b/tests/unit/ui/ru_control_ui.cpp
 new file mode 100644
-index 00000000..3284d96d
+index 00000000..8f2c78a8
 --- /dev/null
 +++ b/tests/unit/ui/ru_control_ui.cpp
 @@ -0,0 +1,279 @@
@@ -21715,7 +21715,7 @@ index 00000000..3284d96d
 +        settings.showButtonControls(pageButtons::paging(), {}, {});
 +        if (language == strings::Locale::Russian) {
 +            require(strings::get("settings.defaults").toUpper() == QString::fromUtf8("БАЗОВЫЕ")
-+                            && strings::get("settings.about").toUpper() == QString::fromUtf8("О ПРОГРАММЕ"),
++                            && strings::get("settings.about").toUpper() == QString::fromUtf8("ВЕРСИЯ"),
 +                    "Approved compact settings captions changed");
 +            require(strings::get("sleep.letter_remaining")
 +                            == QString::fromUtf8("Осталось читать примерно %1."),

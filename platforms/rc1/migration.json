@@ -173,8 +173,8 @@
         "id": "010-ru-localization",
         "from_beta12": "010-ru-localization",
         "path": "platforms/rc1/patches/010-ru-localization.patch",
-        "bytes": 1469695,
-        "sha256": "43b7e52c6b8c6b6a7162d4646743d9e81ebc25c576ab2020658b695f6f9f9b86",
+        "bytes": 1469686,
+        "sha256": "42b69af902a9e8925f482fedb4ef9802bd83d2c569856a88cde60ca531c37786",
         "status": "prepared"
       },
       {
