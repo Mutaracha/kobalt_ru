@@ -46,12 +46,24 @@ The installed patch is 16,674 bytes with SHA-256
 
 The first native CI run exposed that the new test had opened with the default
 disabled footnote setting, so its scoped rules were intentionally skipped. The
-regression now enables `inpage_footnotes`, matching the device scenario; this
-was a test-setup correction, not a claim of visual acceptance.
+regression now enables `inpage_footnotes`, matching the device scenario. With
+linked page notes, `showSpineItems()` also reopens the whole book without
+entering the requested chapter; the test now explicitly uses `goTo()` with the
+captured chapter position before inspecting the popup. These are test-setup
+corrections, not claims of visual acceptance.
+
+The final clean patch passed native CI for commit
+`45147de0d40fb310a9e5ff8587454c20d54e7cd3`:
+
+- series verification: run `53012604803`;
+- standalone FB2 provider: run `53012604738`;
+- desktop fork tests: run `53012604822`;
+- Qt5 device package: run `53012604729`;
+- production FB2 device checks/package: run `53012604868`.
 
 The device installation text now requires fresh screenshots of both the
 bottom note and popup at the same `font_pixels` as the EPUB reference. A
-completed scenario alone is not visual acceptance.
+completed scenario or an ARM package alone is not visual acceptance.
 
 ## Local validation completed
 
@@ -59,8 +71,9 @@ completed scenario alone is not visual acceptance.
   all ten prepared layers applied; `apply_chain: passed`.
 - `python3 -m unittest discover -s scripts`: 35 tests passed.
 - `python3 -m unittest discover -s platforms/patch-series`: 15 tests passed.
-- Fresh offline RC1 export contained the new converter and test source;
-  canonical and standalone final FB2 files compared byte-identical.
+- Fresh offline RC1 export `/tmp/rc1-footnote-export4` contained the new
+  converter and test source; canonical and standalone final FB2 files compared
+  byte-identical, and the exported files matched the inspected final sources.
 - Device input preparation retained the 64,981-byte fixture with SHA-256
   `6dcb383b1a169c44b766aede05df1f473b80928afc698420d07e9a4290d146f1`, the
   benchmark EPUB, and all four FB2 scenarios.
@@ -69,9 +82,10 @@ completed scenario alone is not visual acceptance.
 
 ## Still required
 
-Native C++ tests have not run in this sandbox because the Qt/CMake toolchain
-is unavailable; CI must compile and run them. No `adb` or fresh hardware run
-was available, so no new device screenshots or validation report are claimed.
-The previous `a9d1abe7` hardware evidence remains historical and does not
-establish acceptance of this fix. Fresh hardware screenshots and a new
-validation report are required before marking visual acceptance complete.
+The final native and package CI runs above passed, but no `adb` or fresh
+hardware run was available in this sandbox. No new device screenshots or
+hardware validation report are claimed. The previous `a9d1abe7` hardware
+evidence remains historical and does not establish acceptance of this fix.
+Fresh bottom-note and popup screenshots at the reference `font_pixels`, plus
+a new hardware validation report, are required before marking visual
+acceptance complete.
