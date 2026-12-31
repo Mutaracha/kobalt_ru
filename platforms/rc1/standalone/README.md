@@ -240,3 +240,13 @@ now uses a local `PendingBinary` ordering struct with the same
 lexicographic order. Amended into layer 002 (standalone) and 060
 (canonical); chains regenerated and re-verified (`CANON3_IDENTICAL`,
 `STAND3_IDENTICAL`).
+Canonical-transfer CI evidence (2026-12-31): on repo commit `83232c67f` all
+four RC1 lanes are green — RC1 migration (audit gate) `52962997908`, RC1
+desktop tests `52962997918`, RC1 build (qt5 device package) `52962997937`,
+RC1 FB2 standalone `52962997881`. The Qt5 device build needed the three
+compatibility rounds above (QStringDecoder guard, int index casts,
+GCC 4.9 pair::swap avoidance); desktop/Qt6 code paths are unchanged by
+them. No Beta12 workflow ran for this commit: beta12.yml,
+beta12-desktop.yml and beta12-build.yml lost their push/pull_request
+triggers the same day (`73965ba87`, manual dispatch only) after firing on
+shared `scripts/**` inputs during RC1 work.
