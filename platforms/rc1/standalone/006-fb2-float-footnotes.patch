@@ -112,7 +112,7 @@ index 20cd6674..ce22295e 100644
          if (!bookStylesheet_.isEmpty())
              css += QLatin1Char('\n') + bookStylesheet_;
 diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
-index 254a2b46..de7d757d 100644
+index 254a2b46..fc5e3744 100644
 --- a/tests/unit/engine/fb2_provider.cpp
 +++ b/tests/unit/engine/fb2_provider.cpp
 @@ -15,6 +15,7 @@
@@ -215,7 +215,17 @@ index 254a2b46..de7d757d 100644
  
      // A windows-1251 source declares its encoding; the generated XHTML
      // must carry the same text in UTF-8, as every EPUB chapter does.
-@@ -483,9 +547,21 @@ int main(int argc, char **argv)
+@@ -470,7 +534,8 @@ int main(int argc, char **argv)
+     QString anchor;
+     {
+         EngineDocument model(test::readerFonts());
+-        openBook(model);
++        // Exercise the same in-page footnote cascade used by the device scenario.
++        openBook(model, { { "inpage_footnotes", true } });
+         require(model.pages() > 1, "FB2 book did not paginate");
+         require(model.title() == QLatin1String("FB2 Provider Test"),
+                 qPrintable("Wrong generated-EPUB title: " + model.title()));
+@@ -483,9 +548,21 @@ int main(int argc, char **argv)
                  "FB2 chapter titles did not reach the contents");
          anchor = chapters.last().position;
  
@@ -238,7 +248,7 @@ index 254a2b46..de7d757d 100644
          auto *document = ReaderLocationProbe::dom(model);
          require(document && document->nodeFromXPath(U"/body/DocFragment[1]") != nullptr
                          && findId(document->getRootNode(), QStringLiteral("chapter-one")),
-@@ -497,12 +573,34 @@ int main(int argc, char **argv)
+@@ -497,12 +574,34 @@ int main(int argc, char **argv)
          const QString href = nativeText(reference->getAttributeValue(U"href"));
          require(model.goTo(href), qPrintable("Cannot follow the FB2 note link: " + href));
          document = ReaderLocationProbe::dom(model);

@@ -28,8 +28,8 @@ notes title/localization remain intact.
   prevents the popup serializer, which strips anchors but retains their text,
   from showing the arrow.
 
-The installed patch is 15,855 bytes with SHA-256
-`afbc34884991cbbde7bb12a2085a2231ca5237260a2adef8c6a059db03aafb3c`.
+The installed patch is 16,371 bytes with SHA-256
+`03d37641811c67aa1943c46371599eb333639888c1d2dddb8dba52b8fb3b4d9a`.
 `series.json` and `migration.json` carry the same pin.
 
 ## Regression coverage
@@ -40,9 +40,14 @@ The installed patch is 15,855 bytes with SHA-256
 - the typed `fb2-note` aside and inline label survive conversion;
 - the generated stylesheet contains the FB2-only size and superscript rules;
 - the popup does not contain `↩`;
-- after following the note reference, computed text and label sizes resolve to
-  the accepted `0.64rem`/`0.512rem` range and the label is a normal-weight
-  superscript.
+- after following the note reference with `inpage_footnotes` enabled, computed
+  text and label sizes resolve to the accepted `0.64rem`/`0.512rem` range and
+  the label is a normal-weight superscript.
+
+The first native CI run exposed that the new test had opened with the default
+disabled footnote setting, so its scoped rules were intentionally skipped. The
+regression now enables `inpage_footnotes`, matching the device scenario; this
+was a test-setup correction, not a claim of visual acceptance.
 
 The device installation text now requires fresh screenshots of both the
 bottom note and popup at the same `font_pixels` as the EPUB reference. A
