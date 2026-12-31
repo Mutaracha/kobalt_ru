@@ -1,8 +1,23 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index 20cd6674..46c89ffc 100644
+index 20cd6674..9343e69f 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
-@@ -840,25 +840,73 @@ private:
+@@ -836,36 +836,96 @@ private:
+     {
+         if (footnoteNodes_.empty()) return;
+         const QString file = QStringLiteral("footnotes.xhtml");
++        QString notesTitle;
++        for (const UnitIndex::FootnoteSection &section : index_.footnoteSections()) {
++            if (!section.bodyTitle.trimmed().isEmpty()) {
++                notesTitle = section.bodyTitle.trimmed();
++                break;
++            }
++        }
++        if (notesTitle.isEmpty())
++            notesTitle = strings::get("link_panel.footnote");
+         QString content = QStringLiteral("<div class=\"other-body\">");
++        content += QStringLiteral("<h1 class=\"chapter-title-header\">")
++                + escaped(notesTitle) + QStringLiteral("</h1>");
          for (auto &node : footnoteNodes_) {
              QString body = renderSectionNode(node.get(), 1);
              const QString sectionId = attribute(node.get(), QStringLiteral("id"));
@@ -21,7 +36,8 @@ index 20cd6674..46c89ffc 100644
 +            // A FB2 note title is a label for the note, not a chapter heading.
 +            // Remove the block heading and put its inline form at the start of
 +            // the first paragraph, so the in-page footnote panel does not show
-+            // a lone centred bold number above the note text.
++            // a lone centred bold number above the note text.  A real sup element
++            // also survives the popup serializer, which strips classes and links.
 +            QString label;
 +            for (XmlNode *child : node->children) {
 +                if (child->name != QLatin1String("title"))
@@ -34,8 +50,8 @@ index 20cd6674..46c89ffc 100644
 +                break;
 +            }
 +            if (!label.isEmpty()) {
-+                const QString marked = QStringLiteral("<span class=\"footnote-label\">")
-+                        + label + QStringLiteral("</span> ");
++                const QString marked = QStringLiteral("<sup class=\"footnote-label\">")
++                        + label + QStringLiteral("</sup> ");
 +                const int paragraph = body.indexOf(QLatin1String("<p"));
 +                const int openingEnd = paragraph < 0 ? -1
 +                        : body.indexOf(QLatin1Char('>'), paragraph);
@@ -89,14 +105,47 @@ index 20cd6674..46c89ffc 100644
              content += body;
          }
          content += QStringLiteral("</div>");
+-        renderedUnits_.push_back({ file, QStringLiteral("Notes"), content });
++        renderedUnits_.push_back({ file, notesTitle, content });
+         spine_.append(file);
+         nonLinear_.insert(file);
+-        navigation_.push_back({ QStringLiteral("Notes"), file });
++        navigation_.push_back({ notesTitle, file });
+     }
+
+     // destinations resolve through idToFile_ (rendered ids), then the index
+@@ -1196,6 +1256,7 @@ private:
+                 ".author{text-align:right;font-style:italic}.date{text-align:right}"
+                 ".image{text-align:center;margin:1em 0}.image img{max-width:100%}"
+                 "h1,h2,h3{text-align:center}.backlink{text-align:right}"
++                ".footnote-label{font-size:70%;vertical-align:super}"
+                 ".link-backlink{text-decoration:none}");
+         if (!bookStylesheet_.isEmpty())
+             css += QLatin1Char('\n') + bookStylesheet_;
 diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
-index 254a2b46..f1035a8c 100644
+index 254a2b46..42a6d380 100644
 --- a/tests/unit/engine/fb2_provider.cpp
 +++ b/tests/unit/engine/fb2_provider.cpp
-@@ -284,6 +284,23 @@ void packageChecks()
+@@ -199,7 +199,7 @@ QByteArray fb2Fixture()
+ </section>
+ <section id="chapter-two"><title><p>Second chapter</p></title><p>Second text.</p></section>
+ </body>
+-<body name="notes"><title><p>Notes</p></title>
++<body name="notes"><title><p>Примечания</p></title>
+ <section id="note-one"><title><p>1</p></title><p>Note <emphasis>text</emphasis>.</p></section>
+ <section id="note-two"><title><p>2</p></title><p>Second note.</p></section>
+ </body>
+@@ -284,6 +284,33 @@ void packageChecks()
      require(notes.contains("id=\"note-one\"") && notes.contains("link-backlink")
                      && notes.contains("href=\"index00002.xhtml#fb2-ref-1\""),
              "notes document or its backlink differs");
++    const QByteArray notesTitle = QStringLiteral("Примечания").toUtf8();
++    require(notes.contains("<title>" + notesTitle + "</title>")
++                    && notes.contains("<h1 class=\"chapter-title-header\">"
++                                      + notesTitle + "</h1>")
++                    && files.value(QStringLiteral("toc.ncx")).contains(
++                            "<navLabel><text>" + notesTitle + "</text></navLabel>"),
++            "notes body title was not carried into the document and navigation");
 +    // Float semantics: the note body is an aside typed as footnote, which is
 +    // what the engine collects for in-page footnote placement.
 +    require(notes.contains("<aside class=\"section\" epub:type=\"footnote\" id=\"note-one\">")
@@ -106,7 +155,7 @@ index 254a2b46..f1035a8c 100644
 +            "<aside class=\"section\" epub:type=\"footnote\" id=\"note-one\">");
 +    const int noteEnd = notes.indexOf("</aside>", noteAside);
 +    const QByteArray floatNote = notes.mid(noteAside, noteEnd - noteAside);
-+    const int label = floatNote.indexOf("<span class=\"footnote-label\">1</span>");
++    const int label = floatNote.indexOf("<sup class=\"footnote-label\">1</sup>");
 +    const int noteText = floatNote.indexOf("Note ");
 +    const int backlink = floatNote.indexOf("class=\"link-backlink\"");
 +    require(noteAside >= 0 && noteEnd > noteAside && label >= 0 && label < noteText
@@ -114,6 +163,26 @@ index 254a2b46..f1035a8c 100644
 +                    && !floatNote.contains("<h1")
 +                    && !floatNote.contains("<p class=\"backlink\">"),
 +            "float note label or backlink is not kept in the note text flow");
- 
++    require(files.value(QStringLiteral("stylesheet.css")).contains(
++                    ".footnote-label{font-size:70%;vertical-align:super}"),
++            "inline note label has no superscript styling");
+
      // A windows-1251 source declares its encoding; the generated XHTML
      // must carry the same text in UTF-8, as every EPUB chapter does.
+@@ -486,6 +513,16 @@ int main(int argc, char **argv)
+         // Chapter window, then the note link out of it and back.
+         QString windowError;
+         require(model.showSpineItems(1, 1, &windowError), qPrintable(windowError));
++        bool popupLabel = false;
++        for (const auto &link : model.pageLinks()) {
++            const auto details = model.linkDetails(link.source);
++            if (details.kind != LinkKind::Footnote || !details.html.contains("Note "))
++                continue;
++            require(details.chapter == QStringLiteral("Примечания"),
++                    "note popup lost the source notes title");
++            popupLabel = details.html.contains("<sup>1</sup>");
++        }
++        require(popupLabel, "note popup did not preserve the superscript label");
+         auto *document = ReaderLocationProbe::dom(model);
+         require(document && document->nodeFromXPath(U"/body/DocFragment[1]") != nullptr
+                         && findId(document->getRootNode(), QStringLiteral("chapter-one")),

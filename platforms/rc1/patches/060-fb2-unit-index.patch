@@ -50,10 +50,10 @@ index 00000000..c6b957b0
 +} // namespace kobalt
 diff --git a/src/publication/fb2_unit_index.cpp b/src/publication/fb2_unit_index.cpp
 new file mode 100644
-index 00000000..669bd052
+index 00000000..d0fc6715
 --- /dev/null
 +++ b/src/publication/fb2_unit_index.cpp
-@@ -0,0 +1,1028 @@
+@@ -0,0 +1,1052 @@
 +#include "fb2_unit_index.h"
 +#include "crc32.h"
 +#include <QByteArray>
@@ -338,7 +338,7 @@ index 00000000..669bd052
 +    enum Capture {
 +        CapNone, CapTiTitle, CapSrcTitle, CapTiFirst, CapTiMiddle, CapTiLast, CapSrcFirst,
 +        CapSrcMiddle, CapSrcLast, CapTiLang, CapSrcLang, CapPublisher, CapIsbn, CapSectionTitle,
-+        CapFootnoteTitle
++        CapFootnoteTitle, CapFootnoteBodyTitle
 +    };
 +    struct Frame {
 +        QString name;
@@ -355,6 +355,7 @@ index 00000000..669bd052
 +    };
 +    struct BodyInfo {
 +        QString name;
++        QString title;
 +        BodyKind kind = BodyKind::Other;
 +        qint64 contentStart = 0;
 +        qint64 contentEnd = -1;
@@ -489,6 +490,11 @@ index 00000000..669bd052
 +                if (title.size() < 4096) title += piece;
 +                break;
 +            }
++            case CapFootnoteBodyTitle: {
++                QString &title = bodies[size_t(stack[i].captureUnit)].title;
++                if (title.size() < 4096) title += piece;
++                break;
++            }
 +            default: break;
 +            }
 +            break;
@@ -499,7 +505,9 @@ index 00000000..669bd052
 +        const int unit = enclosingUnit();
 +        bool heading = false;
 +        for (const Frame &frame : stack)
-+            if (frame.capture == CapSectionTitle || frame.capture == CapFootnoteTitle) heading = true;
++            if (frame.capture == CapSectionTitle || frame.capture == CapFootnoteTitle
++                || frame.capture == CapFootnoteBodyTitle)
++                heading = true;
 +        if (unit >= 0) {
 +            if (heading) units[size_t(unit)].headingChars += len;
 +            else units[size_t(unit)].textChars += len;
@@ -678,17 +686,28 @@ index 00000000..669bd052
 +            if (name != QLatin1String("binary")) registerId(id, parentUnit);
 +        }
 +
-+        if (name == QLatin1String("title") && !stack.empty() && stack.back().unitSection) {
-+            Frame &section = stack.back();
-+            if (!section.titleSeen) {
-+                section.titleSeen = true;
-+                if (section.footnote >= 0) {
-+                    frame.capture = CapFootnoteTitle;
-+                    frame.captureUnit = section.footnote;
-+                } else {
-+                    frame.capture = CapSectionTitle;
-+                    frame.captureUnit = section.unit;
++        if (name == QLatin1String("title") && !stack.empty()) {
++            Frame &parent = stack.back();
++            if (parent.unitSection) {
++                if (!parent.titleSeen) {
++                    parent.titleSeen = true;
++                    if (parent.footnote >= 0) {
++                        frame.capture = CapFootnoteTitle;
++                        frame.captureUnit = parent.footnote;
++                    } else {
++                        frame.capture = CapSectionTitle;
++                        frame.captureUnit = parent.unit;
++                    }
 +                }
++            } else if (parent.name == QLatin1String("body") && parent.bodyIndex >= 0
++                       && bodies[size_t(parent.bodyIndex)].kind == BodyKind::Footnotes
++                       && !parent.titleSeen) {
++                // A notes body has its own title, distinct from each note's
++                // numeric label.  Keep it with the indexed footnote sections
++                // so the converter can use it for the notes document and NCX.
++                parent.titleSeen = true;
++                frame.capture = CapFootnoteBodyTitle;
++                frame.captureUnit = parent.bodyIndex;
 +            }
 +        }
 +        if (name == QLatin1String("author") && stackContains(QLatin1String("title-info")))
@@ -896,7 +915,12 @@ index 00000000..669bd052
 +    if (!expectedBinding.isEmpty() && expectedBinding != produced) return fail(Error::Changed);
 +
 +    for (Unit &unit : units) unit.title = normalized(unit.title);
-+    for (FootnoteSection &section : footnotes) section.title = normalized(section.title);
++    for (BodyInfo &body : bodies) body.title = normalized(body.title);
++    for (FootnoteSection &section : footnotes) {
++        section.title = normalized(section.title);
++        if (section.bodyIndex >= 0 && size_t(section.bodyIndex) < bodies.size())
++            section.bodyTitle = bodies[size_t(section.bodyIndex)].title;
++    }
 +
 +    Metadata resolved;
 +    resolved.title = normalized(!ti.title.trimmed().isEmpty() ? ti.title : src.title);
@@ -1084,10 +1108,10 @@ index 00000000..669bd052
 +} // namespace kobalt::fb2
 diff --git a/src/publication/fb2_unit_index.h b/src/publication/fb2_unit_index.h
 new file mode 100644
-index 00000000..9da99748
+index 00000000..d225ac6a
 --- /dev/null
 +++ b/src/publication/fb2_unit_index.h
-@@ -0,0 +1,135 @@
+@@ -0,0 +1,136 @@
 +#pragma once
 +#include "zip_directory.h"
 +#include <QByteArray>
@@ -1149,6 +1173,7 @@ index 00000000..9da99748
 +    struct FootnoteSection {
 +        QString id;
 +        QString title;
++        QString bodyTitle; // title of the containing footnote <body>
 +        Range content;
 +        int bodyIndex = 0;
 +    };
@@ -1251,10 +1276,10 @@ index 716b9615..04776c40 100644
      publication/local_resources publication/zip_resource
 diff --git a/tests/unit/publication/fb2_unit_index.cpp b/tests/unit/publication/fb2_unit_index.cpp
 new file mode 100644
-index 00000000..dd545aa1
+index 00000000..78155299
 --- /dev/null
 +++ b/tests/unit/publication/fb2_unit_index.cpp
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,189 @@
 +#include "check.h"
 +#include "publication/fb2_unit_index.h"
 +#include <QBuffer>
@@ -1280,7 +1305,7 @@ index 00000000..dd545aa1
 +</section>
 +<section id="chapter-two"><title><p>Chapter Two</p></title><p>Second.</p></section>
 +</body>
-+<body name="примечания"><title><p>Notes</p></title>
++<body name="примечания"><title><p>Примечания</p></title>
 +<section id="note-one"><title><p>1</p></title><p>Note text.</p></section>
 +</body>
 +<binary id="cover.png" content-type="image/png">YWJj</binary>
@@ -1328,8 +1353,9 @@ index 00000000..dd545aa1
 +    require(slice(bytes, index.units()[1].content).contains("id=\"nested\""),
 +            "nested section stays inside its unit range");
 +    require(index.footnoteSections().size() == 1
-+                    && index.footnoteSections()[0].id == QLatin1String("note-one"),
-+            "notes body by Russian name is classified as footnotes");
++                    && index.footnoteSections()[0].id == QLatin1String("note-one")
++                    && index.footnoteSections()[0].bodyTitle == QStringLiteral("Примечания"),
++            "notes body by Russian name is classified as footnotes with its source title");
 +    require(index.idToUnit().value("chapter-one") == 1, "section id maps to its unit");
 +    require(index.idToUnit().value("nested") == 1, "nested id maps to the enclosing unit");
 +    require(index.idToUnit().value("note-one") == -1, "footnote id is not a spine unit");

@@ -20,14 +20,19 @@ scenarios then start by themselves. Opening ★ Kobalt Benchmark instead
 starts nothing for FB2 -- it opens the benchmark EPUB, by design.
 """
 import argparse
+import base64
+import binascii
 import copy
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import struct
 import sys
 import zipfile
+import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 BOOK = "tests/fixtures/fb2-device-check.fb2"
@@ -56,10 +61,161 @@ FB2_LAYER_IDS = {
     "100-fb2-float-footnotes",
     "110-fb2-kobo-routing",
 }
+COVER_PNG_SIZE = (536, 724)
 COVER_PNG_BASE64 = (
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAAfDgF/"
-    "NTwP2wAAAABJRU5ErkJggg=="
+    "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"
 )
+
+
+def _validate_cover_png(data):
+    """Decode and validate the fixture PNG, returning its pixel dimensions.
+
+    This deliberately inspects the decoded bytes.  Checking that base64 text
+    occurs in an FB2 is not a PNG validity check: the FB2 contains text, while
+    the reader decodes the image before using it as a cover.
+    """
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("The FB2 cover is not a PNG")
+    pos = 8
+    dimensions = None
+    channels = None
+    compressed = []
+    ended = False
+    while pos < len(data):
+        if pos + 12 > len(data):
+            raise ValueError("The FB2 cover has a truncated PNG chunk")
+        length = struct.unpack(">I", data[pos:pos + 4])[0]
+        end = pos + 12 + length
+        if end > len(data):
+            raise ValueError("The FB2 cover has a truncated PNG payload")
+        kind = data[pos + 4:pos + 8]
+        payload = data[pos + 8:pos + 8 + length]
+        expected_crc = struct.unpack(">I", data[pos + 8 + length:end])[0]
+        if zlib.crc32(kind + payload) & 0xFFFFFFFF != expected_crc:
+            raise ValueError("The FB2 cover has a PNG chunk CRC mismatch")
+        if kind == b"IHDR":
+            if pos != 8 or length != 13 or dimensions is not None:
+                raise ValueError("The FB2 cover has an invalid IHDR chunk")
+            width, height, depth, color, compression, filtering, interlace = \
+                struct.unpack(">IIBBBBB", payload)
+            if (width, height) != COVER_PNG_SIZE or width <= 0 or height <= 0:
+                raise ValueError("The FB2 cover is not the expected portrait shape")
+            if depth != 8 or color not in (0, 2, 4, 6) or interlace != 0 \
+                    or compression != 0 or filtering != 0:
+                raise ValueError("The FB2 cover uses an unsupported PNG encoding")
+            channels = {0: 1, 2: 3, 4: 2, 6: 4}[color]
+            dimensions = (width, height)
+        elif kind == b"IDAT":
+            if dimensions is None:
+                raise ValueError("The FB2 cover has IDAT before IHDR")
+            compressed.append(payload)
+        elif kind == b"IEND":
+            if length != 0 or end != len(data):
+                raise ValueError("The FB2 cover has data after IEND")
+            ended = True
+            break
+        pos = end
+    if not ended or dimensions is None or not compressed:
+        raise ValueError("The FB2 cover is missing PNG image data or IEND")
+    try:
+        decoder = zlib.decompressobj()
+        scanlines = decoder.decompress(b"".join(compressed)) + decoder.flush()
+    except zlib.error as exc:
+        raise ValueError("The FB2 cover has an invalid PNG zlib stream") from exc
+    if not decoder.eof or decoder.unused_data:
+        raise ValueError("The FB2 cover has an incomplete or trailing PNG zlib stream")
+    width, height = dimensions
+    row_size = width * channels
+    if len(scanlines) != height * (1 + row_size):
+        raise ValueError("The FB2 cover has an invalid PNG scanline length")
+
+    # Reconstruct the pixels, not just the compressed stream.  In particular,
+    # reject an invalid filter byte and apply all five PNG row filters so a
+    # damaged image cannot pass merely because its IDAT bytes decompress.
+    previous = bytearray(row_size)
+    for row in range(height):
+        start = row * (row_size + 1)
+        filter_type = scanlines[start]
+        if filter_type > 4:
+            raise ValueError("The FB2 cover has an invalid PNG row filter")
+        current = bytearray(scanlines[start + 1:start + 1 + row_size])
+        for column in range(row_size):
+            left = current[column - channels] if column >= channels else 0
+            above = previous[column]
+            upper_left = previous[column - channels] if column >= channels else 0
+            if filter_type == 0:
+                predictor = 0
+            elif filter_type == 1:
+                predictor = left
+            elif filter_type == 2:
+                predictor = above
+            elif filter_type == 3:
+                predictor = (left + above) // 2
+            else:
+                estimate = left + above - upper_left
+                left_distance = abs(estimate - left)
+                above_distance = abs(estimate - above)
+                diagonal_distance = abs(estimate - upper_left)
+                if left_distance <= above_distance and left_distance <= diagonal_distance:
+                    predictor = left
+                elif above_distance <= diagonal_distance:
+                    predictor = above
+                else:
+                    predictor = upper_left
+            current[column] = (current[column] + predictor) & 0xFF
+        previous = current
+    return dimensions
+
+
+def _decode_cover_png(encoded):
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("The FB2 cover is not valid base64") from exc
+    _validate_cover_png(data)
+    return data
+
+
+def _cover_png_from_book(book):
+    """Extract and validate the actual cover binary embedded in an FB2."""
+    match = re.search(
+        br'<binary\b[^>]*\bid="cover\.png"[^>]*>([A-Za-z0-9+/=]+)</binary>',
+        book,
+    )
+    if not match:
+        raise ValueError("The FB2 does not contain its cover.png binary")
+    return _decode_cover_png(match.group(1))
 
 
 def digest(data):
@@ -81,6 +237,8 @@ def build_fixture():
     device checks exercise the production decoder on Cyrillic text as well as
     the note link, the cover binary, nested sections and paging depth.
     """
+    # Validate the decoded image, not just the presence of its base64 text.
+    _decode_cover_png(COVER_PNG_BASE64)
     text = (
         '<?xml version="1.0" encoding="windows-1251"?>\n'
         '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" '
@@ -338,6 +496,9 @@ def inspect_device_archive(package, commit):
             raise ValueError("The packaged FB2 digest differs from the device catalog")
         if b'encoding="windows-1251"' not in book_bytes or b"long note" not in book_bytes:
             raise ValueError("The packaged FB2 is not the scenario fixture")
+        # Inspect the cover embedded in the packaged FB2 itself.  A matching
+        # base64 string alone would not detect a corrupt PNG stream.
+        _cover_png_from_book(book_bytes)
         actual = {entry.get("id") for entry in catalog.get("scenarios", [])}
         expected = set(DEVICE_SCENARIOS)
         if actual != expected:

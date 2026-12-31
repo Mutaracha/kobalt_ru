@@ -41,8 +41,8 @@
       "id": "060-fb2-unit-index",
       "status": "prepared",
       "path": "platforms/rc1/patches/060-fb2-unit-index.patch",
-      "sha256": "ba43484dbe3d9116eea70c9a89fa7f5d216b33a47c253a085484a252d380301f",
-      "bytes": 61309,
+      "sha256": "1dff95a54636207129065a10216c3a434e4a6aca463eef0f2f122457e2213f30",
+      "bytes": 62776,
       "scope": "Потоковый индекс юнитов за один проход (standalone 002, аудит P0-1): fb2_unit_index (диапазоны юнитов/сносок/бинарей), CRC-32 привязка источника, crc32.h, верифицированные чтения readVerified. Beta12-слой 040-fb2-binary-access superseded: ленивый доступ по диапазонам внутри индекса.",
       "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/002-fb2-unit-index), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
     },
@@ -77,8 +77,8 @@
       "id": "100-fb2-float-footnotes",
       "status": "prepared",
       "path": "platforms/rc1/patches/100-fb2-float-footnotes.patch",
-      "sha256": "89eec7d020bce724944c827ae28b5fbce96e2aa67b50cf407039ac5a619338ba",
-      "bytes": 6528,
+      "sha256": "f9b03d615d75cac84cd4ee01c10efad90451f5cda64e2ef1193d3557ac124092",
+      "bytes": 10494,
       "scope": "Float-семантика сносок (standalone 006, аудит P2-21): тела сносок как aside epub:type=footnote для in-page сбора движком; перенумерация floatRenumbered не реализуется.",
       "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/006-fb2-float-footnotes), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
     },

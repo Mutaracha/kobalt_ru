@@ -215,7 +215,18 @@ class Rc1SeriesToolTests(unittest.TestCase):
         self.assertGreaterEqual(fixture.count(b"<section"), 6)
         text = fixture.decode("cp1251")
         self.assertIn("Проверочные сценарии FB2", text)
+        self.assertIn("Примечания", text)
         self.assertIn("long note", text)
+
+    def test_fb2_device_check_cover_is_a_valid_portrait_png(self):
+        fixture = fb2_device_checks.build_fixture()
+        cover = fb2_device_checks._cover_png_from_book(fixture)
+        self.assertEqual(fb2_device_checks._validate_cover_png(cover),
+                         fb2_device_checks.COVER_PNG_SIZE)
+        damaged = bytearray(cover)
+        damaged[40] ^= 1
+        with self.assertRaises(ValueError):
+            fb2_device_checks._validate_cover_png(bytes(damaged))
 
     def test_fb2_device_checks_prepare_keeps_benchmark_book(self):
         # Upstream check-evaluation rejects an eval package without the
