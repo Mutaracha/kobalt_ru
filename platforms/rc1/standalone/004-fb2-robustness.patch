@@ -505,7 +505,7 @@ index eeca899..d25d402 100644
              preview.cover = QImage::fromData(bytes);
      }
 diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
-index 3e96355..0159eec 100644
+index 3e96355..526c120 100644
 --- a/tests/unit/engine/fb2_provider.cpp
 +++ b/tests/unit/engine/fb2_provider.cpp
 @@ -12,6 +12,7 @@
@@ -571,7 +571,7 @@ index 3e96355..0159eec 100644
 +                "<p>before <p>inner</p> after</p></section></body></FictionBook>";
 +        require(build(book, &pkg), qPrintable(error));
 +        const QByteArray chapter = pkg.files.value(QStringLiteral("index00001.xhtml"));
-+        require(!chapter.contains("<p><p") && !chapter.contains("<p>before")
++        require(!chapter.contains("<p><p") && !chapter.contains("before <p>")
 +                        && chapter.contains("before") && chapter.contains("inner")
 +                        && chapter.contains("after"),
 +                "malformed paragraph was not flattened");
