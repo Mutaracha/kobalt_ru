@@ -111,6 +111,10 @@ analysis.
 | `rc1.yml` | lock/script tests, current-series verifier, prepared-prefix export | native build, package or device acceptance |
 | `rc1-desktop.yml` | Linux desktop compilation and selected RC1 fork regressions | a full native suite unless the run explicitly includes it; device behavior |
 | `rc1-build.yml` | Kobo Qt5 SDK build, package validation and RC1 installer/overlay artifacts | physical-device validation |
+| `rc1-fb2-device-checks.yml` | desktop FB2 tests, scripted raw-FB2 scenario book/catalog (`platforms/rc1/fb2_device_checks.py`) and the Qt5 evaluation handoff ZIP for production layers 050–100 | on-device scenario acceptance until the checks are run on hardware |
+
+The Beta12 workflows (`beta12.yml`, `beta12-desktop.yml`, `beta12-build.yml`)
+are manual-dispatch only since 2026-12-31; they no longer run automatically.
 
 The current-series verifier is called by `rc1.yml`; the historical
 `platforms/rc1/audit.py` is not. Beta 11/beta 12 artifacts are not evidence that
