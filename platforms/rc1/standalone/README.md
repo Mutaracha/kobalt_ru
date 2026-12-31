@@ -159,6 +159,18 @@ non-linear appendix.
 (005 на `2f109c11`) — pristine RC1 + 001…004/005 собирается, все три теста
 зелёные, включая новые дорожки `robustnessChecks`/`structureChecks`.
 
+## 006: float-семантика сносок (`006-fb2-float-footnotes.patch`)
+
+Поверх 005 (аудит P2-21): тело каждой сноски в `footnotes.xhtml` излучается
+как `<aside class="section" epub:type="footnote" id="…">…</aside>` вместо
+обычного section-div. Ссылка (`epub:type="noteref"`, href в
+`footnotes.xhtml#id`) и сгенерированный backlink были и раньше; не хватало
+типизированного тела — движок собирает in-page сноски только с элементов
+`epub:type="footnote"`/`doc-footnote`, без этого работал лишь переход в
+раздел примечаний. В fb2cng это режим `float` для EPUB3; перенумерация
+`floatRenumbered` не реализуется. Тест проверяет aside-разметку в пакете;
+поведение на устройстве при включённых in-page сносках — отдельная приёмка.
+
 ## Куда встраивать в серию
 
 После обкатки на чистом upstream наработки переезжают в каноническую

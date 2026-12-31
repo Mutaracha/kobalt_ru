@@ -2,23 +2,18 @@ name: RC1 FB2 native spike probe
 # Diagnostic-only native probe. It applies a separate test patch after the
 # prepared RC1 010/020/030 layers and does not add an FB2 production layer,
 # enable fb2-split, or claim device acceptance.
+# Diagnostic only: run on spike changes and manual dispatch, not on every
+# canonical-series patch push (muted 31.12.2026 - the probe is not part of
+# series/FB2-standalone debugging; workflow_dispatch stays available).
 on:
   push:
     paths:
       - 'platforms/rc1/spike/**'
-      - 'platforms/rc1/patches/**'
-      - 'platforms/rc1/series.json'
-      - 'platforms/rc1/*.py'
-      - 'scripts/prepare_source.py'
       - 'upstream.lock.json'
       - '.github/workflows/rc1-fb2-spike.yml'
   pull_request:
     paths:
       - 'platforms/rc1/spike/**'
-      - 'platforms/rc1/patches/**'
-      - 'platforms/rc1/series.json'
-      - 'platforms/rc1/*.py'
-      - 'scripts/prepare_source.py'
       - 'upstream.lock.json'
       - '.github/workflows/rc1-fb2-spike.yml'
   workflow_dispatch:

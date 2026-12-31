@@ -85,6 +85,15 @@ jobs:
           GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$patch"
           GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$patch"
           grep -q 'renderSyntheticUnit' src/publication/fb2_epub.cpp
+      - name: Apply the standalone float-footnotes patch (audit P2-21)
+        run: |
+          set -euo pipefail
+          root="$PWD/build/rc1-fb2-standalone-candidate"
+          patch="$PWD/platforms/rc1/standalone/006-fb2-float-footnotes.patch"
+          cd "$root"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --check "$patch"
+          GIT_CEILING_DIRECTORIES="$PWD/.." git apply --whitespace=nowarn "$patch"
+          grep -qF 'epub:type="footnote"' src/publication/fb2_epub.cpp
       - name: Restore content-addressed build dependencies
         id: dependencies
         uses: actions/cache/restore@v5
