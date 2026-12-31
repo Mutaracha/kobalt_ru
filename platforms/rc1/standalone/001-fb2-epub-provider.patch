@@ -1,5 +1,5 @@
 diff --git a/src/publication/CMakeLists.txt b/src/publication/CMakeLists.txt
-index 4f68d5a..f8420fb 100644
+index 4f68d5a4..f8420fb6 100644
 --- a/src/publication/CMakeLists.txt
 +++ b/src/publication/CMakeLists.txt
 @@ -1,5 +1,6 @@
@@ -10,7 +10,7 @@ index 4f68d5a..f8420fb 100644
      local_resources.cpp
      native_resources.cpp
 diff --git a/src/publication/book_provider.cpp b/src/publication/book_provider.cpp
-index a081688..1caaf3c 100644
+index a081688b..1caaf3cf 100644
 --- a/src/publication/book_provider.cpp
 +++ b/src/publication/book_provider.cpp
 @@ -1,4 +1,5 @@
@@ -51,7 +51,7 @@ index a081688..1caaf3c 100644
            {},
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
 new file mode 100644
-index 0000000..66ab249
+index 00000000..66ab249b
 --- /dev/null
 +++ b/src/publication/fb2_epub.cpp
 @@ -0,0 +1,1310 @@
@@ -1367,7 +1367,7 @@ index 0000000..66ab249
 +} // namespace kobalt::fb2
 diff --git a/src/publication/fb2_epub.h b/src/publication/fb2_epub.h
 new file mode 100644
-index 0000000..9521522
+index 00000000..9521522a
 --- /dev/null
 +++ b/src/publication/fb2_epub.h
 @@ -0,0 +1,50 @@
@@ -1422,7 +1422,7 @@ index 0000000..9521522
 +
 +} // namespace kobalt::fb2
 diff --git a/tests/regressions.cmake b/tests/regressions.cmake
-index 498c78e..6b6ba12 100644
+index 498c78eb..6b6ba12c 100644
 --- a/tests/regressions.cmake
 +++ b/tests/regressions.cmake
 @@ -340,7 +340,7 @@ kobalt_regressions(engine
@@ -1436,7 +1436,7 @@ index 498c78e..6b6ba12 100644
      ui/ui ui/controls/text_field app/about/acknowledgments app/reader/settings/kosync_ui)
 diff --git a/tests/unit/engine/fb2_provider.cpp b/tests/unit/engine/fb2_provider.cpp
 new file mode 100644
-index 0000000..3e96355
+index 00000000..3e96355d
 --- /dev/null
 +++ b/tests/unit/engine/fb2_provider.cpp
 @@ -0,0 +1,301 @@
