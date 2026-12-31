@@ -162,14 +162,18 @@ non-linear appendix.
 ## 006: float-семантика сносок (`006-fb2-float-footnotes.patch`)
 
 Поверх 005 (аудит P2-21): тело каждой сноски в `footnotes.xhtml` излучается
-как `<aside class="section" epub:type="footnote" id="…">…</aside>` вместо
-обычного section-div. Ссылка (`epub:type="noteref"`, href в
-`footnotes.xhtml#id`) и сгенерированный backlink были и раньше; не хватало
+как `<aside class="section fb2-note" epub:type="footnote" id="…">…</aside>`
+вместо обычного section-div. Ссылка (`epub:type="noteref"`, href в
+`footnotes.xhtml#id`) сохраняется; сгенерированный backlink и его `↩` больше
+не создаются — это нужно для совпадения с reference EPUB. Не хватало
 типизированного тела — движок собирает in-page сноски только с элементов
 `epub:type="footnote"`/`doc-footnote`, без этого работал лишь переход в
-раздел примечаний. В fb2cng это режим `float` для EPUB3; перенумерация
-`floatRenumbered` не реализуется. Тест проверяет aside-разметку в пакете;
-поведение на устройстве при включённых in-page сносках — отдельная приёмка.
+раздел примечаний. FB2-only CSS в generated package задаёт для in-page
+сноски текст `0.64rem`, номер `0.512rem`, superscript и `margin-right:0.5em`;
+обычный publisher EPUB не затрагивается. В fb2cng это режим `float` для
+EPUB3; перенумерация `floatRenumbered` не реализуется. Тест проверяет
+aside-разметку, отсутствие back-arrow и computed sizes; поведение на device
+при включённых in-page сносках — отдельная приёмка.
 
 **Доказательство (31.12.2026):** run
 [`52959284973`](https://github.com/Mutaracha/kobalt_ru/actions/runs/52959284973)

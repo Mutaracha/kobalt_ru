@@ -77,10 +77,10 @@
       "id": "100-fb2-float-footnotes",
       "status": "prepared",
       "path": "platforms/rc1/patches/100-fb2-float-footnotes.patch",
-      "sha256": "f9b03d615d75cac84cd4ee01c10efad90451f5cda64e2ef1193d3557ac124092",
-      "bytes": 10494,
-      "scope": "Float-семантика сносок (standalone 006, аудит P2-21): тела сносок как aside epub:type=footnote для in-page сбора движком; перенумерация floatRenumbered не реализуется.",
-      "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/006-fb2-float-footnotes), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
+      "sha256": "afbc34884991cbbde7bb12a2085a2231ca5237260a2adef8c6a059db03aafb3c",
+      "bytes": 15855,
+      "scope": "Float-семантика сносок (standalone 006, аудит P2-21): тела сносок как aside epub:type=footnote для in-page сбора движком; FB2-only типографика 0.64rem/0.512rem и удаление сгенерированной back-arrow; перенумерация floatRenumbered не реализуется.",
+      "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/006-fb2-float-footnotes), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; native computed-style и absence-of-back-arrow регрессии — CI-линии rc1; device visual acceptance остаётся unverified."
     },
     {
       "id": "110-fb2-kobo-routing",
