@@ -77,8 +77,8 @@
       "id": "100-fb2-float-footnotes",
       "status": "prepared",
       "path": "platforms/rc1/patches/100-fb2-float-footnotes.patch",
-      "sha256": "e17a6392737f5b51620d35470ce52f9c055bfff7992d6d49153e2cd3401f4439",
-      "bytes": 6797,
+      "sha256": "89eec7d020bce724944c827ae28b5fbce96e2aa67b50cf407039ac5a619338ba",
+      "bytes": 6528,
       "scope": "Float-семантика сносок (standalone 006, аудит P2-21): тела сносок как aside epub:type=footnote для in-page сбора движком; перенумерация floatRenumbered не реализуется.",
       "validation": "Сгенерирован от pristine RC1 + предыдущие слои серии (regenerate, не ручная правка патча). Standalone-основа: platforms/rc1/standalone (standalone/006-fb2-float-footnotes), перебазирована на 010+020+030 без изменения FB2-кода (идентичность деревьев standalone↔серия проверена); регистрации в tests/regressions.cmake и tests/areas.cmake вмержены с серийными добавками. Apply-chain проверяется verify_series.py; компиляция/тесты — CI-линии rc1."
     },

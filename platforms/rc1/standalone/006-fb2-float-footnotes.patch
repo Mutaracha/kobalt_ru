@@ -1,8 +1,8 @@
 diff --git a/src/publication/fb2_epub.cpp b/src/publication/fb2_epub.cpp
-index 20cd6674..1eb5fb07 100644
+index 20cd6674..46c89ffc 100644
 --- a/src/publication/fb2_epub.cpp
 +++ b/src/publication/fb2_epub.cpp
-@@ -840,25 +840,76 @@ private:
+@@ -840,25 +840,73 @@ private:
          for (auto &node : footnoteNodes_) {
              QString body = renderSectionNode(node.get(), 1);
              const QString sectionId = attribute(node.get(), QStringLiteral("id"));
@@ -30,10 +30,7 @@ index 20cd6674..1eb5fb07 100644
 +                const int at = body.indexOf(heading);
 +                if (at >= 0)
 +                    body.remove(at, heading.size());
-+                const int headingOpen = heading.indexOf(QLatin1Char('>'));
-+                const int headingClose = heading.lastIndexOf(QLatin1String("</h"));
-+                if (headingOpen >= 0 && headingClose > headingOpen)
-+                    label = heading.mid(headingOpen + 1, headingClose - headingOpen - 1);
++                label = escaped(titleText(child));
 +                break;
 +            }
 +            if (!label.isEmpty()) {
