@@ -6,39 +6,10 @@ name: Beta12 migration (audit gate)
 # Upload-only changes under external/ intentionally do not trigger CI.
 # Package builds are owned by beta12-build.yml and run only for
 # patch/code changes, not for documentation or migration.json status edits.
+# Disabled for automatic runs (31.12.2026): RC1 series work is the active
+# lane, and these beta12 workflows were firing on shared inputs such as
+# scripts/**. workflow_dispatch stays available for manual runs.
 on:
-  push:
-    paths:
-      - 'platforms/beta12/patches/**'
-      - 'platforms/beta12/series.json'
-      - 'platforms/beta12/migration.json'
-      - 'platforms/beta12/*.py'
-      - 'platforms/beta11/series.json'
-      - 'platforms/beta11/patches/**'
-      - 'platforms/patch-series/patches/**'
-      - 'platforms/patch-series/*.py'
-      - 'platforms/patch-series/equivalence/**'
-      - 'platforms/patch-series/series.json'
-      - 'scripts/**'
-      - 'tests/**'
-      - 'upstream.lock.json'
-      - '.github/workflows/beta12.yml'
-  pull_request:
-    paths:
-      - 'platforms/beta12/patches/**'
-      - 'platforms/beta12/series.json'
-      - 'platforms/beta12/migration.json'
-      - 'platforms/beta12/*.py'
-      - 'platforms/beta11/series.json'
-      - 'platforms/beta11/patches/**'
-      - 'platforms/patch-series/patches/**'
-      - 'platforms/patch-series/*.py'
-      - 'platforms/patch-series/equivalence/**'
-      - 'platforms/patch-series/series.json'
-      - 'scripts/**'
-      - 'tests/**'
-      - 'upstream.lock.json'
-      - '.github/workflows/beta12.yml'
   workflow_dispatch:
 permissions:
   contents: read

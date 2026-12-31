@@ -2,35 +2,10 @@ name: Beta12 build (qt5 device package)
 # Compiles the complete beta.12 patch series for Kobo Qt5 and packages the
 # device installer. Device acceptance is NOT validated by this workflow.
 # The audit gate (beta12.yml) runs independently and stays fast.
+# Disabled for automatic runs (31.12.2026): RC1 series work is the active
+# lane, and these beta12 workflows were firing on shared inputs such as
+# scripts/**. workflow_dispatch stays available for manual runs.
 on:
-  # Package builds run only for patch/code changes. Documentation
-  # (doc/, README.md under platforms/) and plan/status files
-  # (migration.json) do not build packages; the audit gate (beta12.yml)
-  # still validates migration.json separately.
-  push:
-    paths:
-      - 'platforms/beta12/patches/**'
-      - 'platforms/beta12/series.json'
-      - 'platforms/beta12/*.py'
-      - 'platforms/patch-series/patches/**'
-      - 'platforms/patch-series/*.py'
-      - 'platforms/patch-series/equivalence/**'
-      - 'platforms/patch-series/series.json'
-      - 'scripts/**'
-      - 'upstream.lock.json'
-      - '.github/workflows/beta12-build.yml'
-  pull_request:
-    paths:
-      - 'platforms/beta12/patches/**'
-      - 'platforms/beta12/series.json'
-      - 'platforms/beta12/*.py'
-      - 'platforms/patch-series/patches/**'
-      - 'platforms/patch-series/*.py'
-      - 'platforms/patch-series/equivalence/**'
-      - 'platforms/patch-series/series.json'
-      - 'scripts/**'
-      - 'upstream.lock.json'
-      - '.github/workflows/beta12-build.yml'
   workflow_dispatch:
 permissions:
   contents: read

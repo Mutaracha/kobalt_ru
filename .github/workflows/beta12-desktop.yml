@@ -5,33 +5,10 @@ name: Beta12 desktop fork tests
 # engine/font_checksum CRC-32 identity test (plan item 1.1) and the chapter
 # case of an FB2 book with nested sections (engine/fb2_chapters).
 # Device acceptance is NOT validated by this workflow.
+# Disabled for automatic runs (31.12.2026): RC1 series work is the active
+# lane, and these beta12 workflows were firing on shared inputs such as
+# scripts/**. workflow_dispatch stays available for manual runs.
 on:
-  push:
-    paths:
-      - 'platforms/beta12/patches/**'
-      - 'platforms/beta12/series.json'
-      - 'platforms/beta12/*.py'
-      - 'platforms/patch-series/patches/**'
-      - 'platforms/patch-series/*.py'
-      - 'platforms/patch-series/equivalence/**'
-      - 'platforms/patch-series/series.json'
-      - 'scripts/**'
-      - 'tests/**'
-      - 'upstream.lock.json'
-      - '.github/workflows/beta12-desktop.yml'
-  pull_request:
-    paths:
-      - 'platforms/beta12/patches/**'
-      - 'platforms/beta12/series.json'
-      - 'platforms/beta12/*.py'
-      - 'platforms/patch-series/patches/**'
-      - 'platforms/patch-series/*.py'
-      - 'platforms/patch-series/equivalence/**'
-      - 'platforms/patch-series/series.json'
-      - 'scripts/**'
-      - 'tests/**'
-      - 'upstream.lock.json'
-      - '.github/workflows/beta12-desktop.yml'
   workflow_dispatch:
 permissions:
   contents: read
