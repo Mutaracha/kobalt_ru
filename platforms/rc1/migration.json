@@ -171,9 +171,10 @@
       "070-fb2-indexed-provider",
       "080-fb2-robustness",
       "090-fb2-structure",
-      "100-fb2-float-footnotes"
+      "100-fb2-float-footnotes",
+      "110-fb2-kobo-routing"
     ],
-    "note": "Текущий prepared prefix: series.json помечает 010, 020, 030 и FB2 050-100 prepared (standalone 001-006, контейнерная модель); 110-comics-epub planned. verify_series.py применил их в порядке к pristine RC1; native build, package validation и device validation не выполнялись.",
+    "note": "Текущий prepared prefix: series.json помечает 010, 020, 030 и FB2 050-100 prepared (standalone 001-006, контейнерная модель); 120-comics-epub planned. verify_series.py применил их в порядке к pristine RC1; native build, package validation и device validation не выполнялись.",
     "patches": [
       {
         "id": "010-ru-localization",
@@ -246,10 +247,18 @@
         "bytes": 2099,
         "sha256": "d4ee48440beaed8d00d5332d5e3141cf11e9429ba8c1c6871e844ca107c38b28",
         "status": "prepared"
+      },
+      {
+        "id": "110-fb2-kobo-routing",
+        "from_beta12": "none (canonical Kobo host routing)",
+        "path": "platforms/rc1/patches/110-fb2-kobo-routing.patch",
+        "bytes": 6270,
+        "sha256": "74ea0867b7ecb72c20485cc8e7adb233120f5baf04d6f764e6ee7c049e02aa83",
+        "status": "prepared"
       }
     ],
-    "status": "nine-layers-prepared-prefix-verified",
-    "comics": "RC1 has no comics at all; the fork EPUB comics reader is layer 110-comics-epub (planned, renumbered from 040 on 2026-12-31). Inventory: doc/reports/rc1-migration-journal.md §8.",
+    "status": "ten-layers-prepared-prefix-verified",
+    "comics": "RC1 has no comics at all; the fork EPUB comics reader is layer 120-comics-epub (planned, renumbered 040 -> 110 on 2026-12-31, -> 120 with layer 110). Inventory: doc/reports/rc1-migration-journal.md §8.",
     "tests": "Historical registry inventory only: 37 of the 47 test paths touched by the beta12 series were recorded in the RC1 candidate; this is not a native test run or current CI result.",
     "strings": "010 owns the complete 2405-key RU table: 279 supplied translations and 57 corrections applied; four format/brand keys intentionally remain English. 030 no longer touches ru.strings. Apply-chain and local key/placeholder checks passed; native CI is being rerun."
   },
@@ -260,5 +269,5 @@
       "030-reader-ui": "1e48f62d475966dfc20cd1fdf1c88a4271db7a93fec5f88eddb42702b30d67fb"
     }
   },
-  "numbering": "010 RU, 020 build, 030 reader UI, 050-100 FB2 (standalone 001-006 container model; beta12 020/040/050/070 superseded), 110 comics (EPUB, no beta12 counterpart)"
+  "numbering": "010 RU, 020 build, 030 reader UI, 050-100 FB2 (standalone 001-006 container model; beta12 020/040/050/070 superseded), 110 FB2 Kobo routing, 120 comics (EPUB, no beta12 counterpart)"
 }

@@ -15,6 +15,7 @@ on:
       - 'platforms/rc1/patches/080-fb2-robustness.patch'
       - 'platforms/rc1/patches/090-fb2-structure.patch'
       - 'platforms/rc1/patches/100-fb2-float-footnotes.patch'
+      - 'platforms/rc1/patches/110-fb2-kobo-routing.patch'
       - 'scripts/prepare_source.py'
       - 'upstream.lock.json'
       - '.github/workflows/rc1-fb2-device-checks.yml'
@@ -27,6 +28,7 @@ on:
       - 'platforms/rc1/patches/080-fb2-robustness.patch'
       - 'platforms/rc1/patches/090-fb2-structure.patch'
       - 'platforms/rc1/patches/100-fb2-float-footnotes.patch'
+      - 'platforms/rc1/patches/110-fb2-kobo-routing.patch'
       - 'scripts/prepare_source.py'
       - 'upstream.lock.json'
       - '.github/workflows/rc1-fb2-device-checks.yml'
@@ -68,7 +70,8 @@ jobs:
           layers = set(provenance.get('layers', []))
           expected = {'050-fb2-epub-provider', '060-fb2-unit-index',
                       '070-fb2-indexed-provider', '080-fb2-robustness',
-                      '090-fb2-structure', '100-fb2-float-footnotes'}
+                      '090-fb2-structure', '100-fb2-float-footnotes',
+                      '110-fb2-kobo-routing'}
           assert expected <= layers, sorted(expected - layers)
           assert not expected & set(provenance.get('planned', []))
           print('prepared layers include production FB2 050-100')
@@ -227,7 +230,7 @@ jobs:
             echo
             echo "Scenarios: check.fb2.open, check.fb2.paging, check.fb2.toc, check.fb2.notes"
             echo "Launch: open fb2-device-check.fb2 from the Kobalt library (not ★ Kobalt Benchmark); scenarios start on open."
-            echo "Scope: production FB2 layers 050-100 over RC1; raw FB2 book opened by the production provider."
+            echo "Scope: production FB2 layers 050-110 over RC1; raw FB2 book opened by the production provider."
             echo "Physical-device acceptance remains the on-device scenario run and is unverified."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Save native build dependencies

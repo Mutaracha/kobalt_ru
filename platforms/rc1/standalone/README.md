@@ -250,3 +250,16 @@ them. No Beta12 workflow ran for this commit: beta12.yml,
 beta12-desktop.yml and beta12-build.yml lost their push/pull_request
 triggers the same day (`73965ba87`, manual dispatch only) after firing on
 shared `scripts/**` inputs during RC1 work.
+
+## Canonical layer 110-fb2-kobo-routing (2026-12-31, canonical only)
+
+On-device testing of the folded series showed a tap on an `.fb2` book opens
+Nickel's stock reader, not Kobalt: the Kobo host route rejected FB2 volumes
+before the provider ran (Nickel MimeType strings outside the provider table,
+plus archive inspection of a non-ZIP XML file in `bookRoute`). Canonical
+layer `110-fb2-kobo-routing` fixes host routing (`readerBookFormatSupported`
+suffix fallback, `bookRoute` suffix resolve + provider-inspection fallback)
+with coverage in `platform.nickel-book-menu`. The standalone chain is
+desktop-only and has no Kobo host routing, so it is unchanged; the
+canonical↔standalone FB2-path identity is unaffected. Planned comics moved
+`110-comics-epub` → `120-comics-epub`.

@@ -48,8 +48,8 @@ class Rc1SeriesToolTests(unittest.TestCase):
             '010-ru-localization', '020-build-integration', '030-reader-ui',
             '050-fb2-epub-provider', '060-fb2-unit-index',
             '070-fb2-indexed-provider', '080-fb2-robustness',
-            '090-fb2-structure', '100-fb2-float-footnotes'])
-        self.assertEqual(info['planned'], ['110-comics-epub'])
+            '090-fb2-structure', '100-fb2-float-footnotes', '110-fb2-kobo-routing'])
+        self.assertEqual(info['planned'], ['120-comics-epub'])
 
     def test_migration_current_patch_records_match_the_series(self):
         migration = json.loads((ROOT / 'platforms/rc1/migration.json').read_text())

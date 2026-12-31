@@ -4,7 +4,7 @@
 This is the production counterpart of platforms/rc1/spike/device_prototype.py:
 the spike workflow packaged a diagnostic EPUB from a throwaway converter,
 while this one packages a raw FB2 book that the canonical series layers
-050--100 open through the production FB2 provider. The CI build validates the
+050--110 open through the production FB2 provider. The CI build validates the
 package; running the check scenarios on physical hardware is device
 acceptance and is not claimed by the build.
 
@@ -51,6 +51,7 @@ FB2_LAYER_IDS = {
     "080-fb2-robustness",
     "090-fb2-structure",
     "100-fb2-float-footnotes",
+    "110-fb2-kobo-routing",
 }
 COVER_PNG_BASE64 = (
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAAfDgF/"
@@ -330,7 +331,7 @@ def collect_device_package(source, destination):
     planned = set(provenance.get("planned", []))
     if not FB2_LAYER_IDS <= layers or FB2_LAYER_IDS & planned:
         raise ValueError(
-            "Production FB2 layers 050-100 must be in the prepared candidate, not planned")
+            "Production FB2 layers 050-110 must be in the prepared candidate, not planned")
 
     # Reuse the RC1 ZIP/bootstrap/manifest validation, then add the
     # eval-only checks above. This does not turn the build into acceptance.
@@ -361,7 +362,7 @@ def collect_device_package(source, destination):
         "upstream": provenance.get("upstream"),
         "book_sha256": observed["book_sha256"],
         "scenarios": observed["scenarios"],
-        "scope": "production FB2 layers 050-100 on RC1; raw FB2 scenario book",
+        "scope": "production FB2 layers 050-110 on RC1; raw FB2 scenario book",
         "physical_device_validation": "unverified",
     }
     (destination / "fb2-device-checks.json").write_text(
@@ -369,7 +370,7 @@ def collect_device_package(source, destination):
     )
     (destination / "INSTALL-RU.txt").write_text(
         """ПРОВЕРКА PRODUCTION FB2 (СЛОИ СЕРИИ 050–100) НА KOBO QT5.
-Пакет собран из канонической RC1-серии (010+020+030+050–100): книга
+Пакет собран из канонической RC1-серии (010+020+030+050–100+110): книга
 fb2-device-check.fb2 открывается production FB2-провайдером, а не
 диагностическим spike-конвертером. CI проверил ZIP, но физическое
 устройство ещё не проверено — сценарии ниже и есть device-приёмка.

@@ -20,8 +20,8 @@ only as the historical beta 12 workflow.
 - The lock default is still `beta11`; always pass `--version rc1` explicitly.
   Never reassign a profile to another upstream or use `main`/`latest` as a pin.
 - At the time of this workflow, `010-ru-localization`, `020-build-integration`,
-  `030-reader-ui` and the FB2 layers `050`–`100` are `prepared`; the remaining
-  RC1 layer (`110-comics-epub`) is `planned`.
+  `030-reader-ui`, the FB2 layers `050`–`100` and `110-fb2-kobo-routing` are
+  `prepared`; the remaining RC1 layer (`120-comics-epub`) is `planned`.
   `series.json` is authoritative for status and hashes. Older migration notes
   may lag behind it; do not copy their statuses into RC1.
 - The export contains only the prepared/ready ordered prefix. Its

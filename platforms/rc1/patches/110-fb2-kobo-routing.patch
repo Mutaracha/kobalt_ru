@@ -1,0 +1,116 @@
+diff --git a/src/hosts/kobo/common/book_menu.cpp b/src/hosts/kobo/common/book_menu.cpp
+index 15e228f8..c63eb63a 100644
+--- a/src/hosts/kobo/common/book_menu.cpp
++++ b/src/hosts/kobo/common/book_menu.cpp
+@@ -192,8 +192,14 @@ bool readerBookFormatSupported(const void *volume)
+         return false;
+     const auto mime = values(volume).value("MimeType").toString();
+     const auto id = bookIdentity(volume);
+-    return !mime.isEmpty() && !id.endsWith(QLatin1String(".txt.epub"), Qt::CaseInsensitive)
+-            && menuCallbacks().providers->resolve({ id, id, mime });
++    if (id.endsWith(QLatin1String(".txt.epub"), Qt::CaseInsensitive))
++        return false;
++    // Nickel's stored MimeType is authoritative when a provider claims it,
++    // but sideloaded formats (FB2) can arrive with vendor mime strings no
++    // provider declares. The identity suffix resolves those; it never
++    // matches a provider without declared extensions.
++    return menuCallbacks().providers->resolve({ id, id, mime })
++            || menuCallbacks().providers->resolve({ id, id });
+ }
+ 
+ static ReaderBookRoute bookRoute(const void *volume, QString *identity, QString *path,
+@@ -241,6 +247,13 @@ static ReaderBookRoute bookRoute(const void *volume, QString *identity, QString
+     if (route != Route::Direct)
+         return route;
+     const auto *selected = menuCallbacks().providers->resolve(request);
++    if (!selected) {
++        // Same suffix fallback as the format check: Nickel's MimeType for
++        // an FB2 volume need not be one the FB2 provider claims, while the
++        // local filename suffix identifies the book unambiguously.
++        const BookRequest bySuffix{ filename, id, QString(), request.access };
++        selected = menuCallbacks().providers->resolve(bySuffix);
++    }
+     if (!selected) {
+         if (missingNative)
+             *missingNative = request.access == BookAccess::Native;
+@@ -270,14 +283,28 @@ static ReaderBookRoute bookRoute(const void *volume, QString *identity, QString
+     const bool accepted =
+             inspection ? checked.inspect(file, &error) : checked.publication.inspect(file, &error);
+     if (!accepted) {
+-        diagnostic("native-resource-failed",
+-                   { { "stage", "publication-inspection" },
+-                     { "error_code", diagnosticErrorCode(error) } },
+-                   kobalt::DiagnosticSeverity::Error);
+         if (checked.publication.protectedBook()) {
+             rememberNativeBook(id, filename, true);
+             return Route::Protected;
+         }
++        // Non-archive local providers (FB2) are not ZIP publications, so
++        // the archive inspection above rejects their files before the
++        // provider ever runs and Nickel's stock reader takes the book.
++        // Let the selected provider inspect its own synthetic package
++        // instead; genuine EPUB failures still fail the route below.
++        BookInspection supplied;
++        QString providerError;
++        if (selected->open(request, &supplied, &providerError)) {
++            if (inspection)
++                *inspection = std::move(supplied);
++            if (provider)
++                *provider = selected;
++            return Route::Direct;
++        }
++        diagnostic("native-resource-failed",
++                   { { "stage", "publication-inspection" },
++                     { "error_code", diagnosticErrorCode(error) } },
++                   kobalt::DiagnosticSeverity::Error);
+         return Route::Failed;
+     }
+     if (inspection)
+diff --git a/tests/unit/hosts/kobo/nickel_book_menu.cpp b/tests/unit/hosts/kobo/nickel_book_menu.cpp
+index 96426e88..a4a76e17 100644
+--- a/tests/unit/hosts/kobo/nickel_book_menu.cpp
++++ b/tests/unit/hosts/kobo/nickel_book_menu.cpp
+@@ -441,6 +441,43 @@ int main(int argc, char **argv)
+         identity = "file://" + path;
+         fields["MimeType"] = "application/epub+zip";
+     }
++    {
++        // A sideloaded FB2 book is XML, not a ZIP publication, and Nickel's
++        // stored MimeType for it need not be one the provider claims. The
++        // route must still reach the production FB2 provider (by mime or
++        // by suffix) instead of leaving the book to Nickel's reader.
++        const QString fb2Path = directory.filePath("routing-test.fb2");
++        QFile fb2(fb2Path);
++        require(fb2.open(QIODevice::WriteOnly), "write FB2 routing fixture");
++        const QByteArray fb2Text =
++            "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
++            "<FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\">"
++            "<description><title-info><book-title>Routing</book-title><lang>en</lang>"
++            "</title-info><document-info><id>fb2-routing-test</id></document-info>"
++            "</description><body><section id=\"chapter-one\">"
++            "<title><p>Chapter</p></title><p>Text.</p></section></body></FictionBook>";
++        require(fb2.write(fb2Text) == fb2Text.size(), "FB2 routing fixture bytes");
++        fb2.close();
++        identity = "file://" + fb2Path;
++        fields.remove("AdobeLocation");
++        const kobalt::BookProvider *fb2Provider = nullptr;
++        kobalt::BookInspection fb2Inspected;
++        for (const char *mime : { "application/x-fictionbook+xml", "application/fb2",
++                                  "application/octet-stream" }) {
++            fields["MimeType"] = mime;
++            require(kobalt::readerBookFormatSupported(&fields),
++                    "FB2 format supported by claimed mime or by suffix");
++            require(kobalt::readerBookRoute(&fields, nullptr, nullptr, &fb2Provider,
++                            &fb2Inspected)
++                            == kobalt::ReaderBookRoute::Direct
++                    && fb2Provider && fb2Provider->id == "fb2",
++                    "Route an FB2 volume to the production provider");
++            require(fb2Inspected.publication.names().contains("book.opf"),
++                    "FB2 routing inspection uses the synthetic package");
++        }
++        identity = "file://" + path;
++        fields["MimeType"] = "application/epub+zip";
++    }
+     kobalt::LibraryOpening locked;
+     locked.reader = kobalt::RecentReader::Nickel;
+     kobalt::chooseReaderForOpening(identity, locked);
