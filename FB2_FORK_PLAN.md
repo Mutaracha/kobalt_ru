@@ -49,6 +49,23 @@ beta11 — в [архиве](doc/archive/README.md)
 
 ---
 
+## RC2 нативный FB2 — текущий кандидат
+
+- **Реализация:** pristine upstream `develop@edee35ea0a8f05c58142e8e13504a76998857685`,
+  Kobo firmware 4 / Qt5, без RC1-слоёв. Это кандидат, а не официальный релиз
+  Kobalt RC2; тест-only overlay — raw FB2 fixture и scenario catalog.
+- **CI:** run `53150957021` / job `164589786007` зелёный: выбранные upstream
+  `model.local-resources` и `engine.document-cache`, сборка Qt5 evaluation ZIP
+  и package inspection прошли. Это не полный native suite и не all-variant
+  release gate.
+- **Устройство:** **UNVERIFIED** — физического прогона не было. Artifact
+  `rc2-native-fb2-qt5-53150957021` (ID `18406694133`) загружен для
+  investigation; локальное скачивание blob в sandbox завершилось `EOF`.
+- **Следующее действие:** решить поведенческие различия RC1 `080`/`090`/`100`/`110`
+  и при необходимости сделать отдельный native-патч с тестами; затем физический
+  device-гейт. Подробная таблица по каждому слою —
+  [doc/reports/rc2-native-fb2-validation-and-rc1-disposition.md](doc/reports/rc2-native-fb2-validation-and-rc1-disposition.md).
+
 ## Активная очередь
 
 Порядок: приёмочные гейты → комиксы (фаза 2 roadmap) → производительность →
