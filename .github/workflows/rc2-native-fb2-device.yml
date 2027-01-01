@@ -1,0 +1,181 @@
+name: RC2 native FB2 Kobo Qt5 device package
+# Build the selected upstream develop candidate with its native FictionBook
+# implementation.  No RC1 layer or standalone FB2->EPUB patch is applied.
+# The only overlay is a raw FB2 fixture and its evaluation scenario catalog.
+# Physical-device acceptance remains a separate, explicitly unverified step.
+on:
+  push:
+    paths:
+      - 'platforms/rc2/fb2_device_checks.py'
+      - '.github/workflows/rc2-native-fb2-device.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rc2-native-fb2-device-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-fb2:
+    name: Upstream native FB2 tests + Kobo Qt5 evaluation ZIP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      UPSTREAM_COMMIT: edee35ea0a8f05c58142e8e13504a76998857685
+      UPSTREAM_DIR: ${{ github.workspace }}/build/rc2-native-fb2-upstream
+      HANDOFF_DIR: ${{ github.workspace }}/build/rc2-native-fb2-device
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install host build prerequisites
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build build-essential pkg-config qemu-user \
+            zlib1g-dev libpcre2-dev binutils tar patch perl
+
+      - name: Check out the exact upstream candidate
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none --no-checkout \
+            https://github.com/nicoverbruggen/kobalt.git "$UPSTREAM_DIR"
+          git -C "$UPSTREAM_DIR" checkout --detach "$UPSTREAM_COMMIT"
+          test "$(git -C "$UPSTREAM_DIR" rev-parse HEAD)" = "$UPSTREAM_COMMIT"
+
+      - name: Add only the raw-FB2 test overlay and prove zero fork layers
+        run: |
+          set -euo pipefail
+          python3 platforms/rc2/fb2_device_checks.py prepare --source "$UPSTREAM_DIR"
+          # These assertions are intentionally independent of the helper's
+          # success message: a RC1 source layer would fail this job.
+          test -f "$UPSTREAM_DIR/src/publication/fiction_book.cpp"
+          test -f "$UPSTREAM_DIR/src/publication/fiction_chapters.cpp"
+          test ! -e "$UPSTREAM_DIR/src/publication/fb2_epub.cpp"
+          test ! -e "$UPSTREAM_DIR/src/publication/fb2_unit_index.cpp"
+          git -C "$UPSTREAM_DIR" diff --name-only "$UPSTREAM_COMMIT"
+
+      - name: Restore Linux dependency cache
+        id: linux_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/rc2-native-fb2-linux-dependencies
+          key: rc2-native-fb2-linux-dependencies-v1
+
+      - name: Run upstream native-FB2 regression tests
+        env:
+          SDK: linux
+        run: |
+          set -euo pipefail
+          image=$(sh "$UPSTREAM_DIR/cmake/sdk-image.sh" linux)
+          docker pull "$image"
+          mkdir -p "$RUNNER_TEMP/rc2-native-fb2-linux-dependencies"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK \
+            -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
+            -v "$UPSTREAM_DIR:/work" \
+            -v "$RUNNER_TEMP/rc2-native-fb2-linux-dependencies:/dependency-cache" \
+            -w /work "$image" bash -euc '
+              set -o pipefail
+              cmake --preset linux -DKOBALT_BUILD_TESTS=ON \
+                -DKOBALT_DEPENDENCY_CACHE=/dependency-cache \
+                -DKOBALT_DEPENDENCY_JOBS=4
+              cmake --build --preset linux --parallel 4 \
+                --target kobalt-local-resources-tests kobalt-document-cache-tests
+              QT_QPA_PLATFORM=offscreen ctest --test-dir /work/build/desktop-linux \
+                --output-on-failure --no-tests=error \
+                -R "^(model[.]local-resources|engine[.]document-cache)$"
+            ' 2>&1 | tee "$RUNNER_TEMP/rc2-native-fb2-tests.log"
+
+      - name: Generate the bundled font table with the Linux SDK
+        env:
+          SDK: linux
+        run: |
+          set -euo pipefail
+          image=$(sh "$UPSTREAM_DIR/cmake/sdk-image.sh" linux)
+          docker pull "$image"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SDK \
+            -e KOBALT_CONTAINER_BUILD_ORIGIN=other \
+            -v "$UPSTREAM_DIR:/work" \
+            -v "$RUNNER_TEMP/rc2-native-fb2-linux-dependencies:/dependency-cache" \
+            -w /work "$image" bash -euc '
+              set -o pipefail
+              cmake --preset linux -B build/font-metadata \
+                -DBUILD_TESTING=OFF -DKOBALT_FONT_TOOL_ONLY=ON \
+                -DKOBALT_DEPENDENCY_CACHE=/dependency-cache \
+                -DKOBALT_DEPENDENCY_JOBS=4
+              cmake --build build/font-metadata --target kobalt-font-metadata --parallel 4
+            ' 2>&1 | tee "$RUNNER_TEMP/rc2-native-fb2-font.log"
+          test -s "$UPSTREAM_DIR/build/font-metadata/bundled_font_data.inc"
+
+      - name: Save Linux dependency cache
+        if: always() && steps.linux_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/rc2-native-fb2-linux-dependencies
+          key: rc2-native-fb2-linux-dependencies-v1
+
+      - name: Install pinned kobuild RC2 native SDK
+        run: |
+          set -euo pipefail
+          cd "$UPSTREAM_DIR"
+          export KOBUILD_HOME="$PWD/build/reader-sdk"
+          cmake -P cmake/install-kobuild.cmake
+          test "$(cat "$KOBUILD_HOME/current/version")" = "1.0.0-rc.2"
+          test "$(cat "$KOBUILD_HOME/current/commit")" = \
+            "e50c8853ff601d84a32d40fa75f553b0829612f2"
+
+      - name: Build native Kobo Qt5 evaluation package
+        run: |
+          set -euo pipefail
+          cd "$UPSTREAM_DIR"
+          export KOBALT_BUILD_BACKEND=native
+          export KOBUILD_HOME="$PWD/build/reader-sdk"
+          export KOBALT_FONT_TABLE="$PWD/build/font-metadata/bundled_font_data.inc"
+          export KOBALT_RESOLVED_VERSION="v1.0-RC2-candidate"
+          export KOBALT_VERBOSE_DIAGNOSTICS=OFF
+          export JOBS=4
+          export KOBALT_DOCKER_CPUS=4
+          bash cmake/kobo/build.sh qt5-eval
+          test -s build/kobo-qt5-eval/Kobalt-nickel-qt5-eval.zip
+
+      - name: Validate package and create device handoff
+        run: |
+          set -euo pipefail
+          python3 platforms/rc2/fb2_device_checks.py collect \
+            --source "$UPSTREAM_DIR" --destination "$HANDOFF_DIR"
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rc2-native-fb2-logs-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/rc2-native-fb2-tests.log
+            ${{ runner.temp }}/rc2-native-fb2-font.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload device package and provenance
+        uses: actions/upload-artifact@v7
+        with:
+          name: rc2-native-fb2-qt5-${{ github.run_id }}
+          path: ${{ env.HANDOFF_DIR }}/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Record explicit device status
+        run: |
+          set -euo pipefail
+          python3 - "$HANDOFF_DIR/rc2-native-fb2.json" <<'PYCODE'
+          import json, sys
+          from pathlib import Path
+          metadata = json.loads(Path(sys.argv[1]).read_text())
+          assert metadata["native_fb2"] is True
+          assert metadata["fork_layers"] == []
+          assert metadata["physical_device_validation"] == "unverified"
+          print("artifact=" + metadata["artifact"])
+          print("sha256=" + metadata["sha256"])
+          print("physical_device_validation=unverified")
+          PYCODE
