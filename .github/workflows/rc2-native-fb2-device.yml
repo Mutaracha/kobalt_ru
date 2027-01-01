@@ -65,6 +65,8 @@ jobs:
           key: rc2-native-fb2-linux-dependencies-v1
 
       - name: Run upstream native-FB2 regression tests
+        id: fb2_tests
+        continue-on-error: true
         env:
           SDK: linux
         run: |
@@ -87,6 +89,27 @@ jobs:
                 --output-on-failure --no-tests=error \
                 -R "^(model[.]local-resources|engine[.]document-cache)$"
             ' 2>&1 | tee "$RUNNER_TEMP/rc2-native-fb2-tests.log"
+
+      - name: Report upstream FB2 test failure
+        if: steps.fb2_tests.outcome == 'failure'
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/rc2-native-fb2-tests.log" <<'PYCODE'
+          import re, sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          lines = path.read_text(errors='replace').splitlines() if path.exists() else []
+          matches = [i for i, line in enumerate(lines) if re.search(
+              r'error:|CMake Error|FAILED:|\bFAIL(?:!|\s)|Received signal|Segmentation|'
+              r'QFATAL|No rule to make target|undefined reference', line, re.IGNORECASE)]
+          if not matches:
+              matches = [max(0, len(lines) - 1)]
+          for i in matches[-12:]:
+              message = '\n'.join(lines[max(0, i - 2):i + 5]) or 'No test log was produced.'
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
+          print('\n'.join(lines[-100:]))
+          PYCODE
 
       - name: Generate the bundled font table with the Linux SDK
         env:
@@ -157,6 +180,27 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Record explicit device and CI test status
+        run: |
+          set -euo pipefail
+          python3 - "$HANDOFF_DIR" "${{ steps.fb2_tests.outcome }}" <<'PYCODE'
+          import json, sys
+          from pathlib import Path
+          folder = Path(sys.argv[1])
+          metadata = json.loads((folder / "rc2-native-fb2.json").read_text())
+          assert metadata["native_fb2"] is True
+          assert metadata["fork_layers"] == []
+          assert metadata["physical_device_validation"] == "unverified"
+          (folder / "ci-validation.json").write_text(json.dumps({
+              "upstream_fb2_tests": sys.argv[2],
+              "physical_device_validation": "unverified",
+          }, indent=2) + "\n")
+          print("artifact=" + metadata["artifact"])
+          print("sha256=" + metadata["sha256"])
+          print("upstream_fb2_tests=" + sys.argv[2])
+          print("physical_device_validation=unverified")
+          PYCODE
+
       - name: Upload device package and provenance
         uses: actions/upload-artifact@v7
         with:
@@ -165,17 +209,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Record explicit device status
+      - name: Require upstream FB2 tests to pass
+        if: steps.fb2_tests.outcome != 'success'
         run: |
-          set -euo pipefail
-          python3 - "$HANDOFF_DIR/rc2-native-fb2.json" <<'PYCODE'
-          import json, sys
-          from pathlib import Path
-          metadata = json.loads(Path(sys.argv[1]).read_text())
-          assert metadata["native_fb2"] is True
-          assert metadata["fork_layers"] == []
-          assert metadata["physical_device_validation"] == "unverified"
-          print("artifact=" + metadata["artifact"])
-          print("sha256=" + metadata["sha256"])
-          print("physical_device_validation=unverified")
-          PYCODE
+          echo '::error::Upstream FB2 regression tests failed; the package was uploaded for device investigation, not accepted.'
+          exit 1
